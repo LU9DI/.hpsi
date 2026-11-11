@@ -25,6 +25,7 @@ use crate::vq::{CODEBOOK_SIZE, GROUP_SIZE, HpsiVqLayout};
 use crate::{WeightOrientation, WeightOrientationSource};
 use hpsi_format::{DType, ModelReader, TensorDescriptor};
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 
 /// Format identifier an architecture manifest must declare to be accepted.
 pub const ARCHITECTURE_MANIFEST_FORMAT: &str = "hpsi-architecture-manifest";
@@ -819,33 +820,48 @@ impl OrientationAudit {
     }
 }
 
-fn tensor_by_name<'a>(
-    reader: &'a ModelReader,
-    name: &str,
-) -> Option<(&'a TensorDescriptor, usize)> {
-    reader
-        .tensors()
-        .iter()
-        .enumerate()
-        .find(|(_, descriptor)| {
-            reader
+/// Tensor descriptors indexed by name, built once per audit.
+///
+/// The provenance audit resolves up to five tensor names per declared entry
+/// (the tensor itself and, for VQ pairs, the codebook and index companions).
+/// Scanning the tensor directory on every lookup makes the audit quadratic in
+/// the container's tensor count; this index keeps each lookup constant-time
+/// while preserving the first-declared descriptor for a repeated name, which is
+/// what a linear scan returns.
+struct TensorIndex<'a> {
+    by_name: HashMap<&'a str, (&'a TensorDescriptor, usize)>,
+}
+
+impl<'a> TensorIndex<'a> {
+    fn build(reader: &'a ModelReader) -> Self {
+        let mut by_name = HashMap::with_capacity(reader.tensors().len());
+        for (position, descriptor) in reader.tensors().iter().enumerate() {
+            if let Some(name) = reader
                 .metadata
                 .tensor_names
                 .get(descriptor.name_ref as usize)
-                .map(String::as_str)
-                == Some(name)
-        })
-        .map(|(position, descriptor)| (descriptor, position))
+            {
+                by_name
+                    .entry(name.as_str())
+                    .or_insert((descriptor, position));
+            }
+        }
+        Self { by_name }
+    }
+
+    fn get(&self, name: &str) -> Option<(&'a TensorDescriptor, usize)> {
+        self.by_name.get(name).copied()
+    }
 }
 
-fn provenance_entries(reader: &ModelReader) -> Option<Vec<Value>> {
+fn provenance_entries(reader: &ModelReader) -> Option<&[Value]> {
     reader
         .metadata
         .value
         .get("user")
         .and_then(|user| user.get("source_tensors"))
         .and_then(Value::as_array)
-        .cloned()
+        .map(Vec::as_slice)
 }
 
 fn as_u64_pair(value: &Value, field: &str, name: &str) -> Result<[u64; 2], String> {
@@ -1432,13 +1448,15 @@ fn index_payload_bytes(rows: u64, cols: u64, codebook_count: u64) -> Option<u64>
 /// confirming it needs the model definition or a calibration tied to the
 /// tensor, never a guess from the name.
 fn check_physical_layout(
-    reader: &ModelReader,
+    index: &TensorIndex<'_>,
     name: &str,
     logical: [u64; 2],
 ) -> Result<bool, String> {
-    let (codebook, _) = tensor_by_name(reader, &format!("{name}{VQ_CODEBOOK_SUFFIX}"))
+    let (codebook, _) = index
+        .get(&format!("{name}{VQ_CODEBOOK_SUFFIX}"))
         .ok_or_else(|| format!("{name}: quantized tensor has no codebook tensor"))?;
-    let (indices, _) = tensor_by_name(reader, &format!("{name}{VQ_INDICES_SUFFIX}"))
+    let (indices, _) = index
+        .get(&format!("{name}{VQ_INDICES_SUFFIX}"))
         .ok_or_else(|| format!("{name}: quantized tensor has no index tensor"))?;
     if codebook.rank != 3 || codebook.dtype != DType::F32 {
         return Err(format!(
@@ -1473,9 +1491,9 @@ fn check_physical_layout(
 
 /// Selector payload facts of a VQ pair, when the pair is well formed enough to
 /// read them. Absent means "let `check_physical_layout` report why".
-fn vq_selector_facts(reader: &ModelReader, name: &str) -> Option<(u64, u64)> {
-    let (codebook, _) = tensor_by_name(reader, &format!("{name}{VQ_CODEBOOK_SUFFIX}"))?;
-    let (indices, _) = tensor_by_name(reader, &format!("{name}{VQ_INDICES_SUFFIX}"))?;
+fn vq_selector_facts(index: &TensorIndex<'_>, name: &str) -> Option<(u64, u64)> {
+    let (codebook, _) = index.get(&format!("{name}{VQ_CODEBOOK_SUFFIX}"))?;
+    let (indices, _) = index.get(&format!("{name}{VQ_INDICES_SUFFIX}"))?;
     if codebook.rank != 3 || indices.rank != 1 {
         return None;
     }
@@ -1485,7 +1503,7 @@ fn vq_selector_facts(reader: &ModelReader, name: &str) -> Option<(u64, u64)> {
 /// Audit one declared source tensor entry. Returns `Err` with the finding when
 /// the entry is structurally inconsistent or contradicts the architecture.
 fn audit_entry(
-    reader: &ModelReader,
+    index: &TensorIndex<'_>,
     entry: &Value,
     facts: Option<&ArchitectureFacts>,
 ) -> Result<TensorOrientationFacts, String> {
@@ -1530,7 +1548,7 @@ fn audit_entry(
     };
 
     // Only rank-2 matrices carry orientation semantics.
-    let container_tensor = tensor_by_name(reader, &name).map(|(descriptor, _)| descriptor);
+    let container_tensor = index.get(&name).map(|(descriptor, _)| descriptor);
     let source_shape_value = entry.get("source_shape");
     let source_shape: Vec<u64> = match source_shape_value {
         Some(value) => {
@@ -1576,7 +1594,7 @@ fn audit_entry(
     let quantized = disposition == QUANTIZE_DISPOSITION;
     let calibrated = entry.get("calibration").is_some();
     let (codebook_count, stored_index_bytes) = if quantized && source_shape.len() == 2 {
-        vq_selector_facts(reader, &name).unwrap_or((0, 0))
+        vq_selector_facts(index, &name).unwrap_or((0, 0))
     } else {
         (0, 0)
     };
@@ -1646,7 +1664,7 @@ fn audit_entry(
 
     let physical_layout_consistent = if disposition == QUANTIZE_DISPOSITION {
         check_physical_layout(
-            reader,
+            index,
             &name,
             logical.ok_or_else(|| {
                 format!("{name}: logical_shape is required alongside weight_orientation")
@@ -1756,27 +1774,27 @@ pub fn audit_container(
 ) -> OrientationAudit {
     let mut tensors = Vec::new();
     let mut invalid = Vec::new();
-    let mut described: Vec<String> = Vec::new();
+    let index = TensorIndex::build(reader);
+    let mut described: HashSet<&str> = HashSet::new();
 
     if let Some(entries) = provenance_entries(reader) {
-        for entry in &entries {
+        for entry in entries {
             let entry_name = entry.get("name").and_then(Value::as_str);
             match entry_name {
                 Some(entry_name) if !entry_name.trim().is_empty() => {
-                    if described.iter().any(|known| known == entry_name) {
+                    if !described.insert(entry_name) {
                         invalid.push(format!(
                             "{entry_name}: user.source_tensors declares the same tensor more than once"
                         ));
                         continue;
                     }
-                    described.push(entry_name.to_owned());
                 }
                 _ => {
                     invalid.push("provenance entry lacks a string `name`".to_owned());
                     continue;
                 }
             }
-            match audit_entry(reader, entry, facts) {
+            match audit_entry(&index, entry, facts) {
                 Ok(orientation) if orientation.source_shape.len() == 2 => {
                     tensors.push(orientation);
                 }
@@ -1809,7 +1827,7 @@ pub fn audit_container(
         else {
             continue;
         };
-        if described.iter().any(|known| known == name) {
+        if described.contains(name.as_str()) {
             continue;
         }
         // An undescribed tensor is not a contract violation: it is a matrix
@@ -1906,7 +1924,8 @@ pub fn resolve_vq_layout(
                 "{name}: container does not declare provenance for this tensor"
             ))
         })?;
-    let orientation = audit_entry(reader, entry, facts).map_err(OrientationError)?;
+    let index = TensorIndex::build(reader);
+    let orientation = audit_entry(&index, entry, facts).map_err(OrientationError)?;
     if orientation.disposition != QUANTIZE_DISPOSITION {
         return Err(OrientationError(format!(
             "{name}: tensor was preserved RAW and has no VQ layout to resolve"
@@ -1945,9 +1964,11 @@ pub fn resolve_vq_layout(
             }
         )));
     }
-    let (codebook, _) = tensor_by_name(reader, &format!("{name}{VQ_CODEBOOK_SUFFIX}"))
+    let (codebook, _) = index
+        .get(&format!("{name}{VQ_CODEBOOK_SUFFIX}"))
         .ok_or_else(|| OrientationError(format!("{name}: codebook tensor is missing")))?;
-    let (indices, _) = tensor_by_name(reader, &format!("{name}{VQ_INDICES_SUFFIX}"))
+    let (indices, _) = index
+        .get(&format!("{name}{VQ_INDICES_SUFFIX}"))
         .ok_or_else(|| OrientationError(format!("{name}: index tensor is missing")))?;
     let codebook_count = usize::try_from(codebook.dimensions[0])
         .map_err(|_| OrientationError(format!("{name}: codebook count exceeds address space")))?;
