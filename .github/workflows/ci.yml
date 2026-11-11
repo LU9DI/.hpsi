@@ -79,25 +79,124 @@ jobs:
       - name: Run deterministic VQ benchmark
         run: cargo run -p hpsi-ops --example vq_benchmark --release
 
+  # Every fuzz target is built and smoke-tested on a pinned nightly. The smoke
+  # run is deterministic (fixed seed, no corpus reload) and records per-function
+  # coverage so runs can be compared; it is not a sustained campaign.
   fuzz-smoke:
-    name: Fuzz target build (nightly)
+    name: "Fuzz targets: build, smoke, coverage"
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-11-05
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Install nightly Rust
-        uses: dtolnay/rust-toolchain@nightly
+      - name: Install pinned nightly Rust
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: nightly-2026-11-05
           components: rustfmt
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
 
       - name: Check fuzz target formatting
         working-directory: fuzz
-        run: cargo +nightly fmt -- --check
+        run: cargo fmt -- --check
 
-      - name: Compile libFuzzer targets
+      # fuzz/corpus is ignored by Git; copy the tracked fixtures and assert each
+      # target's regression set is present before any fuzzing starts.
+      - name: Prepare corpus from tracked fixtures
         working-directory: fuzz
-        run: cargo +nightly check --bins
+        run: |
+          set -euo pipefail
+          for pair in fuzz_header:1 fuzz_model_reader:1 fuzz_ops_audit:8 fuzz_ops_vq:4 fuzz_entry_layout:5; do
+            target=${pair%%:*}
+            expected=${pair##*:}
+            mkdir -p "corpus/$target"
+            cp regressions/"$target"/* "corpus/$target/"
+            actual=$(find "corpus/$target" -maxdepth 1 -type f | wc -l)
+            test "$actual" -eq "$expected"
+            echo "$target: $actual seed files"
+          done
+
+      - name: Compile all fuzz targets
+        working-directory: fuzz
+        run: |
+          set -euo pipefail
+          for target in fuzz_header fuzz_model_reader fuzz_ops_audit fuzz_ops_vq fuzz_entry_layout; do
+            cargo fuzz build "$target"
+          done
+
+      - name: Smoke test with coverage
+        working-directory: fuzz
+        run: |
+          set -euo pipefail
+          for target in fuzz_header fuzz_model_reader fuzz_ops_audit fuzz_ops_vq fuzz_entry_layout; do
+            case "$target" in
+              fuzz_header) max_len=4096 ;;
+              fuzz_entry_layout) max_len=262144 ;;
+              *) max_len=1048576 ;;
+            esac
+            mkdir -p "coverage/$target"
+            cargo fuzz run "$target" -- \
+              -runs=300 -seed=1 -reload=0 \
+              -max_len="$max_len" -rss_limit_mb=2048 -timeout=25 \
+              -print_coverage=1 -print_final_stats=1 \
+              "corpus/$target" 2>&1 | tee "coverage/$target/libfuzzer.log"
+          done
+
+      # A run that produced no coverage listing is treated as a failed
+      # collection. There is deliberately no coverage percentage threshold:
+      # this step establishes a comparable baseline, not a quality bar.
+      - name: Validate coverage artifacts
+        working-directory: fuzz
+        run: |
+          set -euo pipefail
+          printf 'target,seed_files,covered_functions,uncovered_functions,final_stats\n' > coverage/summary.csv
+          for target in fuzz_header fuzz_model_reader fuzz_ops_audit fuzz_ops_vq fuzz_entry_layout; do
+            case "$target" in
+              fuzz_header) expected=1 ;;
+              fuzz_model_reader) expected=1 ;;
+              fuzz_ops_audit) expected=8 ;;
+              fuzz_ops_vq) expected=4 ;;
+              fuzz_entry_layout) expected=5 ;;
+            esac
+            log="coverage/$target/libfuzzer.log"
+            test -s "$log"
+            grep -q '^COVERAGE:$' "$log"
+            grep -q 'DONE' "$log"
+            seeds=$(grep -m 1 'seed corpus: files:' "$log" | sed 's/.*files: \([0-9]*\).*/\1/')
+            test "$seeds" -ge "$expected"
+            covered=$(grep -c '^COVERED_FUNC:' "$log" || true)
+            uncovered=$(grep -c '^UNCOVERED_FUNC:' "$log" || true)
+            test "$covered" -gt 0
+            stats=$(grep 'DONE' "$log" | tail -n 1 | sed 's/.*DONE *//')
+            echo "$target,$seeds,$covered,$uncovered,\"$stats\"" >> coverage/summary.csv
+          done
+          cat coverage/summary.csv
+          {
+            echo '### Fuzz coverage summary'
+            echo '```'
+            cat coverage/summary.csv
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-coverage
+          path: fuzz/coverage/
+
+      - name: Upload crash artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
 
   # Tools and action commits are pinned; see
   # docs/audits/2026-11-10-hpsi-ci-security-enforcement.md for the audited SHAs.

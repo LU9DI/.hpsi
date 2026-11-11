@@ -1,5 +1,7 @@
 name: Fuzz
 
+# Manual, budget-limited campaigns only. There is deliberately no schedule: the
+# 35 CPU-hours/week and 168 CPU-hours/release budgets remain unauthorized.
 on:
   workflow_dispatch:
     inputs:
@@ -7,6 +9,18 @@ on:
         description: "Fuzzing duration per target in seconds"
         required: true
         default: "600"
+      runs:
+        description: "Stop after N runs (0 = use only the time limit)"
+        required: true
+        default: "0"
+      rss_limit_mb:
+        description: "Per-process RSS limit in MiB"
+        required: true
+        default: "2048"
+      timeout_seconds:
+        description: "Per-input timeout in seconds"
+        required: true
+        default: "25"
 
 permissions:
   contents: read
@@ -15,24 +29,73 @@ jobs:
   fuzz:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-11-05
     strategy:
       fail-fast: false
       matrix:
-        target: [fuzz_header, fuzz_model_reader]
+        target: [fuzz_header, fuzz_model_reader, fuzz_ops_audit, fuzz_ops_vq, fuzz_entry_layout]
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Install nightly Rust
-        uses: dtolnay/rust-toolchain@nightly
+      - name: Install pinned nightly Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-11-05
 
       - name: Install cargo-fuzz
-        run: cargo install cargo-fuzz --locked
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
 
-      - name: Run ${{ matrix.target }}
+      # fuzz/corpus is ignored by Git; seed the run from the tracked fixtures
+      # when the target has them. Existing corpus files are never deleted.
+      - name: Prepare corpus from tracked fixtures
+        working-directory: fuzz
         run: |
-          mkdir -p fuzz/artifacts/${{ matrix.target }}
-          cargo fuzz run ${{ matrix.target }} -- -max_total_time=${{ inputs.duration_seconds }} -print_final_stats=1 -artifact_prefix=fuzz/artifacts/${{ matrix.target }}/
+          set -euo pipefail
+          mkdir -p "corpus/${{ matrix.target }}" "coverage/${{ matrix.target }}" artifacts/"${{ matrix.target }}"
+          if [ -d "regressions/${{ matrix.target }}" ]; then
+            cp regressions/"${{ matrix.target }}"/* "corpus/${{ matrix.target }}/"
+            echo "$(find "corpus/${{ matrix.target }}" -maxdepth 1 -type f | wc -l) seed files"
+          else
+            echo "no tracked regression set for this target"
+          fi
+
+      - name: Fuzz ${{ matrix.target }}
+        working-directory: fuzz
+        run: |
+          set -euo pipefail
+          case "${{ matrix.target }}" in
+            fuzz_header) max_len=4096 ;;
+            fuzz_entry_layout) max_len=262144 ;;
+            *) max_len=1048576 ;;
+          esac
+          RUNS_ARG=""
+          if [ "${{ inputs.runs }}" != "0" ]; then RUNS_ARG="-runs=${{ inputs.runs }}"; fi
+          cargo fuzz run "${{ matrix.target }}" -- \
+            $RUNS_ARG \
+            -max_total_time=${{ inputs.duration_seconds }} \
+            -max_len="$max_len" \
+            -rss_limit_mb=${{ inputs.rss_limit_mb }} \
+            -timeout=${{ inputs.timeout_seconds }} \
+            -print_final_stats=1 -print_coverage=1 \
+            "corpus/${{ matrix.target }}" 2>&1 | tee "coverage/${{ matrix.target }}/libfuzzer.log"
+
+      - name: Validate coverage artifact
+        working-directory: fuzz
+        run: |
+          set -euo pipefail
+          log="coverage/${{ matrix.target }}/libfuzzer.log"
+          test -s "$log"
+          grep -q '^COVERAGE:$' "$log"
+          grep -q 'DONE' "$log"
+
+      - name: Upload coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-coverage-${{ matrix.target }}
+          path: fuzz/coverage/${{ matrix.target }}/
 
       - name: Upload crash artifacts
         if: always()
