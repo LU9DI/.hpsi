@@ -11,6 +11,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 hpsi-format = { path = "../crates/hpsi-format" }
+hpsi-ops = { path = "../crates/hpsi-ops" }
+serde_json = "1"
 
 [[bin]]
 name = "fuzz_header"
@@ -22,6 +24,27 @@ bench = false
 [[bin]]
 name = "fuzz_model_reader"
 path = "fuzz_targets/fuzz_model_reader.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_ops_audit"
+path = "fuzz_targets/fuzz_ops_audit.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_ops_vq"
+path = "fuzz_targets/fuzz_ops_vq.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_entry_layout"
+path = "fuzz_targets/fuzz_entry_layout.rs"
 test = false
 doc = false
 bench = false

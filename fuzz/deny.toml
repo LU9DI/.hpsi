@@ -1,9 +1,10 @@
 # HPSI — política de licenças e fontes do workspace `fuzz` (cargo-deny)
 #
 # Escopo: workspace independente `fuzz/` (excluído do workspace raiz em
-# Cargo.toml; `publish = false`). Cobre hpsi-fuzz, o hpsi-format trazido por
-# path e todas as dependências normais, de build, proc-macro e transitivas:
-# 23 pacotes no fuzz/Cargo.lock — 21 externos, todos do crates.io.
+# Cargo.toml; `publish = false`). Cobre hpsi-fuzz, hpsi-format e hpsi-ops
+# trazidos por path e todas as dependências normais, de build, proc-macro e
+# transitivas: 24 pacotes no fuzz/Cargo.lock — 21 externos, todos do crates.io
+# (hpsi-ops reutiliza serde/serde_json já presentes no grafo).
 # Este arquivo NÃO altera o `deny.toml` da raiz, que continua valendo apenas
 # para hpsi-format/hpsi-ops/hpsi-cli. As duas políticas são independentes:
 # aqui NCSA é concedida por exceção restrita ao libfuzzer-sys 0.4.13.

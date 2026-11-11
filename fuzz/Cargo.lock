@@ -55,7 +55,18 @@ name = "hpsi-fuzz"
 version = "0.0.0"
 dependencies = [
  "hpsi-format",
+ "hpsi-ops",
  "libfuzzer-sys",
+ "serde_json",
+]
+
+[[package]]
+name = "hpsi-ops"
+version = "0.1.0"
+dependencies = [
+ "hpsi-format",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
