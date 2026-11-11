@@ -1,0 +1,1 @@
+{"format":"hpsi-architecture-manifest","version":1,"model_type":"fixture","tensors":[{"name":"dense.weight","weight_orientation":"linear_out_in"}]}

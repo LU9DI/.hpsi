@@ -1,0 +1,1 @@
+{"name":"dense.weight","source_shape":[16,32],"weight_orientation":"linear_out_in","logical_shape":[16,32],"disposition":"preserve_raw","tensor_role":"linear_projection"}
