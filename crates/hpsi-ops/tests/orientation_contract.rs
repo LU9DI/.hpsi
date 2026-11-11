@@ -1111,6 +1111,124 @@ fn duplicate_and_undeclared_entries_are_visible_in_the_summary() {
 }
 
 #[test]
+fn provenance_findings_keep_entry_order_and_wording() {
+    let audit = handcrafted_audit(vec![
+        raw_entry(json!({})),
+        json!({"disposition": "preserve_raw"}),
+        raw_entry(json!({})),
+        json!({"name": "   ", "disposition": "preserve_raw"}),
+        json!({"name": "spare.weight", "disposition": "quantize_later"}),
+    ]);
+    assert_eq!(
+        audit.invalid,
+        vec![
+            "provenance entry lacks a string `name`".to_owned(),
+            "dense.weight: user.source_tensors declares the same tensor more than once".to_owned(),
+            "provenance entry lacks a string `name`".to_owned(),
+            "spare.weight: disposition must be 'quantize_vq' or 'preserve_raw', found \"quantize_later\""
+                .to_owned(),
+        ]
+    );
+    let names: Vec<&str> = audit
+        .tensors
+        .iter()
+        .map(|facts| facts.name.as_str())
+        .collect();
+    assert_eq!(names, ["dense.weight"]);
+    assert_eq!(audit.rank2_tensors, 1);
+    assert_eq!(audit.undeclared_rank2_tensors, 0);
+}
+
+#[test]
+fn repeated_entries_are_reported_once_and_not_audited_again() {
+    let audit = handcrafted_audit(vec![
+        raw_entry(json!({})),
+        raw_entry(json!({})),
+        raw_entry(json!({"disposition": "quantize_later"})),
+    ]);
+    assert_eq!(audit.invalid.len(), 2, "{:?}", audit.invalid);
+    assert!(
+        audit
+            .invalid
+            .iter()
+            .all(|finding| finding.contains("more than once")),
+        "{:?}",
+        audit.invalid
+    );
+    assert_eq!(audit.tensors.len(), 1);
+}
+
+#[test]
+fn empty_provenance_declares_nothing_and_reports_the_matrix_as_undeclared() {
+    let reader = open(handcrafted(&[("dense.weight", vec![16, 32])], vec![]));
+    let audit = audit_container(&reader, None);
+    assert!(audit.invalid.is_empty(), "{:?}", audit.invalid);
+    assert_eq!(audit.tensors.len(), 1);
+    assert_eq!(audit.tensors[0].disposition, "undeclared");
+    assert_eq!(audit.rank2_tensors, 1);
+    assert_eq!(audit.undeclared_rank2_tensors, 1);
+}
+
+#[test]
+fn declared_entries_resolve_tensors_by_name_not_by_directory_order() {
+    let reader = open(handcrafted(
+        &[
+            ("z.weight", vec![4, 8]),
+            ("a.weight", vec![8, 4]),
+            ("m.weight", vec![2, 2]),
+        ],
+        vec![
+            json!({"name": "m.weight", "disposition": "preserve_raw"}),
+            json!({"name": "z.weight", "disposition": "preserve_raw"}),
+            json!({"name": "a.weight", "disposition": "preserve_raw"}),
+        ],
+    ));
+    let audit = audit_container(&reader, None);
+    assert!(audit.invalid.is_empty(), "{:?}", audit.invalid);
+    let shapes: Vec<(&str, &[u64])> = audit
+        .tensors
+        .iter()
+        .map(|facts| (facts.name.as_str(), facts.source_shape.as_slice()))
+        .collect();
+    assert_eq!(
+        shapes,
+        [
+            ("m.weight", [2_u64, 2].as_slice()),
+            ("z.weight", [4_u64, 8].as_slice()),
+            ("a.weight", [8_u64, 4].as_slice()),
+        ]
+    );
+    assert_eq!(audit.rank2_tensors, 3);
+    assert_eq!(audit.undeclared_rank2_tensors, 0);
+}
+
+#[test]
+fn quantized_entries_resolve_companions_through_the_tensor_index() {
+    let audit = quantized_audit(vec![quantized_entry(json!({}))]);
+    assert!(audit.invalid.is_empty(), "{:?}", audit.invalid);
+    assert_eq!(audit.tensors.len(), 1);
+    assert!(audit.tensors[0].physical_layout_consistent);
+
+    let pair = vq_pair("dense.weight", [16, 32]);
+    let indices_only: Vec<(&str, DType, Vec<u64>)> = pair
+        .iter()
+        .filter(|(name, _, _)| name.ends_with(".indices"))
+        .map(|(name, dtype, dimensions)| (name.as_str(), *dtype, dimensions.clone()))
+        .collect();
+    let reader = open(handcrafted_with(
+        &indices_only,
+        vec![quantized_entry(json!({}))],
+    ));
+    let audit = audit_container(&reader, None);
+    assert_eq!(audit.invalid.len(), 1, "{:?}", audit.invalid);
+    assert!(
+        audit.invalid[0].contains("no codebook tensor"),
+        "{:?}",
+        audit.invalid[0]
+    );
+}
+
+#[test]
 fn orientation_metadata_on_a_non_matrix_tensor_is_not_a_logical_claim() {
     // The importer repeats the orientation tokens for every source tensor,
     // including rank-1 ones. Those values are still validated, but no logical
