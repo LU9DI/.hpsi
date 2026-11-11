@@ -28,7 +28,7 @@ The repository also provides a manual GitHub Actions workflow named **Fuzz**. Ch
 
 To seed a run, place valid and malformed `.hpsi` examples in `fuzz/corpus/<target-name>/`. Keep minimized crashers as regression fixtures in the normal test suite before fixing the underlying issue.
 
-`fuzz/regressions/` holds small, intentional seeds for the `hpsi-ops` targets (valid containers, duplicate provenance, large in-limit provenance, truncated containers, malformed metadata JSON, inconsistent VQ pairs, manifests and layout documents). The corpus directory itself is ignored by Git; copy the fixtures in before a run:
+`fuzz/regressions/` holds small, intentional seeds for every target: a valid header and a complete container for the reader targets, plus valid containers, duplicate provenance, large in-limit provenance, truncated containers, malformed metadata JSON, inconsistent VQ pairs, manifests and layout documents for the `hpsi-ops` targets. The corpus directory itself is ignored by Git; copy the fixtures in before a run:
 
 ```sh
 cp fuzz/regressions/fuzz_ops_audit/* fuzz/corpus/fuzz_ops_audit/
