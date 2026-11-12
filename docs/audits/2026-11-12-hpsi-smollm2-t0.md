@@ -185,7 +185,7 @@ O plano exige duas execuções idênticas com o mesmo SHA-256. A segunda importa
 2. **Auditor Python sem BF16:** o oráculo independente do projeto não aceita a fonte deste modelo. Sem alterá-lo, as métricas de distorção (L2 relativo, erro máximo, cosseno, ponderado por ativação) ficam pendentes.
 3. **Determinismo não comprovado:** uma execução só; o plano exige duas.
 4. **RSS da importação não medido:** os valores reportados não sustentam nenhuma afirmação de memória.
-5. **Ambiente degradado:** lentidão anômala de spawn/IO tornou a segunda execução e a consulta de CPU inviáveis; a máquina não é representativa para tempos.
+5. **Ambiente degradado:** lentidão anômala de spawn/IO (compilações de um único arquivo levaram >10 min; a consulta de ambiente só respondeu após vários minutos) tornou a segunda execução inviável; a máquina (i7-3537U, 2,0 GHz) não é representativa para tempos.
 6. **Embeddings amarrados:** o snapshot contém apenas `model.embed_tokens.weight`; o caminho de identidade/alias não foi exercitado porque não há `lm_head` separado nem calibração.
 7. **Sem inferência:** nenhuma perplexidade, KL, top-1 ou paridade funcional foi medida; HPSI não é runtime neste escopo.
 
@@ -193,10 +193,10 @@ O plano exige duas execuções idênticas com o mesmo SHA-256. A segunda importa
 
 | Item | Valor |
 |---|---|
-| Sistema | Windows 10.0.19045.7807, x64 |
-| CPU | não capturada (consulta WMI travou) |
+| Sistema | Windows NT 10.0.19045.0 (Windows 10.0.19045.7807), x64 |
+| CPU | Intel(R) Core(TM) i7-3537U @ 2.00 GHz |
 | Binário | `hpsi 0.1.0`, release, construído do HEAD `e9e2526` |
-| Cargo | 1.99.1 (verificado nesta sessão); `rustc -V` não respondeu durante a missão |
+| Rust / Cargo | rustc 1.85.0 (4d91de4e4 2025-02-17), cargo 1.85.0 (d73d2caf9 2024-12-31) |
 | Python | 3.14; NumPy 2.5.1 (pré-existente) |
 | Armazenamento | `%TEMP%\hpsi-p04-smollm2` (fora do repositório) |
 
