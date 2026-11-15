@@ -11,7 +11,10 @@
 //! entry set must cover every expected slot exactly once. A name is a label; a
 //! transposed or renamed manifest fails on structure.
 
-use super::{ArchitectureFacts, OrientationError, RoleEvidence, TensorRole, WeightOrientation};
+use super::{
+    ArchitectureFacts, ManifestIdentity, OrientationError, RoleEvidence, RoleResolutionPolicy,
+    TensorRole, WeightOrientation,
+};
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 
@@ -1129,5 +1132,17 @@ pub(crate) fn facts_from_object(
     validate_identity(&entries, require_sha256)?;
     validate_groupings(&entries)?;
     validate_llama_fingerprint(&entries, &config)?;
-    build_v1_facts(&entries, &model_type)
+    let mut facts = build_v1_facts(&entries, &model_type)?;
+    // The policy is versioned by the manifest, not by the container: a reader
+    // that is handed a version 2 manifest applies the role-resolution rules of
+    // version 2, and a version 1 manifest keeps the original reading.
+    facts.role_policy = RoleResolutionPolicy::V2;
+    facts.identity = ManifestIdentity {
+        structural_fingerprint: true,
+        // Identity by content, not by name or shape: every entry must declare a
+        // payload hash. A manifest without them keeps the version 1 reading for
+        // role substitution, because a name plus a shape cannot prove identity.
+        payload_sha256: entries.iter().all(|entry| entry.sha256.is_some()),
+    };
+    Ok(facts)
 }

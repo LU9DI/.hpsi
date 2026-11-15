@@ -175,6 +175,331 @@ impl RoleAssurance {
     }
 }
 
+/// Which role-resolution policy an architecture manifest is read under.
+///
+/// Version 1 manifests keep the semantics they always had: a recorded role that
+/// the definition does not evidence is a contradiction, and `unknown` on the
+/// container side is such a role. Version 2 adds the explicit policy below, so a
+/// manifest that can prove a tensor's identity may supply the role a legacy
+/// container never established.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoleResolutionPolicy {
+    V1,
+    V2,
+}
+
+impl RoleResolutionPolicy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RoleResolutionPolicy::V1 => "v1",
+            RoleResolutionPolicy::V2 => "v2",
+        }
+    }
+}
+
+/// The three states one tensor's role can be in after resolution.
+///
+/// These are states of the *pair* (container, manifest), never of a container on
+/// its own, so they are reported apart from [`RoleAssurance`], which describes
+/// only what the container itself declared.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoleState {
+    /// The container states `unknown` or states no role at all, and nothing
+    /// externally supplies one. `unknown` is therefore never read as agreement
+    /// with any role: it is the absence of a claim.
+    Unknown,
+    /// The container and the definition agree, or the definition supplied a
+    /// role for a field the container did not establish.
+    Confirmed,
+    /// Two explicit declarations that cannot both be true. Never resolved by
+    /// precedence: the tensor is reported and refused.
+    Conflict,
+}
+
+impl RoleState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RoleState::Unknown => "unknown",
+            RoleState::Confirmed => "confirmed",
+            RoleState::Conflict => "conflict",
+        }
+    }
+}
+
+/// Where the resolved role came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoleResolutionOrigin {
+    /// Nothing established a role.
+    Unresolved,
+    /// Only the container states a role, so it stays unconfirmed.
+    Container,
+    /// The definition supplied the role for a field the container left
+    /// undetermined (`unknown` or absent).
+    Manifest,
+    /// Container and definition state the same role.
+    Agreement,
+}
+
+impl RoleResolutionOrigin {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RoleResolutionOrigin::Unresolved => "unresolved",
+            RoleResolutionOrigin::Container => "container",
+            RoleResolutionOrigin::Manifest => "manifest",
+            RoleResolutionOrigin::Agreement => "agreement",
+        }
+    }
+}
+
+/// How much external evidence stands behind a resolved role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoleConfidence {
+    /// No role was resolved.
+    Unresolved,
+    /// The definition supplied it and the manifest proved the tensor's identity
+    /// by structure and payload hash. Weaker than agreement by construction: the
+    /// container contributed nothing.
+    ManifestDeclared,
+    /// Both sides state the same role.
+    Agreement,
+}
+
+impl RoleConfidence {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RoleConfidence::Unresolved => "unresolved",
+            RoleConfidence::ManifestDeclared => "manifest_declared",
+            RoleConfidence::Agreement => "agreement",
+        }
+    }
+}
+
+/// The explicit outcome of the role-resolution policy for one tensor.
+///
+/// It keeps four things apart on purpose: the role the container declared
+/// ([`TensorOrientationFacts::role`]), the roles the definition declares
+/// ([`TensorOrientationFacts::architecture_roles`]), the roles actually resolved
+/// (`roles`), and where they came from (`origin`/`confidence`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleResolution {
+    pub state: RoleState,
+    /// Role set the policy established. Empty in [`RoleState::Unknown`].
+    pub roles: Vec<TensorRole>,
+    /// The established role when the set has exactly one member. A tied
+    /// embedding/output head legitimately has two, so no single role is invented.
+    pub primary: Option<TensorRole>,
+    pub origin: RoleResolutionOrigin,
+    pub confidence: RoleConfidence,
+    /// Why the policy reached this state, when that is not self-evident.
+    pub note: Option<String>,
+}
+
+impl RoleResolution {
+    pub const fn unresolved() -> Self {
+        Self {
+            state: RoleState::Unknown,
+            roles: Vec::new(),
+            primary: None,
+            origin: RoleResolutionOrigin::Unresolved,
+            confidence: RoleConfidence::Unresolved,
+            note: None,
+        }
+    }
+
+    pub fn is_confirmed(&self) -> bool {
+        self.state == RoleState::Confirmed
+    }
+}
+
+/// One reproducible record of an explicit role contradiction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleConflict {
+    pub tensor: String,
+    /// Role the container records.
+    pub container_role: TensorRole,
+    /// Roles the model definition evidences for the same tensor.
+    pub manifest_roles: Vec<TensorRole>,
+    /// Rendered diagnostic, including both declarations and the policy version.
+    pub detail: String,
+}
+
+/// What the manifest itself establishes about the identity of the tensors it
+/// describes, independently of their names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ManifestIdentity {
+    /// The structural fingerprint (layer slots, shapes, dtype) was validated
+    /// against the model configuration.
+    pub structural_fingerprint: bool,
+    /// Every entry declares a payload SHA-256, so identity is by content and not
+    /// by name or shape alone.
+    pub payload_sha256: bool,
+}
+
+impl ManifestIdentity {
+    pub const fn none() -> Self {
+        Self {
+            structural_fingerprint: false,
+            payload_sha256: false,
+        }
+    }
+
+    /// True only when both independent identity signals were established.
+    pub fn verified(&self) -> bool {
+        self.structural_fingerprint && self.payload_sha256
+    }
+}
+
+/// Resolve one tensor's role under the manifest's policy.
+///
+/// The rules, in order:
+///
+/// 1. A container role that is absent or `unknown` is not a claim, so it neither
+///    agrees nor contradicts. Under policy v2 the definition may supply the role
+///    **only** when the manifest proved the tensor's identity (structure and
+///    payload hash); otherwise the state stays `unknown` and a note says why.
+/// 2. An explicit container role that the definition also evidences is
+///    `confirmed` by agreement, even when the definition evidences further roles
+///    (a tied embedding reached as a table and as a projection).
+/// 3. An explicit container role the definition does not evidence is a
+///    `conflict`: two explicit claims, resolved by neither side.
+/// 4. A definition that states no specific role (`unknown` only, or nothing)
+///    establishes nothing.
+///
+/// `unknown` is never a wildcard: it is the absence of a claim, which is why a
+/// manifest-supplied role has a different origin and a weaker confidence than an
+/// agreement.
+fn resolve_role(
+    container_role: Option<TensorRole>,
+    expectation: Option<&ArchitectureExpectation>,
+    facts: Option<&ArchitectureFacts>,
+) -> RoleResolution {
+    let policy = facts.map_or(RoleResolutionPolicy::V1, |facts| facts.role_policy);
+    let identity_verified = facts.is_some_and(|facts| facts.identity.verified());
+    let Some(expectation) = expectation else {
+        return RoleResolution {
+            origin: if container_role.is_some() {
+                RoleResolutionOrigin::Container
+            } else {
+                RoleResolutionOrigin::Unresolved
+            },
+            ..RoleResolution::unresolved()
+        };
+    };
+    let manifest_roles: Vec<TensorRole> = expectation
+        .roles
+        .iter()
+        .copied()
+        .filter(|role| *role != TensorRole::Unknown)
+        .collect();
+    if manifest_roles.is_empty() {
+        return RoleResolution {
+            origin: if container_role.is_some() {
+                RoleResolutionOrigin::Container
+            } else {
+                RoleResolutionOrigin::Unresolved
+            },
+            ..RoleResolution::unresolved()
+        };
+    }
+
+    // Version 1 read `unknown` as an explicit role, so a definition that does not
+    // evidence it was a contradiction. That reading is preserved verbatim: no
+    // artifact audited with a version 1 manifest gains a role it never had.
+    if policy == RoleResolutionPolicy::V1 {
+        let Some(container_role) = container_role else {
+            return RoleResolution::unresolved();
+        };
+        if expectation.roles.contains(&container_role) {
+            return RoleResolution {
+                state: RoleState::Confirmed,
+                roles: expectation.roles.clone(),
+                primary: (expectation.roles.len() == 1).then_some(container_role),
+                origin: RoleResolutionOrigin::Agreement,
+                confidence: RoleConfidence::Agreement,
+                note: None,
+            };
+        }
+        return RoleResolution {
+            state: RoleState::Conflict,
+            roles: Vec::new(),
+            primary: None,
+            origin: RoleResolutionOrigin::Unresolved,
+            confidence: RoleConfidence::Unresolved,
+            // Byte for byte the diagnostic version 1 already produced: a version
+            // 1 reader must not see a different finding after this phase.
+            note: Some(format!(
+                "declared role {} but the model definition evidences only [{}], refusing to treat the container as valid",
+                container_role.as_str(),
+                expectation
+                    .roles
+                    .iter()
+                    .map(|role| role.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+        };
+    }
+
+    let container_claim = container_role.filter(|role| *role != TensorRole::Unknown);
+    let Some(container_claim) = container_claim else {
+        // The container made no claim: `unknown` is the absence of one under this
+        // policy, which is exactly the case the substitution rule exists for.
+        if !identity_verified {
+            return RoleResolution {
+                note: Some(if container_role == Some(TensorRole::Unknown) {
+                    "container declares tensor_role=unknown and no external declaration resolved it: the manifest does not establish this tensor's identity (structural fingerprint and per-tensor payload SHA-256 are both required), so it cannot supply a role".to_owned()
+                } else {
+                    "container declares no tensor_role and no external declaration resolved it: the manifest does not establish this tensor's identity (structural fingerprint and per-tensor payload SHA-256 are both required), so it cannot supply a role".to_owned()
+                }),
+                ..RoleResolution::unresolved()
+            };
+        }
+        return RoleResolution {
+            state: RoleState::Confirmed,
+            roles: manifest_roles.clone(),
+            primary: (manifest_roles.len() == 1).then(|| manifest_roles[0]),
+            origin: RoleResolutionOrigin::Manifest,
+            confidence: RoleConfidence::ManifestDeclared,
+            note: Some(format!(
+                "container {}; role supplied by the version 2 manifest after identity verification",
+                if container_role.is_some() {
+                    "declares tensor_role=unknown"
+                } else {
+                    "declares no tensor_role"
+                }
+            )),
+        };
+    };
+    if manifest_roles.contains(&container_claim) {
+        return RoleResolution {
+            state: RoleState::Confirmed,
+            roles: manifest_roles.clone(),
+            primary: (manifest_roles.len() == 1).then_some(container_claim),
+            origin: RoleResolutionOrigin::Agreement,
+            confidence: RoleConfidence::Agreement,
+            note: None,
+        };
+    }
+    RoleResolution {
+        state: RoleState::Conflict,
+        roles: Vec::new(),
+        primary: None,
+        origin: RoleResolutionOrigin::Unresolved,
+        confidence: RoleConfidence::Unresolved,
+        note: Some(format!(
+            "role_conflict: container declares tensor_role={} while the model definition evidences [{}] (policy {}); both are explicit, so neither is preferred and the tensor is refused",
+            container_claim.as_str(),
+            expectation
+                .roles
+                .iter()
+                .map(|role| role.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            policy.as_str()
+        )),
+    }
+}
+
 impl ArchitectureExpectation {
     /// The layout the model definition requires, either stated outright or
     /// entailed by the roles and indexing axis it states.
@@ -363,6 +688,12 @@ impl RoleEvidence {
 pub struct ArchitectureFacts {
     pub model_type: Option<String>,
     pub expectations: Vec<ArchitectureExpectation>,
+    /// Which role-resolution policy this manifest is read under. Version 1 is the
+    /// original reading; version 2 adds the policy in [`resolve_role`].
+    pub role_policy: RoleResolutionPolicy,
+    /// What the manifest established about tensor identity, independently of the
+    /// names it lists. Version 1 manifests establish neither signal.
+    pub identity: ManifestIdentity,
 }
 
 impl ArchitectureFacts {
@@ -690,6 +1021,8 @@ impl ArchitectureFacts {
         Ok(Self {
             model_type,
             expectations,
+            role_policy: RoleResolutionPolicy::V1,
+            identity: ManifestIdentity::none(),
         })
     }
 
@@ -722,6 +1055,10 @@ pub struct TensorOrientationFacts {
     pub index_axis: Option<usize>,
     /// How far the recorded role has been established.
     pub role_assurance: RoleAssurance,
+    /// The role-resolution policy outcome for this tensor. Kept apart from
+    /// `role` (what the container declared) and `architecture_roles` (what the
+    /// definition declares), so neither claim is ever read as the other.
+    pub role_resolution: RoleResolution,
     /// Roles the supplied architecture evidences for this tensor.
     pub architecture_roles: Vec<TensorRole>,
     /// Parameter names the supplied architecture reports for this one tensor.
@@ -755,11 +1092,35 @@ impl TensorOrientationFacts {
     /// True when nothing forbids treating this tensor as a multiplied matrix.
     ///
     /// A tensor that records no role at all keeps the pre-role behaviour, which
-    /// is what makes the role dimension additive: only an explicitly
-    /// non-projecting role (`embedding_table`, `other`, `unknown`) closes the
-    /// projection path.
+    /// is what makes the role dimension additive: only a role set with no
+    /// projecting member (`embedding_table`, `other`, `unknown`) closes the
+    /// projection path. A tied embedding/output head legitimately carries both
+    /// roles, and the projection one keeps the path open.
     pub fn is_projection(&self) -> bool {
-        self.role.is_none_or(|role| role.is_projection())
+        let roles = self.effective_roles();
+        roles.is_empty() || roles.iter().any(|role| role.is_projection())
+    }
+
+    /// Roles a consumer must honour: the policy-resolved set when the policy
+    /// established one, otherwise the container's own declaration.
+    ///
+    /// Both are reported, never merged silently: `role` and
+    /// `role_resolution` remain separately readable.
+    pub fn effective_roles(&self) -> Vec<TensorRole> {
+        if self.role_resolution.is_confirmed() && !self.role_resolution.roles.is_empty() {
+            self.role_resolution.roles.clone()
+        } else {
+            self.role.map(|role| vec![role]).unwrap_or_default()
+        }
+    }
+
+    /// The single role the policy established, when there is exactly one.
+    pub fn resolved_role(&self) -> Option<TensorRole> {
+        if self.role_resolution.is_confirmed() {
+            self.role_resolution.primary
+        } else {
+            None
+        }
     }
 }
 
@@ -784,6 +1145,14 @@ pub struct OrientationAudit {
     pub roles_declared: usize,
     /// Roles the supplied model definition confirms.
     pub roles_confirmed: usize,
+    /// Roles the version 2 policy resolved from the manifest alone, because the
+    /// container stated `unknown` or stated nothing.
+    pub roles_resolved_from_manifest: usize,
+    /// Explicit role contradictions found. Each also appears in `invalid`, and
+    /// none of those tensors carries a status.
+    pub role_conflicts: Vec<RoleConflict>,
+    /// Policy the supplied manifest is read under, when one was supplied.
+    pub role_policy: Option<RoleResolutionPolicy>,
     /// Tensors recorded as indexed tables rather than as projections.
     pub indexed_tables: usize,
     /// Whether an architecture manifest was supplied at all, independently of
@@ -803,6 +1172,13 @@ impl OrientationAudit {
         self.tensors
             .iter()
             .filter(|facts| facts.role_assurance == assurance)
+            .count()
+    }
+
+    pub fn count_role_state(&self, state: RoleState) -> usize {
+        self.tensors
+            .iter()
+            .filter(|facts| facts.role_resolution.state == state)
             .count()
     }
 
@@ -1512,6 +1888,7 @@ fn audit_entry(
     index: &TensorIndex<'_>,
     entry: &Value,
     facts: Option<&ArchitectureFacts>,
+    conflicts: &mut Vec<RoleConflict>,
 ) -> Result<TensorOrientationFacts, String> {
     let name = entry
         .get("name")
@@ -1622,10 +1999,30 @@ fn audit_entry(
     })
     .map_err(|(violation, detail)| violation.render(&name, &detail))?;
     let square = source_shape.len() == 2 && source_shape[0] == source_shape[1];
-    let mut role_assurance = if role.is_some() {
-        RoleAssurance::DeclaredNotConfirmed
-    } else {
-        RoleAssurance::NotDeclared
+    // The role policy runs before anything is reported: a tensor whose two
+    // explicit declarations contradict each other carries no status at all, and
+    // the diagnostic names both sides instead of choosing one.
+    let expectation = facts.and_then(|facts| facts.expectation(&name));
+    let role_resolution = resolve_role(role, expectation, facts);
+    if role_resolution.state == RoleState::Conflict {
+        let detail = role_resolution
+            .note
+            .clone()
+            .unwrap_or_else(|| format!("role_conflict: {name}"));
+        conflicts.push(RoleConflict {
+            tensor: name.clone(),
+            container_role: role.unwrap_or(TensorRole::Unknown),
+            manifest_roles: expectation
+                .map(|item| item.roles.clone())
+                .unwrap_or_default(),
+            detail: format!("{name}: {detail}"),
+        });
+        return Err(format!("{name}: {detail}"));
+    }
+    let role_assurance = match role_resolution.origin {
+        RoleResolutionOrigin::Agreement => RoleAssurance::Confirmed,
+        _ if role.is_some() => RoleAssurance::DeclaredNotConfirmed,
+        _ => RoleAssurance::NotDeclared,
     };
 
     let (Some(orientation), Some(source)) = (orientation, source) else {
@@ -1645,6 +2042,7 @@ fn audit_entry(
             role,
             index_axis,
             role_assurance,
+            role_resolution,
             architecture_roles: Vec::new(),
             architecture_aliases: Vec::new(),
             role_evidence: Vec::new(),
@@ -1680,39 +2078,21 @@ fn audit_entry(
         true
     };
 
-    let architecture = facts.and_then(|facts| facts.expectation(&name));
+    let architecture = expectation;
     let mut architecture_roles = Vec::new();
     let mut architecture_aliases = Vec::new();
     let mut role_evidence = Vec::new();
     let assurance = match architecture {
         Some(expectation) => {
             // Role and layout are checked as the two separate claims they are.
-            // A manifest that states a role must not contradict the recorded
-            // one, and a stated layout must not contradict the orientation the
-            // container encodes. An entry that states only a role confirms the
-            // role; it says nothing that could verify an orientation, and the
-            // orientation an embedding records stays an encoding fact.
+            // The role claim is already settled by `resolve_role`; a stated
+            // layout must not contradict the orientation the container encodes.
+            // An entry that states only a role confirms the role; it says
+            // nothing that could verify an orientation, and the orientation an
+            // embedding records stays an encoding fact.
             architecture_roles.clone_from(&expectation.roles);
             architecture_aliases.clone_from(&expectation.aliases);
             role_evidence.clone_from(&expectation.role_evidence);
-            if !expectation.roles.is_empty() {
-                if let Some(declared_role) = role {
-                    if expectation.roles.contains(&declared_role) {
-                        role_assurance = RoleAssurance::Confirmed;
-                    } else {
-                        return Err(format!(
-                            "{name}: declared role {} but the model definition evidences only [{}], refusing to treat the container as valid",
-                            declared_role.as_str(),
-                            expectation
-                                .roles
-                                .iter()
-                                .map(|role| role.as_str())
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ));
-                    }
-                }
-            }
             let expected_orientation = expectation.effective_orientation();
             if let Some(expected_orientation) = expected_orientation {
                 if expected_orientation != orientation {
@@ -1762,6 +2142,7 @@ fn audit_entry(
         role,
         index_axis,
         role_assurance,
+        role_resolution,
         architecture_roles,
         architecture_aliases,
         role_evidence,
@@ -1780,6 +2161,7 @@ pub fn audit_container(
 ) -> OrientationAudit {
     let mut tensors = Vec::new();
     let mut invalid = Vec::new();
+    let mut role_conflicts: Vec<RoleConflict> = Vec::new();
     let index = TensorIndex::build(reader);
     let mut described: HashSet<&str> = HashSet::new();
 
@@ -1800,7 +2182,7 @@ pub fn audit_container(
                     continue;
                 }
             }
-            match audit_entry(&index, entry, facts) {
+            match audit_entry(&index, entry, facts, &mut role_conflicts) {
                 Ok(orientation) if orientation.source_shape.len() == 2 => {
                     tensors.push(orientation);
                 }
@@ -1856,6 +2238,7 @@ pub fn audit_container(
             role: None,
             index_axis: None,
             role_assurance: RoleAssurance::NotDeclared,
+            role_resolution: RoleResolution::unresolved(),
             architecture_roles: Vec::new(),
             architecture_aliases: Vec::new(),
             role_evidence: Vec::new(),
@@ -1871,6 +2254,13 @@ pub fn audit_container(
         .iter()
         .filter(|facts| facts.role_assurance == RoleAssurance::Confirmed)
         .count();
+    let roles_resolved_from_manifest = tensors
+        .iter()
+        .filter(|facts| {
+            facts.role_resolution.is_confirmed()
+                && facts.role_resolution.origin == RoleResolutionOrigin::Manifest
+        })
+        .count();
     let indexed_tables = tensors
         .iter()
         .filter(|facts| facts.role == Some(TensorRole::EmbeddingTable))
@@ -1882,6 +2272,9 @@ pub fn audit_container(
         undeclared_rank2_tensors,
         roles_declared,
         roles_confirmed,
+        roles_resolved_from_manifest,
+        role_conflicts,
+        role_policy: facts.map(|facts| facts.role_policy),
         indexed_tables,
         architecture_supplied: facts.is_some(),
     }
@@ -1931,7 +2324,9 @@ pub fn resolve_vq_layout(
             ))
         })?;
     let index = TensorIndex::build(reader);
-    let orientation = audit_entry(&index, entry, facts).map_err(OrientationError)?;
+    let mut conflicts = Vec::new();
+    let orientation =
+        audit_entry(&index, entry, facts, &mut conflicts).map_err(OrientationError)?;
     if orientation.disposition != QUANTIZE_DISPOSITION {
         return Err(OrientationError(format!(
             "{name}: tensor was preserved RAW and has no VQ layout to resolve"
@@ -1940,17 +2335,21 @@ pub fn resolve_vq_layout(
     // A role that is positively known not to be a projection closes this path,
     // and no acceptance flag can open it: an indexed table is looked up, not
     // multiplied, so serving it through matvec would answer a different question
-    // than the model asks. `unknown` is deliberately not refused here — it means
-    // the role was never established, so it stays subject to the ordinary
-    // unverified gate below, which is the explicit acceptance mechanism.
-    if matches!(
-        orientation.role,
-        Some(TensorRole::EmbeddingTable) | Some(TensorRole::Other)
-    ) {
+    // than the model asks. The policy-resolved role is what a consumer must obey:
+    // a role the definition established for a container that only said `unknown`
+    // is as binding as one the container recorded itself. `unknown` with nothing
+    // resolved is deliberately not refused here — it means the role was never
+    // established, so it stays subject to the ordinary unverified gate below,
+    // which is the explicit acceptance mechanism.
+    let effective_roles = orientation.effective_roles();
+    let has_projection = effective_roles.iter().any(|role| role.is_projection());
+    if let Some(blocking) = effective_roles.iter().find(|role| {
+        !has_projection && matches!(role, TensorRole::EmbeddingTable | TensorRole::Other)
+    }) {
         return Err(OrientationError(format!(
-            "{name}: role {} is not a projection, so the VQ matvec layout does not apply to it \
-             and no lookup kernel is implemented; preserve it RAW or reconstruct it densely",
-            orientation.role_token()
+            "{name}: role {} is not a projection (resolved from {}) and the VQ matvec layout does not apply to it; no lookup kernel is implemented, so preserve it RAW or reconstruct it densely",
+            blocking.as_str(),
+            orientation.role_resolution.origin.as_str()
         )));
     }
     let Some([rows, cols]) = orientation.logical_shape else {

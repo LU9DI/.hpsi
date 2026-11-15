@@ -543,6 +543,148 @@ def test_role_status_states_its_evidence(declared_role, oracle_roles, expected):
     assert hpsi.classify_role(declared_role, oracle_roles) == expected
 
 
+# ---------------------------------------------------------------------------
+# Role-resolution policy (P0-4G): a container role, a definition role and the
+# resolved role are three different facts.
+# ---------------------------------------------------------------------------
+
+
+def _resolution(container_role, manifest_roles, version=2, identity=True):
+    return hpsi.resolve_role(
+        container_role,
+        manifest_roles,
+        manifest_version=version,
+        identity_verified=identity,
+    )
+
+
+@pytest.mark.parametrize(
+    "container_role, manifest_roles, version, identity, state, origin, confidence, resolved",
+    [
+        # A version 2 manifest supplies a role for a field the container never
+        # established. The origin says so and the confidence is weaker.
+        ("unknown", ("linear_projection",), 2, True, "confirmed", "manifest", "manifest_declared", "linear_projection"),
+        (None, ("linear_projection",), 2, True, "confirmed", "manifest", "manifest_declared", "linear_projection"),
+        ("unknown", ("embedding_table",), 2, True, "confirmed", "manifest", "manifest_declared", "embedding_table"),
+        # Both sides explicit and compatible: agreement.
+        ("linear_projection", ("linear_projection",), 2, True, "confirmed", "agreement", "agreement", "linear_projection"),
+        ("embedding_table", ("embedding_table", "linear_projection"), 2, True, "confirmed", "agreement", "agreement", None),
+        # Nothing establishes a role: unknown on both sides.
+        ("unknown", ("unknown",), 2, True, "unknown", "container", "unresolved", None),
+        (None, (), 2, True, "unknown", "unresolved", "unresolved", None),
+        ("linear_projection", (), 2, True, "unknown", "container", "unresolved", None),
+        # Two explicit, incompatible declarations: neither wins.
+        ("other", ("linear_projection",), 2, True, "conflict", "unresolved", "unresolved", None),
+        ("embedding_table", ("linear_projection",), 2, True, "conflict", "unresolved", "unresolved", None),
+        # A manifest that cannot prove identity cannot supply a role.
+        ("unknown", ("linear_projection",), 2, False, "unknown", "container", "unresolved", None),
+        # Version 1 keeps its original reading, in which unknown is an explicit role.
+        ("unknown", ("linear_projection",), 1, False, "conflict", "unresolved", "unresolved", None),
+        (None, ("linear_projection",), 1, False, "unknown", "unresolved", "unresolved", None),
+        ("linear_projection", ("linear_projection",), 1, False, "confirmed", "agreement", "agreement", "linear_projection"),
+    ],
+)
+def test_role_resolution_policy_states(
+    container_role, manifest_roles, version, identity, state, origin, confidence, resolved
+):
+    resolution = _resolution(container_role, manifest_roles, version, identity)
+    assert resolution["state"] == state
+    assert resolution["origin"] == origin
+    assert resolution["confidence"] == confidence
+    assert resolution["resolved_role"] == resolved
+    assert resolution["container_role"] == container_role
+    assert resolution["manifest_roles"] == tuple(manifest_roles)
+
+
+def test_unknown_is_not_a_wildcard_for_a_manifest_supplied_role():
+    """`unknown` is the absence of a claim, not a match for every role: a role the
+    manifest supplies is reported as manifest-declared, never as agreement."""
+    supplied = _resolution("unknown", ("linear_projection",))
+    agreed = _resolution("linear_projection", ("linear_projection",))
+    assert supplied["state"] == agreed["state"] == "confirmed"
+    assert supplied["origin"] != agreed["origin"]
+    assert supplied["confidence"] != agreed["confidence"]
+
+
+def test_a_manifest_that_cannot_prove_identity_supplies_no_role():
+    resolution = _resolution("unknown", ("linear_projection",), identity=False)
+    assert resolution["state"] == "unknown"
+    assert resolution["resolved_role"] is None
+    assert "identity" in resolution["note"]
+
+
+def test_two_explicit_roles_conflict_instead_of_one_winning():
+    resolution = _resolution("other", ("linear_projection",))
+    assert resolution["state"] == "conflict"
+    assert resolution["resolved_roles"] == ()
+    assert "tensor_role=other" in resolution["note"]
+    assert "[linear_projection]" in resolution["note"]
+    assert "policy v2" in resolution["note"]
+
+
+def test_version_one_manifests_keep_the_original_reading():
+    conflict = _resolution("unknown", ("linear_projection",), version=1, identity=False)
+    assert conflict["state"] == "conflict"
+    assert conflict["note"] == (
+        "declared role unknown but the model definition evidences only "
+        "[linear_projection], refusing to treat the container as valid"
+    )
+    # A container that states no role was never a contradiction under v1.
+    assert _resolution(None, ("linear_projection",), version=1, identity=False)["state"] == (
+        "unknown"
+    )
+
+
+def test_the_resolution_changes_the_verdict_only_when_it_confirms():
+    resolution = _resolution("unknown", ("linear_projection",))
+    assert hpsi.classify_orientation(
+        "linear_out_in", "linear_out_in", [16, 32], "unknown", ("linear_projection",), resolution
+    ) == "architecture_confirmed"
+    # Without the policy outcome the container's unknown still short-circuits.
+    assert hpsi.classify_orientation(
+        "linear_out_in", "linear_out_in", [16, 32], "unknown", ("linear_projection",)
+    ) == "role_unknown"
+    assert (
+        hpsi.classify_role("unknown", ("linear_projection",), resolution)
+        == "role_confirmed_by_manifest"
+    )
+    # Without the policy outcome, the legacy reading of `unknown` against a
+    # definition that evidences another role is the contradiction it always was.
+    assert (
+        hpsi.classify_role("unknown", ("linear_projection",))
+        == "role_contradiction"
+    )
+    # A role the container itself recorded is still judged as a container claim.
+    assert hpsi.classify_orientation(
+        "linear_out_in", None, [16, 32], "embedding_table", ("embedding_table",)
+    ) == "not_a_projection"
+
+
+def test_v2_manifest_identity_is_proved_by_payloads_not_by_names(tmp_path):
+    document = json.loads(SMOLLM2_MANIFEST.read_text(encoding="utf-8"))
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    oracle = hpsi.ArchitectureOracle.load(path)
+    assert oracle.version == 2
+    # Declared digests are a claim until someone recomputes them from the source.
+    assert oracle.identity_verified() is False
+    assert oracle.identity_verified("model.embed_tokens.weight") is False
+    # That is what verify_source records, one payload at a time.
+    oracle.verified_payloads = set(oracle.manifest["entries"])
+    assert oracle.identity_verified() is True
+    assert oracle.identity_verified("model.embed_tokens.weight") is True
+
+    # A manifest with no per-tensor digests proves no identity at all.
+    for entry in document["tensors"]:
+        entry.pop("sha256", None)
+    document["rules"]["require_sha256"] = False
+    path.write_text(json.dumps(document), encoding="utf-8")
+    without = hpsi.ArchitectureOracle.load(path)
+    without.verified_payloads = set(without.manifest["entries"])
+    assert without.identity_verified() is False
+    assert without.identity_verified("model.embed_tokens.weight") is False
+
+
 def test_manifest_accepts_role_only_entries_and_rejects_contradictions(tmp_path):
     manifest = _write_manifest(
         tmp_path,
@@ -1346,6 +1488,43 @@ def test_v2_verifies_source_identity(tmp_path):
     source_path, oracle, _ = _v2_with_real_source(tmp_path)
     source = hpsi.SafeTensorFile(source_path)
     assert oracle.verify_source(source) == []
+
+
+def test_verified_identity_is_what_lets_a_manifest_supply_a_role(tmp_path):
+    """Identity by content, proved against the source, is the precondition for the
+    substitution rule. Declared names and shapes alone are never enough."""
+    source_path, oracle, document = _v2_with_real_source(tmp_path)
+    name = "model.layers.0.self_attn.q_proj.weight"
+    assert oracle.expectation(name)["tensor_roles"] == ("linear_projection",)
+    # Parsed, but nobody has recomputed the digest yet.
+    assert oracle.identity_verified(name) is False
+    oracle.verify_source(hpsi.SafeTensorFile(source_path))
+    assert oracle.identity_verified(name) is True
+
+    resolution = hpsi.resolve_role(
+        "unknown",
+        oracle.expectation(name)["tensor_roles"],
+        manifest_version=oracle.version,
+        identity_verified=oracle.identity_verified(name),
+    )
+    assert resolution["state"] == "confirmed"
+    assert resolution["origin"] == "manifest"
+    assert (
+        hpsi.classify_role("unknown", oracle.expectation(name)["tensor_roles"], resolution)
+        == "role_confirmed_by_manifest"
+    )
+
+    # A mangled payload breaks identity, so the same manifest can no longer
+    # supply the role: the audit reports the mismatch instead of resolving one.
+    changed = json.loads(json.dumps(document))
+    for entry in changed["tensors"]:
+        if entry["name"] == name:
+            entry["sha256"] = "0" * 64
+    wrong = _load_v2_dict(tmp_path, changed)
+    assert wrong.identity_verified(name) is False
+    with pytest.raises(hpsi.HpsiFormatError, match="payload SHA-256"):
+        wrong.verify_source(hpsi.SafeTensorFile(source_path))
+    assert wrong.identity_verified(name) is False
 
 
 def test_v2_rejects_source_file_and_tensor_hash_mismatches(tmp_path):

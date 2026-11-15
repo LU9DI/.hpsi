@@ -22,9 +22,11 @@ pub use model_import_writer::{
 };
 pub use orientation::{
     ARCHITECTURE_MANIFEST_FORMAT, ARCHITECTURE_MANIFEST_VERSION, ArchitectureExpectation,
-    ArchitectureFacts, EntryLayout, LayoutContext, LayoutViolation, OrientationAssurance,
-    OrientationAudit, OrientationError, ResolvedVqTensor, RoleAssurance, RoleEvidence,
-    TensorOrientationFacts, TensorRole, audit_container, resolve_vq_layout, validate_entry_layout,
+    ArchitectureFacts, EntryLayout, LayoutContext, LayoutViolation, ManifestIdentity,
+    OrientationAssurance, OrientationAudit, OrientationError, ResolvedVqTensor, RoleAssurance,
+    RoleConfidence, RoleConflict, RoleEvidence, RoleResolution, RoleResolutionOrigin,
+    RoleResolutionPolicy, RoleState, TensorOrientationFacts, TensorRole, audit_container,
+    resolve_vq_layout, validate_entry_layout,
 };
 pub use projection::{
     ProjectionCandidate, ProjectionError, discover_projection_candidates,

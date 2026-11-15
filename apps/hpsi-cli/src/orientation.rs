@@ -13,7 +13,10 @@
 //! or from iteration order. A square `[n, n]` matrix without an external
 //! reference is reported as unverifiable, not as correct.
 
-use hpsi_ops::{OrientationAssurance, OrientationAudit, RoleAssurance, TensorOrientationFacts};
+use hpsi_ops::{
+    OrientationAssurance, OrientationAudit, RoleAssurance, RoleResolutionOrigin, RoleState,
+    TensorOrientationFacts,
+};
 
 fn shape_token(shape: &[u64]) -> String {
     shape
@@ -59,6 +62,34 @@ fn tensor_line(entry: &TensorOrientationFacts) -> String {
     }
     if let Some(orientation) = entry.architecture {
         line.push_str(&format!(" architecture={}", orientation.as_str()));
+    }
+    // The role policy is reported next to, never instead of, the container's own
+    // claim: declared role, manifest roles, resolved role, origin and confidence
+    // are five separate facts.
+    line.push_str(&format!(
+        " role_state={} role_origin={} role_confidence={} resolved_role={}",
+        entry.role_resolution.state.as_str(),
+        entry.role_resolution.origin.as_str(),
+        entry.role_resolution.confidence.as_str(),
+        entry
+            .role_resolution
+            .primary
+            .map_or("<none>", |role| role.as_str()),
+    ));
+    if entry.role_resolution.roles.len() > 1 {
+        line.push_str(&format!(
+            " resolved_roles=[{}]",
+            entry
+                .role_resolution
+                .roles
+                .iter()
+                .map(|role| role.as_str())
+                .collect::<Vec<_>>()
+                .join(",")
+        ));
+    }
+    if let Some(note) = &entry.role_resolution.note {
+        line.push_str(&format!(" role_note={note:?}"));
     }
     if !entry.architecture_roles.is_empty() {
         line.push_str(&format!(
@@ -116,6 +147,30 @@ pub fn summary_lines(audit: &OrientationAudit) -> Vec<String> {
     for entry in &audit.tensors {
         lines.push(tensor_line(entry));
     }
+    // Separate line, separate counters: the orientation summary above keeps its
+    // documented shape for consumers that parse it.
+    lines.push(format!(
+        "role resolution summary: policy={} unknown={} confirmed={} conflict={} resolved_from_manifest={} agreements={} container_only={}",
+        audit
+            .role_policy
+            .map_or("<none>", |policy| policy.as_str()),
+        audit.count_role_state(RoleState::Unknown),
+        audit.count_role_state(RoleState::Confirmed),
+        audit.role_conflicts.len(),
+        audit.roles_resolved_from_manifest,
+        audit
+            .tensors
+            .iter()
+            .filter(|entry| entry.role_resolution.origin == RoleResolutionOrigin::Agreement)
+            .count(),
+        audit
+            .tensors
+            .iter()
+            .filter(|entry| entry.role_resolution.origin == RoleResolutionOrigin::Container)
+            .count(),
+    ));
+    // A conflict is also an entry in `invalid`, which is what makes `verify` fail;
+    // repeating it here would duplicate every line of a large report.
     for finding in &audit.invalid {
         lines.push(format!("orientation finding: {finding}"));
     }
@@ -168,6 +223,20 @@ fn note_lines(audit: &OrientationAudit) -> Vec<String> {
         lines.push(format!(
             "orientation note: {} of {} rank-2 tensor(s) record an architectural role. Role assurance is reported separately from orientation assurance on purpose: a confirmed role is no evidence about a layout and a confirmed layout is no evidence about a role. tensor_role=unknown means the producer could not establish the function, which is not the same claim as tensor_role=other.",
             audit.roles_declared, audit.rank2_tensors
+        ));
+    }
+    if audit.role_policy.is_some() {
+        lines.push(format!(
+            "role resolution note: policy {} is applied. State unknown means the container stated no role (or stated unknown) and nothing externally resolved it; confirmed means the two sides agree or the manifest supplied a role after proving the tensor's identity; conflict means two explicit incompatible declarations, which are reported as findings and never resolved by precedence. A role supplied by the manifest has origin=manifest and confidence=manifest_declared, which is weaker than origin=agreement.",
+            audit
+                .role_policy
+                .map_or("<none>", |policy| policy.as_str())
+        ));
+    }
+    if audit.roles_resolved_from_manifest > 0 {
+        lines.push(format!(
+            "role resolution note: {} tensor(s) carry a role the manifest supplied for a field the container never established. Their orientation assurance is unaffected: the layout was compared against the manifest separately.",
+            audit.roles_resolved_from_manifest
         ));
     }
     if audit.indexed_tables > 0 {

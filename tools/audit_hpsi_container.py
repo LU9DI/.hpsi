@@ -83,6 +83,12 @@ TENSOR_ROLES = (
     "unknown",
 )
 
+# Role-resolution policy (P0-4G). Version 2 manifests are read under the
+# substitution rule below; version 1 manifests keep their original reading.
+ROLE_STATES = ("unknown", "confirmed", "conflict")
+ROLE_RESOLUTION_ORIGINS = ("unresolved", "container", "manifest", "agreement")
+ROLE_CONFIDENCES = ("unresolved", "manifest_declared", "agreement")
+
 # The layout a projection role requires. Roles absent from this mapping state no
 # layout claim of their own.
 ROLE_ORIENTATIONS = {
@@ -426,6 +432,33 @@ class ArchitectureOracle:
         self.path = path
         self.version = version
         self.manifest = manifest
+        # Names whose payload SHA-256 was recomputed against the source. Identity
+        # is proved by content, never by a name or a shape.
+        self.verified_payloads: set[str] = set()
+
+    def identity_verified(self, name: str | None = None) -> bool:
+        """Whether the manifest proved this tensor's identity against the source.
+
+        A version 1 manifest carries no per-tensor identity, so it never does.
+        Version 2 requires a payload SHA-256 for the entry *and* a verification
+        run that actually recomputed it: a declared hash nobody checked is a
+        claim, not a proof.
+        """
+        if self.version != 2 or self.manifest is None:
+            return False
+        entries = self.manifest["entries"]
+        if name is not None:
+            entry = entries.get(name)
+            return bool(
+                entry is not None
+                and entry["sha256"] is not None
+                and name in self.verified_payloads
+            )
+        return (
+            bool(entries)
+            and all(entry["sha256"] is not None for entry in entries.values())
+            and set(entries) <= self.verified_payloads
+        )
 
     @classmethod
     def load(cls, path: str | Path) -> "ArchitectureOracle":
@@ -1238,6 +1271,8 @@ class ArchitectureOracle:
                 raise HpsiFormatError(
                     f"{name}: source payload SHA-256 does not match the manifest"
                 )
+            if entry["sha256"] is not None:
+                self.verified_payloads.add(name)
         missing = sorted(present - set(entries))
         if missing:
             if rules["require_all_source_tensors"]:
@@ -1746,6 +1781,7 @@ def classify_orientation(
     source_shape: Sequence[int],
     declared_role: str | None = None,
     oracle_roles: tuple[str, ...] = (),
+    resolution: dict[str, Any] | None = None,
 ) -> str:
     """Five-state orientation assurance, written independently of the Rust audit.
 
@@ -1758,16 +1794,37 @@ def classify_orientation(
     a projection has no orientation question to answer, and a tensor the producer
     labelled ``unknown`` keeps its claim explicitly unverified instead of being
     grouped with pre-role artifacts.
+
+    ``resolution`` is the policy outcome from :func:`resolve_role`. When it
+    confirmed a role for a field the container never established, the layout
+    question is answerable and is classified normally instead of being short-
+    circuited by the container's ``unknown``.
     """
     if len(source_shape) != 2:
         # Only matrices have an orientation. The importer still records tokens
         # for rank-1 and higher-rank tensors; those are provenance, not a
         # layout claim, and must not be reported as verified or as violated.
         return "not_a_matrix"
-    if declared_role == "unknown":
+    if resolution is not None and resolution["state"] == "conflict":
+        return "role_conflict"
+    resolved = resolution is not None and resolution["state"] == "confirmed"
+    resolved_roles = tuple(resolution["resolved_roles"]) if resolved else ()
+    # A role the container itself recorded is judged exactly as before; only a
+    # role the policy supplied stands in for a container that said nothing.
+    role_from_container = declared_role not in (None, "unknown")
+    effective_role = declared_role
+    if resolved and not role_from_container and resolved_roles:
+        projections = [role for role in resolved_roles if role in ROLE_ORIENTATIONS]
+        if len(resolved_roles) == 1:
+            effective_role = resolved_roles[0]
+        elif projections:
+            effective_role = projections[0]
+        else:
+            effective_role = resolved_roles[0]
+    if effective_role == "unknown":
         return "role_unknown"
-    if declared_role is not None and declared_role not in ROLE_ORIENTATIONS:
-        if oracle_roles and declared_role not in oracle_roles:
+    if role_from_container and effective_role not in ROLE_ORIENTATIONS:
+        if oracle_roles and effective_role not in oracle_roles:
             return "role_contradiction"
         return "not_a_projection"
     if declared not in ORIENTATIONS:
@@ -1783,7 +1840,9 @@ def classify_orientation(
 
 
 def classify_role(
-    declared_role: str | None, oracle_roles: tuple[str, ...] = ()
+    declared_role: str | None,
+    oracle_roles: tuple[str, ...] = (),
+    resolution: dict[str, Any] | None = None,
 ) -> str:
     """How far the architectural role of one tensor has been established.
 
@@ -1791,7 +1850,20 @@ def classify_role(
     role that contradicts it is a finding, never a softer status, and the
     absence of any role is kept distinct from a role the producer could not
     establish: conflating them would let a new import look like a legacy artifact.
+
+    ``role_confirmed_by_manifest`` is the version 2 case: the container stated
+    ``unknown`` and the manifest supplied a role after proving the tensor's
+    identity. It is reported apart from ``role_confirmed`` because the container
+    contributed no declaration; the weaker origin is part of the claim.
     """
+    if resolution is not None and resolution["state"] == "conflict":
+        return "role_contradiction"
+    if (
+        resolution is not None
+        and resolution["state"] == "confirmed"
+        and resolution["origin"] == "manifest"
+    ):
+        return "role_confirmed_by_manifest"
     if declared_role is None:
         return "role_not_declared"
     if declared_role not in TENSOR_ROLES:
@@ -1801,6 +1873,128 @@ def classify_role(
     if declared_role in oracle_roles:
         return "role_confirmed"
     return "role_contradiction"
+
+
+def role_assurance(
+    declared_role: str | None, resolution: dict[str, Any] | None = None
+) -> str:
+    """How far the *container's own* role declaration was confirmed.
+
+    Deliberately container-centric, like the Rust ``role_assurance``: it answers
+    only "did the container say something, and was it confirmed?". A role the
+    manifest supplied for a container that said ``unknown`` therefore stays
+    ``role_declared_not_confirmed`` here, while :func:`classify_role` reports the
+    combined policy status. Reporting both is what keeps the two claims apart.
+    """
+    if resolution is not None and resolution["origin"] == "agreement":
+        return "role_confirmed"
+    if declared_role is None:
+        return "role_not_declared"
+    return "role_declared_not_confirmed"
+
+
+def resolve_role(
+    container_role: str | None,
+    manifest_roles: Sequence[str],
+    *,
+    manifest_version: int | None,
+    identity_verified: bool,
+) -> dict[str, Any]:
+    """Apply the role-resolution policy to one (container, definition) pair.
+
+    The three states are states of the pair, never of the container alone:
+
+    * ``unknown``  - the container stated ``unknown`` or stated nothing, and
+      nothing external resolved it. ``unknown`` is the absence of a claim, so it
+      is never read as agreement with any role;
+    * ``confirmed`` - both sides agree, or the version 2 manifest supplied a role
+      for a field the container never established, after proving the tensor's
+      identity (structure and payload hash);
+    * ``conflict`` - two explicit declarations that cannot both be true. Neither
+      side wins, and the caller reports it.
+
+    Version 1 manifests keep their original reading, in which a container role
+    the definition does not evidence (including ``unknown``) is a contradiction.
+    """
+    declared = tuple(manifest_roles)
+    specific = tuple(role for role in declared if role != "unknown")
+    resolution: dict[str, Any] = {
+        "state": "unknown",
+        "container_role": container_role,
+        "manifest_roles": declared,
+        "resolved_roles": (),
+        "resolved_role": None,
+        "origin": "container" if container_role is not None else "unresolved",
+        "confidence": "unresolved",
+        "note": None,
+    }
+    if manifest_version is None or not specific:
+        return resolution
+    if manifest_version == ARCHITECTURE_MANIFEST_VERSION:
+        if container_role is None:
+            return resolution
+        if container_role in declared:
+            resolution.update(
+                state="confirmed",
+                resolved_roles=declared,
+                resolved_role=declared[0] if len(declared) == 1 else None,
+                origin="agreement",
+                confidence="agreement",
+            )
+            return resolution
+        resolution.update(
+            state="conflict",
+            origin="unresolved",
+            note=(
+                f"declared role {container_role} but the model definition evidences only "
+                f"[{', '.join(declared)}], refusing to treat the container as valid"
+            ),
+        )
+        return resolution
+
+    container_claim = None if container_role in (None, "unknown") else container_role
+    if container_claim is not None:
+        if container_claim in specific:
+            resolution.update(
+                state="confirmed",
+                resolved_roles=specific,
+                resolved_role=specific[0] if len(specific) == 1 else None,
+                origin="agreement",
+                confidence="agreement",
+            )
+            return resolution
+        resolution.update(
+            state="conflict",
+            origin="unresolved",
+            note=(
+                f"role_conflict: container declares tensor_role={container_claim} while the "
+                f"model definition evidences [{', '.join(declared)}] (policy v2); both are "
+                "explicit, so neither is preferred and the tensor is refused"
+            ),
+        )
+        return resolution
+    if not identity_verified:
+        resolution["note"] = (
+            "container declares "
+            + ("tensor_role=unknown" if container_role is not None else "no tensor_role")
+            + " and no external declaration resolved it: the manifest does not establish "
+            "this tensor's identity (structural fingerprint and per-tensor payload "
+            "SHA-256 are both required), so it cannot supply a role"
+        )
+        return resolution
+    resolution.update(
+        state="confirmed",
+        resolved_roles=specific,
+        resolved_role=specific[0] if len(specific) == 1 else None,
+        origin="manifest",
+        confidence="manifest_declared",
+        note=(
+            "container declares "
+            + ("tensor_role=unknown" if container_role is not None else "no tensor_role")
+            + "; role supplied by the version 2 manifest after identity verification"
+        ),
+    )
+    return resolution
 
 
 def logical_from_source(
@@ -1876,6 +2070,7 @@ def audit(
     raw: list[dict[str, Any]] = []
     status_counts: dict[str, int] = {}
     role_counts: dict[str, int] = {}
+    role_state_counts: dict[str, int] = {}
     layout_violations: dict[str, int] = {}
 
     for name, entry in provenance_by_name.items():
@@ -1898,19 +2093,38 @@ def audit(
             else []
         )
         source_shape = list(source.shape_of(name))
+        role_resolution = resolve_role(
+            declared_role,
+            oracle_roles,
+            manifest_version=oracle.version if oracle is not None else None,
+            identity_verified=oracle.identity_verified(name) if oracle is not None else False,
+        )
+        # The role policy is versioned by the manifest: only a version 2 manifest
+        # is read under it, so a version 1 manifest yields exactly the labels the
+        # auditor always produced.
+        policy_applies = oracle is not None and oracle.version == 2
         orientation_status = classify_orientation(
             declared,
             oracle_token,
             source_shape,
             declared_role,
             oracle_roles,
+            role_resolution if policy_applies else None,
         )
-        role_status = classify_role(declared_role, oracle_roles)
+        role_status = classify_role(
+            declared_role, oracle_roles, role_resolution if policy_applies else None
+        )
+        assurance = role_assurance(
+            declared_role, role_resolution if policy_applies else None
+        )
         orientation_matches = (
             declared == oracle_token if oracle_token is not None else None
         )
         status_counts[orientation_status] = status_counts.get(orientation_status, 0) + 1
         role_counts[role_status] = role_counts.get(role_status, 0) + 1
+        role_state_counts[role_resolution["state"]] = (
+            role_state_counts.get(role_resolution["state"], 0) + 1
+        )
         manifest_shape = expectation["source_shape"] if expectation is not None else None
 
         # The layout matrix, applied to the metadata *and* to the physical pair,
@@ -1965,6 +2179,15 @@ def audit(
                 "tensor": name,
                 "declared_role": declared_role,
                 "oracle_roles": list(oracle_roles),
+            })
+        if role_resolution["state"] == "conflict":
+            findings.append({
+                "kind": "role_conflict",
+                "tensor": name,
+                "container_role": declared_role,
+                "manifest_roles": list(oracle_roles),
+                "policy": oracle.version if oracle is not None else None,
+                "detail": role_resolution["note"],
             })
 
         if orientation_status == "architecture_contradiction":
@@ -2028,6 +2251,13 @@ def audit(
                 "oracle_aliases": list(oracle_aliases),
                 "role_evidence": oracle_evidence,
                 "role_status": role_status,
+                "role_assurance": assurance,
+                "role_state": role_resolution["state"],
+                "role_resolution_origin": role_resolution["origin"],
+                "role_resolution_confidence": role_resolution["confidence"],
+                "resolved_role": role_resolution["resolved_role"],
+                "resolved_roles": list(role_resolution["resolved_roles"]),
+                "role_resolution_note": role_resolution["note"],
                 # A RAW payload stores the source bytes verbatim, so nothing in
                 # the container can falsify its declared orientation: the label
                 # only tells a consumer how the bytes are meant to be read.
@@ -2095,6 +2325,13 @@ def audit(
             "oracle_aliases": list(oracle_aliases),
             "role_evidence": oracle_evidence,
             "role_status": role_status,
+            "role_assurance": assurance,
+            "role_state": role_resolution["state"],
+            "role_resolution_origin": role_resolution["origin"],
+            "role_resolution_confidence": role_resolution["confidence"],
+            "resolved_role": role_resolution["resolved_role"],
+            "resolved_roles": list(role_resolution["resolved_roles"]),
+            "role_resolution_note": role_resolution["note"],
             "logical_shape": [rows, cols],
             "oracle_logical_shape": list(oracle_shape) if oracle_shape else None,
             "shape_matches_oracle": (
@@ -2264,11 +2501,44 @@ def audit(
         "architecture_oracle": {
             "supplied": oracle is not None,
             "manifest_version": oracle.version if oracle is not None else None,
+            "role_policy": (
+                f"v{oracle.version}" if oracle is not None and oracle.version in (1, 2) else None
+            ),
+            "identity_verified": (
+                oracle.identity_verified() if oracle is not None else False
+            ),
             "manifest": str(oracle.path) if oracle is not None else None,
             "model_type": oracle.model_type if oracle is not None else None,
             "tensors_described": len(oracle.expectations) if oracle is not None else 0,
             "orientation_statuses": status_counts,
             "role_statuses": role_counts,
+            "role_assurance": {
+                status: sum(
+                    1
+                    for record in quantized + raw
+                    if record.get("role_assurance") == status
+                )
+                for status in (
+                    "role_not_declared",
+                    "role_declared_not_confirmed",
+                    "role_confirmed",
+                )
+            },
+            "role_states": role_state_counts,
+            "role_origins": {
+                origin: sum(
+                    1
+                    for record in quantized + raw
+                    if record.get("role_resolution_origin") == origin
+                )
+                for origin in ROLE_RESOLUTION_ORIGINS
+            },
+            "roles_resolved_from_manifest": sum(
+                1
+                for record in quantized + raw
+                if record.get("role_resolution_origin") == "manifest"
+            ),
+            "role_conflicts": role_state_counts.get("conflict", 0),
             "layout_violations": layout_violations,
             "roles_declared": sum(
                 count for status, count in role_counts.items() if status != "role_not_declared"
@@ -2295,7 +2565,10 @@ def audit(
                 "role statuses describe the architectural function of a tensor and are "
                 "reported apart from orientation: a confirmed role is no evidence about a "
                 "layout, and a confirmed layout is no evidence about a role. role_not_declared "
-                "means the artifact predates the role contract and is read exactly as before"
+                "means the artifact predates the role contract and is read exactly as before. "
+                "role_confirmed_by_manifest means a version 2 manifest supplied the role for a "
+                "field the container never established, after proving the tensor's identity; "
+                "role_states report the policy outcome unknown/confirmed/conflict"
             ),
         },
         "source_tensor_names": sorted(source.tensors),
