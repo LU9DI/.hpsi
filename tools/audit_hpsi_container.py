@@ -467,6 +467,21 @@ class ArchitectureOracle:
             root = json.loads(file_path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as error:
             raise HpsiFormatError(f"architecture manifest is not valid JSON: {error}") from error
+        return cls.load_document(root, file_path)
+
+    @classmethod
+    def load_document(
+        cls, root: Any, path: str | Path = "<memory>"
+    ) -> "ArchitectureOracle":
+        """Validate an already-decoded manifest document, with no file I/O.
+
+        The rules are the ones :meth:`load` applies; this entry point exists so a
+        producer can validate the document it is about to write without depending
+        on a temporary path (or on the platform's newline translation) to do it.
+        ``path`` is a label kept in the oracle for reports, nothing is read from
+        it.
+        """
+        file_path = Path(path)
         if not isinstance(root, dict):
             raise HpsiFormatError("architecture manifest must be a JSON object")
         if root.get("format") != ARCHITECTURE_MANIFEST_FORMAT:
