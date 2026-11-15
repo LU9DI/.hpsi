@@ -934,6 +934,19 @@ class SafeTensor:
     data_end: int
 
 
+def bf16_bits_to_f32(bits: np.ndarray) -> np.ndarray:
+    """Widen BF16 bit patterns to float32 without changing any value.
+
+    BF16 is the upper half of an IEEE-754 binary32: the same sign, exponent and
+    eight mantissa bits, with the low sixteen mantissa bits zero. Shifting the
+    pattern left by 16 therefore produces the unique float32 with identical
+    bits — zeros, subnormals, infinities and NaN payloads included. Nothing is
+    rounded through float16.
+    """
+    patterns = np.asarray(bits, dtype=np.uint16)
+    return (patterns.astype(np.uint32) << 16).view(np.float32)
+
+
 class SafeTensorFile:
     """Minimal Safetensors reader: u64-LE header length, JSON header, payload."""
 
@@ -963,11 +976,34 @@ class SafeTensorFile:
         tensor = self.tensors[name]
         return self.raw[tensor.data_start : tensor.data_end]
 
-    def f32_values(self, name: str) -> np.ndarray:
+    def values_f64(self, name: str) -> np.ndarray:
+        """Source values widened exactly to float64 for metric arithmetic.
+
+        F32 is widened bit-exactly. BF16 is widened by placing its bits in the
+        upper half of a binary32, which is exact for every pattern, so the
+        reference values are the ones the importer starts from — never a
+        rounded float16 approximation.
+        """
         tensor = self.tensors[name]
-        if tensor.dtype != "F32":
-            raise HpsiFormatError(f"safetensors tensor {name} is {tensor.dtype}, expected F32")
-        values = np.frombuffer(self.raw_payload(name), dtype="<f4")
+        payload = self.raw_payload(name)
+        if tensor.dtype == "F32":
+            values = np.frombuffer(payload, dtype="<f4").astype(np.float32)
+        elif tensor.dtype == "BF16":
+            if len(payload) % 2 != 0:
+                raise HpsiFormatError(
+                    f"safetensors tensor {name} has an odd BF16 payload length"
+                )
+            values = bf16_bits_to_f32(np.frombuffer(payload, dtype="<u2"))
+        else:
+            raise HpsiFormatError(
+                f"safetensors tensor {name} is {tensor.dtype}, expected F32 or BF16"
+            )
+        expected = int(np.prod(tensor.shape, dtype=np.int64)) if tensor.shape else 1
+        if values.size != expected:
+            raise HpsiFormatError(
+                f"safetensors tensor {name} holds {values.size} values, "
+                f"expected {expected} from shape {tensor.shape}"
+            )
         return values.astype(np.float64)
 
     def shape_of(self, name: str) -> tuple[int, ...]:
@@ -1111,7 +1147,7 @@ def logical_from_source(
     """Return the architecturally correct logical ``[out, in]`` matrix."""
     if orientation not in ORIENTATIONS:
         raise HpsiFormatError(f"unknown orientation {orientation!r} for {name}")
-    stored = source.f32_values(name).reshape(source.shape_of(name))
+    stored = source.values_f64(name).reshape(source.shape_of(name))
     if orientation == "linear_out_in":
         return stored, stored.shape
     if stored.ndim != 2:

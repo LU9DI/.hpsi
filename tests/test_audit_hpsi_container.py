@@ -693,7 +693,7 @@ class _SourceStub:
     def shape_of(self, name: str) -> tuple[int, ...]:
         return self._arrays[name].shape
 
-    def f32_values(self, name: str) -> np.ndarray:
+    def values_f64(self, name: str) -> np.ndarray:
         return self._arrays[name].astype(np.float64)
 
 
@@ -934,3 +934,152 @@ def test_end_to_end_raw_bytes_are_identical_and_typed():
         assert item["shape_matches"] is True
         assert item["size_matches"] is True
         assert item["crc32c_original"] == item["crc32c_recovered"]
+
+
+# ---------------------------------------------------------------------------
+# BF16 source decoding.
+# ---------------------------------------------------------------------------
+
+def _write_safetensors(
+    path: Path, tensors: dict[str, tuple[str, tuple[int, ...], bytes]]
+) -> Path:
+    header: dict[str, object] = {}
+    payload = b""
+    for name, (dtype, shape, data) in tensors.items():
+        header[name] = {
+            "dtype": dtype,
+            "shape": list(shape),
+            "data_offsets": [len(payload), len(payload) + len(data)],
+        }
+        payload += data
+    blob = json.dumps(header, separators=(",", ":")).encode("utf-8")
+    path.write_bytes(struct.pack("<Q", len(blob)) + blob + payload)
+    return path
+
+
+def _bf16_bytes(patterns: list[int]) -> bytes:
+    return struct.pack(f"<{len(patterns)}H", *patterns)
+
+
+def test_bf16_known_patterns_have_their_exact_float32_meaning():
+    patterns = np.array(
+        [
+            0x3F80, 0xBF80, 0x0000, 0x8000, 0x0080, 0x0001, 0x7F7F,
+            0x7F80, 0xFF80, 0x7FC0, 0xFFC0, 0x7F81,
+        ],
+        dtype=np.uint16,
+    )
+    values = hpsi.bf16_bits_to_f32(patterns)
+    assert values.dtype == np.float32
+    assert values[0] == 1.0 and values[1] == -1.0
+    assert values[2] == 0.0 and not np.signbit(values[2])
+    assert values[3] == 0.0 and np.signbit(values[3])
+    assert values[4] == np.float32(2.0**-126)  # smallest normal
+    assert values[5] == np.float32(2.0**-133)  # subnormal, not flushed to zero
+    assert values[6] == np.float32(3.3895313892515355e38)  # largest finite BF16
+    assert np.isposinf(values[7]) and np.isneginf(values[8])
+    assert np.isnan(values[9]) and np.isnan(values[10]) and np.isnan(values[11])
+    # NaN payloads and the quiet/signalling bit must not be canonicalized.
+    bits = values.view(np.uint32)
+    assert bits[9] == 0x7FC00000 and bits[10] == 0xFFC00000 and bits[11] == 0x7F810000
+
+
+def test_bf16_widening_is_bit_exact_for_every_pattern_against_stdlib():
+    patterns = np.arange(0, 1 << 16, dtype=np.uint16)
+    widened = hpsi.bf16_bits_to_f32(patterns)
+    # Independent construction from the format definition: a BF16 value is a
+    # binary32 whose low 16 mantissa bits are zero. Building bytes directly
+    # avoids routing NaN payloads through a Python float, which would quiet a
+    # signalling NaN and destroy the very bits under test.
+    oracle = np.frombuffer(
+        b"".join(struct.pack("<HH", 0, int(pattern)) for pattern in patterns),
+        dtype="<f4",
+    )
+    assert np.array_equal(widened.view(np.uint32), oracle.view(np.uint32))
+
+
+def test_bf16_source_values_feed_the_orientation_helpers(tmp_path):
+    path = _write_safetensors(
+        tmp_path / "bf16.safetensors",
+        {
+            "bf16.weight": ("BF16", (2, 2), _bf16_bytes([0x3F80, 0xBF80, 0x0000, 0x7FC0])),
+            "f32.weight": ("F32", (1, 2), struct.pack("<2f", 1.5, -2.25)),
+        },
+    )
+    source = hpsi.SafeTensorFile(path)
+    values = source.values_f64("bf16.weight")
+    assert values.shape == (4,)
+    assert values[0] == 1.0 and values[1] == -1.0 and values[2] == 0.0
+    assert np.isnan(values[3])
+    linear, linear_shape = hpsi.logical_from_source(source, "bf16.weight", "linear_out_in")
+    assert linear_shape == (2, 2) and linear.shape == (2, 2)
+    assert np.isnan(linear[1, 1])
+    # F32 keeps its previous meaning exactly.
+    assert np.array_equal(source.values_f64("f32.weight"), np.array([1.5, -2.25]))
+
+
+def test_values_f64_rejects_unsupported_dtype_and_malformed_payloads(tmp_path):
+    unknown = _write_safetensors(
+        tmp_path / "unknown.safetensors",
+        {"w": ("F8_E4M3", (1,), b"\x00")},
+    )
+    with pytest.raises(hpsi.HpsiFormatError, match="expected F32 or BF16"):
+        hpsi.SafeTensorFile(unknown).values_f64("w")
+
+    odd = _write_safetensors(
+        tmp_path / "odd.safetensors",
+        {"w": ("BF16", (2,), b"\x00\x3f\x80")},
+    )
+    with pytest.raises(hpsi.HpsiFormatError, match="odd BF16 payload length"):
+        hpsi.SafeTensorFile(odd).values_f64("w")
+
+    short = _write_safetensors(
+        tmp_path / "short.safetensors",
+        {"w": ("BF16", (3,), _bf16_bytes([0x3F80, 0xBF80]))},
+    )
+    with pytest.raises(hpsi.HpsiFormatError, match="holds 2 values, expected 3"):
+        hpsi.SafeTensorFile(short).values_f64("w")
+
+
+@pytest.mark.skipif(RUST_CLI is None, reason="the Rust CLI has not been built")
+def test_end_to_end_bf16_source_is_audited(tmp_path):
+    """A BF16 model goes through the public importer and is audited numerically."""
+    rng = np.random.default_rng(7)
+    matrix = rng.normal(0.0, 0.1, size=(8, 16)).astype(np.float32)
+    bias = rng.normal(0.0, 0.1, size=(8,)).astype(np.float32)
+
+    def bf16_payload(values: np.ndarray) -> bytes:
+        # Test input construction only: truncate F32 to BF16. The auditor still
+        # reads those 16-bit patterns, never the pre-truncation array.
+        return ((values.view(np.uint32) >> 16).astype(np.uint16)).tobytes()
+
+    source_path = _write_safetensors(
+        tmp_path / "bf16-model.safetensors",
+        {
+            "a.weight": ("BF16", (8, 16), bf16_payload(matrix)),
+            "b.bias": ("BF16", (8,), bf16_payload(bias)),
+        },
+    )
+    container = tmp_path / "bf16.hpsi"
+    imported = subprocess.run(
+        [str(RUST_CLI), "safetensors-import", str(source_path), str(container)],
+        capture_output=True,
+        text=True,
+    )
+    assert imported.returncode == 0, imported.stderr
+
+    report = hpsi.audit(source_path, container, "bf16-synthetic")
+    assert report["integrity_failures"] == []
+    assert report["raw_all_byte_identical"] is True
+    assert report["findings"] == []
+    assert report["aggregate"]["tensors_quantized"] == 1
+    assert report["aggregate"]["tensors_raw"] == 1
+    assert report["verified_crc32c_records"] > 0
+
+    entry = report["quantized"][0]
+    assert entry["source_dtype"] == "BF16"
+    assert entry["quantization_distortion_basis"] == "declared_orientation_self_consistency"
+    distortion = entry["quantization_distortion"]
+    assert distortion["elements"] == 8 * 16
+    assert np.isfinite(distortion["relative_l2"]) and distortion["relative_l2"] >= 0.0
+    assert report["aggregate"]["mean_quantization_distortion_relative_l2"] == distortion["relative_l2"]
