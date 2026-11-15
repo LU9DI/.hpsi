@@ -6,6 +6,8 @@
 **HEAD na origem:** `8d43b644c9e4c54f835612008a5eeb0ab117846c`
 **Natureza:** investigação e especificação. Nenhum código, formato físico, peso ou container foi alterado. Sem push, merge, tag, release, publicação ou deploy; P0-5 não iniciado.
 
+**Correção (2026-11-14, P0-4F):** após leitura integral do parser, os itens F6 e R2 foram ajustados — o manifesto v1 **já** rejeita nomes duplicados e aliases em conflito; a implementação do v2 preservou essas rejeições.
+
 Este documento separa explicitamente **fatos** (§2), **hipóteses** (§3), **proposta** (§4–§6), **decisões pendentes** (§7) e **recomendações** (§8).
 
 ---
@@ -75,7 +77,7 @@ Para todas as 272 entradas, o importador padrão gravou `weight_orientation=line
 - `tensors[]` com `name` exato, `weight_orientation` e/ou `tensor_role`, `index_axis` opcional (só `embedding_table`), `source_shape` opcional (2 dimensões), `aliases` e `role_evidence` opcionais;
 - cada entrada precisa afirmar orientação **ou** papel; nada é inferido de nome;
 - vocabulário de papéis v1: `linear_projection`, `conv1d_projection`, `embedding_table`, `other`, `unknown`;
-- o CLI limita o arquivo a 8 MiB (`apps/hpsi-cli/src/main.rs:18`); o leitor usa `.find()` — **nome duplicado não é rejeitado, vence o primeiro** (`orientation.rs:691`);
+- o CLI limita o arquivo a 8 MiB (`apps/hpsi-cli/src/main.rs:18`); nomes duplicados e aliases em conflito entre entradas são **rejeitados** (`orientation.rs:663`); `.find()` é apenas a busca exata, que não pode encontrar duplicatas;
 - chaves desconhecidas são ignoradas (leitura por `get`), e versão diferente de 1 é rejeitada.
 
 ### F7. Identidade por conteúdo
@@ -258,7 +260,7 @@ O desenho é genérico o suficiente para GPT-2/Conv1D (papel e orientação já 
 ## 8. Recomendações
 
 1. **R1.** Implementar o manifesto v2 como artefato externo, gerado a partir de `config.json` + header do Safetensors + mapa de módulos; sem tocar no formato físico.
-2. **R2.** Corrigir na v0.2 a aceitação silenciosa de nomes duplicados no manifesto (`first match`); hoje duas entradas para o mesmo tensor não são rejeitadas.
+2. **R2.** Manter as rejeições de nome duplicado e de colisão de alias já presentes no v1 e estendê-las ao v2 (implementado na P0-4F, com testes).
 3. **R3.** Adicionar `parameter_class` para normas/bias, mantendo `tensor_role` restrito a papéis arquiteturais.
 4. **R4.** Exigir `sha256` por tensor na geração; usar fingerprint estrutural como segunda testemunha e nome como rótulo.
 5. **R5.** Rodar a calibração de fidelidade por papel com censo completo no SmolLM2 e publicar distribuição; só depois propor tolerâncias com evidência (D3).
