@@ -27,6 +27,8 @@ use hpsi_format::{DType, ModelReader, TensorDescriptor};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
+mod manifest_v2;
+
 /// Format identifier an architecture manifest must declare to be accepted.
 pub const ARCHITECTURE_MANIFEST_FORMAT: &str = "hpsi-architecture-manifest";
 pub const ARCHITECTURE_MANIFEST_VERSION: u64 = 1;
@@ -383,10 +385,14 @@ impl ArchitectureFacts {
                 "unsupported architecture manifest format {format:?}, expected {ARCHITECTURE_MANIFEST_FORMAT:?}"
             )));
         }
-        if manifest.get("version").and_then(Value::as_u64) != Some(ARCHITECTURE_MANIFEST_VERSION) {
-            return Err(OrientationError(format!(
-                "unsupported architecture manifest version, expected {ARCHITECTURE_MANIFEST_VERSION}"
-            )));
+        match manifest.get("version").and_then(Value::as_u64) {
+            Some(ARCHITECTURE_MANIFEST_VERSION) => {}
+            Some(2) => return manifest_v2::facts_from_object(manifest),
+            _ => {
+                return Err(OrientationError(format!(
+                    "unsupported architecture manifest version, expected {ARCHITECTURE_MANIFEST_VERSION}"
+                )));
+            }
         }
         let model_type = match manifest.get("model_type") {
             None | Some(Value::Null) => None,

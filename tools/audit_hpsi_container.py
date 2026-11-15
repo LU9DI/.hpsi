@@ -30,6 +30,7 @@ tensor name, from a shape coincidence or from the container being audited.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import struct
 from dataclasses import dataclass, field
@@ -417,10 +418,14 @@ class ArchitectureOracle:
         expectations: dict[str, dict[str, Any]],
         model_type: str | None,
         path: Path,
+        version: int = 1,
+        manifest: dict[str, Any] | None = None,
     ) -> None:
         self.expectations = expectations
         self.model_type = model_type
         self.path = path
+        self.version = version
+        self.manifest = manifest
 
     @classmethod
     def load(cls, path: str | Path) -> "ArchitectureOracle":
@@ -435,9 +440,12 @@ class ArchitectureOracle:
             raise HpsiFormatError(
                 f"unsupported architecture manifest format {root.get('format')!r}"
             )
-        if root.get("version") != ARCHITECTURE_MANIFEST_VERSION:
+        version = root.get("version")
+        if version == 2:
+            return cls._load_v2(root, file_path)
+        if version != ARCHITECTURE_MANIFEST_VERSION:
             raise HpsiFormatError(
-                f"unsupported architecture manifest version {root.get('version')!r}"
+                f"unsupported architecture manifest version {version!r}"
             )
         model_type = root.get("model_type")
         if model_type is not None and not isinstance(model_type, str):
@@ -586,6 +594,660 @@ class ArchitectureOracle:
                 "role_evidence": tuple(evidence),
             }
         return cls(expectations, model_type, file_path)
+
+    # ------------------------------------------------------------------
+    # Version 2: external manifest with identity and structural fingerprint
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def _load_v2(cls, root: dict[str, Any], path: Path) -> "ArchitectureOracle":
+        def deny(object_: dict[str, Any], allowed: tuple[str, ...], context: str) -> None:
+            for key in object_:
+                if key not in allowed:
+                    raise HpsiFormatError(
+                        f"{context}: unknown field {key!r}; version 2 rejects unknown critical fields"
+                    )
+
+        def text(object_: dict[str, Any], key: str, context: str, maximum: int = 1024) -> str:
+            value = object_.get(key)
+            if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+                raise HpsiFormatError(
+                    f"{context} must be a non-empty string of at most {maximum} bytes"
+                )
+            return value
+
+        def positive(object_: dict[str, Any], key: str, context: str) -> int:
+            value = object_.get(key)
+            if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+                raise HpsiFormatError(f"{context} must be a positive integer")
+            return value
+
+        def boolean(object_: dict[str, Any], key: str, context: str) -> bool:
+            value = object_.get(key)
+            if not isinstance(value, bool):
+                raise HpsiFormatError(f"{context} must be a boolean")
+            return value
+
+        def sha256(value: Any, context: str) -> str:
+            if (
+                not isinstance(value, str)
+                or len(value) != 64
+                or any(char not in "0123456789abcdefABCDEF" for char in value)
+            ):
+                raise HpsiFormatError(f"{context} must be 64 hexadecimal characters")
+            return value.lower()
+
+        deny(
+            root,
+            ("format", "version", "model", "architecture", "tensors", "rules", "provenance"),
+            "architecture manifest (version 2)",
+        )
+        model = root.get("model")
+        if not isinstance(model, dict):
+            raise HpsiFormatError("manifest.model must be an object")
+        deny(model, ("id", "revision", "license", "files"), "manifest.model")
+        text(model, "id", "manifest.model.id")
+        revision = text(model, "revision", "manifest.model.revision")
+        if len(revision) != 40 or any(char not in "0123456789abcdefABCDEF" for char in revision):
+            raise HpsiFormatError(
+                "manifest.model.revision must be a 40-character hexadecimal commit"
+            )
+        text(model, "license", "manifest.model.license")
+        raw_files = model.get("files")
+        if not isinstance(raw_files, list) or not 1 <= len(raw_files) <= 64:
+            raise HpsiFormatError("manifest.model.files must have 1..=64 entries")
+        files: list[dict[str, Any]] = []
+        for item in raw_files:
+            if not isinstance(item, dict):
+                raise HpsiFormatError("manifest.model.files entries must be objects")
+            deny(item, ("path", "bytes", "sha256"), "manifest.model.files[]")
+            file_path = text(item, "path", "manifest.model.files[].path", 512)
+            if (
+                file_path.startswith("/")
+                or "\\" in file_path
+                or any(part in ("", "..") for part in file_path.split("/"))
+            ):
+                raise HpsiFormatError(
+                    "manifest.model.files[].path must be a relative POSIX path"
+                )
+            files.append(
+                {
+                    "path": file_path,
+                    "bytes": positive(item, "bytes", "manifest.model.files[].bytes"),
+                    "sha256": sha256(item.get("sha256"), "manifest.model.files[].sha256"),
+                }
+            )
+
+        architecture = root.get("architecture")
+        if not isinstance(architecture, dict):
+            raise HpsiFormatError("manifest.architecture must be an object")
+        deny(architecture, ("class", "model_type", "config"), "manifest.architecture")
+        class_name = text(architecture, "class", "architecture.class")
+        model_type = text(architecture, "model_type", "architecture.model_type")
+        if class_name != "LlamaForCausalLM" or model_type != "llama":
+            raise HpsiFormatError(
+                "unsupported architecture for the structural fingerprint: "
+                f"{class_name}/{model_type}; only LlamaForCausalLM/llama is implemented"
+            )
+        config = architecture.get("config")
+        if not isinstance(config, dict):
+            raise HpsiFormatError("architecture.config must be an object")
+        hidden = positive(config, "hidden_size", "architecture.config.hidden_size")
+        intermediate = positive(
+            config, "intermediate_size", "architecture.config.intermediate_size"
+        )
+        layers = positive(
+            config, "num_hidden_layers", "architecture.config.num_hidden_layers"
+        )
+        if layers > 512:
+            raise HpsiFormatError("architecture.config.num_hidden_layers exceeds 512")
+        heads = positive(
+            config, "num_attention_heads", "architecture.config.num_attention_heads"
+        )
+        kv_heads = positive(
+            config, "num_key_value_heads", "architecture.config.num_key_value_heads"
+        )
+        vocab = positive(config, "vocab_size", "architecture.config.vocab_size")
+        if hidden % heads != 0:
+            raise HpsiFormatError(
+                "architecture.config.hidden_size is not divisible by num_attention_heads"
+            )
+        if kv_heads > heads:
+            raise HpsiFormatError(
+                "architecture.config.num_key_value_heads exceeds num_attention_heads"
+            )
+        if config.get("attention_bias") is True or config.get("mlp_bias") is True:
+            raise HpsiFormatError(
+                "unsupported fingerprint: models with attention or MLP bias are not implemented"
+            )
+        if config.get("tie_word_embeddings") is not True:
+            raise HpsiFormatError(
+                "unsupported fingerprint: untied output heads are not implemented"
+            )
+        dtype_map = {"bfloat16": "BF16", "float16": "F16", "float32": "F32"}
+        torch_dtype = config.get("torch_dtype")
+        if torch_dtype not in dtype_map:
+            raise HpsiFormatError(
+                f"unsupported architecture.config.torch_dtype {torch_dtype!r}"
+            )
+        dtype = dtype_map[torch_dtype]
+        head_dim = hidden // heads
+        kv_dim = head_dim * kv_heads
+
+        rules = root.get("rules")
+        if not isinstance(rules, dict):
+            raise HpsiFormatError("manifest.rules must be an object")
+        deny(
+            rules,
+            ("unknown_tensors", "require_sha256", "require_all_source_tensors"),
+            "manifest.rules",
+        )
+        unknown_policy = rules.get("unknown_tensors")
+        if unknown_policy not in ("reject", "report"):
+            raise HpsiFormatError(
+                'manifest.rules.unknown_tensors must be "reject" or "report"'
+            )
+        require_sha256 = boolean(rules, "require_sha256", "manifest.rules.require_sha256")
+        require_all = boolean(
+            rules, "require_all_source_tensors", "manifest.rules.require_all_source_tensors"
+        )
+
+        provenance = root.get("provenance")
+        if not isinstance(provenance, dict):
+            raise HpsiFormatError("manifest.provenance must be an object")
+        deny(provenance, ("generator", "derived_from"), "manifest.provenance")
+        text(provenance, "generator", "manifest.provenance.generator")
+        derived = provenance.get("derived_from")
+        if (
+            not isinstance(derived, list)
+            or not 1 <= len(derived) <= 16
+            or not all(isinstance(item, str) and item.strip() for item in derived)
+        ):
+            raise HpsiFormatError(
+                "manifest.provenance.derived_from must be 1..=16 non-empty strings"
+            )
+
+        raw_entries = root.get("tensors")
+        if not isinstance(raw_entries, list) or not 1 <= len(raw_entries) <= 1_000_000:
+            raise HpsiFormatError("manifest.tensors must have 1..=1000000 entries")
+        entries: dict[str, dict[str, Any]] = {}
+        alias_owner: dict[str, str] = {}
+        matrix_blocks = (
+            "self_attn.q_proj",
+            "self_attn.k_proj",
+            "self_attn.v_proj",
+            "self_attn.o_proj",
+            "mlp.gate_proj",
+            "mlp.up_proj",
+            "mlp.down_proj",
+        )
+        norm_blocks = ("input_layernorm", "post_attention_layernorm")
+
+        for item in raw_entries:
+            if not isinstance(item, dict):
+                raise HpsiFormatError("architecture manifest tensor entry must be an object")
+            deny(
+                item,
+                (
+                    "name",
+                    "aliases",
+                    "shape",
+                    "dtype",
+                    "sha256",
+                    "parameter_class",
+                    "tensor_role",
+                    "orientation",
+                    "index_axis",
+                    "layer",
+                    "grouping",
+                    "role_evidence",
+                ),
+                "architecture manifest tensor entry (version 2)",
+            )
+            name = text(item, "name", "manifest entry `name`")
+            if name in entries:
+                raise HpsiFormatError(
+                    f"{name}: architecture manifest declares the same tensor twice"
+                )
+            raw_shape = item.get("shape")
+            if (
+                not isinstance(raw_shape, list)
+                or not 1 <= len(raw_shape) <= 8
+                or not all(
+                    isinstance(value, int) and not isinstance(value, bool) and value > 0
+                    for value in raw_shape
+                )
+            ):
+                raise HpsiFormatError(f"{name}: `shape` must be 1..=8 positive integers")
+            shape = tuple(raw_shape)
+            entry_dtype = text(item, "dtype", f"{name}: `dtype`")
+            entry_sha = item.get("sha256")
+            if entry_sha is None:
+                if require_sha256:
+                    raise HpsiFormatError(
+                        f"{name}: `sha256` is required when rules.require_sha256 is true"
+                    )
+                parsed_sha = None
+            else:
+                parsed_sha = sha256(entry_sha, f"{name}: `sha256`")
+            class_token = text(item, "parameter_class", f"{name}: `parameter_class`")
+            if class_token not in (
+                "matrix",
+                "embedding_matrix",
+                "norm",
+                "bias",
+                "auxiliary",
+                "unknown",
+            ):
+                raise HpsiFormatError(
+                    f"{name}: unknown parameter_class {class_token!r}; expected matrix, "
+                    "embedding_matrix, norm, bias, auxiliary or unknown"
+                )
+            raw_roles = item.get("tensor_role")
+            if raw_roles is None:
+                roles: tuple[str, ...] = ()
+            elif isinstance(raw_roles, str):
+                roles = (raw_roles,)
+            elif isinstance(raw_roles, list) and all(
+                isinstance(role, str) for role in raw_roles
+            ):
+                roles = tuple(sorted(set(raw_roles)))
+            else:
+                raise HpsiFormatError(
+                    f"{name}: `tensor_role` must be a string or an array of strings"
+                )
+            for role in roles:
+                if role not in TENSOR_ROLES:
+                    raise HpsiFormatError(
+                        f"{name}: role_token_unknown: unknown tensor_role {role!r}"
+                    )
+            if class_token in ("norm", "bias", "auxiliary") and roles:
+                raise HpsiFormatError(
+                    f"{name}: parameter_class {class_token} must not carry a tensor_role"
+                )
+            token = item.get("orientation")
+            if token is not None and token not in ORIENTATIONS:
+                raise HpsiFormatError(f"{name}: unknown manifest orientation {token!r}")
+            index_axis = item.get("index_axis")
+            if index_axis is not None and index_axis not in (0, 1):
+                raise HpsiFormatError(f"{name}: `index_axis` must be 0 or 1")
+            if index_axis is not None and "embedding_table" not in roles:
+                raise HpsiFormatError(
+                    f"{name}: `index_axis` is only meaningful with the embedding_table role"
+                )
+            if class_token in ("norm", "bias") and token is not None:
+                raise HpsiFormatError(
+                    f"{name}: parameter_class {class_token} must not declare an orientation"
+                )
+            layer: dict[str, Any] | None = None
+            if item.get("layer") is not None:
+                raw_layer = item.get("layer")
+                if not isinstance(raw_layer, dict):
+                    raise HpsiFormatError(f"{name}: `layer` must be an object")
+                deny(raw_layer, ("index", "block"), f"{name}: layer")
+                layer_index = raw_layer.get("index")
+                if (
+                    not isinstance(layer_index, int)
+                    or isinstance(layer_index, bool)
+                    or layer_index < 0
+                ):
+                    raise HpsiFormatError(
+                        f"{name}: layer.index must be a non-negative integer"
+                    )
+                layer = {
+                    "index": layer_index,
+                    "block": text(raw_layer, "block", f"{name}: layer.block"),
+                }
+            grouping = item.get("grouping")
+            if grouping is not None:
+                if not isinstance(grouping, dict):
+                    raise HpsiFormatError(f"{name}: `grouping` must be an object")
+                deny(
+                    grouping,
+                    (
+                        "scheme",
+                        "group_size",
+                        "codebook_count",
+                        "codebook_shape",
+                        "selectors",
+                        "selector_layout",
+                    ),
+                    f"{name}: grouping",
+                )
+                if grouping.get("scheme") != "hpsi_vq_v1":
+                    raise HpsiFormatError(
+                        f"{name}: unsupported grouping scheme {grouping.get('scheme')!r}"
+                    )
+                if grouping.get("group_size") != 8:
+                    raise HpsiFormatError(f"{name}: grouping.group_size must be 8")
+                codebook_count = grouping.get("codebook_count")
+                if (
+                    not isinstance(codebook_count, int)
+                    or isinstance(codebook_count, bool)
+                    or not 1 <= codebook_count <= 4
+                ):
+                    raise HpsiFormatError(
+                        f"{name}: grouping.codebook_count must be 1..=4"
+                    )
+                codebook_shape = grouping.get("codebook_shape")
+                if codebook_shape != [codebook_count, 16, 8]:
+                    raise HpsiFormatError(
+                        f"{name}: grouping.codebook_shape must be [{codebook_count}, 16, 8]"
+                    )
+                if grouping.get("selector_layout") != "nibble_low_first":
+                    raise HpsiFormatError(
+                        f'{name}: grouping.selector_layout must be "nibble_low_first"'
+                    )
+                if class_token not in ("matrix", "embedding_matrix"):
+                    raise HpsiFormatError(
+                        f"{name}: only matrix-like parameters can carry a grouping"
+                    )
+                if len(shape) != 2:
+                    raise HpsiFormatError(f"{name}: quantized tensors must be rank 2")
+                if shape[1] % 8 != 0:
+                    raise HpsiFormatError(
+                        f"{name}: columns {shape[1]} are not a multiple of the group size"
+                    )
+                if entry_dtype not in ("F16", "BF16", "F32"):
+                    raise HpsiFormatError(
+                        f"{name}: dtype {entry_dtype} is not eligible for VQ grouping"
+                    )
+                expected_selectors = shape[0] * (shape[1] // 8) * codebook_count
+                if grouping.get("selectors") != expected_selectors:
+                    raise HpsiFormatError(
+                        f"{name}: grouping declares {grouping.get('selectors')!r} selectors, "
+                        f"the shape requires {expected_selectors}"
+                    )
+            raw_aliases = item.get("aliases")
+            aliases: list[str] = []
+            if raw_aliases is not None:
+                if (
+                    not isinstance(raw_aliases, list)
+                    or len(raw_aliases) > 64
+                    or not all(
+                        isinstance(alias, str) and alias.strip() for alias in raw_aliases
+                    )
+                ):
+                    raise HpsiFormatError(
+                        f"{name}: `aliases` must be an array of non-empty strings"
+                    )
+                aliases = sorted(set(raw_aliases))
+                aliases = [alias for alias in aliases if alias != name]
+            raw_evidence = item.get("role_evidence")
+            evidence: list[dict[str, Any]] = []
+            if raw_evidence is not None:
+                if not isinstance(raw_evidence, list) or len(raw_evidence) > 64:
+                    raise HpsiFormatError(f"{name}: `role_evidence` must be an array")
+                for row in raw_evidence:
+                    parsed = role_evidence_expectation(name, row)
+                    if parsed["alias"] in {existing["alias"] for existing in evidence}:
+                        raise HpsiFormatError(
+                            f"{name}: alias {parsed['alias']!r} appears twice in `role_evidence`"
+                        )
+                    if roles and parsed["tensor_role"] not in roles:
+                        raise HpsiFormatError(
+                            f"{name}: role_evidence names {parsed['tensor_role']} for alias "
+                            f"{parsed['alias']!r}, which `tensor_role` does not declare"
+                        )
+                    evidence.append(parsed)
+                evidence.sort(key=lambda row: row["alias"])
+            entries[name] = {
+                "name": name,
+                "aliases": aliases,
+                "shape": shape,
+                "dtype": entry_dtype,
+                "sha256": parsed_sha,
+                "parameter_class": class_token,
+                "roles": roles,
+                "orientation": token,
+                "index_axis": index_axis,
+                "layer": layer,
+                "grouping": grouping,
+                "role_evidence": evidence,
+            }
+
+        names = set(entries)
+        for name, entry in entries.items():
+            for alias in entry["aliases"]:
+                if alias in names or alias in alias_owner:
+                    raise HpsiFormatError(
+                        f"{name}: alias {alias!r} is declared more than once"
+                    )
+                alias_owner[alias] = name
+        by_hash: dict[str, list[dict[str, Any]]] = {}
+        for entry in entries.values():
+            if entry["sha256"] is not None:
+                by_hash.setdefault(entry["sha256"], []).append(entry)
+        for digest, group in by_hash.items():
+            if len(group) > 1:
+                slots = {
+                    (
+                        entry["layer"]["index"] if entry["layer"] else None,
+                        entry["layer"]["block"] if entry["layer"] else None,
+                        entry["shape"],
+                    )
+                    for entry in group
+                }
+                if len(slots) != len(group):
+                    raise HpsiFormatError(
+                        f"{digest}: duplicate payload appears twice in the same structural "
+                        "slot; identity is ambiguous"
+                    )
+
+        matrix_shapes = {
+            "self_attn.q_proj": (hidden, hidden),
+            "self_attn.o_proj": (hidden, hidden),
+            "self_attn.k_proj": (kv_dim, hidden),
+            "self_attn.v_proj": (kv_dim, hidden),
+            "mlp.gate_proj": (intermediate, hidden),
+            "mlp.up_proj": (intermediate, hidden),
+            "mlp.down_proj": (hidden, intermediate),
+        }
+        slots: set[str] = set()
+        embedding_seen = 0
+        final_norm_seen = 0
+        for name, entry in entries.items():
+            if entry["dtype"] != dtype:
+                raise HpsiFormatError(
+                    f"{name}: dtype {entry['dtype']} does not match "
+                    f"architecture.config.torch_dtype ({dtype})"
+                )
+            class_token = entry["parameter_class"]
+            if class_token == "embedding_matrix":
+                embedding_seen += 1
+                if entry["shape"] != (vocab, hidden):
+                    raise HpsiFormatError(
+                        f"{name}: embedding shape {list(entry['shape'])} is not "
+                        f"[{vocab}, {hidden}]"
+                    )
+                if "embedding_table" not in entry["roles"]:
+                    raise HpsiFormatError(
+                        f"{name}: embedding_matrix must declare the embedding_table role"
+                    )
+                if entry["index_axis"] != 0:
+                    raise HpsiFormatError(f"{name}: the Llama embedding indexes axis 0")
+                if "embed" in slots:
+                    raise HpsiFormatError(
+                        "architecture manifest declares more than one embedding"
+                    )
+                slots.add("embed")
+            elif class_token == "norm":
+                if entry["shape"] != (hidden,):
+                    raise HpsiFormatError(
+                        f"{name}: norm shape {list(entry['shape'])} is not [{hidden}]"
+                    )
+                layer = entry["layer"]
+                if layer is None:
+                    final_norm_seen += 1
+                    if "final_norm" in slots:
+                        raise HpsiFormatError(
+                            "architecture manifest declares more than one final norm"
+                        )
+                    slots.add("final_norm")
+                else:
+                    if layer["block"] not in norm_blocks:
+                        raise HpsiFormatError(
+                            f"{name}: unknown norm block {layer['block']!r}"
+                        )
+                    if layer["index"] >= layers:
+                        raise HpsiFormatError(
+                            f"{name}: layer index {layer['index']} is outside 0..{layers}"
+                        )
+                    slot = f"{layer['index']}:{layer['block']}"
+                    if slot in slots:
+                        raise HpsiFormatError(f"{name}: duplicate structural slot {slot}")
+                    slots.add(slot)
+            elif class_token == "matrix":
+                layer = entry["layer"]
+                if layer is None:
+                    raise HpsiFormatError(
+                        f"{name}: matrix entries must declare their layer slot"
+                    )
+                expected = matrix_shapes.get(layer["block"])
+                if expected is None:
+                    raise HpsiFormatError(
+                        f"{name}: unknown matrix block {layer['block']!r}"
+                    )
+                if layer["index"] >= layers:
+                    raise HpsiFormatError(
+                        f"{name}: layer index {layer['index']} is outside 0..{layers}"
+                    )
+                if entry["shape"] != expected:
+                    raise HpsiFormatError(
+                        f"{name}: shape {list(entry['shape'])} does not match the "
+                        f"[{expected[0]}, {expected[1]}] required by {layer['block']}"
+                    )
+                if entry["orientation"] != "linear_out_in":
+                    raise HpsiFormatError(
+                        f"{name}: Llama projections must declare linear_out_in"
+                    )
+                slot = f"{layer['index']}:{layer['block']}"
+                if slot in slots:
+                    raise HpsiFormatError(f"{name}: duplicate structural slot {slot}")
+                slots.add(slot)
+            else:
+                raise HpsiFormatError(
+                    f"{name}: parameter_class {class_token} is not part of the Llama fingerprint"
+                )
+        if embedding_seen != 1 or final_norm_seen != 1:
+            raise HpsiFormatError(
+                "architecture manifest must declare exactly one embedding and one final norm"
+            )
+        for index in range(layers):
+            for block in matrix_blocks:
+                if f"{index}:{block}" not in slots:
+                    raise HpsiFormatError(
+                        f"architecture manifest is missing layer slot {index}:{block}"
+                    )
+            for block in norm_blocks:
+                if f"{index}:{block}" not in slots:
+                    raise HpsiFormatError(
+                        f"architecture manifest is missing layer slot {index}:{block}"
+                    )
+
+        expectations: dict[str, dict[str, Any]] = {}
+        for name, entry in entries.items():
+            token = entry["orientation"]
+            roles = entry["roles"]
+            if token is None and not roles:
+                continue
+            effective = entailed_orientation(roles, entry["index_axis"], token)
+            for role in roles:
+                problem = role_layout_problem(
+                    role,
+                    effective,
+                    entry["index_axis"] if role == "embedding_table" else None,
+                )
+                if problem is not None:
+                    raise HpsiFormatError(f"{name}: {problem}")
+            expectations[name] = {
+                "weight_orientation": token,
+                "source_shape": entry["shape"] if len(entry["shape"]) == 2 else None,
+                "tensor_roles": roles,
+                "index_axis": entry["index_axis"],
+                "effective_orientation": effective,
+                "aliases": tuple(entry["aliases"]),
+                "role_evidence": tuple(entry["role_evidence"]),
+                "parameter_class": entry["parameter_class"],
+            }
+        return cls(
+            expectations,
+            model_type,
+            path,
+            version=2,
+            manifest={
+                "model": {
+                    "id": model.get("id"),
+                    "revision": revision,
+                    "license": model.get("license"),
+                    "files": files,
+                },
+                "rules": {
+                    "unknown_tensors": unknown_policy,
+                    "require_sha256": require_sha256,
+                    "require_all_source_tensors": require_all,
+                },
+                "entries": entries,
+            },
+        )
+
+    def verify_source(self, source: "SafeTensorFile") -> list[dict[str, Any]]:
+        """Check a version-2 manifest against the actual source tensor file."""
+        if self.version != 2 or self.manifest is None:
+            return []
+        model = self.manifest["model"]
+        rules = self.manifest["rules"]
+        entries = self.manifest["entries"]
+        source_name = Path(source.path).name
+        matches = [
+            item
+            for item in model["files"]
+            if Path(item["path"]).name == source_name or item["path"] == source_name
+        ]
+        if not matches:
+            raise HpsiFormatError(f"manifest describes no file named {source_name!r}")
+        digest = hashlib.sha256(source.raw).hexdigest()
+        if digest != matches[0]["sha256"]:
+            raise HpsiFormatError("source file SHA-256 does not match the manifest")
+        findings: list[dict[str, Any]] = []
+        present = set(source.tensors)
+        for name, entry in entries.items():
+            if name not in present:
+                if rules["unknown_tensors"] == "reject":
+                    raise HpsiFormatError(
+                        f"{name}: manifest entry has no matching source tensor"
+                    )
+                findings.append(
+                    {"kind": "manifest_entry_without_source_tensor", "tensor": name}
+                )
+                continue
+            tensor = source.tensors[name]
+            if tuple(entry["shape"]) != tuple(tensor.shape):
+                raise HpsiFormatError(
+                    f"{name}: source shape {list(tensor.shape)} does not match the "
+                    f"manifest shape {list(entry['shape'])}"
+                )
+            if entry["dtype"] != tensor.dtype:
+                raise HpsiFormatError(
+                    f"{name}: source dtype {tensor.dtype} does not match the manifest "
+                    f"dtype {entry['dtype']}"
+                )
+            if entry["sha256"] is not None and (
+                hashlib.sha256(source.raw_payload(name)).hexdigest() != entry["sha256"]
+            ):
+                raise HpsiFormatError(
+                    f"{name}: source payload SHA-256 does not match the manifest"
+                )
+        missing = sorted(present - set(entries))
+        if missing:
+            if rules["require_all_source_tensors"]:
+                raise HpsiFormatError(
+                    "manifest omits source tensors: " + ", ".join(missing[:3])
+                )
+            findings.append(
+                {"kind": "source_tensors_omitted_from_manifest", "tensors": missing}
+            )
+        return findings
 
     def expectation(self, name: str) -> dict[str, Any] | None:
         """Exact-name lookup only: no prefixes, suffixes or fuzzy matching."""
@@ -1208,6 +1870,8 @@ def audit(
         provenance_by_name[name] = entry
 
     findings: list[dict[str, Any]] = []
+    if oracle is not None and oracle.version == 2:
+        findings.extend(oracle.verify_source(source))
     quantized: list[dict[str, Any]] = []
     raw: list[dict[str, Any]] = []
     status_counts: dict[str, int] = {}
@@ -1599,6 +2263,7 @@ def audit(
         "integrity_failures": integrity_failures,
         "architecture_oracle": {
             "supplied": oracle is not None,
+            "manifest_version": oracle.version if oracle is not None else None,
             "manifest": str(oracle.path) if oracle is not None else None,
             "model_type": oracle.model_type if oracle is not None else None,
             "tensors_described": len(oracle.expectations) if oracle is not None else 0,

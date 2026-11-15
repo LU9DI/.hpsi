@@ -1,0 +1,7642 @@
+{
+ "format": "hpsi-architecture-manifest",
+ "version": 2,
+ "model": {
+  "id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "license": "apache-2.0",
+  "files": [
+   {
+    "path": "model.safetensors",
+    "bytes": 269060552,
+    "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"
+   }
+  ]
+ },
+ "architecture": {
+  "class": "LlamaForCausalLM",
+  "model_type": "llama",
+  "config": {
+   "architectures": [
+    "LlamaForCausalLM"
+   ],
+   "attention_bias": false,
+   "attention_dropout": 0.0,
+   "bos_token_id": 1,
+   "eos_token_id": 2,
+   "hidden_act": "silu",
+   "hidden_size": 576,
+   "initializer_range": 0.041666666666666664,
+   "intermediate_size": 1536,
+   "is_llama_config": true,
+   "max_position_embeddings": 8192,
+   "mlp_bias": false,
+   "model_type": "llama",
+   "num_attention_heads": 9,
+   "num_hidden_layers": 30,
+   "num_key_value_heads": 3,
+   "pad_token_id": 2,
+   "pretraining_tp": 1,
+   "rms_norm_eps": 1e-05,
+   "rope_interleaved": false,
+   "rope_scaling": null,
+   "rope_theta": 100000,
+   "tie_word_embeddings": true,
+   "torch_dtype": "bfloat16",
+   "transformers_version": "4.42.3",
+   "transformers.js_config": {
+    "kv_cache_dtype": {
+     "q4f16": "float16",
+     "fp16": "float16"
+    }
+   },
+   "use_cache": true,
+   "vocab_size": 49152
+  }
+ },
+ "rules": {
+  "unknown_tensors": "reject",
+  "require_sha256": true,
+  "require_all_source_tensors": true
+ },
+ "provenance": {
+  "generator": "hpsi-manifest-gen/0.1",
+  "derived_from": [
+   "config.json",
+   "model.safetensors header"
+  ]
+ },
+ "tensors": [
+  {
+   "name": "model.embed_tokens.weight",
+   "aliases": [],
+   "shape": [
+    49152,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4af1341b29fe1dc67f81c951a4d4e84d99213e5fce7c853f18cd710f9bf95445",
+   "parameter_class": "embedding_matrix",
+   "tensor_role": [
+    "embedding_table"
+   ],
+   "orientation": null,
+   "index_axis": 0,
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 3538944,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.0.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9ab0dc5d065cbff6198208b1f9bf5c48d306412ef92a649137b1b5bf82aada33",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 0,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.0.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "5435ec0b5b849457eb366c9b63e3ffbb86892966b9739dc944077ee706ca03d3",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 0,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.0.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "c3c4542a31906f113dead056b89d5ef9df8519811bd4f9c2f6bc940e8d494d07",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 0,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.0.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "e7a133951f63ee22b6906961867bb869f0f7c42625c672fb4bd1e5eb7c97fba1",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 0,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.0.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "49621ffc2af507fabfa700d23d0e8edf8f1f1f49a93b12b4380b287d99826f1b",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 0,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.0.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1f51c71a51ce83e8a0794d5144903b723113a685eec3d40de2c952104dbe9641",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 0,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.0.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a8ca8ddce4d6d3ca22e89521d24c49376825d5147122ec26524f73bc7748a1d7",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 0,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.0.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "7c924781522e79c6ec9bd0c0299b360c1341e70db1cb3d44e1edeaacfb62beda",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 0,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.0.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0016e35e48b9655f94586e8f00485319129302d716ce99b8853c3ba48ab41334",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 0,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.1.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "7898399040993d5cd6b8f900d1fdad7e8f4c842413d74176efdd9ba02ddaf4a7",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 1,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.1.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "0a13b2ef5d7977cec77162a1cc7b5bff1fd6dc546b360d5f7169c0d24feff8ff",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 1,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.1.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "38bbe299a2b9dde7c6a34842827e7f03af5fcd6bc4aab66a0a6c441c75591f70",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 1,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.1.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f912634c1419a19611dc205464bdbc4e61f147dbf722d93aa7eebccdbb11f926",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 1,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.1.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4c7014838929826a0546211fd0fd1049ce25b8c312207fbb36617c36b8022bf0",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 1,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.1.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9411f164e8b35d8de0cc3276246c42a0523cc95a3a0730e32eefefa0cfb2d520",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 1,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.1.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ae612cb514fa21426f3e158335f8a4c241d250ae2e81cbd42a1bad8aba07bfde",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 1,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.1.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ed293dc6696aa4b4f882c9bf7bcdd177dfc78969badb5ae62002893353058a27",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 1,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.1.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f3a661e0dc6aa0c2a16638a83efddbdd25292b6d5d287e320299a7d93f689ac2",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 1,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.10.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0658c2a211305b23472827f964e6e701509d5abefff69c0adb09d87cd128b626",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 10,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.10.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "b6ee5b63659bb0336b342e93141975538dfea5e9aac3eaca7ac5b5cda7593dca",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 10,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.10.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "487fcd536395256efde08d1527ec3cd8cd04d562172eb81f2eb85d7bd8b46a10",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 10,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.10.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b9dd698d606023ae7ca2b194692706b6b91b2afdbef33e9bbe51c67fd1e67ba4",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 10,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.10.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "18740ca96839d8efde3fe372b66aebbc2062826c5b870ff35a37bf3657795ca5",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 10,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.10.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "7259002e1722a99ef7e11bc64fe3588bde7e1ff773a0daafafede0ae3c8d88a0",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 10,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.10.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "3ba176c14c649fcca3c7fae33ea37ef20801e99d7fdf8dc64ef18a3d479fe6f9",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 10,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.10.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "895bf34a53e78a5898343db29e90622574680db59c28fa692c417084b0520d43",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 10,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.10.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "3d0cd2998ea8aeb1aa73ed857c3e260d3b53df16ff9e423a8ecab089429cb628",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 10,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.11.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9d46c30e377eaf1dc139727b77c8dcf294e2c69cad90f8792cb98bd83ae8b6df",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 11,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.11.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "a23b3bbee73e7bedcac6f6a71d0136e2688985b1420ea60a851f21e188ae403e",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 11,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.11.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9f692ff661b534378843888bb380f7a4fc0cda718edecce298e762539f7038fc",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 11,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.11.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1f66f87d589e3725c0fc187c62114c4252ddd8b7426ab833dd8ec4a6914507f7",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 11,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.11.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "29302b9ce13bdb654aed1dc88e08ceb35703f5ec954dabdd0b6de5a8046ba3a1",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 11,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.11.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "02624f68a3f39e96844b93697e695413f8f52eab350e040c01c173028f605c20",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 11,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.11.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "22847aac6721c85b361e6c2db67b05ca6ad4005d3856cb13d2b2d0408d0f865d",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 11,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.11.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "6d42018eb0a65640a171f4120f1f87281c24a6128eadc4c6b3ec3f1cd29c72d5",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 11,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.11.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "84ef12e968850e1402c55b7b7842346a892e8d699b3c7c0b75b72b1c3ba72ada",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 11,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.12.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4866dcf0b2b49ebb18f1aab2b3bb5e59355a88a784a48bd4ef1940a4531d1423",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 12,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.12.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "615247b855510bd5ead6ffe2810f0e742b94d798a7e4ab9d9a4d431047397148",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 12,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.12.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "37519d3a078506021a592136c71865d28a5b502756c9fa533525b85153b3b9fd",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 12,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.12.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a7694e3c31260a5b9620bc09b29edb5f7a1efe608c8ee56f0eb57c474793f494",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 12,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.12.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9061a34b46ba5251fe5189947364a555096013dcd95ea2d3c5f9313c32d14ad9",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 12,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.12.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f10dc296f74f305a411f12328ddf3d76dbb06476a5a788276bebb9ddb37ee5ef",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 12,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.12.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1c4dd8ed651d553aace7f0d5ec4d245e44f78e65c697788be6c3d7ff8c718a93",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 12,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.12.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4bf469db2f0d99cc3cb540c5d191a360c3114cffe6ed98de22aca26a8c190033",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 12,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.12.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "d4d9e9f7c33802da4f8e17828b8d9b634f11540c2e5879fe33fb05eba776f729",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 12,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.13.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1489e09def862a32f7f9d5670512f5048fa34ed33205f1fb946f716871783f0e",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 13,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.13.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "a1d6d92ec491dc2de9717e4226808eb57c66b7744c71ca0e5b58d11fa2dedb14",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 13,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.13.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "d755121cf6cd05b49a4b2dd3918098467ce371d3c58797a9f99486d20ca29f51",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 13,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.13.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "aec32031b4ad1b9166d2b1d99e6a91a1595e22ebc7b2d413262df13b4cc0a27f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 13,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.13.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "58a6c896f3d6d0c8c75b2eb4167078f8077c958e0c90bc6f024ad1e8d0e20f58",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 13,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.13.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "269f69379d6957b27597880cdba47d0ea8e29aaf13152d5094ccaa46cde55545",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 13,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.13.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0f75bc3ffe17ecff3ecd0dbf172e0743633e5ec66ef846880d05d731f24d3f74",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 13,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.13.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f1c0284d12fc0ea5a19a3427713cd70f2ef0ddc3a12bde61bb0ad7428c45e41e",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 13,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.13.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "e7adee78d4891bdaa07e8504386d699445e48ac1b0410684fbe7b8c038e27baa",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 13,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.14.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "bfdb1cbccb2a47b7e0b27bdc491844af6a37d6a38707eae7520108c95d70f617",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 14,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.14.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "a946c22edf8bf3c9c23fba18190b95cecc6c2d9446c2fdb2e9549b4fc7b976a5",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 14,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.14.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "3bcb2ffdba87f0de2284d58691d7b8ee4d932fab60b5bc4917646fd039c1edff",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 14,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.14.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a28ec5ab40d5cf2f70fe614d4fbd22c3192ba95143e0e76d71e67f7e733a4a03",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 14,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.14.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "6b0ae3abad1e4c4c1dd44888baf22ed2d58a7e929e7ec902ea384b3e397a0758",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 14,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.14.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "175cb8e6918a954dc47e32483868b781a5dcd2b9aca2f62f3c42f89556a280a7",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 14,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.14.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "098ce1ba4df0526cc252815d9a45e5c18f7fd9e4ef263dc7f434ded1b427c022",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 14,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.14.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4ff86a09906934e40effa8cc59c09351f85b615c3104819efc87cbd62527469e",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 14,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.14.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "3dd55200e7551e00ec3be77e0a70f2eefc7b112ab52f886a8ef8711f3c163a68",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 14,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.15.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "98e3cfa27edb9ff68d8378396461bca9a0529f64c7563d06683bedc1da2b5001",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 15,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.15.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "5d04c8ff89c8ecd3c25dca8ed731395a99734f3cfa43728ae991e94e2453ee9f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 15,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.15.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5a6e36bfdbff4fcbf08db3b9f57da983883b2a2abc2aa4efc23ead71db2d9a5f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 15,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.15.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "de65c2efe43afe18f71ed2e97693137853c5d9a9329601d00c8dce1b42c429bb",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 15,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.15.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "bc071f52ca9c48ccbccbdb3bd62c205079644e128c77c2c19aea7d10686db6f1",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 15,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.15.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "3d965645627d5c6d56b58f421369d79daf8d0125d5fb06a8f314fc340f4f595c",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 15,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.15.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9570f9d0477330370c9b8d82093d7d6f14c08f4852ee9df4920cd89fa7573bb4",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 15,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.15.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "aa0281819897a30fcc0bda14081c7e880b12ba83e798712a0c4b6495bc0219df",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 15,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.15.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "8f6da7156c00e6c0ff4c50579bcb3968f4024a7796c38af479d6ef4da2add3a3",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 15,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.16.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a3e3f9fc2a71ec659b387dbfc14e74c81604b9cbb1a36ed39136533331205a69",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 16,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.16.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "fc59ce86e191ebd52e49e373376b8627c24a3c964a152a20338c528ac02dd346",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 16,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.16.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f33f6e3453c15e0c1a65ed2605685e84a0a8f25d4f7db9bfabba5a4ba6bb24bf",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 16,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.16.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1ff5af4165490d77aabaa1594d67e3225266ef4a3c66313ece737e6ec33f1ac8",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 16,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.16.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5e7bd07037bb47230513f1c4eb25021fe8997a5773a359a40edf5d27bd9b2dfc",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 16,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.16.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "cedd46fe5307d28114bebbe9d2a7c30138baba1a3948f6ec477b7ae677b2d63e",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 16,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.16.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5baf4a03f3a27958417d9cb714387a7d18adf0ec972b2497022ed6c035050be0",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 16,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.16.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9cd14ca80874dc81567d70d2de406560b050a6d2196c5164bddb767400b89075",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 16,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.16.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4363a70993b31e7abaa7668908192b7bc8651a6799607a800f83e3dda85a1db8",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 16,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.17.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "3597aaf4407ae8b61c94a7770ce157cd39ba6ba03fb32c6a9627c98747571ffe",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 17,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.17.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "fb0498250a4684ed3de75605ff5ab8eb4abd0f6f125c1a244053bae65993d97d",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 17,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.17.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "669f83d907ceb382155c24351a819fa65c556470e6d8371b721226faf903fe6a",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 17,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.17.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "d71593dc38eb45ce7a8b2745208d4948d6d94e5c940a27652179c901017a79b4",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 17,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.17.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ec36ff464dd2db1d7df4279c2a729478543d2a521408338ad6467e0f86eae736",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 17,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.17.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "50931600d6b6dd2856befb70fae68d6a89836750e17461fbfd7650132bcb9aca",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 17,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.17.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "c56139d50ab624508379f5e9f54f711670b2b90d17e9343a236fdaa3c1eff291",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 17,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.17.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f0323a1f992e94f41055490b782de5cc9df515fd0dc2edc2c45303f72737bc24",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 17,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.17.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b851877da21153c1ffaaa1f2ef47552dc33bf7b1d396738986d5bbe2cb4acfab",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 17,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.18.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "fc15a0af31a51138bcf579906c39e31b2df6bf5d9fba67a77643afe4d6b57e81",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 18,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.18.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "08886fd8a56a62df0f2ee613f7bb46cf2de5ec22fc35137bcf3c04159506822b",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 18,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.18.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0d130643cfafe242eab8f2afdb868af70f1e33e90e5df09c13760a78bb5a4090",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 18,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.18.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1a06fb5251fb399a08d6482722062b8c0d6c569976a3f00881cfbef78454f9fb",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 18,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.18.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "7af896db7eaaf74dfdc9c6e516a4de2a1468944d7758c25efc57021c33cffa66",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 18,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.18.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ddbaa7e2469f3bac9e3aed4e6dab3c3569f708a1c2db06e83d1a587b69da7cc7",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 18,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.18.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "704169c7440a7bb10f8642e816a993525ec7ee74672968de79a1f1fabec36c03",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 18,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.18.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "6557a2bbdf4300df16cc68496e5aadf1c62e01f3ab2dee27b195d526ba7a0ac6",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 18,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.18.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "79004ab7704a34b459350473a3a5ddc7afbc675e681b2944a62b1d6c1734404d",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 18,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.19.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "71bbe1b1822bcb32c9f2523717a0e683c508398fc28b8c53eed7332d3b71716b",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 19,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.19.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "c79aadaeae10bd1219fb083700871eae5008074643d287627749b53b60fe1f76",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 19,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.19.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "e2da67808f8df110e12a68dce0fac60a362ba9e03f3d4b8db3427abb1884a733",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 19,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.19.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "e6710987fd39ce5c53cf0b19ce0e3d8e6a142b70b6f8f96fdb7407a016e00583",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 19,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.19.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "c0aa5a1187452b3acb968e379a53bbe05279b4d52d34e6cba934c1770415fe9e",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 19,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.19.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "86dc4b70f65ec2acd74e61b028cccd29dac1f7e5ec356a3d730ff0ca0fd9fc95",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 19,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.19.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f5a3be280d4d209bd94abd3ec21889cee2ac87247ee3b3ee5665c079d43a1685",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 19,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.19.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "dcedfde0b4f95bde8fc4d6d4616be8b3db999b90c87126caba9c6c9cbbc8ddf1",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 19,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.19.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f22c7a53c137f725e64e83d9ca9a2a5dde6152ac40291dc72c02ce8482844d4d",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 19,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.2.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "412e46e7901b42d590ff26d285fd6265b0749c12fa75a1446bbf79d9826e32af",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 2,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.2.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "9551d6e9b780861a70e14eb0c18cb3cc974d9850fcc95a7917055b1a6ac92e74",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 2,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.2.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "869dda62a2cdf45d204f3f7a4e5a8f7f4b7ac7244a2b2b7225b61c5fcd77b764",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 2,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.2.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0cd627e45268d0177c9897f4ae3774e1659aa8c8f7f1acf76f62e6a324f8396b",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 2,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.2.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "64aa511366f05858cc9799b48ccc5122c08b0db623017fb65fc078fec198f420",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 2,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.2.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0716153c97653ee280f073666ed90a22bf8eb745b6bf4bd13a1ae86dc2e59748",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 2,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.2.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "384a936219aba0702a0c5fdc1263a655fb4e6130f82c8da9ff6fad3447f50ea3",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 2,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.2.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a98e8375d656214b3e940b06051a9b323b658f7bb7dc70dcbd89bd423dec96e9",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 2,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.2.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "05c0119b0f5fe8d06a291e0d28ec2fdd91a5cf394da43cb3795f00662998abdd",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 2,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.20.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "61c376e0413db1fef9b891f91a6c581cb3e7bd43386f4ce27e8fe6f94def09e5",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 20,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.20.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "c39ff27316882b1d267630c1d691dd388013009c876d89ba157531ad66ee88e6",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 20,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.20.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "8d0dcf1297831f34362344d4bb7db97b43d3a440a4b00e4aa0bc2d0bafd47e1c",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 20,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.20.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ca814241c2aefc170cee32841667af1ed577bc725a63cce330088a966a3f0a42",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 20,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.20.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "731969e31313384af1492822e5e426f2ff020512431aab220c977358872169a1",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 20,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.20.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "efe071209db46198b1bbba33269a269c6b2cde7195c6c254022ab7e71e88270c",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 20,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.20.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "975f7fa6714a3d9e602662852e0f4a892f141495aca191d4099f45d7f6f48702",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 20,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.20.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "358f563ae07c98834ba65edbe7ecdfffe1aeb5d3d43a6c00293de261b92553a2",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 20,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.20.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "08e29ffe5086d32320ed44eb2f91581d8adc72647eeb49aebfc8447699162117",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 20,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.21.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "fd0bac49c5fdc05cfdb0a5e452eb20875ee7e11e4c079eb7e0751b1ab3b6021f",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 21,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.21.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "e80bcaf415e50f5ecb180d0916f32e43f1d97106702a86a802281d9eeba7cb64",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 21,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.21.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9d140550879856a32a60a9938ab768c0365fb66c9dda18ef13c2cf776f2d09b2",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 21,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.21.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0671b7cdca90b307a41fce33e3c9ba6f235d1cc352355e6abd1129edea9ad993",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 21,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.21.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "bcd03957d789127bd2b6fc656f3910ad64bbdbf76a923c5ceccf3cadc35f14fc",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 21,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.21.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "7e0c165c426f023b3ab5481deeb9ffbb559b2dc57ca9214a0217a5d17bbc9d3b",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 21,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.21.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5cd23ab1b278bef46e143795e120aa8fc933e21498604aa568d9e41df7dd76d7",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 21,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.21.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "11c6b73c60dbdc00ca3441ea9d651495a7d6d5b45ebb6351fb681cd6a2c7f9c9",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 21,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.21.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b4c78741f8c96d3488e7322f0ec22608982fb41563b2e76d50470e9e6096944b",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 21,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.22.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2c3634cfc8f847081a06d3440e692e9e50f9c99fb5a38cd0f990960bbf72698a",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 22,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.22.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "5fd31cea0114a555996680ba829b7ec6e04c35b82919fa1244feb015dc7732b4",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 22,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.22.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "45f0dc2cd5677add43860cedfe06386ecd1ff989ba9832a622b18ce8ce87c8fd",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 22,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.22.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b795b5b78d8cf9e55f20ce8c07f1b1f063dbfe0be226a6b708a12b56b52739d8",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 22,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.22.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "9636a46b442ec65ab4d19375f6f9cf1a10ece4a48f657b66f5ae6d66dff835d4",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 22,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.22.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a80165654b4c6fb1f4d7dfda509dbf6ec5a47cf4246858431c7030ef64ad2e14",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 22,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.22.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "40611d4a05b4f56fb4c80678ef0fc76fe011146ddc2cb305ef977362614b231a",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 22,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.22.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5607391a178eebfc3e7f586721faab5241ac6ae8da1ec113c797ab02a06b1acc",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 22,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.22.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "49df9463512b7aaefcfa2c12ca419e095348a883a08cecb7631f56b013adb4d3",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 22,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.23.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a3a39cc41628c1d3037f2123cd483ad899ee1520e279efd9eb7a1f91667f6985",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 23,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.23.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "5d92c2606841fceca8e59329eb8d7eb6b35c63d8f55f43ca2140a0b34a49540d",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 23,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.23.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "547fa9dc75130c9d58cabd9d788cc300924c85be5fa803763cdb4269c22cb73c",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 23,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.23.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "672c1d9f9ada0c079aee835c04b94ed4018f6ddd6bdfb8cde51751b3087e6d2f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 23,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.23.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a82617d6f951ca76997e5f713bdfc43fa4effeb6ca59e50e36b05e9f9737abfc",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 23,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.23.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "db2a53efac6946162319596fd26ee9feac235be903ecff083a3f194e815190f9",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 23,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.23.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "53213f0e9a4ef05a7e2c6050a86ee67fd0bfd5032235071b991c89c351f74e7d",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 23,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.23.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1e47f7d068c46ee2d6f6379f3861835b682eacf644041ee7fbc2cae0d9f0f8ba",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 23,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.23.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ffa9b909bb221b3d40f4a12e0085742f3b61526cce369b2476f8a98dbdf7f94b",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 23,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.24.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "e41fa373fffd17b715c3ff69e6466c840ff294194283364d95dea8b209705b8b",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 24,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.24.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "7bc716f2c87198bee22e7f8127e68b1bd0819ee14aaa8ec11b98ea32e9883a55",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 24,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.24.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "8427ede2c856e46b53c5fb00cc53770cadf22d1feaf3d48fb63618fe1e5796d6",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 24,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.24.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "39b2bc12c354d0d62fcd072ebbbd02e195212b37d4f074357c1f46ebd27047b3",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 24,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.24.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "d7c76677f933bb48112b1990c705da9a6e6edab3cb836214c93441f85052aef6",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 24,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.24.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0e21a0ef45db5d1d9d8b0407e0fe5b5a0fb4162d28eb6a3796945c4044e167bb",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 24,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.24.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ec30df384e3e923c45907dcb2b9bf8cb116a4c29880fc9592f10ceb326eff262",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 24,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.24.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "6257a710210b71ff98c92df9638b38bc3a257d576d293df1f30c83d1ffd0b50a",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 24,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.24.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "165a233a9bc4de6581eb4549d5403e81ede5e3349f4ad013475ea4ad120f3429",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 24,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.25.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "6350c5cd63fd6651342976c5d38642b864ab10cd67dc976dcc4db1345cc4b213",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 25,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.25.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "047d3086d9a5247c914f24aaacd28b94f8661230a5348a85619eb718228162e6",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 25,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.25.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2a8815ae8210cc31f180177f380c24e16a5092e700b39f6ab050bfc85c5a97e1",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 25,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.25.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0723c0108a475ef270e59ece47e3b89609ec76fc9ec0d1c80fdd8b2b95d4110c",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 25,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.25.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "fd88abbb452fe6c99689a9a56e1c9d13a2c887a4072dfb9e954be5e721a3eb1e",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 25,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.25.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "dbd812fabc01b63ff42d28a0bcc64188ab8f45f32d4f4fe00dfe89890249bc06",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 25,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.25.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4b034bbd035307a8d1699894353ff85db0814f000bb03f27f67c9291f4f038da",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 25,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.25.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1f22d29e1dea65e1b70bf41df859799575c84b8546b6368afcaca85f9288ccc6",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 25,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.25.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "438f76393c3b96edd713fbcf0cb4a86086e087097404ca51eb971d018665029e",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 25,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.26.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a4a39ce1841aa7fba284e2bd528c5046e08f8df95c8d9ff4c6aebc7f6c6bdc0a",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 26,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.26.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "191e597f585e1744a65beb9ff4fb122665b461e8ca6997390338706dd87f4aae",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 26,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.26.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "400aed57570261d9342009beb35be83a6e4480f8e6cb4a2535ab094635b82139",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 26,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.26.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b4894b465f7d3f095e541d17dee0ec9047718f06b8bbbce8781cdf15f95ebdf2",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 26,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.26.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "da5f979f906ea3e14451e3ed2e839f456d7ee8e6d5e1d8e467b4fbd4cafeb152",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 26,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.26.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "faa83b9f8f76f44cd33c5c1e48e8ce7487099238ab49f37c2b8ad92d97892a57",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 26,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.26.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "261d436b4326a01a7831ede5bf72e1ebec76a13e4073d293f425ff0a17cbda87",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 26,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.26.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4447e1af0eb55736e3c901f41b9da92fcf14880a9fd23e2851cb22f2bedb6fc5",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 26,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.26.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "eb12f9f1877a5b2f7da096a8f0c3fb07e804ea210802d05bfa3965bcaf5fb790",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 26,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.27.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2e8ad46fc7f020c4998d7470aa09f41e79d04a685e55002c0709972f1e78166b",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 27,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.27.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "c54b0c24adffba0f28faaa4206517342464984cb907704f9ed201d0343a5d176",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 27,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.27.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "d187d6e7d823032642c3b56f86487e7cf7cf7b9d0aef96786437b167d4f2cde4",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 27,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.27.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5534df1b1e3a794e0f1ebb66aaddf052ea29c1bddde79cc4b9791c4aa47bcacf",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 27,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.27.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "60ced059af0cb83aabfa9906fd1afbe45cc5085f98615a34495c32e1e6f55a4d",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 27,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.27.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "6efe29db0d0bde9aa32797d92b9e7a7417e21c709b358a10c46af4797843988f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 27,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.27.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "dbc591a03599d3b639b4fecc8b9e87bbdc0b1f980659e718bd8ebb5727832741",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 27,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.27.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0f402ddc24cc681d7a23ccd69b0417347efc89065b49be04b5ced87cac31661c",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 27,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.27.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "137026d985a95dae8904fb71f3b198d27aaae321d9b8328bf578dddad9b8465c",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 27,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.28.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2582ad95b387b2ab5c44e78fbd2e13879aef2da9dad7a725f104b53f8fe1950f",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 28,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.28.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "2e6b69411944b263f89d5ad3d6053740f9e01f361953ca722726288880642854",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 28,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.28.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "c2921c69f4a50ff6c9e224739e04d523df9abcebfb37d85cbeefa053160b90c9",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 28,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.28.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "34db4ed7baf853a47d41cefcb72838e758af2811db2274702f7e09af24cce351",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 28,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.28.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1c2752a8405946a76ee9e434ad3ce869bf9046c87fec838a6c23dadffadddbf6",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 28,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.28.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5d3bcffd644dd08a20817de705dbc9eb766d95a0de7f5ba76acadb3ff538991b",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 28,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.28.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ca3bcb3e2d981cf3400cb7ded663db6d0c3522d2d5df37a2b90cd70f9af04050",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 28,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.28.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1b74d6849dd0cd9f7d1314afd17b8943c6a3dc8d313492bb824fdb53f828611d",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 28,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.28.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "31c3d3e8e14c201dae42e6aac2135a419642c07d8979fedc942a6ae69b4f8673",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 28,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.29.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b9a3b439d1f1a641103861081f0f0d0f0e52673603a2781376ac02366be90f24",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 29,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.29.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "52c0d895a55f21c98c6c75256cc960315bb9c68a0688d0c4562d879a1445a985",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 29,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.29.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ed0b3ad99ab1901758b408661353bfe8a3bdd4c7d3cef80458c2e08e12a437cd",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 29,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.29.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "156eb3b756003e55bbb760d13467a7da8daff0a759197b2e27894735d45786a5",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 29,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.29.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "850c0b8314eff543a77ef9c4e472faa8aea7c9c01db27f07cf7c6a01b771c3f3",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 29,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.29.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "0b28f06af949bddf39fb25f120b71bbb55ad18b95b26559dce9b8833289940b8",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 29,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.29.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "bc515a45e6f7d2d67be9f2da4a397371c9d56517dde11b5a9ce660cc02958054",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 29,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.29.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "757a45ba5fdafffce96493122bf01e6be31331be4dded4cc17785999155e66da",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 29,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.29.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2c366bba130fdcba3c62319e7e0968312ffaea059d6c724beaea37f9fddfd4a3",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 29,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.3.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "cf8df3857f3ed9e744a4a2177efa1aae11c3d2c836cf849b495cf76dd3ccedec",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 3,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.3.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "fab45563755aac8579be2865018aa8c22a6746174033080ee0642492b0fa3175",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 3,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.3.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "a5c37cb7ac54b9253e8616a0c45b186c03172485b515df42e1c4d0bc243f851f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 3,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.3.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5efcb24f3ac828e4e4f89176d53c81732c55f841ecb747bd11424d1aac492ce3",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 3,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.3.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "86b3483c630368d1129dc0f66cb1733a31eef0209296f6c20072e3794522891c",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 3,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.3.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "61d7ec51c65dbbd18666edfca1bf6e286a640525cf898f8cd0bd5f92582845c7",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 3,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.3.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "88921905172a1384a36d91f7c38a832c45ed5d31e3c94d94b2fe99aa7fd0fa59",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 3,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.3.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "548176c7fef69efb6891de8fce9948bb01b97e5cc79dc14c875518a4330315a6",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 3,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.3.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "011249885039a7e4cf63e6ecafdef04f4db5b1ca53d1185e8550edc019029b01",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 3,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.4.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "8a2a50616c0d4cb78fff4f31726e10b580d2ff00d29dce01776803e6f83ec889",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 4,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.4.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "5ae2fb477ee31e88091cdf627ec461e86b4a9eff5b946daefadbeb2a9123c95e",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 4,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.4.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "3bda9488918127349ae4a5a704a5d5f415e89e5449c77e45ac6ae21dc35f082f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 4,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.4.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "d42a0218ce328ec3c6405e356a2c33014e9f39d921254a0fc5e1a7377dc883f8",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 4,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.4.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "e42534552b570c7faadb7ef7e1d32d73562a08200a7573e07125c9fb41bd1b02",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 4,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.4.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ee08bb93b306dd5635d426537c5e647318e900405c9deeae04227bc6b0d2ec92",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 4,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.4.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "e010cdd5e1fd7aef4efc6f35b36cf70fa266af959b166b20182699b84c2f18e8",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 4,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.4.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "020d1fbc5965a2f1e4d4006f14e1e2aff08eefade594995ef54af646d1a0abaa",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 4,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.4.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "01be4c93dea3ab3c4d4206fdbaf4e59d0b9e11b7b0cdacea57dbf2ec20f2563b",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 4,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.5.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ee1979431d792dd74a868ca47ded9ef6abea64f035af62771c75eb838ef3c7c6",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 5,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.5.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "8140bbcc0fff4e97ac5e17e2706a13aed69eaebd058c5bbc5171e4875c0266da",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 5,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.5.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2b2fdba0900914d895f1b71647150785e17e4e24264ac4c42f3d93ef567a506f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 5,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.5.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "1514a59aa2fefa0501f3feb06acd300eafce63d77c4ba8fe4db1062a2e96b0c5",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 5,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.5.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b720f4476ce33f622e655c364e09f3ddeef042e5e431ce0ab84d651c62cd4c9f",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 5,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.5.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2b6a62c45521ffdf28e2d0264bd06234a9a880f1ebfdc62b7e31ef7173df2055",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 5,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.5.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "fc9cfc34f39abdf17b331eb32bec2d196165053d560e93201082211a41d15f53",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 5,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.5.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "49584aa85e02d613b175c4b000bbb7b5734ff0711287b8b4928494a964f181fd",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 5,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.5.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "3cc3877e01f712eb34b8277d732d9e007b8cc29f88dc43f82308952bfa60dbe4",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 5,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.6.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "c2588a972fb7e20fd6e868381dd711f36d93876512a1b97a6d4da94a14243bbc",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 6,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.6.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "e7ab9ea5681fae172e912b7b4c80423b4855487e61d28c2a0a7da29a22918356",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 6,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.6.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f657aaa4c50fe94deaad1b06745cbb34fb8430d7490fd67b5295ed2bbfc55e51",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 6,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.6.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "25a7a997370d8b95c0f31e5a9436275ac2cbde7d6ea7f8878eb735e7bf05d716",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 6,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.6.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "53f0e95350857dba46f1593462fe4389a348db82b8c1cf190d02c425a4edc575",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 6,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.6.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5612ea9888af75282f64b9626ca0abdf8db01b6cd27b2bb82ddeda0e3ba164d1",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 6,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.6.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f89e90583efe7892587588411be479156f88e089f36882566d20d02924b131be",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 6,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.6.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "dc8124b3f8af0ee39dc74b1d3f7b63770992b02bd93460fb191b0889b0a79ac2",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 6,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.6.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b81840da4992c43a8426bf86bf52a23b33bcb632a30b9ac919a39ffd990f9716",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 6,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.7.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "48f13d9726cfff52b04ee673cffd8bc14e9d5875a7b7363890f52e37c613ed1c",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 7,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.7.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "aafc43eeec7e3025411d235e6dd1d736839ea15e160e80fbad4c52a1da7fc8c8",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 7,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.7.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "bcca9ece42eea875333d35f9d8ccf1c68e79e648215ea7c483a19fbef9795647",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 7,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.7.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "f07800f52bf8a6a3f088ec2ec74bfb73a56e4436dfe60f63b05a9f6c9a2d6d2a",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 7,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.7.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5bec01805c4c693c37fe47c8104eafe4bea3074cecd09cc2bddb4d42d85c5ca7",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 7,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.7.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "5d51aabe95c80992903218960a9363c505739335ae34c838c24dc277d7134480",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 7,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.7.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2d0eeb413f1e87bd9b38dd1ebece12173e410d96d4912e4ac3d7f37559cf9ddb",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 7,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.7.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "c0ac51899b934b53430217c03ad5838ffa6e9174fecdb0ea3148b85571bc4269",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 7,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.7.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "2b80358030f3b2ecdab089176f2cd3bff0afb3dd2465ea92fdc5f91983502332",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 7,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.8.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "d01371a907b6180e7dd253f9bb2ec893ff9716248f6212bfcb0752d1cdf6b351",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 8,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.8.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "0a80d9fcc527d54590df005e561d7729b5d7d252bec55f7ec75fbbbef22c90db",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 8,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.8.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b09c86626b5f87f61859730f560f3f239c63ab39648454a096a905abb66152ee",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 8,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.8.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "864c31e2c6376f62211a4d93d0aba90c79a7a3fa9efabab3a04100af6630c701",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 8,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.8.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b47a07fa69b4e765e526d237149b6f7731285af0f5f81ed19627af73f68681e4",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 8,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.8.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ef1bf7805fd99d01767498d25a6a967eeb18304b28bfbaac8c210c1f40100ee0",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 8,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.8.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b41e3a6e30472435cd2d69dceadcb0658d1e115e3214b8c99ebdb1ec52576c07",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 8,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.8.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "639bdcf23b12516f767a4a8dbc580be1deb4982bd221f5dd8be23193e3b006e5",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 8,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.8.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "52a88b59e5c0039624ef4ba8a102c10c26373f4e403f922ec0c357c0b61f5e72",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 8,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.9.input_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "4a4bcad29bc2c495344a6fbc856cb51b6ce9a234641f092713963ebbc4714eac",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 9,
+    "block": "input_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.9.mlp.down_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    1536
+   ],
+   "dtype": "BF16",
+   "sha256": "a8b0377e5de64c09576d3fea516d84d8c8988aa0a839dbebbe029deadf781e7f",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 9,
+    "block": "mlp.down_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.9.mlp.gate_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "90514df85180b012de206ff0c335d6c3eeeca8a5aaeb7c1090b58bb1639a998d",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 9,
+    "block": "mlp.gate_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.9.mlp.up_proj.weight",
+   "aliases": [],
+   "shape": [
+    1536,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "63540df40c46471a21f3cde4db600c6cf884c963b0dc6ca2fc4b2d8a147d5cdf",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 9,
+    "block": "mlp.up_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 110592,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.9.post_attention_layernorm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "ac29668acef59c40c154ca06518576b030a7dfd2aead976189d7c569e301da32",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "layer": {
+    "index": 9,
+    "block": "post_attention_layernorm"
+   },
+   "grouping": null
+  },
+  {
+   "name": "model.layers.9.self_attn.k_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "8be6d7b64bd264181276159831835145f81c4a68141d2754c6686af212ea7f44",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 9,
+    "block": "self_attn.k_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.9.self_attn.o_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "50105f6ebec2702347820ee2dc2ecefcc866a12611de4ba43809fad93ea6acc7",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 9,
+    "block": "self_attn.o_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.9.self_attn.q_proj.weight",
+   "aliases": [],
+   "shape": [
+    576,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b38726f6a5b2941c0f3e450d26ab211c1d2d93559a24006d0a646cb1065873c3",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 9,
+    "block": "self_attn.q_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 41472,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.layers.9.self_attn.v_proj.weight",
+   "aliases": [],
+   "shape": [
+    192,
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "cf50897e42f837928cf72b04c6bd62496294e84ede1b95d02a609fcf5c04ecf1",
+   "parameter_class": "matrix",
+   "tensor_role": [
+    "linear_projection"
+   ],
+   "orientation": "linear_out_in",
+   "layer": {
+    "index": 9,
+    "block": "self_attn.v_proj"
+   },
+   "grouping": {
+    "scheme": "hpsi_vq_v1",
+    "group_size": 8,
+    "codebook_count": 1,
+    "codebook_shape": [
+     1,
+     16,
+     8
+    ],
+    "selectors": 13824,
+    "selector_layout": "nibble_low_first"
+   }
+  },
+  {
+   "name": "model.norm.weight",
+   "aliases": [],
+   "shape": [
+    576
+   ],
+   "dtype": "BF16",
+   "sha256": "b1c3b88d13d30d192c39ca32dfc07aa9f333844fccae2e5b34d3f3572dd6c5f4",
+   "parameter_class": "norm",
+   "tensor_role": [],
+   "orientation": null,
+   "grouping": null
+  }
+ ]
+}

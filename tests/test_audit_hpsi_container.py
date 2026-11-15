@@ -7,6 +7,7 @@ second implementation only has audit value if its arithmetic is pinned down.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 import subprocess
@@ -1083,3 +1084,346 @@ def test_end_to_end_bf16_source_is_audited(tmp_path):
     assert distortion["elements"] == 8 * 16
     assert np.isfinite(distortion["relative_l2"]) and distortion["relative_l2"] >= 0.0
     assert report["aggregate"]["mean_quantization_distortion_relative_l2"] == distortion["relative_l2"]
+
+
+# ---------------------------------------------------------------------------
+# External architectural manifest, version 2.
+# ---------------------------------------------------------------------------
+
+SMOLLM2_MANIFEST = (
+    REPO_ROOT / "tests" / "fixtures" / "smollm2-135m-instruct.manifest.v2.json"
+)
+
+
+def _tiny_v2_manifest() -> dict:
+    def entry(
+        name: str,
+        shape: tuple[int, ...],
+        parameter_class: str,
+        roles: list[str] | None = None,
+        orientation: str | None = None,
+        layer: dict | None = None,
+        index_axis: int | None = None,
+        sha256: str | None = None,
+    ) -> dict:
+        row = {
+            "name": name,
+            "aliases": [],
+            "shape": list(shape),
+            "dtype": "BF16",
+            "sha256": sha256 or hpsi_hash(name),
+            "parameter_class": parameter_class,
+            "tensor_role": roles or [],
+            "orientation": orientation,
+        }
+        if layer is not None:
+            row["layer"] = layer
+        if index_axis is not None:
+            row["index_axis"] = index_axis
+        return row
+
+    tensors = [
+        entry(
+            "model.embed_tokens.weight",
+            (4, 8),
+            "embedding_matrix",
+            ["embedding_table"],
+            index_axis=0,
+        )
+    ]
+    matrix_shapes = {
+        "self_attn.q_proj": (8, 8),
+        "self_attn.k_proj": (8, 8),
+        "self_attn.v_proj": (8, 8),
+        "self_attn.o_proj": (8, 8),
+        "mlp.gate_proj": (16, 8),
+        "mlp.up_proj": (16, 8),
+        "mlp.down_proj": (8, 16),
+    }
+    for block, shape in matrix_shapes.items():
+        tensors.append(
+            entry(
+                f"model.layers.0.{block}.weight",
+                shape,
+                "matrix",
+                ["linear_projection"],
+                orientation="linear_out_in",
+                layer={"index": 0, "block": block},
+            )
+        )
+    for block in ("input_layernorm", "post_attention_layernorm"):
+        tensors.append(
+            entry(
+                f"model.layers.0.{block}.weight",
+                (8,),
+                "norm",
+                layer={"index": 0, "block": block},
+            )
+        )
+    tensors.append(entry("model.norm.weight", (8,), "norm"))
+    return {
+        "format": "hpsi-architecture-manifest",
+        "version": 2,
+        "model": {
+            "id": "fixture/tiny-llama",
+            "revision": "a" * 40,
+            "license": "apache-2.0",
+            "files": [{"path": "model.safetensors", "bytes": 1, "sha256": "b" * 64}],
+        },
+        "architecture": {
+            "class": "LlamaForCausalLM",
+            "model_type": "llama",
+            "config": {
+                "hidden_size": 8,
+                "intermediate_size": 16,
+                "num_hidden_layers": 1,
+                "num_attention_heads": 1,
+                "num_key_value_heads": 1,
+                "vocab_size": 4,
+                "tie_word_embeddings": True,
+                "torch_dtype": "bfloat16",
+                "attention_bias": False,
+                "mlp_bias": False,
+            },
+        },
+        "rules": {
+            "unknown_tensors": "reject",
+            "require_sha256": True,
+            "require_all_source_tensors": True,
+        },
+        "provenance": {"generator": "unit-test", "derived_from": ["fixture"]},
+        "tensors": tensors,
+    }
+
+
+def hpsi_hash(name: str) -> str:
+    return hashlib.sha256(name.encode("utf-8")).hexdigest()
+
+
+def _load_v2_dict(tmp_path: Path, manifest: dict) -> hpsi.ArchitectureOracle:
+    path = tmp_path / "manifest-v2.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return hpsi.ArchitectureOracle.load(path)
+
+
+def _v2_error(tmp_path: Path, manifest: dict) -> str:
+    with pytest.raises(hpsi.HpsiFormatError) as caught:
+        _load_v2_dict(tmp_path, manifest)
+    return str(caught.value)
+
+
+def test_smollm2_v2_fixture_loads_with_structural_census():
+    oracle = hpsi.ArchitectureOracle.load(SMOLLM2_MANIFEST)
+    assert oracle.version == 2
+    assert oracle.model_type == "llama"
+    # 210 projections plus the role-only embedding.
+    assert len(oracle.expectations) == 211
+    q = oracle.expectation("model.layers.0.self_attn.q_proj.weight")
+    assert q is not None
+    assert q["source_shape"] == (576, 576)
+    assert "linear_projection" in q["tensor_roles"]
+    assert q["effective_orientation"] == "linear_out_in"
+    embedding = oracle.expectation("model.embed_tokens.weight")
+    assert embedding is not None and "embedding_table" in embedding["tensor_roles"]
+
+
+def test_v2_rejects_duplicate_names_and_aliases(tmp_path):
+    manifest = _tiny_v2_manifest()
+    manifest["tensors"].append(dict(manifest["tensors"][0]))
+    assert "declares the same tensor twice" in _v2_error(tmp_path, manifest)
+
+    manifest = _tiny_v2_manifest()
+    manifest["tensors"][1]["aliases"] = ["model.layers.0.mlp.up_proj.weight"]
+    assert "declared more than once" in _v2_error(tmp_path, manifest)
+
+
+def test_v2_rejects_malformed_hashes_and_revisions(tmp_path):
+    manifest = _tiny_v2_manifest()
+    manifest["tensors"][0]["sha256"] = "not-a-hash"
+    assert "64 hexadecimal" in _v2_error(tmp_path, manifest)
+
+    manifest = _tiny_v2_manifest()
+    manifest["model"]["files"][0]["sha256"] = "c" * 63
+    assert "64 hexadecimal" in _v2_error(tmp_path, manifest)
+
+    manifest = _tiny_v2_manifest()
+    manifest["model"]["revision"] = "main"
+    assert "40-character hexadecimal" in _v2_error(tmp_path, manifest)
+
+
+def test_v2_rejects_unknown_critical_fields(tmp_path):
+    manifest = _tiny_v2_manifest()
+    manifest["mystery"] = 1
+    assert "unknown field" in _v2_error(tmp_path, manifest)
+    manifest = _tiny_v2_manifest()
+    manifest["tensors"][0]["mystery"] = 1
+    assert "unknown field" in _v2_error(tmp_path, manifest)
+    manifest = _tiny_v2_manifest()
+    manifest["rules"]["allow_unknown"] = True
+    assert "unknown field" in _v2_error(tmp_path, manifest)
+
+
+def test_v2_rejects_transposed_shapes_and_missing_slots(tmp_path):
+    manifest = _tiny_v2_manifest()
+    for entry in manifest["tensors"]:
+        if entry["name"].endswith("self_attn.k_proj.weight"):
+            entry["shape"] = [8, 16]
+    assert "does not match" in _v2_error(tmp_path, manifest)
+
+    manifest = _tiny_v2_manifest()
+    manifest["tensors"] = [
+        entry
+        for entry in manifest["tensors"]
+        if not entry["name"].endswith("post_attention_layernorm.weight")
+    ]
+    assert "missing layer slot 0:post_attention_layernorm" in _v2_error(tmp_path, manifest)
+
+
+def test_v2_rejects_bad_grouping_and_identity_conflicts(tmp_path):
+    manifest = _tiny_v2_manifest()
+    for entry in manifest["tensors"]:
+        if entry["name"].endswith("self_attn.q_proj.weight"):
+            entry["grouping"] = {
+                "scheme": "hpsi_vq_v1",
+                "group_size": 8,
+                "codebook_count": 1,
+                "codebook_shape": [1, 16, 8],
+                "selectors": 7,
+                "selector_layout": "nibble_low_first",
+            }
+    assert "selectors" in _v2_error(tmp_path, manifest)
+
+    manifest = _tiny_v2_manifest()
+    for entry in manifest["tensors"]:
+        if entry["name"].endswith("input_layernorm.weight"):
+            entry["tensor_role"] = ["linear_projection"]
+    assert "must not carry a tensor_role" in _v2_error(tmp_path, manifest)
+
+    manifest = _tiny_v2_manifest()
+    for entry in manifest["tensors"]:
+        if entry["name"].endswith("embed_tokens.weight"):
+            entry["index_axis"] = None
+    assert "embedding indexes axis 0" in _v2_error(tmp_path, manifest)
+
+
+def test_v2_rejects_unsupported_architecture(tmp_path):
+    manifest = _tiny_v2_manifest()
+    manifest["architecture"]["model_type"] = "gpt2"
+    manifest["architecture"]["class"] = "GPT2LMHeadModel"
+    assert "unsupported architecture" in _v2_error(tmp_path, manifest)
+
+
+def _source_tensors() -> dict[str, tuple[str, tuple[int, ...], bytes]]:
+    manifest = _tiny_v2_manifest()
+    payloads = {}
+    for entry in manifest["tensors"]:
+        shape = tuple(entry["shape"])
+        size = 1
+        for dimension in shape:
+            size *= dimension
+        payloads[entry["name"]] = ("BF16", shape, bytes(size * 2))
+    return payloads
+
+
+def _v2_with_real_source(tmp_path: Path) -> tuple[Path, hpsi.ArchitectureOracle, dict]:
+    payloads = _source_tensors()
+    source_path = _write_safetensors(tmp_path / "model.safetensors", payloads)
+    raw = source_path.read_bytes()
+    manifest = _tiny_v2_manifest()
+    for entry in manifest["tensors"]:
+        name = entry["name"]
+        entry["sha256"] = hashlib.sha256(payloads[name][2]).hexdigest()
+    manifest["model"]["files"][0] = {
+        "path": "model.safetensors",
+        "bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+    oracle = _load_v2_dict(tmp_path, manifest)
+    return source_path, oracle, manifest
+
+
+def test_v2_verifies_source_identity(tmp_path):
+    source_path, oracle, _ = _v2_with_real_source(tmp_path)
+    source = hpsi.SafeTensorFile(source_path)
+    assert oracle.verify_source(source) == []
+
+
+def test_v2_rejects_source_file_and_tensor_hash_mismatches(tmp_path):
+    _, oracle, manifest = _v2_with_real_source(tmp_path)
+    payloads = _source_tensors()
+    # Rebuild the same shapes with different bytes.
+    changed = {
+        name: (dtype, shape, bytes(len(data)).replace(b"\x00", b"\x01"))
+        for name, (dtype, shape, data) in payloads.items()
+    }
+    (tmp_path / "changed").mkdir()
+    changed_path = _write_safetensors(tmp_path / "changed" / "model.safetensors", changed)
+    with pytest.raises(hpsi.HpsiFormatError, match="file SHA-256"):
+        oracle.verify_source(hpsi.SafeTensorFile(changed_path))
+
+    # Keep the changed file hash current but leave one tensor hash stale.
+    stale = json.loads(json.dumps(manifest))
+    stale["model"]["files"][0]["sha256"] = hashlib.sha256(changed_path.read_bytes()).hexdigest()
+    stale_oracle = _load_v2_dict(tmp_path, stale)
+    with pytest.raises(hpsi.HpsiFormatError, match="payload SHA-256"):
+        stale_oracle.verify_source(hpsi.SafeTensorFile(changed_path))
+
+
+def test_v2_enforces_unknown_tensor_policy(tmp_path):
+    source_path, oracle, manifest = _v2_with_real_source(tmp_path)
+    payloads = _source_tensors()
+    payloads.pop("model.norm.weight")
+    (tmp_path / "reduced").mkdir()
+    reduced = _write_safetensors(tmp_path / "reduced" / "model.safetensors", payloads)
+    updated = json.loads(json.dumps(manifest))
+    updated["model"]["files"][0]["sha256"] = hashlib.sha256(reduced.read_bytes()).hexdigest()
+    for entry in updated["tensors"]:
+        if entry["name"] == "model.norm.weight":
+            entry["sha256"] = None
+    updated["rules"]["require_sha256"] = False
+    reduced_oracle = _load_v2_dict(tmp_path, updated)
+    with pytest.raises(hpsi.HpsiFormatError, match="no matching source tensor"):
+        reduced_oracle.verify_source(hpsi.SafeTensorFile(reduced))
+
+    updated["rules"]["unknown_tensors"] = "report"
+    reported = _load_v2_dict(tmp_path, updated)
+    findings = reported.verify_source(hpsi.SafeTensorFile(reduced))
+    assert findings == [
+        {"kind": "manifest_entry_without_source_tensor", "tensor": "model.norm.weight"}
+    ]
+    assert source_path.exists()
+
+
+def test_reconstruction_negative_controls_are_detectable():
+    """Nibble swap, codebook permutation and transposition must change the metric."""
+    cols = 8
+    rows = 8
+    selectors = [1 | (2 << 4), 3 | (4 << 4), 5 | (6 << 4), 7 | (8 << 4)]
+    packed = bytes(selectors)
+    container = _container_with_vq(_codebook(1), packed, cols)
+    codebook = container.tensors_by_name["w.hpsi_vq.codebook"]
+    indices = container.tensors_by_name["w.hpsi_vq.indices"]
+    reference = hpsi.reconstruct_matrix(container, codebook, indices, rows, cols)
+    assert hpsi.metrics(reference, reference)["relative_l2"] == 0.0
+
+    swapped_container = _container_with_vq(
+        _codebook(1), bytes(((byte & 0x0F) << 4) | (byte >> 4) for byte in packed), cols
+    )
+    swapped = hpsi.reconstruct_matrix(
+        swapped_container,
+        swapped_container.tensors_by_name["w.hpsi_vq.codebook"],
+        swapped_container.tensors_by_name["w.hpsi_vq.indices"],
+        rows,
+        cols,
+    )
+    permuted_container = _container_with_vq(_codebook(1)[:, ::-1, :], packed, cols)
+    permuted = hpsi.reconstruct_matrix(
+        permuted_container,
+        permuted_container.tensors_by_name["w.hpsi_vq.codebook"],
+        permuted_container.tensors_by_name["w.hpsi_vq.indices"],
+        rows,
+        cols,
+    )
+    for control in (swapped, permuted, reference.T):
+        distortion = hpsi.metrics(reference, control)["relative_l2"]
+        assert distortion > 0.1, distortion
