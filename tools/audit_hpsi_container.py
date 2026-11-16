@@ -403,6 +403,70 @@ def role_evidence_expectation(name: str, row: Any) -> dict[str, Any]:
     }
 
 
+UNKNOWN_TENSOR_POLICIES = ("reject", "report")
+RULE_BREACH_KINDS = ("unknown_tensor", "omitted_source_tensor")
+RULE_SEVERITIES = ("violation", "finding")
+
+
+def check_manifest_rules(
+    rules: dict[str, Any], entries: Iterable[str], declared: Iterable[str]
+) -> list[dict[str, str]]:
+    """Apply a version 2 ``rules`` block to two name sets, and nothing else.
+
+    This is the whole of the rules contract, kept as a pure function of
+    ``(rules, manifest entries, declared source tensors)`` so it can be compared
+    case by case with the Rust implementation
+    (:func:`hpsi_ops::check_manifest_rules`) through the shared table in
+    ``tests/fixtures/manifest_rules_cases.json``. The callers decide how to
+    present the outcome; neither side decides *whether* a breach is a breach.
+
+    Both directions are checked, because "the manifest describes the artifact" is
+    a different claim from "the artifact is fully described":
+
+    * a manifest entry with no declared source tensor is an ``unknown_tensor``
+      breach, refused when ``unknown_tensors`` is ``reject`` and merely reported
+      when it is ``report``;
+    * a declared source tensor the manifest never names is an
+      ``omitted_source_tensor`` breach, refused when ``require_all_source_tensors``
+      is true and merely reported when it is false.
+
+    Names are compared exactly: no normalisation, no case folding, no prefix
+    matching. Entries are reported in manifest order and omissions in sorted
+    order, so the result does not depend on how either side happens to iterate.
+
+    ``rules`` is assumed already validated by the manifest parser (the vocabulary
+    is checked there, once).
+    """
+    declared_set = set(declared)
+    entry_set = set(entries)
+    breaches: list[dict[str, str]] = []
+    for name in entries:
+        if name in declared_set:
+            continue
+        breaches.append(
+            {
+                "kind": "unknown_tensor",
+                "severity": "violation"
+                if rules["unknown_tensors"] == "reject"
+                else "finding",
+                "subject": name,
+                "detail": f"{name}: manifest entry has no matching source tensor",
+            }
+        )
+    for name in sorted(declared_set - entry_set):
+        breaches.append(
+            {
+                "kind": "omitted_source_tensor",
+                "severity": "violation"
+                if rules["require_all_source_tensors"]
+                else "finding",
+                "subject": name,
+                "detail": f"{name}: source tensor is not described by the manifest",
+            }
+        )
+    return breaches
+
+
 class ArchitectureOracle:
     """What the model definition, from outside the container, requires.
 
@@ -1259,12 +1323,17 @@ class ArchitectureOracle:
             raise HpsiFormatError("source file SHA-256 does not match the manifest")
         findings: list[dict[str, Any]] = []
         present = set(source.tensors)
+        # The policy decision comes from the shared rule table, never from a
+        # second reading of the block here.
+        breaches = {
+            (breach["kind"], breach["subject"]): breach
+            for breach in check_manifest_rules(rules, list(entries), list(present))
+        }
         for name, entry in entries.items():
             if name not in present:
-                if rules["unknown_tensors"] == "reject":
-                    raise HpsiFormatError(
-                        f"{name}: manifest entry has no matching source tensor"
-                    )
+                breach = breaches[("unknown_tensor", name)]
+                if breach["severity"] == "violation":
+                    raise HpsiFormatError(breach["detail"])
                 findings.append(
                     {"kind": "manifest_entry_without_source_tensor", "tensor": name}
                 )
@@ -1288,14 +1357,23 @@ class ArchitectureOracle:
                 )
             if entry["sha256"] is not None:
                 self.verified_payloads.add(name)
-        missing = sorted(present - set(entries))
-        if missing:
-            if rules["require_all_source_tensors"]:
+        omitted = [
+            breach
+            for breach in breaches.values()
+            if breach["kind"] == "omitted_source_tensor"
+        ]
+        omitted.sort(key=lambda breach: breach["subject"])
+        if omitted:
+            if any(breach["severity"] == "violation" for breach in omitted):
                 raise HpsiFormatError(
-                    "manifest omits source tensors: " + ", ".join(missing[:3])
+                    "manifest omits source tensors: "
+                    + ", ".join(breach["subject"] for breach in omitted[:3])
                 )
             findings.append(
-                {"kind": "source_tensors_omitted_from_manifest", "tensors": missing}
+                {
+                    "kind": "source_tensors_omitted_from_manifest",
+                    "tensors": [breach["subject"] for breach in omitted],
+                }
             )
         return findings
 

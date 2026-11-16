@@ -146,6 +146,20 @@ fn run(args: Vec<String>) -> Result<(), String> {
                     audit.invalid.join("; ")
                 ));
             }
+            // The manifest's own rules, applied by the library. A rule that the
+            // manifest declares and the artifact breaks is the manifest refusing
+            // this container, which `verify` must not report as success.
+            if !audit.rule_violations.is_empty() {
+                return Err(format!(
+                    "manifest rules violated: {}",
+                    audit
+                        .rule_violations
+                        .iter()
+                        .map(|breach| breach.detail.as_str())
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                ));
+            }
             Ok(())
         }
         "calibrate" => calibrate_activations(&reader, tensor_id.expect("validated command")),

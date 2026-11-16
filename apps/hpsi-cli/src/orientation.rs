@@ -169,6 +169,34 @@ pub fn summary_lines(audit: &OrientationAudit) -> Vec<String> {
             .filter(|entry| entry.role_resolution.origin == RoleResolutionOrigin::Container)
             .count(),
     ));
+    // The manifest's own declared rules, applied by the library. A violation is
+    // the manifest refusing this artifact; a finding is the manifest asking to be
+    // told. They are printed apart for the same reason the states are: collapsing
+    // them would make "reported" look like "refused".
+    if let Some(rules) = audit.rules {
+        lines.push(format!(
+            "manifest rules summary: unknown_tensors={} require_sha256={} require_all_source_tensors={} violations={} findings={}",
+            rules.unknown_tensors.as_str(),
+            rules.require_sha256,
+            rules.require_all_source_tensors,
+            audit.rule_violations.len(),
+            audit.rule_findings.len(),
+        ));
+    }
+    for breach in &audit.rule_violations {
+        lines.push(format!(
+            "manifest rule violation: {} (kind={})",
+            breach.detail,
+            breach.kind.as_str()
+        ));
+    }
+    for breach in &audit.rule_findings {
+        lines.push(format!(
+            "manifest rule finding: {} (kind={})",
+            breach.detail,
+            breach.kind.as_str()
+        ));
+    }
     // A conflict is also an entry in `invalid`, which is what makes `verify` fail;
     // repeating it here would duplicate every line of a large report.
     for finding in &audit.invalid {
@@ -248,6 +276,18 @@ fn note_lines(audit: &OrientationAudit) -> Vec<String> {
     if !audit.invalid.is_empty() {
         lines.push(
             "orientation note: the findings above are orientation-contract violations. CRC32C integrity can pass while they exist: container integrity, metadata self-consistency, architectural compatibility and reconstruction correctness are separate claims."
+                .to_owned(),
+        );
+    }
+    if !audit.rule_violations.is_empty() {
+        lines.push(
+            "orientation note: the supplied manifest declares rules this artifact does not satisfy, so the manifest does not describe this artifact. Nothing here is architecturally confirmed by a manifest that refuses it."
+                .to_owned(),
+        );
+    }
+    if !audit.rule_findings.is_empty() && audit.rule_violations.is_empty() {
+        lines.push(
+            "orientation note: the supplied manifest asks for the breaches above to be reported rather than refused; they are not evidence about this container's orientation."
                 .to_owned(),
         );
     }

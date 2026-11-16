@@ -91,6 +91,42 @@ def test_the_corpus_exercises_both_verdicts() -> None:
     assert verdicts == {True, False}
 
 
+def test_a_version_1_entry_with_an_index_axis_and_no_table_role_is_accepted_today(
+    tmp_path: Path,
+) -> None:
+    """The one place the two auditors still disagree, recorded on purpose.
+
+    Finding F2 of the P0-4I-R1 report: Rust refuses a version 1 entry that states
+    `index_axis` without the `embedding_table` role; this auditor accepts it. The
+    divergence predates the rules work and is unrelated to it, and version 1
+    behaviour is not changed here without a decision, so the current reading is
+    pinned instead of silently drifting in either direction.
+    """
+    import json
+
+    document = {
+        "format": "hpsi-architecture-manifest",
+        "version": 1,
+        "model_type": "fixture",
+        "tensors": [
+            {
+                "name": "model.embed_tokens.weight",
+                "weight_orientation": "linear_out_in",
+                "index_axis": 0,
+            }
+        ],
+    }
+    path = tmp_path / "v1-axis.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    oracle = hpsi.ArchitectureOracle.load(path)
+    assert oracle.version == 1
+    # The stray axis contributes nothing: with no role, the entry states no
+    # layout the audit could act on.
+    assert oracle.expectation("model.embed_tokens.weight")["effective_orientation"] == (
+        "linear_out_in"
+    )
+
+
 def test_the_corpus_is_present_and_readable() -> None:
     assert len(SEEDS) >= 15, [path.name for path in SEEDS]
     for seed in SEEDS:

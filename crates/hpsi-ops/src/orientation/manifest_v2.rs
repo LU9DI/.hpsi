@@ -12,8 +12,8 @@
 //! transposed or renamed manifest fails on structure.
 
 use super::{
-    ArchitectureFacts, ManifestIdentity, OrientationError, RoleEvidence, RoleResolutionPolicy,
-    TensorRole, WeightOrientation,
+    ArchitectureFacts, ManifestIdentity, ManifestRules, OrientationError, RoleEvidence,
+    RoleResolutionPolicy, TensorRole, UnknownTensorPolicy, WeightOrientation,
 };
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
@@ -1071,17 +1071,22 @@ pub(crate) fn facts_from_object(
         "manifest.rules",
     )?;
     let unknown_policy = text(rules, "unknown_tensors", "manifest.rules.unknown_tensors")?;
-    if unknown_policy != "reject" && unknown_policy != "report" {
-        return Err(fail(
-            "manifest.rules.unknown_tensors must be \"reject\" or \"report\"",
-        ));
-    }
+    let unknown_tensors = UnknownTensorPolicy::parse(&unknown_policy)
+        .ok_or_else(|| fail("manifest.rules.unknown_tensors must be \"reject\" or \"report\""))?;
     let require_sha256 = required_bool(rules, "require_sha256", "manifest.rules.require_sha256")?;
-    let _require_all = required_bool(
+    // Both remaining rules are kept, not read and dropped: they decide whether a
+    // manifest applies to an artifact, and the audit applies them in
+    // `check_manifest_rules`.
+    let require_all_source_tensors = required_bool(
         rules,
         "require_all_source_tensors",
         "manifest.rules.require_all_source_tensors",
     )?;
+    let declared_rules = ManifestRules {
+        unknown_tensors,
+        require_sha256,
+        require_all_source_tensors,
+    };
 
     let provenance = as_object(
         manifest
@@ -1144,5 +1149,10 @@ pub(crate) fn facts_from_object(
         // role substitution, because a name plus a shape cannot prove identity.
         payload_sha256: entries.iter().all(|entry| entry.sha256.is_some()),
     };
+    facts.rules = Some(declared_rules);
+    // Every entry the document describes, including the ones the audit reduces
+    // away (a norm states neither an orientation nor a role). The rules apply to
+    // the document, so they are checked against all of it.
+    facts.entry_names = entries.iter().map(|entry| entry.name.clone()).collect();
     Ok(facts)
 }

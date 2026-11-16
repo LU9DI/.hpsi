@@ -1,0 +1,493 @@
+{
+  "format": "hpsi-manifest-rules-cases",
+  "version": 1,
+  "note": [
+    "One normative table for the version 2 `rules` block, read by two independent",
+    "implementations: crates/hpsi-ops/tests/manifest_rules_parity.rs evaluates each",
+    "case through hpsi_ops::check_manifest_rules, and",
+    "tests/test_manifest_rules_parity.py through audit_hpsi_container.check_manifest_rules.",
+    "Neither calls the other and neither shares code with it.",
+    "`entries` are the tensor names the manifest describes; `declared` are the source",
+    "tensor names the artifact declares. `expect` is the exact breach list both must",
+    "produce, including the rendered detail: a breach is a fact about the pair, not a",
+    "message, and the message is part of what the two auditors must agree on.",
+    "Order is part of the contract: manifest entries first, in document order, then",
+    "omitted source tensors in sorted order.",
+    "Name comparison is exact: no case folding, no Unicode normalisation, no trimming.",
+    "require_sha256 is enforced while the manifest is parsed, because it needs no artifact; it appears with both values here to show that it does not change either correspondence outcome."
+  ],
+  "cases": [
+    {
+      "id": "all_match_reject",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "a",
+        "b"
+      ],
+      "declared": [
+        "a",
+        "b"
+      ],
+      "expect": []
+    },
+    {
+      "id": "all_match_report",
+      "rules": {
+        "unknown_tensors": "report",
+        "require_sha256": true,
+        "require_all_source_tensors": false
+      },
+      "entries": [
+        "a",
+        "b"
+      ],
+      "declared": [
+        "a",
+        "b"
+      ],
+      "expect": []
+    },
+    {
+      "id": "unknown_entry_rejected",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "a",
+        "b"
+      ],
+      "declared": [
+        "a"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "b",
+          "detail": "b: manifest entry has no matching source tensor"
+        }
+      ]
+    },
+    {
+      "id": "unknown_entry_reported",
+      "rules": {
+        "unknown_tensors": "report",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "a",
+        "b"
+      ],
+      "declared": [
+        "a"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "finding",
+          "subject": "b",
+          "detail": "b: manifest entry has no matching source tensor"
+        }
+      ]
+    },
+    {
+      "id": "omitted_source_required",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "a"
+      ],
+      "declared": [
+        "a",
+        "b"
+      ],
+      "expect": [
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "b",
+          "detail": "b: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "omitted_source_permitted",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": false
+      },
+      "entries": [
+        "a"
+      ],
+      "declared": [
+        "a",
+        "b"
+      ],
+      "expect": [
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "finding",
+          "subject": "b",
+          "detail": "b: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "both_directions_reject_require_all",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "a",
+        "extra"
+      ],
+      "declared": [
+        "a",
+        "missing"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "extra",
+          "detail": "extra: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "missing",
+          "detail": "missing: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "both_directions_report_permitted",
+      "rules": {
+        "unknown_tensors": "report",
+        "require_sha256": true,
+        "require_all_source_tensors": false
+      },
+      "entries": [
+        "a",
+        "extra"
+      ],
+      "declared": [
+        "a",
+        "missing"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "finding",
+          "subject": "extra",
+          "detail": "extra: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "finding",
+          "subject": "missing",
+          "detail": "missing: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "artifact_declares_nothing_reject",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "a",
+        "b"
+      ],
+      "declared": [],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "a",
+          "detail": "a: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "b",
+          "detail": "b: manifest entry has no matching source tensor"
+        }
+      ]
+    },
+    {
+      "id": "artifact_declares_nothing_report",
+      "rules": {
+        "unknown_tensors": "report",
+        "require_sha256": true,
+        "require_all_source_tensors": false
+      },
+      "entries": [
+        "a",
+        "b"
+      ],
+      "declared": [],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "finding",
+          "subject": "a",
+          "detail": "a: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "unknown_tensor",
+          "severity": "finding",
+          "subject": "b",
+          "detail": "b: manifest entry has no matching source tensor"
+        }
+      ]
+    },
+    {
+      "id": "manifest_describes_nothing_required",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [],
+      "declared": [
+        "a",
+        "b"
+      ],
+      "expect": [
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "a",
+          "detail": "a: source tensor is not described by the manifest"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "b",
+          "detail": "b: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "manifest_describes_nothing_permitted",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": false
+      },
+      "entries": [],
+      "declared": [
+        "a",
+        "b"
+      ],
+      "expect": [
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "finding",
+          "subject": "a",
+          "detail": "a: source tensor is not described by the manifest"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "finding",
+          "subject": "b",
+          "detail": "b: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "names_are_case_sensitive",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "Dense.weight"
+      ],
+      "declared": [
+        "dense.weight"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "Dense.weight",
+          "detail": "Dense.weight: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "dense.weight",
+          "detail": "dense.weight: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "unicode_names_match",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "camada.γ.weight"
+      ],
+      "declared": [
+        "camada.γ.weight"
+      ],
+      "expect": []
+    },
+    {
+      "id": "unicode_names_differ",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "camada.γ.weight"
+      ],
+      "declared": [
+        "camada.ɣ.weight"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "camada.γ.weight",
+          "detail": "camada.γ.weight: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "camada.ɣ.weight",
+          "detail": "camada.ɣ.weight: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "whitespace_is_significant",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "a "
+      ],
+      "declared": [
+        "a"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "a ",
+          "detail": "a : manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "a",
+          "detail": "a: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "order_follows_manifest_then_sorted_omissions",
+      "rules": {
+        "unknown_tensors": "reject",
+        "require_sha256": true,
+        "require_all_source_tensors": true
+      },
+      "entries": [
+        "z",
+        "y",
+        "x"
+      ],
+      "declared": [
+        "b",
+        "a"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "z",
+          "detail": "z: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "y",
+          "detail": "y: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "unknown_tensor",
+          "severity": "violation",
+          "subject": "x",
+          "detail": "x: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "a",
+          "detail": "a: source tensor is not described by the manifest"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "violation",
+          "subject": "b",
+          "detail": "b: source tensor is not described by the manifest"
+        }
+      ]
+    },
+    {
+      "id": "require_sha256_is_a_parse_time_rule",
+      "rules": {
+        "unknown_tensors": "report",
+        "require_sha256": false,
+        "require_all_source_tensors": false
+      },
+      "entries": [
+        "a",
+        "extra"
+      ],
+      "declared": [
+        "a",
+        "missing"
+      ],
+      "expect": [
+        {
+          "kind": "unknown_tensor",
+          "severity": "finding",
+          "subject": "extra",
+          "detail": "extra: manifest entry has no matching source tensor"
+        },
+        {
+          "kind": "omitted_source_tensor",
+          "severity": "finding",
+          "subject": "missing",
+          "detail": "missing: source tensor is not described by the manifest"
+        }
+      ]
+    }
+  ]
+}

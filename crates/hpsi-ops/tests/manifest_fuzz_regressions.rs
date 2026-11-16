@@ -16,8 +16,9 @@ use hpsi_format::{
     DType, FormatError, MemorySource, ModelReader, ModelWriter, ReaderLimits, StreamingTensorInput,
 };
 use hpsi_ops::{
-    ARCHITECTURE_MANIFEST_FORMAT, ArchitectureFacts, ManifestIdentity, RoleConfidence,
-    RoleResolutionOrigin, RoleResolutionPolicy, RoleState, TensorRole, audit_container,
+    ARCHITECTURE_MANIFEST_FORMAT, ArchitectureFacts, ManifestIdentity, OrientationAudit,
+    RoleConfidence, RoleResolutionOrigin, RoleResolutionPolicy, RoleState, RuleBreachKind,
+    RuleSeverity, TensorRole, UnknownTensorPolicy, audit_container,
 };
 use serde_json::json;
 use std::sync::Arc;
@@ -358,32 +359,150 @@ fn a_deeply_nested_document_is_refused_without_exhausting_the_stack() {
 // ------------------------------------------------------------- known gaps
 
 #[test]
-fn the_declared_rules_are_not_enforced_by_the_rust_audit() {
-    // Finding F1 of the P0-4I report. The `rules` block is validated for its
-    // vocabulary and then not applied: `unknown_tensors: "reject"` does not
-    // reject a manifest whose names are absent from the container, and
-    // `require_all_source_tensors` cannot be applied by the Rust audit at all,
-    // because that audit never sees the source. The Python auditor does enforce
-    // both, in `verify_source`, where the source is available.
-    //
-    // This test pins the current behaviour so that enforcing the rules later is a
-    // deliberate change with a failing test to update, not a silent difference.
+fn the_declared_rules_are_enforced_by_the_rust_audit() {
+    // Finding F1 of the P0-4I report, closed here. The `rules` block used to be
+    // validated for its vocabulary and then ignored: a manifest declaring
+    // `unknown_tensors: "reject"` was accepted against a container that declares
+    // none of its names. The audit now applies the block through
+    // `check_manifest_rules`, the same function the shared case table pins.
+    let facts = strict_facts(json!("reject"), json!(true));
+    let audit = audit_container(&mixed_container(), Some(&facts));
+    assert!(audit.role_conflicts.is_empty());
+    assert_eq!(
+        audit
+            .rules
+            .expect("rules must reach the audit")
+            .unknown_tensors,
+        UnknownTensorPolicy::Reject
+    );
+
+    // The container declares four source tensors (down_proj, q_proj,
+    // embed_tokens, dense.weight); the manifest names eleven, three of which
+    // exist in both. Eight entries are unknown here, and one declared tensor
+    // (dense.weight) is not described by the manifest.
+    let unknown: Vec<&str> = audit
+        .rule_violations
+        .iter()
+        .filter(|breach| breach.kind == RuleBreachKind::UnknownTensor)
+        .map(|breach| breach.subject.as_str())
+        .collect();
+    assert_eq!(unknown.len(), 8, "{unknown:?}");
+    assert!(unknown.contains(&"model.layers.0.self_attn.k_proj.weight"));
+    let omitted: Vec<&str> = audit
+        .rule_violations
+        .iter()
+        .filter(|breach| breach.kind == RuleBreachKind::OmittedSourceTensor)
+        .map(|breach| breach.subject.as_str())
+        .collect();
+    assert_eq!(omitted, vec![UNRELATED]);
+    assert!(audit.rule_findings.is_empty());
+    // A rule violation is the manifest refusing the artifact, not a layout
+    // finding: the container's own declarations remain readable.
+    assert!(audit.invalid.is_empty(), "{:?}", audit.invalid);
+}
+
+#[test]
+fn reported_rules_produce_findings_and_never_refusals() {
+    let facts = strict_facts(json!("report"), json!(false));
+    let audit = audit_container(&mixed_container(), Some(&facts));
+    assert!(audit.rule_violations.is_empty());
+    assert_eq!(audit.rule_findings.len(), 9);
+    assert!(
+        audit
+            .rule_findings
+            .iter()
+            .all(|breach| breach.severity == RuleSeverity::Finding)
+    );
+}
+
+#[test]
+fn the_rules_never_change_a_role_resolution() {
+    // The P0-4G policy is independent of the rules block: the same container and
+    // the same manifest must produce the same states whether the rules refuse or
+    // merely report.
+    let refused = audit_container(
+        &mixed_container(),
+        Some(&strict_facts(json!("reject"), json!(true))),
+    );
+    let reported = audit_container(
+        &mixed_container(),
+        Some(&strict_facts(json!("report"), json!(false))),
+    );
+    let states = |audit: &OrientationAudit| -> Vec<(String, RoleState, RoleConfidence)> {
+        audit
+            .tensors
+            .iter()
+            .map(|tensor| {
+                (
+                    tensor.name.clone(),
+                    tensor.role_resolution.state,
+                    tensor.role_resolution.confidence,
+                )
+            })
+            .collect()
+    };
+    assert_eq!(states(&refused), states(&reported));
+    assert_eq!(
+        refused.roles_resolved_from_manifest,
+        reported.roles_resolved_from_manifest
+    );
+}
+
+#[test]
+fn a_version_1_manifest_declares_no_rules_and_none_are_applied() {
+    let facts = ArchitectureFacts::from_json(seed!("seed_v1_legacy.json")).expect("v1 seed");
+    assert!(facts.rules.is_none());
+    let audit = audit_container(&mixed_container(), Some(&facts));
+    assert!(audit.rules.is_none());
+    assert!(audit.rule_violations.is_empty());
+    assert!(audit.rule_findings.is_empty());
+    // The version 1 reading of the same seed is unchanged: the contradiction it
+    // has always reported is still reported.
+    assert!(
+        audit
+            .role_conflicts
+            .iter()
+            .any(|conflict| conflict.tensor == EMBEDDING)
+    );
+}
+
+/// The valid seed with the two correspondence rules set to the given values.
+fn strict_facts(unknown: serde_json::Value, require_all: serde_json::Value) -> ArchitectureFacts {
     let mut document: serde_json::Value =
         serde_json::from_str(seed!("seed_v2_valid_tied.json")).expect("seed");
-    document["rules"]["unknown_tensors"] = json!("reject");
-    document["rules"]["require_all_source_tensors"] = json!(true);
-    let facts = ArchitectureFacts::from_json(&document.to_string())
-        .expect("a strict rules block is still a valid manifest");
+    document["rules"]["unknown_tensors"] = unknown;
+    document["rules"]["require_all_source_tensors"] = require_all;
+    ArchitectureFacts::from_json(&document.to_string())
+        .expect("a strict rules block is still a valid manifest")
+}
 
-    // The container declares four tensors and the manifest names eleven, so eight
-    // manifest entries have no counterpart here.
-    let audit = audit_container(&mixed_container(), Some(&facts));
+#[test]
+fn a_version_1_entry_with_an_index_axis_but_no_table_role_is_refused() {
+    // Finding F2 of the P0-4I-R1 report, found by running the whole fuzz-grown
+    // corpus through both auditors: for a version 1 entry that states an
+    // `index_axis` without the `embedding_table` role, Rust refuses the document
+    // and Python accepts it. The divergence predates this phase and is unrelated
+    // to `rules`; it is recorded rather than fixed because version 1 behaviour
+    // must not change on either side without a decision. This pins the Rust
+    // reading so that a future alignment is deliberate.
+    let document = json!({
+        "format": "hpsi-architecture-manifest",
+        "version": 1,
+        "model_type": "fixture",
+        "tensors": [{
+            "name": "model.embed_tokens.weight",
+            "weight_orientation": "linear_out_in",
+            "index_axis": 0,
+        }],
+    });
+    let error = ArchitectureFacts::from_json(&document.to_string())
+        .expect_err("version 1 refuses an axis without a table role");
     assert!(
-        audit.invalid.is_empty(),
-        "today the audit reports nothing: {:?}",
-        audit.invalid
+        error
+            .to_string()
+            .contains("index_axis is only meaningful alongside the embedding_table role"),
+        "{error}"
     );
-    assert!(audit.role_conflicts.is_empty());
 }
 
 // -------------------------------------------------------------- determinism

@@ -1573,6 +1573,78 @@ def test_v2_enforces_unknown_tensor_policy(tmp_path):
     assert source_path.exists()
 
 
+def test_v2_enforces_require_all_source_tensors(tmp_path):
+    """The rule is about the other direction: an artifact tensor the manifest
+    never names. It is refused when required and reported when not."""
+    source_path, _, manifest = _v2_with_real_source(tmp_path)
+    payloads = _source_tensors()
+    payloads["model.extra.weight"] = ("BF16", (4, 4), bytes(32))
+    (tmp_path / "extra").mkdir()
+    extra_path = _write_safetensors(tmp_path / "extra" / "model.safetensors", payloads)
+    updated = json.loads(json.dumps(manifest))
+    updated["model"]["files"][0] = {
+        "path": "model.safetensors",
+        "bytes": extra_path.stat().st_size,
+        "sha256": hashlib.sha256(extra_path.read_bytes()).hexdigest(),
+    }
+
+    required = _load_v2_dict(tmp_path, updated)
+    with pytest.raises(hpsi.HpsiFormatError, match="manifest omits source tensors"):
+        required.verify_source(hpsi.SafeTensorFile(extra_path))
+
+    updated["rules"]["require_all_source_tensors"] = False
+    permitted = _load_v2_dict(tmp_path, updated)
+    assert permitted.verify_source(hpsi.SafeTensorFile(extra_path)) == [
+        {
+            "kind": "source_tensors_omitted_from_manifest",
+            "tensors": ["model.extra.weight"],
+        }
+    ]
+    assert source_path.exists()
+
+
+def test_rules_checker_is_the_one_the_audit_uses(tmp_path):
+    """`verify_source` decides through `check_manifest_rules`, not through a
+    second reading of the block: the breaches it acts on are the breaches the
+    shared table describes."""
+    source_path, _, manifest = _v2_with_real_source(tmp_path)
+    payloads = _source_tensors()
+    payloads.pop("model.norm.weight")
+    payloads["model.extra.weight"] = ("BF16", (4, 4), bytes(32))
+    (tmp_path / "mixed").mkdir()
+    mixed_path = _write_safetensors(tmp_path / "mixed" / "model.safetensors", payloads)
+    updated = json.loads(json.dumps(manifest))
+    updated["model"]["files"][0] = {
+        "path": "model.safetensors",
+        "bytes": mixed_path.stat().st_size,
+        "sha256": hashlib.sha256(mixed_path.read_bytes()).hexdigest(),
+    }
+    for entry in updated["tensors"]:
+        if entry["name"] == "model.norm.weight":
+            entry["sha256"] = None
+    updated["rules"]["require_sha256"] = False
+    updated["rules"]["unknown_tensors"] = "report"
+    updated["rules"]["require_all_source_tensors"] = False
+
+    oracle = _load_v2_dict(tmp_path, updated)
+    source = hpsi.SafeTensorFile(mixed_path)
+    expected = hpsi.check_manifest_rules(
+        updated["rules"], list(oracle.manifest["entries"]), list(source.tensors)
+    )
+    assert [breach["kind"] for breach in expected] == [
+        "unknown_tensor",
+        "omitted_source_tensor",
+    ]
+    findings = oracle.verify_source(source)
+    assert findings == [
+        {"kind": "manifest_entry_without_source_tensor", "tensor": "model.norm.weight"},
+        {
+            "kind": "source_tensors_omitted_from_manifest",
+            "tensors": ["model.extra.weight"],
+        },
+    ]
+
+
 def test_reconstruction_negative_controls_are_detectable():
     """Nibble swap, codebook permutation and transposition must change the metric."""
     cols = 8

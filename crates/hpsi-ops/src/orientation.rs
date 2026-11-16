@@ -694,6 +694,182 @@ pub struct ArchitectureFacts {
     /// What the manifest established about tensor identity, independently of the
     /// names it lists. Version 1 manifests establish neither signal.
     pub identity: ManifestIdentity,
+    /// The consumer rules the manifest declares for itself. Version 1 has no rules
+    /// block, so `None` here means "no rules were declared", which is not the same
+    /// as "rules that permit everything": it is the absence of a claim.
+    pub rules: Option<ManifestRules>,
+    /// Every tensor the document describes, in document order.
+    ///
+    /// This is deliberately not `expectations`: the audit only needs entries that
+    /// state an orientation or a role, so a version 2 norm entry — which states
+    /// neither, because it is a norm — is not an expectation. The manifest still
+    /// *describes* that tensor, and the rules are about the document, not about
+    /// the reduced view the audit works with.
+    pub entry_names: Vec<String>,
+}
+
+/// What a version 2 manifest's `rules` block asks a consumer to enforce.
+///
+/// The block is a declaration by the manifest author about how the document must
+/// be applied, not a property of the artifact. It has three fields and each one
+/// is honoured: a rule that cannot be applied is refused, never ignored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ManifestRules {
+    /// What to do with a tensor the manifest describes and the artifact does not
+    /// declare. `reject` makes it a violation; `report` records a finding.
+    pub unknown_tensors: UnknownTensorPolicy,
+    /// Whether every entry must declare a payload SHA-256. Enforced while the
+    /// manifest is parsed, because it needs no artifact.
+    pub require_sha256: bool,
+    /// Whether every source tensor the artifact declares must be described by the
+    /// manifest. `true` makes an omission a violation; `false` records a finding.
+    pub require_all_source_tensors: bool,
+}
+
+/// The allowed values of `rules.unknown_tensors`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnknownTensorPolicy {
+    Reject,
+    Report,
+}
+
+impl UnknownTensorPolicy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UnknownTensorPolicy::Reject => "reject",
+            UnknownTensorPolicy::Report => "report",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "reject" => Some(UnknownTensorPolicy::Reject),
+            "report" => Some(UnknownTensorPolicy::Report),
+            _ => None,
+        }
+    }
+}
+
+/// Which rule a [`RuleBreach`] comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuleBreachKind {
+    /// A manifest entry names a tensor the artifact does not declare.
+    UnknownTensor,
+    /// The artifact declares a source tensor the manifest does not describe.
+    OmittedSourceTensor,
+}
+
+impl RuleBreachKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RuleBreachKind::UnknownTensor => "unknown_tensor",
+            RuleBreachKind::OmittedSourceTensor => "omitted_source_tensor",
+        }
+    }
+}
+
+/// How seriously the manifest's own rules take a breach.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuleSeverity {
+    /// The manifest refuses the artifact: the declared policy is `reject`, or the
+    /// omission is forbidden.
+    Violation,
+    /// The manifest asks for the breach to be reported and nothing more.
+    Finding,
+}
+
+impl RuleSeverity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RuleSeverity::Violation => "violation",
+            RuleSeverity::Finding => "finding",
+        }
+    }
+}
+
+/// One outcome of applying a manifest's declared rules to one artifact.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleBreach {
+    pub kind: RuleBreachKind,
+    pub severity: RuleSeverity,
+    /// The tensor name the breach is about.
+    pub subject: String,
+    /// Rendered diagnostic, stable enough for a report.
+    pub detail: String,
+}
+
+/// Apply `rules` to the two name sets: entries the manifest describes and source
+/// tensors the artifact declares.
+///
+/// `names` are compared exactly, with no normalisation and no fuzzy matching: a
+/// manifest that spells a tensor differently from the artifact describes a
+/// different tensor. Both directions are checked, because "the manifest describes
+/// the artifact" is not the same claim as "the artifact is fully described".
+///
+pub fn check_manifest_rules(
+    rules: &ManifestRules,
+    entries: &[&str],
+    declared: &[&str],
+) -> Vec<RuleBreach> {
+    let declared_set: std::collections::HashSet<&str> = declared.iter().copied().collect();
+    let entry_set: std::collections::HashSet<&str> = entries.iter().copied().collect();
+    let mut breaches = Vec::new();
+    // Manifest entries the artifact does not declare, in the order the manifest
+    // lists them: the diagnostic follows the document, not a hash order.
+    for name in entries {
+        if declared_set.contains(name) {
+            continue;
+        }
+        let severity = match rules.unknown_tensors {
+            UnknownTensorPolicy::Reject => RuleSeverity::Violation,
+            UnknownTensorPolicy::Report => RuleSeverity::Finding,
+        };
+        breaches.push(RuleBreach {
+            kind: RuleBreachKind::UnknownTensor,
+            severity,
+            subject: (*name).to_owned(),
+            // The wording is part of the contract: it is the text the Python
+            // auditor has always produced, and the shared case table pins it.
+            detail: format!("{name}: manifest entry has no matching source tensor"),
+        });
+    }
+    // Declared source tensors the manifest does not describe, sorted so the
+    // finding does not depend on the order the artifact happens to list them.
+    let mut omitted: Vec<&str> = declared
+        .iter()
+        .copied()
+        .filter(|name| !entry_set.contains(name))
+        .collect();
+    omitted.sort_unstable();
+    omitted.dedup();
+    for name in omitted {
+        let severity = if rules.require_all_source_tensors {
+            RuleSeverity::Violation
+        } else {
+            RuleSeverity::Finding
+        };
+        breaches.push(RuleBreach {
+            kind: RuleBreachKind::OmittedSourceTensor,
+            severity,
+            subject: name.to_owned(),
+            detail: format!("{name}: source tensor is not described by the manifest"),
+        });
+    }
+    breaches
+}
+
+impl ArchitectureFacts {
+    /// Apply this manifest's declared rules to the artifact's source tensor names.
+    ///
+    /// Returns an empty list for a version 1 manifest: it declares no rules, and
+    /// absence of a rule is never permission to enforce one.
+    pub fn check_rules(&self, declared: &[&str]) -> Vec<RuleBreach> {
+        let Some(rules) = self.rules else {
+            return Vec::new();
+        };
+        let entries: Vec<&str> = self.entry_names.iter().map(String::as_str).collect();
+        check_manifest_rules(&rules, &entries, declared)
+    }
 }
 
 impl ArchitectureFacts {
@@ -1018,11 +1194,19 @@ impl ArchitectureFacts {
                 role_evidence,
             });
         }
+        let entry_names = expectations
+            .iter()
+            .map(|expectation| expectation.name.clone())
+            .collect();
         Ok(Self {
             model_type,
+            entry_names,
             expectations,
             role_policy: RoleResolutionPolicy::V1,
             identity: ManifestIdentity::none(),
+            // Version 1 has no rules block: it declares nothing a consumer must
+            // enforce, so nothing is enforced on its behalf.
+            rules: None,
         })
     }
 
@@ -1151,8 +1335,19 @@ pub struct OrientationAudit {
     /// Explicit role contradictions found. Each also appears in `invalid`, and
     /// none of those tensors carries a status.
     pub role_conflicts: Vec<RoleConflict>,
+    /// Breaches of the manifest's own declared rules that the manifest says to
+    /// refuse. Non-empty means the manifest does not apply to this artifact, so
+    /// `verify` must fail; the tensor statuses are still reported.
+    pub rule_violations: Vec<RuleBreach>,
+    /// Breaches the manifest asks only to be told about (`unknown_tensors:
+    /// "report"`, `require_all_source_tensors: false`). Non-empty is a report,
+    /// not a refusal.
+    pub rule_findings: Vec<RuleBreach>,
     /// Policy the supplied manifest is read under, when one was supplied.
     pub role_policy: Option<RoleResolutionPolicy>,
+    /// The consumer rules the supplied manifest declared, when it declared any.
+    /// The breaches below were produced by applying exactly these.
+    pub rules: Option<ManifestRules>,
     /// Tensors recorded as indexed tables rather than as projections.
     pub indexed_tables: usize,
     /// Whether an architecture manifest was supplied at all, independently of
@@ -1212,6 +1407,13 @@ impl OrientationAudit {
 /// what a linear scan returns.
 struct TensorIndex<'a> {
     by_name: HashMap<&'a str, (&'a TensorDescriptor, usize)>,
+}
+
+impl<'a> TensorIndex<'a> {
+    /// Every tensor name the container holds, in no particular order.
+    fn names(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.by_name.keys().copied()
+    }
 }
 
 impl<'a> TensorIndex<'a> {
@@ -2265,6 +2467,32 @@ pub fn audit_container(
         .iter()
         .filter(|facts| facts.role == Some(TensorRole::EmbeddingTable))
         .count();
+    // Apply the manifest's declared rules. The artifact's source tensor names are
+    // the ones its provenance declares; a container that declares nothing is
+    // checked against the tensors it actually holds, because that is all it
+    // states about itself. Companion tensors a codec materialises are not source
+    // tensors and are never required to appear in a manifest.
+    let (rule_violations, rule_findings) = facts.map_or_else(
+        || (Vec::new(), Vec::new()),
+        |facts| {
+            let mut declared: Vec<&str> = if described.is_empty() {
+                index.names().collect()
+            } else {
+                described.iter().copied().collect()
+            };
+            declared.sort_unstable();
+            let breaches = facts.check_rules(&declared);
+            let mut violations = Vec::new();
+            let mut findings = Vec::new();
+            for breach in breaches {
+                match breach.severity {
+                    RuleSeverity::Violation => violations.push(breach),
+                    RuleSeverity::Finding => findings.push(breach),
+                }
+            }
+            (violations, findings)
+        },
+    );
     OrientationAudit {
         tensors,
         invalid,
@@ -2274,7 +2502,10 @@ pub fn audit_container(
         roles_confirmed,
         roles_resolved_from_manifest,
         role_conflicts,
+        rule_violations,
+        rule_findings,
         role_policy: facts.map(|facts| facts.role_policy),
+        rules: facts.and_then(|facts| facts.rules),
         indexed_tables,
         architecture_supplied: facts.is_some(),
     }

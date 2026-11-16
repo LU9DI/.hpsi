@@ -32,7 +32,7 @@ use hpsi_format::{
 };
 use hpsi_ops::{
     ArchitectureFacts, OrientationAudit, RoleConfidence, RoleResolutionOrigin, RoleState,
-    TensorRole, audit_container,
+    RuleBreachKind, RuleSeverity, TensorRole, UnknownTensorPolicy, audit_container,
 };
 use libfuzzer_sys::fuzz_target;
 use serde_json::json;
@@ -149,6 +149,8 @@ fn counts(audit: &OrientationAudit) -> Vec<usize> {
         audit.roles_confirmed,
         audit.roles_resolved_from_manifest,
         audit.role_conflicts.len(),
+        audit.rule_violations.len(),
+        audit.rule_findings.len(),
         audit.invalid.len(),
         audit.count_role_state(RoleState::Unknown),
         audit.count_role_state(RoleState::Confirmed),
@@ -276,6 +278,43 @@ fn check(audit: &OrientationAudit, facts: Option<&ArchitectureFacts>) {
             "{}: a conflicted tensor kept a status",
             conflict.tensor
         );
+    }
+    // The manifest's declared rules are applied, and the split between refusing
+    // and reporting follows the policy the manifest itself selected. A rule
+    // without a manifest would be a rule enforced against nothing.
+    let rules = facts.and_then(|facts| facts.rules);
+    assert_eq!(audit.rules.is_some(), rules.is_some());
+    if rules.is_none() {
+        assert!(audit.rule_violations.is_empty());
+        assert!(audit.rule_findings.is_empty());
+    }
+    if let Some(rules) = rules {
+        for breach in &audit.rule_violations {
+            assert_eq!(breach.severity, RuleSeverity::Violation);
+            assert!(!breach.subject.is_empty());
+            assert!(!breach.detail.is_empty());
+            // A breach is only fatal because the manifest said so.
+            match breach.kind {
+                RuleBreachKind::UnknownTensor => {
+                    assert_eq!(rules.unknown_tensors, UnknownTensorPolicy::Reject)
+                }
+                RuleBreachKind::OmittedSourceTensor => {
+                    assert!(rules.require_all_source_tensors)
+                }
+            }
+        }
+        for breach in &audit.rule_findings {
+            assert_eq!(breach.severity, RuleSeverity::Finding);
+            assert!(!breach.subject.is_empty());
+            match breach.kind {
+                RuleBreachKind::UnknownTensor => {
+                    assert_eq!(rules.unknown_tensors, UnknownTensorPolicy::Report)
+                }
+                RuleBreachKind::OmittedSourceTensor => {
+                    assert!(!rules.require_all_source_tensors)
+                }
+            }
+        }
     }
 }
 
