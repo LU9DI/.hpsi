@@ -1,0 +1,202 @@
+{
+ "phase": "P0-4M",
+ "purpose": "inventário de todo artefato usado como referência, com origem, tamanho e hash",
+ "fixtures": [
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/cases.json",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 10577,
+   "sha256": "71aec3ef104dfb0ea44c747308fa8d8381f89e7178f423c02cc41770f0bec69b"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/config-tied.json",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 344,
+   "sha256": "c3134c1698dbea02ac22c5946e2dd8ec0a59471733a0a3222ae23377beb123f8"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/config-untied.json",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 345,
+   "sha256": "16a1b4799f1fced7139beb6ca3e0dc7e1771781bc82732320c78511126a6d659"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/manifest-tied.json",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 14281,
+   "sha256": "f1a13f5a0b646d39d210304b11ddebe698fee1272d343f0fb9c0e6876d1b8d1c"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/manifest-untied.json",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 14592,
+   "sha256": "36361e1ee7cfa6c1e9efa53ad34a4955b09338fcd7fd3541a5d54eda197e502e"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/tiny-forged-mask.safetensors",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 6481,
+   "sha256": "5dec763a2732fcc471c33d1952007796ced7176e06b4a405263d2ebb4430afff"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/tiny-tampered-invfreq.safetensors",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 6481,
+   "sha256": "4170a7b8926f98bcc3186cf40177a02860754f8556449df23a16a536f7bcdc06"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/tiny-tied.safetensors",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 6140,
+   "sha256": "afb3c4734aaf4653054e403e6513b63b674b28f0e89a7cd202e28833c15c6486"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/corpus/tiny-untied.safetensors",
+   "origin": "P0-4M (gerado nesta fase)",
+   "bytes": 6481,
+   "sha256": "2ee891c50e0d9a1f6903e79078fed2d4b8251739818d8f10898c4f2ad620fe34"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/error-codes.json",
+   "origin": "P0-4M (captura)",
+   "bytes": 15479,
+   "sha256": "44a0bc565c8735b44c3e3c19fcc7a83d4cf668cf60a2a694bb52e241c57c8840"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/golden/manifest-rules-cases.json",
+   "origin": "P0-4M (captura)",
+   "bytes": 10934,
+   "sha256": "a5a716e3796f11cd5ce17ee88c227ddd88c005182cd5c849639fcc1620ba7848"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/golden/manifest-seeds.json",
+   "origin": "P0-4M (captura)",
+   "bytes": 13507,
+   "sha256": "fb4e504276fb11b34842581b0646cd7e5d8da00b08515a15902677adf6f58f8d"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/golden/smollm2-v2.json",
+   "origin": "P0-4M (captura)",
+   "bytes": 200248,
+   "sha256": "5231ec57bca29192a2c439580f69c7d1fabbc5ca857a8e9c6a7f223d382e2654"
+  }
+ ],
+ "external": [
+  {
+   "path": "C:/Users/lucas/AppData/Local/Temp/hpsi-p04d-smollm2/model.safetensors",
+   "bytes": 269060552,
+   "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+   "origin": "P0-4D (existente)"
+  },
+  {
+   "path": "C:/Users/lucas/AppData/Local/Temp/hpsi-p04d-smollm2/smollm2-135m-instruct.hpsi",
+   "bytes": 8925320,
+   "sha256": "51b5c339d5043bccc603cd5e9b237272725df6142514b642a4986ad312f60cb8",
+   "origin": "P0-4D (existente)"
+  },
+  {
+   "path": "C:/Users/lucas/AppData/Local/Temp/hpsi-p04j-pythia70m/config.json",
+   "bytes": 567,
+   "sha256": "002050231a9b1ec3ac77aa6b9b3bbdc4d923f4068a7dd33b8da72a9bd6ad9a43",
+   "origin": "P0-4J (autorizado)"
+  },
+  {
+   "path": "C:/Users/lucas/AppData/Local/Temp/hpsi-p04j-pythia70m/model.safetensors",
+   "bytes": 166029852,
+   "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd",
+   "origin": "P0-4J (autorizado)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/fuzz/regressions/fuzz_ops_audit/seed_valid_provenance.hpsi",
+   "bytes": 1192,
+   "sha256": "1c0ad3bcae1f5888a2ab1592ca512b9990f84af0a7509dd524b64327123d75cc",
+   "origin": "P0-4I (rastreado)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/fuzz/regressions/manifests/seed_v2_valid_tied.json",
+   "bytes": 4919,
+   "sha256": "668c66f1299c32ef4d6c520e1a959da58bd823e165fb831bb409aadea9e62bdd",
+   "origin": "P0-4I (rastreado)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_rules_cases.json",
+   "bytes": 13153,
+   "sha256": "4c43b6292e5f61ecd76afd7734aeec48960233285184cff782325599f8412113",
+   "origin": "P0-4I-R1 (rastreado)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/20-proposed-v3.json",
+   "bytes": 39296,
+   "sha256": "99d2db7e95d49c427a4d717a51e1d374b11aa9d35e01575f9fd71ed8231be5d2",
+   "origin": "P0-4K (protótipo)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/smollm2-135m-instruct.manifest.v2.json",
+   "bytes": 162978,
+   "sha256": "22f6132af21934c11bb9a51393a236d61a990e0dda06b55e8a51531a9876eb91",
+   "head_blob_bytes": 155337,
+   "head_blob_sha256": "e324854dad56f9b62bed516aa8afe91f70837f86ac0894506685b52010b659da",
+   "worktree_differs_from_head": true,
+   "origin": "P0-4G (rastreado)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/fuzz/regressions/manifests/seed_v2_valid_tied.json",
+   "bytes": 4919,
+   "sha256": "668c66f1299c32ef4d6c520e1a959da58bd823e165fb831bb409aadea9e62bdd",
+   "head_blob_bytes": 4698,
+   "head_blob_sha256": "3de375f34679484a0f53507d1f959181b871ca4dcf24fcb9c8336a739b795147",
+   "worktree_differs_from_head": true,
+   "origin": "P0-4I (rastreado)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_rules_cases.json",
+   "bytes": 13153,
+   "sha256": "4c43b6292e5f61ecd76afd7734aeec48960233285184cff782325599f8412113",
+   "head_blob_bytes": 12660,
+   "head_blob_sha256": "9ccd155ceccd83218199ba743504eb833bfc6ab15c2b96869be8f9a03aef4d0b",
+   "worktree_differs_from_head": true,
+   "origin": "P0-4I-R1 (rastreado)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/docs/audits/2026-11-16-hpsi-p04l-manifest-v3-contract.md",
+   "bytes": 47205,
+   "sha256": "cbb2c0008dcf4322db6334e9810fd2a3039df33021c19a648ea0cdbad0bb1c2a",
+   "head_blob_bytes": 46438,
+   "head_blob_sha256": "aac07aa3b52dfbe00d56205f4247598445d0a94c10c6d96e76890039047769b5",
+   "worktree_differs_from_head": true,
+   "origin": "P0-4L (rastreado)"
+  }
+ ],
+ "reproduction": [
+  {
+   "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseV3/capture.py",
+   "bytes": 28314,
+   "sha256": "e49f19e2006c827fd6f9d6ffac4da7bb8074c98d760fcfda61d652bb203bd251",
+   "role": "gera todos os fixtures desta fase (subcomandos: smollm2, seeds, rules, codes, corpus, inventory)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseV3/verify_corpus.py",
+   "bytes": 8649,
+   "sha256": "9884dbb6990c31a1308afbe1fec742be56c66a1b7711b4a10ec147b7e0644894",
+   "role": "aplica as mutações do corpus e confirma os códigos esperados contra o verificador de referência"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/profile.py",
+   "bytes": 11237,
+   "sha256": "44964ce6d722668611f6388bd7f994dde7df617f00cbb657d116e4240207710d",
+   "role": "perfil GPT-NeoX usado para derivar o modelo sintético do corpus"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/verify.py",
+   "bytes": 16481,
+   "sha256": "3bc34e1a96aac72b914fe686cbd5afaa6ec39a9c66a320740aeab93dfeec685f",
+   "role": "verificador de referência da P0-4K (não é código de produto)"
+  },
+  {
+   "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/controls.py",
+   "bytes": 14793,
+   "sha256": "b2987f52c97c3547bf653b2ff1637812ccba1de7373084b0689256c1ac58c49a",
+   "role": "construtor do modelo sintético e dos arquivos forjados"
+  }
+ ]
+}

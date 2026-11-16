@@ -1,0 +1,473 @@
+{
+ "phase": "P0-4M",
+ "purpose": "veredito congelado dos 15 seeds de manifesto da P0-4I",
+ "container": {
+  "path": "C:/Users/lucas/HPSI/fuzz/regressions/fuzz_ops_audit/seed_valid_provenance.hpsi",
+  "bytes": 1192,
+  "sha256": "1c0ad3bcae1f5888a2ab1592ca512b9990f84af0a7509dd524b64327123d75cc",
+  "head_blob_bytes": 1192,
+  "head_blob_sha256": "1c0ad3bcae1f5888a2ab1592ca512b9990f84af0a7509dd524b64327123d75cc",
+  "worktree_differs_from_head": false
+ },
+ "corpus": "fuzz/regressions/manifests",
+ "seeds": [
+  {
+   "name": "seed_deep_nesting.json",
+   "bytes": 402,
+   "sha256": "cd3788c5bd8fdf4b3303199af02d3d73305ff61222af7593e84defca9fbb5b29",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_deep_nesting.json: architecture manifest is not valid JSON",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "architecture manifest must be a JSON object",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v1_legacy.json",
+   "bytes": 432,
+   "sha256": "a9c6858d2765000b438a785ee6023412eab4c8a2b57bd247f477fb469029796a",
+   "rust": {
+    "accepted": true,
+    "exit_code": 0,
+    "error": null,
+    "summaries": {
+     "orientation_summary": {
+      "rank2": 1,
+      "confirmed": 0,
+      "declared_not_verified": 1,
+      "square_not_verifiable": 0,
+      "legacy_undeclared": 0,
+      "undeclared_tensors": 0,
+      "roles_declared": 0,
+      "roles_confirmed": 0,
+      "indexed_tables": 0,
+      "roles_not_declared": 1
+     },
+     "role_resolution_summary": {
+      "policy": "v1",
+      "unknown": 1,
+      "confirmed": 0,
+      "conflict": 0,
+      "resolved_from_manifest": 0,
+      "agreements": 0,
+      "container_only": 0
+     }
+    },
+    "tensor_count": 1
+   },
+   "python": {
+    "accepted": true,
+    "error": null,
+    "version": 1,
+    "expectations": 2
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_bad_grouping.json",
+   "bytes": 5145,
+   "sha256": "fa63d02b88526127ae7f8324053eb4985704da949a56c8e99664047081a29af6",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_v2_bad_grouping.json: model.layers.0.mlp.down_proj.weight: grouping declares 1 selectors, the shape requires 64",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "model.layers.0.mlp.down_proj.weight: grouping declares 1 selectors, the shape requires 64",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_bad_hash.json",
+   "bytes": 4918,
+   "sha256": "6b572b414917befb5ba05a0bad9e730ee5208882f9c7c1c3ff6f02edaaf1d7ed",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_v2_bad_hash.json: model.layers.0.self_attn.q_proj.weight: `sha256` must be 64 hexadecimal characters",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "model.layers.0.self_attn.q_proj.weight: `sha256` must be 64 hexadecimal characters",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_duplicate_alias.json",
+   "bytes": 5005,
+   "sha256": "aa3dd227847d322c9bcc652e0c0c2bbe8d05fe5439bc6cba6d4c7fdaad58e2c2",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_v2_duplicate_alias.json: model.layers.0.mlp.down_proj.weight: alias \"shared.name\" is declared more than once",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "model.layers.0.mlp.down_proj.weight: alias 'shared.name' is declared more than once",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_duplicate_name.json",
+   "bytes": 5312,
+   "sha256": "3cb2bfb9e5ea9e61178002e738c6e21198552654c18a51b506838281292e99a5",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_v2_duplicate_name.json: model.layers.0.mlp.down_proj.weight: architecture manifest declares the same tensor twice",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "model.layers.0.mlp.down_proj.weight: architecture manifest declares the same tensor twice",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_missing_slot.json",
+   "bytes": 4530,
+   "sha256": "b80d5425fa59c7fb1bb78e1d2efdc2b27550aafff21e39e0c4c22558a848543d",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_v2_missing_slot.json: architecture manifest is missing layer slot 0:mlp.up_proj",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "architecture manifest is missing layer slot 0:mlp.up_proj",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_no_hashes.json",
+   "bytes": 4018,
+   "sha256": "9ec8938083ec9146adf3bd016a9aec9746327eb45c059a9f4970ff3e711ef8f4",
+   "rust": {
+    "accepted": true,
+    "exit_code": 0,
+    "error": null,
+    "summaries": {
+     "orientation_summary": {
+      "rank2": 1,
+      "confirmed": 0,
+      "declared_not_verified": 1,
+      "square_not_verifiable": 0,
+      "legacy_undeclared": 0,
+      "undeclared_tensors": 0,
+      "roles_declared": 0,
+      "roles_confirmed": 0,
+      "indexed_tables": 0,
+      "roles_not_declared": 1
+     },
+     "role_resolution_summary": {
+      "policy": "v2",
+      "unknown": 1,
+      "confirmed": 0,
+      "conflict": 0,
+      "resolved_from_manifest": 0,
+      "agreements": 0,
+      "container_only": 0
+     },
+     "manifest_rules_summary": {
+      "unknown_tensors": "report",
+      "require_sha256": "false",
+      "require_all_source_tensors": "false",
+      "violations": 0,
+      "findings": 12
+     }
+    },
+    "tensor_count": 1
+   },
+   "python": {
+    "accepted": true,
+    "error": null,
+    "version": 2,
+    "expectations": 8
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_role_conflict.json",
+   "bytes": 4938,
+   "sha256": "863f17861af7beb70f644a018c0e5925b3c1654e54c5f85ff9d9e65b0c6a07e8",
+   "rust": {
+    "accepted": true,
+    "exit_code": 0,
+    "error": null,
+    "summaries": {
+     "orientation_summary": {
+      "rank2": 1,
+      "confirmed": 0,
+      "declared_not_verified": 1,
+      "square_not_verifiable": 0,
+      "legacy_undeclared": 0,
+      "undeclared_tensors": 0,
+      "roles_declared": 0,
+      "roles_confirmed": 0,
+      "indexed_tables": 0,
+      "roles_not_declared": 1
+     },
+     "role_resolution_summary": {
+      "policy": "v2",
+      "unknown": 1,
+      "confirmed": 0,
+      "conflict": 0,
+      "resolved_from_manifest": 0,
+      "agreements": 0,
+      "container_only": 0
+     },
+     "manifest_rules_summary": {
+      "unknown_tensors": "report",
+      "require_sha256": "true",
+      "require_all_source_tensors": "false",
+      "violations": 0,
+      "findings": 12
+     }
+    },
+    "tensor_count": 1
+   },
+   "python": {
+    "accepted": true,
+    "error": null,
+    "version": 2,
+    "expectations": 8
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_roles_multi.json",
+   "bytes": 4964,
+   "sha256": "a11d2268b158677cb09f6a6964e035ef4acc6d69d9ee04ad94a76b97ce198c8a",
+   "rust": {
+    "accepted": true,
+    "exit_code": 0,
+    "error": null,
+    "summaries": {
+     "orientation_summary": {
+      "rank2": 1,
+      "confirmed": 0,
+      "declared_not_verified": 1,
+      "square_not_verifiable": 0,
+      "legacy_undeclared": 0,
+      "undeclared_tensors": 0,
+      "roles_declared": 0,
+      "roles_confirmed": 0,
+      "indexed_tables": 0,
+      "roles_not_declared": 1
+     },
+     "role_resolution_summary": {
+      "policy": "v2",
+      "unknown": 1,
+      "confirmed": 0,
+      "conflict": 0,
+      "resolved_from_manifest": 0,
+      "agreements": 0,
+      "container_only": 0
+     },
+     "manifest_rules_summary": {
+      "unknown_tensors": "report",
+      "require_sha256": "true",
+      "require_all_source_tensors": "false",
+      "violations": 0,
+      "findings": 12
+     }
+    },
+    "tensor_count": 1
+   },
+   "python": {
+    "accepted": true,
+    "error": null,
+    "version": 2,
+    "expectations": 8
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_truncated.json",
+   "bytes": 523,
+   "sha256": "255e6b22c79786772dff63b4c75c50c91d3e5e6d5d27a08d6cb166ca17da421f",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_v2_truncated.json: architecture manifest is not valid JSON",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "architecture manifest is not valid JSON: Invalid control character at: line 22 column 10 (char 500)",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_unknown_field.json",
+   "bytes": 4947,
+   "sha256": "08f05d79768bbfb68cb22463c970c02e439314069085da78bfd7dc9dcb95dd8a",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_v2_unknown_field.json: architecture manifest tensor entry (version 2): unknown field \"invented_field\"; version 2 rejects unknown critical fields",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "architecture manifest tensor entry (version 2): unknown field 'invented_field'; version 2 rejects unknown critical fields",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_unknown_roles.json",
+   "bytes": 4849,
+   "sha256": "182ea3d60cc569a716992e8a92f05853b174c90c7a985786732f1ffb0162e878",
+   "rust": {
+    "accepted": true,
+    "exit_code": 0,
+    "error": null,
+    "summaries": {
+     "orientation_summary": {
+      "rank2": 1,
+      "confirmed": 0,
+      "declared_not_verified": 1,
+      "square_not_verifiable": 0,
+      "legacy_undeclared": 0,
+      "undeclared_tensors": 0,
+      "roles_declared": 0,
+      "roles_confirmed": 0,
+      "indexed_tables": 0,
+      "roles_not_declared": 1
+     },
+     "role_resolution_summary": {
+      "policy": "v2",
+      "unknown": 1,
+      "confirmed": 0,
+      "conflict": 0,
+      "resolved_from_manifest": 0,
+      "agreements": 0,
+      "container_only": 0
+     },
+     "manifest_rules_summary": {
+      "unknown_tensors": "report",
+      "require_sha256": "true",
+      "require_all_source_tensors": "false",
+      "violations": 0,
+      "findings": 12
+     }
+    },
+    "tensor_count": 1
+   },
+   "python": {
+    "accepted": true,
+    "error": null,
+    "version": 2,
+    "expectations": 8
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_valid_tied.json",
+   "bytes": 4919,
+   "sha256": "668c66f1299c32ef4d6c520e1a959da58bd823e165fb831bb409aadea9e62bdd",
+   "rust": {
+    "accepted": true,
+    "exit_code": 0,
+    "error": null,
+    "summaries": {
+     "orientation_summary": {
+      "rank2": 1,
+      "confirmed": 0,
+      "declared_not_verified": 1,
+      "square_not_verifiable": 0,
+      "legacy_undeclared": 0,
+      "undeclared_tensors": 0,
+      "roles_declared": 0,
+      "roles_confirmed": 0,
+      "indexed_tables": 0,
+      "roles_not_declared": 1
+     },
+     "role_resolution_summary": {
+      "policy": "v2",
+      "unknown": 1,
+      "confirmed": 0,
+      "conflict": 0,
+      "resolved_from_manifest": 0,
+      "agreements": 0,
+      "container_only": 0
+     },
+     "manifest_rules_summary": {
+      "unknown_tensors": "report",
+      "require_sha256": "true",
+      "require_all_source_tensors": "false",
+      "violations": 0,
+      "findings": 12
+     }
+    },
+    "tensor_count": 1
+   },
+   "python": {
+    "accepted": true,
+    "error": null,
+    "version": 2,
+    "expectations": 8
+   },
+   "verdict_parity": true
+  },
+  {
+   "name": "seed_v2_wrong_shape.json",
+   "bytes": 4919,
+   "sha256": "4e754277cd3427a5b39dcde2de155bee649f50b189f7106f923daafd8e8b86bf",
+   "rust": {
+    "accepted": false,
+    "exit_code": 1,
+    "error": "hpsi: C:\\Users\\lucas\\HPSI\\fuzz\\regressions\\manifests\\seed_v2_wrong_shape.json: model.layers.0.self_attn.q_proj.weight: shape [16, 17] does not match the [16, 16] required by self_attn.q_proj",
+    "summaries": {},
+    "tensor_count": 0
+   },
+   "python": {
+    "accepted": false,
+    "error": "model.layers.0.self_attn.q_proj.weight: shape [16, 17] does not match the [16, 16] required by self_attn.q_proj",
+    "version": null,
+    "expectations": 0
+   },
+   "verdict_parity": true
+  }
+ ],
+ "summary": {
+  "total": 15,
+  "accepted": 6,
+  "rejected": 9,
+  "parity_failures": []
+ }
+}

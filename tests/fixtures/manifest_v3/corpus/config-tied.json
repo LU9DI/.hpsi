@@ -1,0 +1,16 @@
+{
+ "architectures": [
+  "GPTNeoXForCausalLM"
+ ],
+ "hidden_size": 8,
+ "intermediate_size": 16,
+ "max_position_embeddings": 8,
+ "model_type": "gpt_neox",
+ "num_attention_heads": 2,
+ "num_hidden_layers": 2,
+ "rotary_emb_base": 10000,
+ "rotary_pct": 1.0,
+ "tie_word_embeddings": true,
+ "torch_dtype": "float16",
+ "vocab_size": 16
+}

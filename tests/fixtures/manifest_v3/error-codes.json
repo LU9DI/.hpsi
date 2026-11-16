@@ -1,0 +1,527 @@
+{
+ "phase": "P0-4M",
+ "purpose": "registro congelado dos códigos de erro do contrato v3, com a associação de teste",
+ "contract": {
+  "path": "C:/Users/lucas/HPSI/docs/audits/2026-11-16-hpsi-p04l-manifest-v3-contract.md",
+  "bytes": 47205,
+  "sha256": "cbb2c0008dcf4322db6334e9810fd2a3039df33021c19a648ea0cdbad0bb1c2a"
+ },
+ "total": 56,
+ "by_plane": {
+  "content": 1,
+  "profile": 18,
+  "schema": 28,
+  "source": 9
+ },
+ "severities": {
+  "violation": 55,
+  "finding": 1
+ },
+ "test_id_scheme": "T/<code>; um teste por código, exigido pelo teste de completude",
+ "codes": [
+  {
+   "code": "v3.content.predicate",
+   "plane": "content",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "o payload não satisfaz o predicado do slot (§7); o detalhe nomeia o predicado e o elemento ou linha divergente",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.content.predicate"
+  },
+  {
+   "code": "v3.profile.absent_required",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "nome que o perfil exige em `absent` não está lá | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.absent_required"
+  },
+  {
+   "code": "v3.profile.absent_unexpected",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "nome em `absent` que o perfil não prevê | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.absent_unexpected"
+  },
+  {
+   "code": "v3.profile.architecture_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`class`/`model_type` divergem do perfil | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.architecture_mismatch"
+  },
+  {
+   "code": "v3.profile.class_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`class` divergente do slot | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.class_mismatch"
+  },
+  {
+   "code": "v3.profile.config_key",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "chave consumida ausente ou de tipo errado | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.config_key"
+  },
+  {
+   "code": "v3.profile.dtype_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`dtype` divergente | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.dtype_mismatch"
+  },
+  {
+   "code": "v3.profile.fusion_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`fusion` divergente | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.fusion_mismatch"
+  },
+  {
+   "code": "v3.profile.index_axis_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`index_axis` divergente | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.index_axis_mismatch"
+  },
+  {
+   "code": "v3.profile.layer_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`layer` divergente | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.layer_mismatch"
+  },
+  {
+   "code": "v3.profile.missing_slot",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "slot esperado não descrito | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.missing_slot"
+  },
+  {
+   "code": "v3.profile.norm_component_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`norm_component` divergente | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.norm_component_mismatch"
+  },
+  {
+   "code": "v3.profile.not_registered",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "`fingerprint` não registrado (§5.1) | 2",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.not_registered"
+  },
+  {
+   "code": "v3.profile.predicate_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`predicate` ausente ou divergente do exigido | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.predicate_mismatch"
+  },
+  {
+   "code": "v3.profile.role_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "conjunto de `tensor_role` divergente | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.role_mismatch"
+  },
+  {
+   "code": "v3.profile.shape_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "`shape` divergente | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.shape_mismatch"
+  },
+  {
+   "code": "v3.profile.shared_group_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "pertencimento ou rótulo divergente | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.shared_group_mismatch"
+  },
+  {
+   "code": "v3.profile.tied_mismatch",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "política de atação do config × slots declarados | 1",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.profile.tied_mismatch"
+  },
+  {
+   "code": "v3.profile.unexpected_tensor",
+   "plane": "profile",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "entrada sem slot no perfil | 1",
+   "downgradable_to_finding": true,
+   "test_id": "T/v3.profile.unexpected_tensor"
+  },
+  {
+   "code": "v3.schema.absent",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "entrada de `absent` inválida, duplicada, ou colidindo com `tensors`",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.absent"
+  },
+  {
+   "code": "v3.schema.class",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "`class` desconhecida ou reservada (`unknown`)",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.class"
+  },
+  {
+   "code": "v3.schema.config",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "`architecture.config` não é objeto, ou `config_file` inválido",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.config"
+  },
+  {
+   "code": "v3.schema.dtype",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "dtype fora de §4.5 ou incompatível com a classe",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.dtype"
+  },
+  {
+   "code": "v3.schema.duplicate_alias",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "alias colide com nome ou alias",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.duplicate_alias"
+  },
+  {
+   "code": "v3.schema.duplicate_name",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "dois tensores com o mesmo `name`",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.duplicate_name"
+  },
+  {
+   "code": "v3.schema.field_not_allowed",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "campo proibido para a classe (§5.3)",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.field_not_allowed"
+  },
+  {
+   "code": "v3.schema.field_required",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "campo obrigatório para a classe (§5.3)",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.field_required"
+  },
+  {
+   "code": "v3.schema.fingerprint",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "gramática de `hpsi-fp/<família>/<major>` violada",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.fingerprint"
+  },
+  {
+   "code": "v3.schema.format",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "`format` diferente de `hpsi-architecture-manifest`",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.format"
+  },
+  {
+   "code": "v3.schema.fusion",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "`kind`, `components`, `axis` ou `splits` inválidos (§6.1)",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.fusion"
+  },
+  {
+   "code": "v3.schema.grouping",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "esquema, tamanhos ou aritmética de seletores inválidos",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.grouping"
+  },
+  {
+   "code": "v3.schema.index_axis",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "valor fora de `{0,1}`",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.index_axis"
+  },
+  {
+   "code": "v3.schema.layer",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "`index` negativo ou `block` vazio/longo",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.layer"
+  },
+  {
+   "code": "v3.schema.limit",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "qualquer limite de §8 excedido",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.limit"
+  },
+  {
+   "code": "v3.schema.missing_field",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "chave obrigatória ausente",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.missing_field"
+  },
+  {
+   "code": "v3.schema.model",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "bloco `model` inválido",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.model"
+  },
+  {
+   "code": "v3.schema.name",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "nome vazio, com controle, ou >1024 bytes",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.name"
+  },
+  {
+   "code": "v3.schema.orientation",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "token desconhecido",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.orientation"
+  },
+  {
+   "code": "v3.schema.predicate",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "`kind` desconhecido, args desconhecidos ou fora de faixa",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.predicate"
+  },
+  {
+   "code": "v3.schema.provenance",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "bloco `provenance` inválido",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.provenance"
+  },
+  {
+   "code": "v3.schema.rules",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "bloco `rules` inválido, incluindo `require_predicates != true`",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.rules"
+  },
+  {
+   "code": "v3.schema.sha256",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "digest mal formado",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.sha256"
+  },
+  {
+   "code": "v3.schema.shape",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "rank fora de 0..=8, dimensão <1, ou rank 0 em classe que não admite",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.shape"
+  },
+  {
+   "code": "v3.schema.shared_group",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "rótulo mal formado ou grupo com menos de 2 membros",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.shared_group"
+  },
+  {
+   "code": "v3.schema.type",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "tipo JSON incompatível com a tabela",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.type"
+  },
+  {
+   "code": "v3.schema.unknown_field",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "chave não prevista em qualquer nível",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.unknown_field"
+  },
+  {
+   "code": "v3.schema.version",
+   "plane": "schema",
+   "severity": "violation",
+   "exit_code": 2,
+   "description": "`version` diferente de 3",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.schema.version"
+  },
+  {
+   "code": "v3.source.absent_present",
+   "plane": "source",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "nome de `absent` presente na fonte",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.source.absent_present"
+  },
+  {
+   "code": "v3.source.config_file_unverified",
+   "plane": "source",
+   "severity": "finding",
+   "exit_code": 0,
+   "description": "o arquivo de configuração não foi fornecido, logo a identidade de `config_file` não foi verificada",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.source.config_file_unverified"
+  },
+  {
+   "code": "v3.source.dtype_mismatch",
+   "plane": "source",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "dtype da fonte difere do documento",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.source.dtype_mismatch"
+  },
+  {
+   "code": "v3.source.missing",
+   "plane": "source",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "entrada descrita, ausente da fonte",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.source.missing"
+  },
+  {
+   "code": "v3.source.omitted",
+   "plane": "source",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "tensor da fonte não descrito",
+   "downgradable_to_finding": true,
+   "test_id": "T/v3.source.omitted"
+  },
+  {
+   "code": "v3.source.sha256_mismatch",
+   "plane": "source",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "digest do payload difere do declarado",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.source.sha256_mismatch"
+  },
+  {
+   "code": "v3.source.shape_mismatch",
+   "plane": "source",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "shape da fonte difere do documento",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.source.shape_mismatch"
+  },
+  {
+   "code": "v3.source.shared_group_unequal",
+   "plane": "source",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "payloads do grupo com digests diferentes",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.source.shared_group_unequal"
+  },
+  {
+   "code": "v3.source.tied_payload_equal",
+   "plane": "source",
+   "severity": "violation",
+   "exit_code": 1,
+   "description": "config não atado com payloads iguais",
+   "downgradable_to_finding": false,
+   "test_id": "T/v3.source.tied_payload_equal"
+  }
+ ]
+}

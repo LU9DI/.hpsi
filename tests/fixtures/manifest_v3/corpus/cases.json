@@ -1,0 +1,367 @@
+{
+ "phase": "P0-4M",
+ "purpose": "corpus positivo e negativo congelado para a implementação do v3",
+ "model": "sintético GPT-NeoX (2 camadas, hidden 8, vocab 16, posições 8)",
+ "sources": {
+  "tiny-untied.safetensors": {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-untied.safetensors",
+   "bytes": 6481,
+   "sha256": "2ee891c50e0d9a1f6903e79078fed2d4b8251739818d8f10898c4f2ad620fe34"
+  },
+  "tiny-tied.safetensors": {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-tied.safetensors",
+   "bytes": 6140,
+   "sha256": "afb3c4734aaf4653054e403e6513b63b674b28f0e89a7cd202e28833c15c6486"
+  },
+  "tiny-forged-mask.safetensors": {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-forged-mask.safetensors",
+   "bytes": 6481,
+   "sha256": "5dec763a2732fcc471c33d1952007796ced7176e06b4a405263d2ebb4430afff"
+  },
+  "tiny-tampered-invfreq.safetensors": {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-tampered-invfreq.safetensors",
+   "bytes": 6481,
+   "sha256": "4170a7b8926f98bcc3186cf40177a02860754f8556449df23a16a536f7bcdc06"
+  }
+ },
+ "documents": {
+  "config-untied.json": {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/config-untied.json",
+   "bytes": 345,
+   "sha256": "16a1b4799f1fced7139beb6ca3e0dc7e1771781bc82732320c78511126a6d659"
+  },
+  "config-tied.json": {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/config-tied.json",
+   "bytes": 344,
+   "sha256": "c3134c1698dbea02ac22c5946e2dd8ec0a59471733a0a3222ae23377beb123f8"
+  },
+  "manifest-untied.json": {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/manifest-untied.json",
+   "bytes": 14592,
+   "sha256": "36361e1ee7cfa6c1e9efa53ad34a4955b09338fcd7fd3541a5d54eda197e502e"
+  },
+  "manifest-tied.json": {
+   "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/manifest-tied.json",
+   "bytes": 14281,
+   "sha256": "f1a13f5a0b646d39d210304b11ddebe698fee1272d343f0fb9c0e6876d1b8d1c"
+  }
+ },
+ "placeholders": {
+  "<mask>": "gpt_neox.layers.0.attention.bias",
+  "<masked_bias>": "gpt_neox.layers.0.attention.masked_bias",
+  "<inv_freq>": "gpt_neox.layers.0.attention.rotary_emb.inv_freq",
+  "<qkv>": "gpt_neox.layers.0.attention.query_key_value.weight",
+  "<bias>": "gpt_neox.layers.0.mlp.dense_h_to_4h.bias"
+ },
+ "value_placeholders": {
+  "<recompute-from-source>": "sha256 do payload, na fonte do caso, do tensor nomeado no caminho do patch",
+  "<copy-of-qkv>": "cópia integral da entrada <qkv>"
+ },
+ "mutation_semantics": "RFC 6902 (JSON Patch) sobre base_document, com substituição de placeholders antes da aplicação",
+ "cases": [
+  {
+   "id": "P-untied",
+   "kind": "positivo",
+   "description": "modelo sintético não atado, documento íntegro",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": null,
+   "expected_codes": []
+  },
+  {
+   "id": "P-tied",
+   "kind": "positivo",
+   "description": "modelo sintético atado: um único payload de embedding e `absent`",
+   "source": "corpus/tiny-tied.safetensors",
+   "config": "corpus/config-tied.json",
+   "base_document": "corpus/manifest-tied.json",
+   "mutation": null,
+   "expected_codes": []
+  },
+  {
+   "id": "N-mask-as-matrix",
+   "kind": "negativo",
+   "description": "a máscara declarada class=matrix",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<mask>/class",
+     "value": "matrix"
+    }
+   ],
+   "expected_codes": [
+    "v3.profile.class_mismatch"
+   ]
+  },
+  {
+   "id": "N-mask-as-auxiliary",
+   "kind": "negativo",
+   "description": "a máscara declarada class=auxiliary (escape)",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<mask>/class",
+     "value": "auxiliary"
+    }
+   ],
+   "expected_codes": [
+    "v3.profile.class_mismatch"
+   ]
+  },
+  {
+   "id": "N-weight-in-mask-slot",
+   "kind": "negativo",
+   "description": "arquivo traz bytes de um peso no slot da máscara, documento coerente com ele",
+   "source": "corpus/tiny-forged-mask.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<mask>/sha256",
+     "value": "<recompute-from-source>"
+    }
+   ],
+   "expected_codes": [
+    "v3.content.predicate",
+    "v3.source.shared_group_unequal"
+   ]
+  },
+  {
+   "id": "N-invfreq-tampered",
+   "kind": "negativo",
+   "description": "inv_freq fora do vetor congelado no perfil",
+   "source": "corpus/tiny-tampered-invfreq.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<inv_freq>/sha256",
+     "value": "<recompute-from-source>"
+    }
+   ],
+   "expected_codes": [
+    "v3.content.predicate"
+   ]
+  },
+  {
+   "id": "N-mask-wrong-layer",
+   "kind": "negativo",
+   "description": "máscara da camada 0 declarada na camada 1",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<mask>/layer/index",
+     "value": 1
+    }
+   ],
+   "expected_codes": [
+    "v3.profile.layer_mismatch"
+   ]
+  },
+  {
+   "id": "N-predicate-absent",
+   "kind": "negativo",
+   "description": "máscara sem o predicado que o perfil exige",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "remove",
+     "path": "/tensors/<mask>/predicate"
+    }
+   ],
+   "expected_codes": [
+    "v3.schema.field_required"
+   ]
+  },
+  {
+   "id": "N-predicate-kind",
+   "kind": "negativo",
+   "description": "predicado de tipo desconhecido",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<mask>/predicate/kind",
+     "value": "none"
+    }
+   ],
+   "expected_codes": [
+    "v3.schema.predicate"
+   ]
+  },
+  {
+   "id": "N-qkv-splits",
+   "kind": "negativo",
+   "description": "splits de fusão que não somam o eixo",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<qkv>/fusion/splits",
+     "value": [
+      8,
+      8,
+      4
+     ]
+    }
+   ],
+   "expected_codes": [
+    "v3.schema.fusion"
+   ]
+  },
+  {
+   "id": "N-qkv-shape",
+   "kind": "negativo",
+   "description": "QKV declarado com shape de projeção simples (divergência nos dois planos)",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<qkv>/shape",
+     "value": [
+      8,
+      8
+     ]
+    }
+   ],
+   "expected_codes": [
+    "v3.profile.shape_mismatch",
+    "v3.source.shape_mismatch"
+   ]
+  },
+  {
+   "id": "N-scalar-rank1",
+   "kind": "negativo",
+   "description": "constante escalar declarada rank-1 (divergência nos dois planos)",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/tensors/<masked_bias>/shape",
+     "value": [
+      1
+     ]
+    }
+   ],
+   "expected_codes": [
+    "v3.profile.shape_mismatch",
+    "v3.source.shape_mismatch"
+   ]
+  },
+  {
+   "id": "N-missing-bias",
+   "kind": "negativo",
+   "description": "um viés removido do documento",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "remove",
+     "path": "/tensors/<bias>"
+    }
+   ],
+   "expected_codes": [
+    "v3.profile.missing_slot",
+    "v3.source.omitted"
+   ]
+  },
+  {
+   "id": "N-duplicate-name",
+   "kind": "negativo",
+   "description": "a mesma entrada declarada duas vezes",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "add",
+     "path": "/tensors/-",
+     "value": "<copy-of-qkv>"
+    }
+   ],
+   "expected_codes": [
+    "v3.schema.duplicate_name"
+   ]
+  },
+  {
+   "id": "N-require-predicates",
+   "kind": "negativo",
+   "description": "regra que desliga a verificação de conteúdo",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/rules/require_predicates",
+     "value": false
+    }
+   ],
+   "expected_codes": [
+    "v3.schema.rules"
+   ]
+  },
+  {
+   "id": "N-fingerprint-unknown",
+   "kind": "negativo",
+   "description": "perfil não registrado",
+   "source": "corpus/tiny-untied.safetensors",
+   "config": "corpus/config-untied.json",
+   "base_document": "corpus/manifest-untied.json",
+   "mutation": [
+    {
+     "op": "replace",
+     "path": "/architecture/fingerprint",
+     "value": "hpsi-fp/llama/1"
+    }
+   ],
+   "expected_codes": [
+    "v3.profile.not_registered"
+   ]
+  }
+ ],
+ "summary": {
+  "total": 16,
+  "positive": 2,
+  "negative": 14,
+  "distinct_codes": [
+   "v3.content.predicate",
+   "v3.profile.class_mismatch",
+   "v3.profile.layer_mismatch",
+   "v3.profile.missing_slot",
+   "v3.profile.not_registered",
+   "v3.profile.shape_mismatch",
+   "v3.schema.duplicate_name",
+   "v3.schema.field_required",
+   "v3.schema.fusion",
+   "v3.schema.predicate",
+   "v3.schema.rules",
+   "v3.source.omitted",
+   "v3.source.shape_mismatch",
+   "v3.source.shared_group_unequal"
+  ]
+ }
+}
