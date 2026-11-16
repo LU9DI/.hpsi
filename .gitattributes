@@ -1,0 +1,14 @@
+# Fixtures cujo digest é sobre bytes de arquivo, não sobre JSON.
+#
+# P0-4H mediu um manifesto que mudava de digest ao sair do blob para a árvore de
+# trabalho; P0-4M registrou as duas identidades; P0-4N descobriu que os digests
+# gravados dos seeds eram os da forma CRLF. Um checkout com conversão de fim de
+# linha tornaria a reprodução dependente da plataforma, então estes caminhos
+# ficam presos a LF no blob e na árvore de trabalho, e binários não são tocados.
+
+tests/fixtures/manifest_v3/**/*.json       text eol=lf
+tests/fixtures/manifest_v3/**/*.safetensors -text
+
+tests/fixtures/smollm2-*.manifest.v2.json  text eol=lf
+tests/fixtures/manifest_rules_cases.json   text eol=lf
+fuzz/regressions/manifests/*.json          text eol=lf

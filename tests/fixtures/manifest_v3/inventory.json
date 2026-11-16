@@ -1,36 +1,37 @@
 {
  "phase": "P0-4M",
- "purpose": "inventário de todo artefato usado como referência, com origem, tamanho e hash",
+ "updated_by": "P0-4N: invent\u00e1rio regener\u00e1vel por tools/manifest_v3_fixtures.py",
+ "purpose": "invent\u00e1rio de todo artefato usado como refer\u00eancia, com origem, tamanho e hash",
  "fixtures": [
   {
    "path": "tests/fixtures/manifest_v3/corpus/cases.json",
    "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 10577,
-   "sha256": "71aec3ef104dfb0ea44c747308fa8d8381f89e7178f423c02cc41770f0bec69b"
+   "bytes": 10333,
+   "sha256": "5485ef2f9cfad3cbe5e1140d523824d0f5f0b1982af3417014a2ae2a78fcd556"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/config-tied.json",
    "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 344,
-   "sha256": "c3134c1698dbea02ac22c5946e2dd8ec0a59471733a0a3222ae23377beb123f8"
+   "bytes": 327,
+   "sha256": "cdac54595c485af555f3aa404f45ab408bb1719143c929e719bc86edb4f25bf0"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/config-untied.json",
    "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 345,
-   "sha256": "16a1b4799f1fced7139beb6ca3e0dc7e1771781bc82732320c78511126a6d659"
+   "bytes": 328,
+   "sha256": "72def8c8bc92a4ef064714f692f4618c0927ae97c410ac21f465ef3591add06b"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/manifest-tied.json",
    "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 14281,
-   "sha256": "f1a13f5a0b646d39d210304b11ddebe698fee1272d343f0fb9c0e6876d1b8d1c"
+   "bytes": 12649,
+   "sha256": "03918d9c7d31bd206bbe97f21bd80ec06ead6129a17c2572fb1d465052ecf9bd"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/manifest-untied.json",
    "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 14592,
-   "sha256": "36361e1ee7cfa6c1e9efa53ad34a4955b09338fcd7fd3541a5d54eda197e502e"
+   "bytes": 12877,
+   "sha256": "066483ae321f209c5f771824770de991fb86ec1b53fa0d87d53e15b2ae8d3747"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/tiny-forged-mask.safetensors",
@@ -71,14 +72,32 @@
   {
    "path": "tests/fixtures/manifest_v3/golden/manifest-seeds.json",
    "origin": "P0-4M (captura)",
-   "bytes": 13507,
-   "sha256": "fb4e504276fb11b34842581b0646cd7e5d8da00b08515a15902677adf6f58f8d"
+   "bytes": 14638,
+   "sha256": "8eac0b2c81a24d993f00d3983cf1c0460ce32d2e2ace1a9e1747d1ef3fc1f8a4"
   },
   {
    "path": "tests/fixtures/manifest_v3/golden/smollm2-v2.json",
    "origin": "P0-4M (captura)",
    "bytes": 200248,
    "sha256": "5231ec57bca29192a2c439580f69c7d1fabbc5ca857a8e9c6a7f223d382e2654"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/real-pythia70m/config.json",
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 567,
+   "sha256": "002050231a9b1ec3ac77aa6b9b3bbdc4d923f4068a7dd33b8da72a9bd6ad9a43"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/real-pythia70m/manifest-v3.json",
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 34392,
+   "sha256": "95bc7e364ab694db18270faeae330f91b6878aa1d5dc71c1d6e9a8588775ab5b"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/real-pythia70m/payload-digests.json",
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 11212,
+   "sha256": "4d48265137248fa2a67fd512180b0ccc55e01bbecb98ad51d2db6bfd9f154caa"
   }
  ],
  "external": [
@@ -128,7 +147,7 @@
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/20-proposed-v3.json",
    "bytes": 39296,
    "sha256": "99d2db7e95d49c427a4d717a51e1d374b11aa9d35e01575f9fd71ed8231be5d2",
-   "origin": "P0-4K (protótipo)"
+   "origin": "P0-4K (prot\u00f3tipo)"
   },
   {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/smollm2-135m-instruct.manifest.v2.json",
@@ -178,25 +197,25 @@
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseV3/verify_corpus.py",
    "bytes": 8649,
    "sha256": "9884dbb6990c31a1308afbe1fec742be56c66a1b7711b4a10ec147b7e0644894",
-   "role": "aplica as mutações do corpus e confirma os códigos esperados contra o verificador de referência"
+   "role": "aplica as muta\u00e7\u00f5es do corpus e confirma os c\u00f3digos esperados contra o verificador de refer\u00eancia"
   },
   {
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/profile.py",
    "bytes": 11237,
    "sha256": "44964ce6d722668611f6388bd7f994dde7df617f00cbb657d116e4240207710d",
-   "role": "perfil GPT-NeoX usado para derivar o modelo sintético do corpus"
+   "role": "perfil GPT-NeoX usado para derivar o modelo sint\u00e9tico do corpus"
   },
   {
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/verify.py",
    "bytes": 16481,
    "sha256": "3bc34e1a96aac72b914fe686cbd5afaa6ec39a9c66a320740aeab93dfeec685f",
-   "role": "verificador de referência da P0-4K (não é código de produto)"
+   "role": "verificador de refer\u00eancia da P0-4K (n\u00e3o \u00e9 c\u00f3digo de produto)"
   },
   {
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/controls.py",
    "bytes": 14793,
    "sha256": "b2987f52c97c3547bf653b2ff1637812ccba1de7373084b0689256c1ac58c49a",
-   "role": "construtor do modelo sintético e dos arquivos forjados"
+   "role": "construtor do modelo sint\u00e9tico e dos arquivos forjados"
   }
  ]
 }

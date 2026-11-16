@@ -1,7 +1,7 @@
 {
  "phase": "P0-4M",
- "purpose": "corpus positivo e negativo congelado para a implementação do v3",
- "model": "sintético GPT-NeoX (2 camadas, hidden 8, vocab 16, posições 8)",
+ "purpose": "corpus positivo e negativo congelado para a implementa\u00e7\u00e3o do v3",
+ "model": "sint\u00e9tico GPT-NeoX (2 camadas, hidden 8, vocab 16, posi\u00e7\u00f5es 8)",
  "sources": {
   "tiny-untied.safetensors": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-untied.safetensors",
@@ -27,23 +27,23 @@
  "documents": {
   "config-untied.json": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/config-untied.json",
-   "bytes": 345,
-   "sha256": "16a1b4799f1fced7139beb6ca3e0dc7e1771781bc82732320c78511126a6d659"
+   "bytes": 328,
+   "sha256": "72def8c8bc92a4ef064714f692f4618c0927ae97c410ac21f465ef3591add06b"
   },
   "config-tied.json": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/config-tied.json",
-   "bytes": 344,
-   "sha256": "c3134c1698dbea02ac22c5946e2dd8ec0a59471733a0a3222ae23377beb123f8"
+   "bytes": 327,
+   "sha256": "cdac54595c485af555f3aa404f45ab408bb1719143c929e719bc86edb4f25bf0"
   },
   "manifest-untied.json": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/manifest-untied.json",
-   "bytes": 14592,
-   "sha256": "36361e1ee7cfa6c1e9efa53ad34a4955b09338fcd7fd3541a5d54eda197e502e"
+   "bytes": 12877,
+   "sha256": "066483ae321f209c5f771824770de991fb86ec1b53fa0d87d53e15b2ae8d3747"
   },
   "manifest-tied.json": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/manifest-tied.json",
-   "bytes": 14281,
-   "sha256": "f1a13f5a0b646d39d210304b11ddebe698fee1272d343f0fb9c0e6876d1b8d1c"
+   "bytes": 12649,
+   "sha256": "03918d9c7d31bd206bbe97f21bd80ec06ead6129a17c2572fb1d465052ecf9bd"
   }
  },
  "placeholders": {
@@ -55,14 +55,14 @@
  },
  "value_placeholders": {
   "<recompute-from-source>": "sha256 do payload, na fonte do caso, do tensor nomeado no caminho do patch",
-  "<copy-of-qkv>": "cópia integral da entrada <qkv>"
+  "<copy-of-qkv>": "c\u00f3pia integral da entrada <qkv>"
  },
- "mutation_semantics": "RFC 6902 (JSON Patch) sobre base_document, com substituição de placeholders antes da aplicação",
+ "mutation_semantics": "RFC 6902 (JSON Patch) sobre base_document, com substitui\u00e7\u00e3o de placeholders antes da aplica\u00e7\u00e3o",
  "cases": [
   {
    "id": "P-untied",
    "kind": "positivo",
-   "description": "modelo sintético não atado, documento íntegro",
+   "description": "modelo sint\u00e9tico n\u00e3o atado, documento \u00edntegro",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -72,7 +72,7 @@
   {
    "id": "P-tied",
    "kind": "positivo",
-   "description": "modelo sintético atado: um único payload de embedding e `absent`",
+   "description": "modelo sint\u00e9tico atado: um \u00fanico payload de embedding e `absent`",
    "source": "corpus/tiny-tied.safetensors",
    "config": "corpus/config-tied.json",
    "base_document": "corpus/manifest-tied.json",
@@ -82,7 +82,7 @@
   {
    "id": "N-mask-as-matrix",
    "kind": "negativo",
-   "description": "a máscara declarada class=matrix",
+   "description": "a m\u00e1scara declarada class=matrix",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -100,7 +100,7 @@
   {
    "id": "N-mask-as-auxiliary",
    "kind": "negativo",
-   "description": "a máscara declarada class=auxiliary (escape)",
+   "description": "a m\u00e1scara declarada class=auxiliary (escape)",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -118,7 +118,7 @@
   {
    "id": "N-weight-in-mask-slot",
    "kind": "negativo",
-   "description": "arquivo traz bytes de um peso no slot da máscara, documento coerente com ele",
+   "description": "arquivo traz bytes de um peso no slot da m\u00e1scara, documento coerente com ele",
    "source": "corpus/tiny-forged-mask.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -155,7 +155,7 @@
   {
    "id": "N-mask-wrong-layer",
    "kind": "negativo",
-   "description": "máscara da camada 0 declarada na camada 1",
+   "description": "m\u00e1scara da camada 0 declarada na camada 1",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -173,7 +173,7 @@
   {
    "id": "N-predicate-absent",
    "kind": "negativo",
-   "description": "máscara sem o predicado que o perfil exige",
+   "description": "m\u00e1scara sem o predicado que o perfil exige",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -208,7 +208,7 @@
   {
    "id": "N-qkv-splits",
    "kind": "negativo",
-   "description": "splits de fusão que não somam o eixo",
+   "description": "splits de fus\u00e3o que n\u00e3o somam o eixo",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -230,7 +230,7 @@
   {
    "id": "N-qkv-shape",
    "kind": "negativo",
-   "description": "QKV declarado com shape de projeção simples (divergência nos dois planos)",
+   "description": "QKV declarado com shape de proje\u00e7\u00e3o simples (diverg\u00eancia nos dois planos)",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -252,7 +252,7 @@
   {
    "id": "N-scalar-rank1",
    "kind": "negativo",
-   "description": "constante escalar declarada rank-1 (divergência nos dois planos)",
+   "description": "constante escalar declarada rank-1 (diverg\u00eancia nos dois planos)",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -273,7 +273,7 @@
   {
    "id": "N-missing-bias",
    "kind": "negativo",
-   "description": "um viés removido do documento",
+   "description": "um vi\u00e9s removido do documento",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -309,7 +309,7 @@
   {
    "id": "N-require-predicates",
    "kind": "negativo",
-   "description": "regra que desliga a verificação de conteúdo",
+   "description": "regra que desliga a verifica\u00e7\u00e3o de conte\u00fado",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",
@@ -327,7 +327,7 @@
   {
    "id": "N-fingerprint-unknown",
    "kind": "negativo",
-   "description": "perfil não registrado",
+   "description": "perfil n\u00e3o registrado",
    "source": "corpus/tiny-untied.safetensors",
    "config": "corpus/config-untied.json",
    "base_document": "corpus/manifest-untied.json",

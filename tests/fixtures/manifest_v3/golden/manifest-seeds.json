@@ -1,6 +1,7 @@
 {
  "phase": "P0-4M",
  "purpose": "veredito congelado dos 15 seeds de manifesto da P0-4I",
+ "form_note": "sha256 \u00e9 o digest da \u00e1rvore de trabalho (CRLF no Windows) e head_blob_sha256 o do blob em LF, que .gitattributes fixa como forma can\u00f4nica; os dois coincidem onde n\u00e3o houve convers\u00e3o de fim de linha",
  "container": {
   "path": "C:/Users/lucas/HPSI/fuzz/regressions/fuzz_ops_audit/seed_valid_provenance.hpsi",
   "bytes": 1192,
@@ -28,7 +29,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "3c10b842d555579f99e084826bd708fed9cdcba639f803e83c2ce4ca118192c3"
   },
   {
    "name": "seed_v1_legacy.json",
@@ -69,7 +71,8 @@
     "version": 1,
     "expectations": 2
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "711669cee9550c3478befb90511fd8a8d57aee681e62d2c11f0f30ea00189d5e"
   },
   {
    "name": "seed_v2_bad_grouping.json",
@@ -88,7 +91,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "1c7a728625c8fbbb9dc27fd8dc913a0a99160fdfcbd4f7a8b78ff4cd216ea98f"
   },
   {
    "name": "seed_v2_bad_hash.json",
@@ -107,7 +111,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "bde97839c0c5370f82cf09c812544a0c316337e6f4cf1d9c0abd7e8404bfdc23"
   },
   {
    "name": "seed_v2_duplicate_alias.json",
@@ -126,7 +131,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "00435efa52cf474e1dfa73f4e5fe9f392d9a1887cde2c5691efb28ea5246c46e"
   },
   {
    "name": "seed_v2_duplicate_name.json",
@@ -145,7 +151,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "0c7010bd861589d671710b714a6653cc722712ff194e58f2d67f280fc0f86489"
   },
   {
    "name": "seed_v2_missing_slot.json",
@@ -164,7 +171,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "17e432b4aef17baa7c861e319ac06621ccc3ea12e8a6920c872add1b80f47559"
   },
   {
    "name": "seed_v2_no_hashes.json",
@@ -212,7 +220,8 @@
     "version": 2,
     "expectations": 8
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "3b768d2efc9370b393a662fdb0e246117f7aedb78f6c013c2795d498472219a7"
   },
   {
    "name": "seed_v2_role_conflict.json",
@@ -260,7 +269,8 @@
     "version": 2,
     "expectations": 8
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "7bdebb084cdc685ca7513f942c95754622fa5aa3c52127095019f220e0195be4"
   },
   {
    "name": "seed_v2_roles_multi.json",
@@ -308,7 +318,8 @@
     "version": 2,
     "expectations": 8
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "df3e38018e4227a395046ca0fecb45aa75ac5c3c19d9bd9a6e7a26c71361ae43"
   },
   {
    "name": "seed_v2_truncated.json",
@@ -327,7 +338,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "8874f9fdda42d932a32c3cfaf3200261e3d0437b7b5be8188871c7306b2ebd41"
   },
   {
    "name": "seed_v2_unknown_field.json",
@@ -346,7 +358,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "eceeed56431d3071181e9234ee63dd35504f82c41684cf0f64b13c07dd5d3085"
   },
   {
    "name": "seed_v2_unknown_roles.json",
@@ -394,7 +407,8 @@
     "version": 2,
     "expectations": 8
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "ddcb569fbbbb6f6f5b114d520796e156e64eb140cc29442ce416f9c840972c1e"
   },
   {
    "name": "seed_v2_valid_tied.json",
@@ -442,7 +456,8 @@
     "version": 2,
     "expectations": 8
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "3de375f34679484a0f53507d1f959181b871ca4dcf24fcb9c8336a739b795147"
   },
   {
    "name": "seed_v2_wrong_shape.json",
@@ -461,7 +476,8 @@
     "version": null,
     "expectations": 0
    },
-   "verdict_parity": true
+   "verdict_parity": true,
+   "head_blob_sha256": "1c94a095eec8f84a6d6a6085a281819b0c02753bc291b948e22bae0190d1a76a"
   }
  ],
  "summary": {
