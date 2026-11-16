@@ -1,0 +1,523 @@
+{
+ "P2": {
+  "exit_code": 0,
+  "lines": [
+   "resumo: violacoes=0 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P2-noconfig": {
+  "exit_code": 0,
+  "lines": [
+   "achado v3.source.config_file_unverified: `config.json`: the configuration file was not supplied, so `architecture.config_file` was not verified",
+   "resumo: violacoes=0 achados=1 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P3": {
+  "exit_code": 0,
+  "lines": [
+   "resumo: violacoes=0 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P4": {
+  "exit_code": 0,
+  "lines": [
+   "resumo: violacoes=0 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P5": {
+  "exit_code": 0,
+  "lines": [
+   "achado v3.profile.unexpected_tensor: `extra.weight` has no slot in profile `hpsi-fp/gpt_neox/1`",
+   "resumo: violacoes=0 achados=1 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P6": {
+  "exit_code": 0,
+  "lines": [
+   "achado v3.source.omitted: `extra.weight` is present in the source but not described",
+   "resumo: violacoes=0 achados=1 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "S-format": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.format: `format` is `hpsi-something`, expected `hpsi-architecture-manifest`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N37": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.version: `version` is 2, expected 3",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-unknown-field": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.unknown_field: unknown field `extra` in root",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-missing-field": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.missing_field: missing field `absent` in root",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-type": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.type: gpt_neox.layers.0.attention.bias: `shape` must be an array",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N38": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.limit: document is 67108865 bytes, limit is 67108864",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-name": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.name: mask\u0001: `name` must be 1..=1024 bytes without control characters",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N30": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.duplicate_name: gpt_neox.layers.0.attention.bias: `name` is declared more than once",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N31": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.duplicate_alias: gpt_neox.layers.0.attention.bias: alias `gpt_neox.layers.0.attention.bias` collides with the name or another alias of this entry",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N32": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.class: gpt_neox.layers.0.attention.bias: `class` is `unknown`, which is reserved and forbidden in version 3",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N33": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.field_not_allowed: gpt_neox.layers.0.input_layernorm.weight: `grouping` is not allowed for class `norm`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N34": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.field_required: gpt_neox.layers.0.input_layernorm.weight: `norm_component` is required for class `norm`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N35": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.shape: gpt_neox.layers.0.attention.dense.weight: rank 0 is allowed only for `constant` and `auxiliary`, not `matrix`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N36": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.dtype: gpt_neox.layers.0.attention.dense.weight: dtype `U8` is not allowed for class `matrix`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N39": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.sha256: gpt_neox.layers.0.attention.dense.weight: `sha256` must be 64 hexadecimal characters",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-orientation": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.orientation: gpt_neox.layers.0.attention.dense.weight: unknown orientation `sideways`, expected linear_out_in or conv1d_in_out",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-index-axis": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.index_axis: gpt_neox.embed_in.weight: `index_axis` is 2, expected 0 or 1",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-layer": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.layer: gpt_neox.layers.0.attention.bias: `layer.index` must be a non-negative integer",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-grouping": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.grouping: gpt_neox.layers.0.attention.dense.weight: `grouping.selectors` is 129, expected 128",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N12": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.fusion: gpt_neox.layers.0.attention.query_key_value.weight: `fusion.splits` sums to 95 but `shape[0]` is 96",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N9": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.predicate: gpt_neox.layers.0.attention.bias: unknown predicate `causal_mask_triu`, expected causal_mask_tril, negative_infinity_scalar or rope_inv_freq",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N40": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.shared_group: gpt_neox.layers.0.attention.bias: shared_group `causal_mask` has 1 member, expected at least 2",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N23": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.absent: gpt_neox.layers.0.attention.bias: `name` also appears in `absent`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N25": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.fingerprint: `architecture.fingerprint` is `gpt_neox`, expected `hpsi-fp/<family>/<major>`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-config": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.config: `architecture.config` must be an object",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-model": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.model: `model.revision` must be exactly 40 hexadecimal characters",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-provenance": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.provenance: `provenance.generator` must be a string",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "S-provenance-count": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.limit: `provenance.derived_from` has 0 entries, allowed range is 1..=16",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N29": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.rules: `rules.require_predicates` must be true",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N8": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.field_required: gpt_neox.layers.0.attention.bias: `predicate` is required for class `mask`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N41": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.schema.field_not_allowed: gpt_neox.layers.0.input_layernorm.weight: `fusion` is not allowed for class `norm`",
+   "resumo: violacoes=1 achados=0 fingerprint=-"
+  ]
+ },
+ "N24": {
+  "exit_code": 2,
+  "lines": [
+   "violacao v3.profile.not_registered: fingerprint `hpsi-fp/llama/1` is not registered",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/llama/1"
+  ]
+ },
+ "N26": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.architecture_mismatch: `architecture.class` is `LlamaForCausalLM`, profile `hpsi-fp/gpt_neox/1` requires `GPTNeoXForCausalLM`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N27": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.config_key: `config.hidden_size`: missing",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N16": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.missing_slot: `gpt_neox.layers.0.attention.dense.weight` (slot `0:self_attn.o_proj`) is not described",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N17": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.unexpected_tensor: `extra.weight` has no slot in profile `hpsi-fp/gpt_neox/1`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N1": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.class_mismatch: `gpt_neox.layers.0.attention.bias`: class is `matrix`, profile requires `mask`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N2": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.class_mismatch: `gpt_neox.layers.0.attention.bias`: class is `auxiliary`, profile requires `mask`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N5": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.shape_mismatch: `gpt_neox.layers.0.attention.bias`: shape is [8, 8], profile requires [1, 1, 8, 8]",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N11": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.shape_mismatch: `gpt_neox.layers.0.attention.query_key_value.bias`: shape is [32], profile requires [96]",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N14": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.shape_mismatch: `gpt_neox.layers.0.attention.masked_bias`: shape is [1], profile requires []",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-dtype": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.dtype_mismatch: `gpt_neox.layers.0.attention.dense.weight`: dtype is BF16, profile requires F16",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N7": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.layer_mismatch: `gpt_neox.layers.0.attention.bias`: layer is index=1 block=`attention.causal_mask`, profile requires index=0 block=`attention.causal_mask`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-role": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.role_mismatch: `gpt_neox.embed_in.weight`: tensor_role is [`other`], profile requires [`embedding_table`]",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-index-axis": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.index_axis_mismatch: `gpt_neox.embed_in.weight`: index_axis is 1, profile requires 0",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-norm-component": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.norm_component_mismatch: `gpt_neox.layers.0.input_layernorm.weight`: norm_component is bias, profile requires weight",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N13": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.fusion_mismatch: `gpt_neox.layers.0.attention.query_key_value.weight`: fusion is components=[`key`, `query`, `value`] axis=0 splits=[32, 32, 32], profile requires components=[`query`, `key`, `value`] axis=0 splits=[32, 32, 32]",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N13-bias": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.fusion_mismatch: `gpt_neox.layers.0.attention.query_key_value.bias`: fusion is components=[`query`, `value`, `key`] axis=0 splits=[32, 32, 32], profile requires components=[`query`, `key`, `value`] axis=0 splits=[32, 32, 32]",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N10": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.predicate_mismatch: `gpt_neox.layers.0.attention.rotary_emb.inv_freq`: predicate is kind=`rope_inv_freq` base=2000 dim=16, profile requires kind=`rope_inv_freq` base=10000 dim=16",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-shared-group": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.shared_group_mismatch: `gpt_neox.layers.0.attention.bias`: shared_group is causal_masks, profile requires causal_mask",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N21": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.absent_required: `embed_out.weight` must be declared absent with reason `tied_embedding`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N22": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.absent_unexpected: `gpt_neox.extra.weight` is declared absent but profile `hpsi-fp/gpt_neox/1` does not expect it",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-tied": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.tied_mismatch: `config.tie_word_embeddings` is false but the document does not describe `embed_out.weight`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-tied-reason": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.profile.tied_mismatch: `embed_out.weight` is declared absent with reason `runtime_derived`, expected `tied_embedding`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-source-missing": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.missing: `embed_out.weight` is described but not present in the source",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-source-shape": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.shape_mismatch: `gpt_neox.layers.0.attention.dense.weight`: source shape [1, 1024] differs from declared [32, 32]",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-source-dtype": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.dtype_mismatch: `gpt_neox.layers.0.attention.masked_bias`: source dtype BF16 differs from declared F16",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "P-source-sha": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.sha256_mismatch: `gpt_neox.layers.0.attention.dense.bias`: payload sha256 is `7c8975e1e60a5c8337f28edf8c33c3b180360b7279644a9bc1af3c51e6220bf5`, declared `913e4dd45fa7bbf4e016d2736e2f7ec9e05b036fff01773ecbf3ac04baca602a`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N18": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.omitted: `extra.weight` is present in the source but not described",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N19": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.absent_present: `embed_out.weight` is declared absent (tied_embedding) but present in the source",
+   "violacao v3.source.omitted: `embed_out.weight` is present in the source but not described",
+   "resumo: violacoes=2 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N20": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.tied_payload_equal: `embed_out.weight`: payload sha256 equals `gpt_neox.embed_in.weight`, but the configuration declares untied embeddings",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N28": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.sha256_mismatch: `config-untied.json`: configuration file sha256 is `20c4b6e7eb1b9974c57c0888dc887c6a81594ead4fab3516967920378939c615`, declared `0000000000000000000000000000000000000000000000000000000000000000`",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N42": {
+  "exit_code": 0,
+  "lines": [
+   "achado v3.source.config_file_unverified: `config-untied.json`: the configuration file was not supplied, so `architecture.config_file` was not verified",
+   "resumo: violacoes=0 achados=1 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N3": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.content.predicate: `gpt_neox.layers.0.attention.bias`: predicate `causal_mask_tril` failed: row 0 column 0 is 0, expected 1 (lower triangle inclusive)",
+   "violacao v3.content.predicate: `gpt_neox.layers.1.attention.bias`: predicate `causal_mask_tril` failed: row 0 column 0 is 0, expected 1 (lower triangle inclusive)",
+   "resumo: violacoes=2 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N4": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.content.predicate: `gpt_neox.layers.0.attention.bias`: predicate `causal_mask_tril` failed: row 0 column 1 is 1, expected 0 (lower triangle inclusive)",
+   "violacao v3.content.predicate: `gpt_neox.layers.1.attention.bias`: predicate `causal_mask_tril` failed: row 0 column 1 is 1, expected 0 (lower triangle inclusive)",
+   "resumo: violacoes=2 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N6": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.sha256_mismatch: `gpt_neox.layers.0.attention.bias`: payload sha256 is `f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b`, declared `d2c740349fbe04218c82bb0593e20a26ca0de0c6805d2fc985aa3d01a2ce1e0a`",
+   "violacao v3.source.shared_group_unequal: `gpt_neox.layers.1.attention.bias`: payload sha256 is `d2c740349fbe04218c82bb0593e20a26ca0de0c6805d2fc985aa3d01a2ce1e0a`, but shared_group `causal_mask` requires `f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b`",
+   "violacao v3.content.predicate: `gpt_neox.layers.0.attention.bias`: predicate `causal_mask_tril` failed: row 0 column 0 is 0, expected 1 (lower triangle inclusive)",
+   "resumo: violacoes=3 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N15": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.source.sha256_mismatch: `gpt_neox.layers.0.attention.rotary_emb.inv_freq`: payload sha256 is `7ff69dbd2f4d27552bf1570a6dd61f4360a0413d248cfe2f0b730e2e133bd40a`, declared `bc1eefad23c5747bfeb45b2b15d8fd8b2c9b1680d8bb36d6d7eebbf673b3f7d0`",
+   "violacao v3.content.predicate: `gpt_neox.layers.0.attention.rotary_emb.inv_freq`: predicate `rope_inv_freq` failed: element 0 differs: payload 38 vs frozen 3c",
+   "resumo: violacoes=2 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ },
+ "N15-coherent": {
+  "exit_code": 1,
+  "lines": [
+   "violacao v3.content.predicate: `gpt_neox.layers.0.attention.rotary_emb.inv_freq`: predicate `rope_inv_freq` failed: element 0 differs: payload 38 vs frozen 3c",
+   "resumo: violacoes=1 achados=0 fingerprint=hpsi-fp/gpt_neox/1"
+  ]
+ }
+}

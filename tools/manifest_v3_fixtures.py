@@ -433,8 +433,8 @@ def capture_real(model_path: Path) -> None:
 def tiny_config(tied: bool) -> dict:
     return {
         "architectures": ["GPTNeoXForCausalLM"],
-        "hidden_size": 8,
-        "intermediate_size": 16,
+        "hidden_size": 32,
+        "intermediate_size": 64,
         "max_position_embeddings": 8,
         "model_type": "gpt_neox",
         "num_attention_heads": 2,
@@ -490,7 +490,7 @@ def emit_synthetic() -> None:
     (CORPUS / "tiny-forged-mask.safetensors").write_bytes(safetensors_bytes(config, forged))
 
     tampered = dict(honest)
-    tampered[inv_freq] = fp16(0.5) + fp16(0.5)
+    tampered[inv_freq] = fp16(0.5) * (slots[inv_freq]["shape"][0])
     (CORPUS / "tiny-tampered-invfreq.safetensors").write_bytes(
         safetensors_bytes(config, tampered)
     )
@@ -530,10 +530,18 @@ def refresh_case_hashes() -> None:
 # --------------------------------------------------------------------------
 
 
+def default_origin(path: Path) -> str:
+    parts = set(path.parts)
+    if "suite" in parts:
+        return "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)"
+    if "corpus" in parts or "real-pythia70m" in parts:
+        return "P0-4N (gerado por tools/manifest_v3_fixtures.py)"
+    return "P0-4M (captura)"
+
+
 def inventory() -> None:
     path = FIXTURES / "inventory.json"
     previous = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    origin = {item["path"]: item["origin"] for item in previous.get("fixtures", [])}
     fixtures = []
     for item in sorted(FIXTURES.rglob("*")):
         if not item.is_file() or item == path:
@@ -542,19 +550,14 @@ def inventory() -> None:
         fixtures.append(
             {
                 "path": relative,
-                "origin": origin.get(
-                    relative,
-                    "P0-4N (gerado por tools/manifest_v3_fixtures.py)"
-                    if "corpus" in item.parts or "real-pythia70m" in item.parts
-                    else "P0-4M (captura)",
-                ),
+                "origin": default_origin(item),
                 "bytes": item.stat().st_size,
                 "sha256": sha256_file(item),
             }
         )
     body = {
         "phase": previous.get("phase", "P0-4M"),
-        "updated_by": "P0-4N: inventário regenerável por tools/manifest_v3_fixtures.py",
+        "updated_by": "P0-4O: inventário regenerável por tools/manifest_v3_fixtures.py",
         "purpose": previous.get("purpose", ""),
         "fixtures": fixtures,
         "external": previous.get("external", []),

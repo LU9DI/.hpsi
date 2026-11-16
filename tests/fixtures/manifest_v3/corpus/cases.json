@@ -5,45 +5,45 @@
  "sources": {
   "tiny-untied.safetensors": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-untied.safetensors",
-   "bytes": 6481,
-   "sha256": "2ee891c50e0d9a1f6903e79078fed2d4b8251739818d8f10898c4f2ad620fe34"
+   "bytes": 40006,
+   "sha256": "c3175589f41c44de833b99ef6c43242ce4faeeb51130230de1fe7775bb91f27e"
   },
   "tiny-tied.safetensors": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-tied.safetensors",
-   "bytes": 6140,
-   "sha256": "afb3c4734aaf4653054e403e6513b63b674b28f0e89a7cd202e28833c15c6486"
+   "bytes": 38894,
+   "sha256": "91e92c9515a32d00a7c97a810728f1835997bf484423e19ec56a40361446bbd5"
   },
   "tiny-forged-mask.safetensors": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-forged-mask.safetensors",
-   "bytes": 6481,
-   "sha256": "5dec763a2732fcc471c33d1952007796ced7176e06b4a405263d2ebb4430afff"
+   "bytes": 40006,
+   "sha256": "f10b00e1ff18c454708f15f6e95819a49d1938d3db6fc83d794ab09eb646dbeb"
   },
   "tiny-tampered-invfreq.safetensors": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/tiny-tampered-invfreq.safetensors",
-   "bytes": 6481,
-   "sha256": "4170a7b8926f98bcc3186cf40177a02860754f8556449df23a16a536f7bcdc06"
+   "bytes": 40006,
+   "sha256": "2c73bc7c8a9433d48230cbe10159f6fc0b5222f756600752ae1cf572d45f246f"
   }
  },
  "documents": {
   "config-untied.json": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/config-untied.json",
-   "bytes": 328,
-   "sha256": "72def8c8bc92a4ef064714f692f4618c0927ae97c410ac21f465ef3591add06b"
+   "bytes": 329,
+   "sha256": "20c4b6e7eb1b9974c57c0888dc887c6a81594ead4fab3516967920378939c615"
   },
   "config-tied.json": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/config-tied.json",
-   "bytes": 327,
-   "sha256": "cdac54595c485af555f3aa404f45ab408bb1719143c929e719bc86edb4f25bf0"
+   "bytes": 328,
+   "sha256": "d72b505c8645c4eea5dffeaf39ae9ca8c7d10b61b263a49bb5a678ac8c10f8f4"
   },
   "manifest-untied.json": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/manifest-untied.json",
-   "bytes": 12877,
-   "sha256": "066483ae321f209c5f771824770de991fb86ec1b53fa0d87d53e15b2ae8d3747"
+   "bytes": 12919,
+   "sha256": "73d1e62ecd3cbdd143e0a0600f447607ecb99024d1dcb23fd2f55789a4e64bca"
   },
   "manifest-tied.json": {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/manifest_v3/corpus/manifest-tied.json",
-   "bytes": 12649,
-   "sha256": "03918d9c7d31bd206bbe97f21bd80ec06ead6129a17c2572fb1d465052ecf9bd"
+   "bytes": 12690,
+   "sha256": "32ad385787a32103834779782462dad80e0dc3e6a255f79686b42bda98976515"
   }
  },
  "placeholders": {

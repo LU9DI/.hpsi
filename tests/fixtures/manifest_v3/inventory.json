@@ -1,61 +1,61 @@
 {
  "phase": "P0-4M",
- "updated_by": "P0-4N: invent\u00e1rio regener\u00e1vel por tools/manifest_v3_fixtures.py",
+ "updated_by": "P0-4O: invent\u00e1rio regener\u00e1vel por tools/manifest_v3_fixtures.py",
  "purpose": "invent\u00e1rio de todo artefato usado como refer\u00eancia, com origem, tamanho e hash",
  "fixtures": [
   {
    "path": "tests/fixtures/manifest_v3/corpus/cases.json",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 10333,
-   "sha256": "5485ef2f9cfad3cbe5e1140d523824d0f5f0b1982af3417014a2ae2a78fcd556"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 10337,
+   "sha256": "1a50fff1ecb7f2b9a09b34c9aa85f32dbc0d6f023efc4dc2e9b5983197c5c7be"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/config-tied.json",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 327,
-   "sha256": "cdac54595c485af555f3aa404f45ab408bb1719143c929e719bc86edb4f25bf0"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 328,
+   "sha256": "d72b505c8645c4eea5dffeaf39ae9ca8c7d10b61b263a49bb5a678ac8c10f8f4"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/config-untied.json",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 328,
-   "sha256": "72def8c8bc92a4ef064714f692f4618c0927ae97c410ac21f465ef3591add06b"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 329,
+   "sha256": "20c4b6e7eb1b9974c57c0888dc887c6a81594ead4fab3516967920378939c615"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/manifest-tied.json",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 12649,
-   "sha256": "03918d9c7d31bd206bbe97f21bd80ec06ead6129a17c2572fb1d465052ecf9bd"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 12690,
+   "sha256": "32ad385787a32103834779782462dad80e0dc3e6a255f79686b42bda98976515"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/manifest-untied.json",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 12877,
-   "sha256": "066483ae321f209c5f771824770de991fb86ec1b53fa0d87d53e15b2ae8d3747"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 12919,
+   "sha256": "73d1e62ecd3cbdd143e0a0600f447607ecb99024d1dcb23fd2f55789a4e64bca"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/tiny-forged-mask.safetensors",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 6481,
-   "sha256": "5dec763a2732fcc471c33d1952007796ced7176e06b4a405263d2ebb4430afff"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 40006,
+   "sha256": "f10b00e1ff18c454708f15f6e95819a49d1938d3db6fc83d794ab09eb646dbeb"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/tiny-tampered-invfreq.safetensors",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 6481,
-   "sha256": "4170a7b8926f98bcc3186cf40177a02860754f8556449df23a16a536f7bcdc06"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 40006,
+   "sha256": "2c73bc7c8a9433d48230cbe10159f6fc0b5222f756600752ae1cf572d45f246f"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/tiny-tied.safetensors",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 6140,
-   "sha256": "afb3c4734aaf4653054e403e6513b63b674b28f0e89a7cd202e28833c15c6486"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 38894,
+   "sha256": "91e92c9515a32d00a7c97a810728f1835997bf484423e19ec56a40361446bbd5"
   },
   {
    "path": "tests/fixtures/manifest_v3/corpus/tiny-untied.safetensors",
-   "origin": "P0-4M (gerado nesta fase)",
-   "bytes": 6481,
-   "sha256": "2ee891c50e0d9a1f6903e79078fed2d4b8251739818d8f10898c4f2ad620fe34"
+   "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
+   "bytes": 40006,
+   "sha256": "c3175589f41c44de833b99ef6c43242ce4faeeb51130230de1fe7775bb91f27e"
   },
   {
    "path": "tests/fixtures/manifest_v3/error-codes.json",
@@ -98,6 +98,78 @@
    "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
    "bytes": 11212,
    "sha256": "4d48265137248fa2a67fd512180b0ccc55e01bbecb98ad51d2db6bfd9f154caa"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/cases.json",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 38575,
+   "sha256": "65b30a895f5b079e8aa532e91af5f9e027d83539a3c717328a7c0a1a38a54c60"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/golden-lines.json",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 18591,
+   "sha256": "977e0d325adc8e9303239d4ead62a95cdd8a3c2774d72c04ed8df73d83a034f0"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/N18.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40082,
+   "sha256": "31145a01d752c0e30e105f8044e40d4db000e074125ac425e93ca289d103ffec"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/N19.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 39998,
+   "sha256": "ee874cce8f5c29b6827b4a2359539d28cc9e7cdde1c3ccc05c7a077835110975"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/N20.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40006,
+   "sha256": "35ccea0570c35bb7b3361bb8b87ca96c062ebe5de4a2c9c3a4f5f0785fe01d24"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/N3.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40006,
+   "sha256": "cec559ef4f28e825163c2bd0763efe4b8b870a8a688c3c12d0da73c70155844e"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/N4.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40006,
+   "sha256": "1425ab0797ad29f58642f7e439183f53f094892495292a99cf2921b341c956b9"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/N6.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40006,
+   "sha256": "8f5ba6e9aab797b16f3d57e6a164cdd4c18847fb1585f6d511de428fe583c5e2"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/P-source-dtype.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40007,
+   "sha256": "ad1e52214e8e1a359f981bd34a85abc148d3a47a8b5ae97e3ee2ef229871c04d"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/P-source-sha.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40006,
+   "sha256": "8a96e466e36d22d454489ca83195c048dcb09cdf69fddc07645e680ee30412b0"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/P-source-shape.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40007,
+   "sha256": "89c5023298f0ef206229534fc440199096886b56fa721733b4b8ef997fb7a629"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/suite/sources/P6.safetensors",
+   "origin": "P0-4O (suite de casos; golden-lines capturado do Rust; fontes derivadas)",
+   "bytes": 40082,
+   "sha256": "31145a01d752c0e30e105f8044e40d4db000e074125ac425e93ca289d103ffec"
   }
  ],
  "external": [

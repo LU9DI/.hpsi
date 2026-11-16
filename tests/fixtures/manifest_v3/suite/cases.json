@@ -1,0 +1,1587 @@
+{
+ "phase": "P0-4O",
+ "purpose": "suite v3: um caso por codigo do contrato, mais os positivos",
+ "count": 74,
+ "codes": [
+  "v3.content.predicate",
+  "v3.profile.absent_required",
+  "v3.profile.absent_unexpected",
+  "v3.profile.architecture_mismatch",
+  "v3.profile.class_mismatch",
+  "v3.profile.config_key",
+  "v3.profile.dtype_mismatch",
+  "v3.profile.fusion_mismatch",
+  "v3.profile.index_axis_mismatch",
+  "v3.profile.layer_mismatch",
+  "v3.profile.missing_slot",
+  "v3.profile.norm_component_mismatch",
+  "v3.profile.not_registered",
+  "v3.profile.predicate_mismatch",
+  "v3.profile.role_mismatch",
+  "v3.profile.shape_mismatch",
+  "v3.profile.shared_group_mismatch",
+  "v3.profile.tied_mismatch",
+  "v3.profile.unexpected_tensor",
+  "v3.schema.absent",
+  "v3.schema.class",
+  "v3.schema.config",
+  "v3.schema.dtype",
+  "v3.schema.duplicate_alias",
+  "v3.schema.duplicate_name",
+  "v3.schema.field_not_allowed",
+  "v3.schema.field_required",
+  "v3.schema.fingerprint",
+  "v3.schema.format",
+  "v3.schema.fusion",
+  "v3.schema.grouping",
+  "v3.schema.index_axis",
+  "v3.schema.layer",
+  "v3.schema.limit",
+  "v3.schema.missing_field",
+  "v3.schema.model",
+  "v3.schema.name",
+  "v3.schema.orientation",
+  "v3.schema.predicate",
+  "v3.schema.provenance",
+  "v3.schema.rules",
+  "v3.schema.sha256",
+  "v3.schema.shape",
+  "v3.schema.shared_group",
+  "v3.schema.type",
+  "v3.schema.unknown_field",
+  "v3.schema.version",
+  "v3.source.absent_present",
+  "v3.source.config_file_unverified",
+  "v3.source.dtype_mismatch",
+  "v3.source.missing",
+  "v3.source.omitted",
+  "v3.source.sha256_mismatch",
+  "v3.source.shape_mismatch",
+  "v3.source.shared_group_unequal",
+  "v3.source.tied_payload_equal"
+ ],
+ "cases": [
+  {
+   "id": "P2",
+   "contract": "P2",
+   "base": "../real-pythia70m/manifest-v3.json",
+   "patches": [],
+   "source": "C:/Users/lucas/AppData/Local/Temp/hpsi-p04j-pythia70m/model.safetensors",
+   "config": "../real-pythia70m/config.json",
+   "expect_codes": [],
+   "note": "documento real do Pythia, 94 tensores, quatro planos"
+  },
+  {
+   "id": "P2-noconfig",
+   "contract": "P2-noconfig",
+   "base": "../real-pythia70m/manifest-v3.json",
+   "patches": [],
+   "source": "C:/Users/lucas/AppData/Local/Temp/hpsi-p04j-pythia70m/model.safetensors",
+   "config": false,
+   "expect_codes": [
+    "v3.source.config_file_unverified"
+   ],
+   "note": "N42/P8: sem arquivo de config a identidade declarada nao e verificada"
+  },
+  {
+   "id": "P3",
+   "contract": "P3",
+   "base": "../corpus/manifest-tied.json",
+   "patches": [],
+   "source": "../corpus/tiny-tied.safetensors",
+   "config": "../corpus/config-tied.json",
+   "expect_codes": [],
+   "note": "modelo sintetico atado, absent com uma entrada"
+  },
+  {
+   "id": "P4",
+   "contract": "P4",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [],
+   "note": "modelo sintetico nao atado, absent vazio"
+  },
+  {
+   "id": "P5",
+   "contract": "P5",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/rules/unknown_tensors",
+     "value": "report"
+    },
+    {
+     "op": "add",
+     "path": "/tensors/-",
+     "value": {
+      "name": "extra.weight",
+      "aliases": [],
+      "shape": [
+       2
+      ],
+      "dtype": "F16",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "class": "matrix"
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.unexpected_tensor"
+   ],
+   "note": "tensor extra rebaixado a achado por rules.unknown_tensors: report"
+  },
+  {
+   "id": "P6",
+   "contract": "P6",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/rules/require_all_source_tensors",
+     "value": false
+    }
+   ],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "add": [
+     {
+      "name": "extra.weight",
+      "dtype": "F16",
+      "shape": [
+       2
+      ],
+      "bytes": "00000000"
+     }
+    ]
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.source.omitted"
+   ],
+   "note": "tensor omitido rebaixado a achado por require_all_source_tensors: false"
+  },
+  {
+   "id": "S-format",
+   "contract": "schema.format",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/format",
+     "value": "hpsi-something"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.format"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N37",
+   "contract": "N37",
+   "base": "../../smollm2-135m-instruct.manifest.v2.json",
+   "patches": [],
+   "source": "../corpus/tiny-tied.safetensors",
+   "config": "../corpus/config-tied.json",
+   "expect_codes": [
+    "v3.schema.version"
+   ],
+   "note": "documento v2 lido por leitor v3"
+  },
+  {
+   "id": "S-unknown-field",
+   "contract": "schema.unknown_field",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "add",
+     "path": "/extra",
+     "value": 1
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.unknown_field"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-missing-field",
+   "contract": "schema.missing_field",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "remove",
+     "path": "/absent"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.missing_field"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-type",
+   "contract": "schema.type",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/shape",
+     "value": {
+      "a": 1
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.type"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N38",
+   "contract": "N38",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.limit"
+   ],
+   "note": "documento acima de 64 MiB: o limite e aplicado antes do parse",
+   "synthetic_large": 67108865
+  },
+  {
+   "id": "S-name",
+   "contract": "schema.name",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/name",
+     "value": "mask\u0001"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.name"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N30",
+   "contract": "N30",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.masked_bias>/name",
+     "value": "gpt_neox.layers.0.attention.bias"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.duplicate_name"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N31",
+   "contract": "N31",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/aliases",
+     "value": [
+      "gpt_neox.layers.0.attention.bias"
+     ]
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.duplicate_alias"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N32",
+   "contract": "N32",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/class",
+     "value": "unknown"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.class"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N33",
+   "contract": "N33",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "add",
+     "path": "/tensors/<gpt_neox.layers.0.input_layernorm.weight>/grouping",
+     "value": {
+      "scheme": "hpsi_vq_v1",
+      "group_size": 8,
+      "codebook_count": 1,
+      "codebook_shape": [
+       1,
+       16,
+       8
+      ],
+      "selectors": 128,
+      "selector_layout": "nibble_low_first"
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.field_not_allowed"
+   ],
+   "note": "grouping em norm"
+  },
+  {
+   "id": "N34",
+   "contract": "N34",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.0.input_layernorm.weight>/norm_component"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.field_required"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N35",
+   "contract": "N35",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.dense.weight>/shape",
+     "value": []
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.shape"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N36",
+   "contract": "N36",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.dense.weight>/dtype",
+     "value": "U8"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.dtype"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N39",
+   "contract": "N39",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.dense.weight>/sha256",
+     "value": "deadbeef"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.sha256"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-orientation",
+   "contract": "schema.orientation",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.dense.weight>/orientation",
+     "value": "sideways"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.orientation"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-index-axis",
+   "contract": "schema.index_axis",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.embed_in.weight>/index_axis",
+     "value": 2
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.index_axis"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-layer",
+   "contract": "schema.layer",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/layer",
+     "value": {
+      "index": -1,
+      "block": "x"
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.layer"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-grouping",
+   "contract": "schema.grouping",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "add",
+     "path": "/tensors/<gpt_neox.layers.0.attention.dense.weight>/grouping",
+     "value": {
+      "scheme": "hpsi_vq_v1",
+      "group_size": 8,
+      "codebook_count": 1,
+      "codebook_shape": [
+       1,
+       16,
+       8
+      ],
+      "selectors": 129,
+      "selector_layout": "nibble_low_first"
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.grouping"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N12",
+   "contract": "N12",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.query_key_value.weight>/fusion",
+     "value": {
+      "kind": "fused_projection",
+      "components": [
+       "query",
+       "key",
+       "value"
+      ],
+      "axis": 0,
+      "splits": [
+       32,
+       32,
+       31
+      ]
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.fusion"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N9",
+   "contract": "N9",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/predicate",
+     "value": {
+      "kind": "causal_mask_triu"
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.predicate"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N40",
+   "contract": "N40",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.1.attention.bias>/shared_group",
+     "value": "solo"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.shared_group"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N23",
+   "contract": "N23",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "add",
+     "path": "/absent/-",
+     "value": {
+      "name": "gpt_neox.layers.0.attention.bias",
+      "reason": "runtime_derived"
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.absent"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N25",
+   "contract": "N25",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/architecture/fingerprint",
+     "value": "gpt_neox"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.fingerprint"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-config",
+   "contract": "schema.config",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/architecture/config",
+     "value": []
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.config"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-model",
+   "contract": "schema.model",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/model/revision",
+     "value": "abc"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.model"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-provenance",
+   "contract": "schema.provenance",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/provenance/generator",
+     "value": 1
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.provenance"
+   ],
+   "note": ""
+  },
+  {
+   "id": "S-provenance-count",
+   "contract": "schema.limit",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/provenance/derived_from",
+     "value": []
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.limit"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N29",
+   "contract": "N29",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/rules/require_predicates",
+     "value": false
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.rules"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N8",
+   "contract": "N8",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/predicate"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.field_required"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N41",
+   "contract": "N41",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "add",
+     "path": "/tensors/<gpt_neox.layers.0.input_layernorm.weight>/fusion",
+     "value": {
+      "kind": "fused_projection",
+      "components": [
+       "query",
+       "key"
+      ],
+      "axis": 0,
+      "splits": [
+       16,
+       16
+      ]
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.schema.field_not_allowed"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N24",
+   "contract": "N24",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/architecture/fingerprint",
+     "value": "hpsi-fp/llama/1"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.not_registered"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N26",
+   "contract": "N26",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/architecture/class",
+     "value": "LlamaForCausalLM"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.architecture_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N27",
+   "contract": "N27",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "remove",
+     "path": "/architecture/config/hidden_size"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.config_key"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N16",
+   "contract": "N16",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.0.attention.dense.weight>"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.missing_slot"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N17",
+   "contract": "N17",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "add",
+     "path": "/tensors/-",
+     "value": {
+      "name": "extra.weight",
+      "aliases": [],
+      "shape": [
+       2
+      ],
+      "dtype": "F16",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "class": "matrix"
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.unexpected_tensor"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N1",
+   "contract": "N1",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/class",
+     "value": "matrix"
+    },
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/dtype",
+     "value": "F16"
+    },
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/predicate"
+    },
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/shared_group"
+    },
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.1.attention.bias>/shared_group"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.class_mismatch"
+   ],
+   "note": "mascara declarada matrix"
+  },
+  {
+   "id": "N2",
+   "contract": "N2",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/class",
+     "value": "auxiliary"
+    },
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/dtype",
+     "value": "F16"
+    },
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/predicate"
+    },
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/shared_group"
+    },
+    {
+     "op": "remove",
+     "path": "/tensors/<gpt_neox.layers.1.attention.bias>/shared_group"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.class_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N5",
+   "contract": "N5",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/shape",
+     "value": [
+      8,
+      8
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.1.attention.bias>/shape",
+     "value": [
+      8,
+      8
+     ]
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.shape_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N11",
+   "contract": "N11",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.query_key_value.weight>/shape",
+     "value": [
+      32,
+      32
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.query_key_value.weight>/fusion",
+     "value": {
+      "kind": "fused_projection",
+      "components": [
+       "query",
+       "key",
+       "value"
+      ],
+      "axis": 0,
+      "splits": [
+       16,
+       8,
+       8
+      ]
+     }
+    },
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.query_key_value.bias>/shape",
+     "value": [
+      32
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.query_key_value.bias>/fusion",
+     "value": {
+      "kind": "fused_projection",
+      "components": [
+       "query",
+       "key",
+       "value"
+      ],
+      "axis": 0,
+      "splits": [
+       16,
+       8,
+       8
+      ]
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.shape_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N14",
+   "contract": "N14",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.masked_bias>/shape",
+     "value": [
+      1
+     ]
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.shape_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-dtype",
+   "contract": "profile.dtype_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.dense.weight>/dtype",
+     "value": "BF16"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.dtype_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N7",
+   "contract": "N7",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/layer",
+     "value": {
+      "index": 1,
+      "block": "attention.causal_mask"
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.layer_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-role",
+   "contract": "profile.role_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.embed_in.weight>/tensor_role",
+     "value": [
+      "other"
+     ]
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.role_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-index-axis",
+   "contract": "profile.index_axis_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.embed_in.weight>/index_axis",
+     "value": 1
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.index_axis_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-norm-component",
+   "contract": "profile.norm_component_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.input_layernorm.weight>/norm_component",
+     "value": "bias"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.norm_component_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N13",
+   "contract": "N13",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.query_key_value.weight>/fusion",
+     "value": {
+      "kind": "fused_projection",
+      "components": [
+       "key",
+       "query",
+       "value"
+      ],
+      "axis": 0,
+      "splits": [
+       32,
+       32,
+       32
+      ]
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.fusion_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N13-bias",
+   "contract": "N13",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.query_key_value.bias>/fusion",
+     "value": {
+      "kind": "fused_projection",
+      "components": [
+       "query",
+       "value",
+       "key"
+      ],
+      "axis": 0,
+      "splits": [
+       32,
+       32,
+       32
+      ]
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.fusion_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N10",
+   "contract": "N10",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.rotary_emb.inv_freq>/predicate",
+     "value": {
+      "kind": "rope_inv_freq",
+      "base": 2000,
+      "dim": 16
+     }
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.predicate_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-shared-group",
+   "contract": "profile.shared_group_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.0.attention.bias>/shared_group",
+     "value": "causal_masks"
+    },
+    {
+     "op": "replace",
+     "path": "/tensors/<gpt_neox.layers.1.attention.bias>/shared_group",
+     "value": "causal_masks"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.shared_group_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N21",
+   "contract": "N21",
+   "base": "../corpus/manifest-tied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/absent",
+     "value": []
+    }
+   ],
+   "source": "../corpus/tiny-tied.safetensors",
+   "config": "../corpus/config-tied.json",
+   "expect_codes": [
+    "v3.profile.absent_required"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N22",
+   "contract": "N22",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/absent",
+     "value": [
+      {
+       "name": "gpt_neox.extra.weight",
+       "reason": "tied_embedding"
+      }
+     ]
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.absent_unexpected"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-tied",
+   "contract": "profile.tied_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "remove",
+     "path": "/tensors/<embed_out.weight>"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.profile.tied_mismatch"
+   ],
+   "note": "config nao atado sem cabeca de saida declarada"
+  },
+  {
+   "id": "P-tied-reason",
+   "contract": "profile.tied_mismatch",
+   "base": "../corpus/manifest-tied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/absent/0/reason",
+     "value": "runtime_derived"
+    }
+   ],
+   "source": "../corpus/tiny-tied.safetensors",
+   "config": "../corpus/config-tied.json",
+   "expect_codes": [
+    "v3.profile.tied_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-source-missing",
+   "contract": "source.missing",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": "../corpus/tiny-tied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.source.missing"
+   ],
+   "note": "documento nao atado contra arquivo atado"
+  },
+  {
+   "id": "P-source-shape",
+   "contract": "source.shape_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "reshape": {
+     "gpt_neox.layers.0.attention.dense.weight": [
+      1,
+      1024
+     ]
+    }
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.source.shape_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-source-dtype",
+   "contract": "source.dtype_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "dtype": {
+     "gpt_neox.layers.0.attention.masked_bias": "BF16"
+    }
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.source.dtype_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "P-source-sha",
+   "contract": "source.sha256_mismatch",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "bytes": {
+     "gpt_neox.layers.0.attention.dense.bias": "01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101"
+    }
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.source.sha256_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N18",
+   "contract": "N18",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "add": [
+     {
+      "name": "extra.weight",
+      "dtype": "F16",
+      "shape": [
+       2
+      ],
+      "bytes": "00000000"
+     }
+    ]
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.source.omitted"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N19",
+   "contract": "N19",
+   "base": "../corpus/manifest-tied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-tied.safetensors",
+    "add": [
+     {
+      "name": "embed_out.weight",
+      "dtype": "F16",
+      "shape": [
+       16,
+       32
+      ],
+      "bytes": "01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101"
+     }
+    ]
+   },
+   "config": "../corpus/config-tied.json",
+   "expect_codes": [
+    "v3.source.absent_present",
+    "v3.source.omitted"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N20",
+   "contract": "N20",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "copy_payload": {
+     "embed_out.weight": "gpt_neox.embed_in.weight"
+    }
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.source.tied_payload_equal"
+   ],
+   "note": "",
+   "recompute_digests": [
+    "embed_out.weight"
+   ]
+  },
+  {
+   "id": "N28",
+   "contract": "N28",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [
+    {
+     "op": "replace",
+     "path": "/architecture/config_file/sha256",
+     "value": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.source.sha256_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N42",
+   "contract": "N42",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": "../corpus/tiny-untied.safetensors",
+   "config": false,
+   "expect_codes": [
+    "v3.source.config_file_unverified"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N3",
+   "contract": "N3",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "bytes": {
+     "gpt_neox.layers.0.attention.bias": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+     "gpt_neox.layers.1.attention.bias": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    }
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.content.predicate"
+   ],
+   "note": "bytes de peso no slot da mascara com documento coerente: so o plano 4 ve",
+   "recompute_digests": [
+    "gpt_neox.layers.0.attention.bias",
+    "gpt_neox.layers.1.attention.bias"
+   ]
+  },
+  {
+   "id": "N4",
+   "contract": "N4",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "bytes": {
+     "gpt_neox.layers.0.attention.bias": "01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101",
+     "gpt_neox.layers.1.attention.bias": "01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101"
+    }
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.content.predicate"
+   ],
+   "note": "",
+   "recompute_digests": [
+    "gpt_neox.layers.0.attention.bias",
+    "gpt_neox.layers.1.attention.bias"
+   ]
+  },
+  {
+   "id": "N6",
+   "contract": "N6",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": {
+    "base": "../corpus/tiny-untied.safetensors",
+    "bytes": {
+     "gpt_neox.layers.0.attention.bias": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    }
+   },
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.content.predicate",
+    "v3.source.sha256_mismatch",
+    "v3.source.shared_group_unequal"
+   ],
+   "note": "uma copia do grupo com payload diferente: o documento continua honesto"
+  },
+  {
+   "id": "N15",
+   "contract": "N15",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": "../corpus/tiny-tampered-invfreq.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.content.predicate",
+    "v3.source.sha256_mismatch"
+   ],
+   "note": ""
+  },
+  {
+   "id": "N15-coherent",
+   "contract": "N15",
+   "base": "../corpus/manifest-untied.json",
+   "patches": [],
+   "source": "../corpus/tiny-tampered-invfreq.safetensors",
+   "config": "../corpus/config-untied.json",
+   "expect_codes": [
+    "v3.content.predicate"
+   ],
+   "note": "documento declara o digest do vetor alterado: so o predicado o recusa",
+   "recompute_digests": [
+    "gpt_neox.layers.0.attention.rotary_emb.inv_freq",
+    "gpt_neox.layers.1.attention.rotary_emb.inv_freq"
+   ]
+  }
+ ]
+}
