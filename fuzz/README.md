@@ -9,8 +9,10 @@ The fuzz package is isolated from the stable workspace and uses cargo-fuzz/libFu
 - `fuzz_ops_audit`: exercises `hpsi-ops` on accepted containers — provenance audit, tensor-name resolution through `resolve_vq_layout`, and the audit's set/index paths. A bounded sample of names is resolved so the target does not become a quadratic workload.
 - `fuzz_ops_vq`: resolves VQ layouts from provenance, validates companion tensors, constructs `HpsiVqExecutor` and runs a bounded row-range matvec, which also covers block offsets and lengths.
 - `fuzz_entry_layout`: feeds arbitrary JSON to `ArchitectureFacts::from_json` and to `validate_entry_layout` for both the manifest and source-entry contexts.
+- `fuzz_manifest_v2`: feeds arbitrary bytes to the version 2 manifest parser and checks two properties it promises: the policy is the one the declared version selects, and parsing the same bytes twice produces the same facts. Accepted documents are also walked through `effective_orientation` and the layout table.
+- `fuzz_manifest_audit`: resolves roles end to end. The input is a manifest; the containers are built in memory from constants, one per container-side claim state (explicit role, `unknown`, no role) plus a container no manifest names. It asserts that a manifest-supplied role implies a verified identity and never produces agreement, that `unknown` is never read as agreement, that a conflict resolves nothing, and that a rejected manifest changes no audit outcome.
 
-Each `hpsi-ops` target caps its input (1 MiB for containers, 256 KiB for JSON), caps resolution attempts and matvec dimensions, and returns early above those limits.
+Each `hpsi-ops` target caps its input (1 MiB for containers, 256 KiB for JSON), caps resolution attempts and matvec dimensions, and returns early above those limits. The manifest targets sample at most 16 entries per document, so a manifest that declares a million entries cannot turn one run into unbounded work.
 
 ## Run locally
 
@@ -22,6 +24,8 @@ cargo +nightly fuzz run fuzz_model_reader -- -max_total_time=600
 cargo +nightly fuzz run fuzz_ops_audit -- -max_total_time=600
 cargo +nightly fuzz run fuzz_ops_vq -- -max_total_time=600
 cargo +nightly fuzz run fuzz_entry_layout -- -max_total_time=600
+cargo +nightly fuzz run fuzz_manifest_v2 -- -max_total_time=600
+cargo +nightly fuzz run fuzz_manifest_audit -- -max_total_time=600
 ```
 
 The repository also provides a manual GitHub Actions workflow named **Fuzz**. Choose **Actions → Fuzz → Run workflow** and set the duration per target. It runs both targets and uploads crash artifacts if any are produced.
@@ -32,6 +36,10 @@ To seed a run, place valid and malformed `.hpsi` examples in `fuzz/corpus/<targe
 
 ```sh
 cp fuzz/regressions/fuzz_ops_audit/* fuzz/corpus/fuzz_ops_audit/
+cp fuzz/regressions/manifests/* fuzz/corpus/fuzz_manifest_v2/
+cp fuzz/regressions/manifests/* fuzz/corpus/fuzz_manifest_audit/
 ```
+
+The manifest corpus lives in `fuzz/regressions/manifests/` rather than under one target, because both manifest targets seed from the same documents and a copy per target would let the two drift apart. Its seeds are pinned by `crates/hpsi-ops/tests/manifest_fuzz_regressions.rs`, which states the expected verdict for each one, and by `tests/test_manifest_corpus_parity.py`, which checks that the Rust and Python auditors reach the same verdict on every seed.
 
 Generated corpora, crash artifacts, and fuzz build output are local working data; do not commit them wholesale. Commit only small, intentional regression fixtures.

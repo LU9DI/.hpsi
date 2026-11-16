@@ -1,0 +1,22 @@
+{
+ "format": "hpsi-architecture-manifest",
+ "version": 2,
+ "model": {
+  "id": "fixture/manifest-fuzz",
+  "revision": "0000000000000000000000000000000000000000",
+  "license": "apache-2.0",
+  "files": [
+   {
+    "path": "model.safetensors",
+    "bytes": 1024,
+    "sha256": "aad01178f02a6a23a7a4f13f63e286762d8ed3b2319bae0db2f62bff14ae8c98"
+   }
+  ]
+ },
+ "architecture": {
+  "class": "LlamaForCausalLM",
+  "model_type": "llama",
+  "config": {
+   "hidden_size": 16,
+   "intermediate_size": 32,
+   "num_h

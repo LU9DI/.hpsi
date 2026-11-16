@@ -49,5 +49,19 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "fuzz_manifest_v2"
+path = "fuzz_targets/fuzz_manifest_v2.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_manifest_audit"
+path = "fuzz_targets/fuzz_manifest_audit.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
 members = ["."]
