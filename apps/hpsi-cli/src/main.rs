@@ -9,6 +9,7 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
+mod manifest_v3;
 mod orientation;
 use orientation::summary_lines;
 
@@ -20,7 +21,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 fn main() -> ExitCode {
-    match run(std::env::args().skip(1).collect()) {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().map(String::as_str) == Some("manifest-verify") {
+        return manifest_v3::command(&arguments);
+    }
+    match run(arguments) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("hpsi: {message}");
@@ -551,12 +556,12 @@ fn inspect_safetensors(path: &str) -> Result<(), String> {
 }
 
 fn usage() -> String {
-    "usage: hpsi <inspect|verify> <model.hpsi> [--architecture <manifest.json>] | hpsi calibrate <model.hpsi> <tensor-id> | hpsi safetensors-inspect <model.safetensors> | hpsi safetensors-import <model.safetensors> <output.hpsi> [--calibration-dir <dir>] [--reject-raw] [--architecture <manifest.json>]".to_owned()
+    "usage: hpsi <inspect|verify> <model.hpsi> [--architecture <manifest.json>] | hpsi calibrate <model.hpsi> <tensor-id> | hpsi safetensors-inspect <model.safetensors> | hpsi safetensors-import <model.safetensors> <output.hpsi> [--calibration-dir <dir>] [--reject-raw] [--architecture <manifest.json>] | hpsi manifest-verify <manifest.json> --source <model.safetensors> [--config <config.json>]".to_owned()
 }
 
 fn help() -> String {
     format!(
-        "hpsi {}\n\n{}\n\nCommands:\n  inspect              Inspect a container's tensor and block directories\n  verify               Verify the container's integrity records\n  calibrate            Compute a calibration document from an activation tensor\n  safetensors-inspect  Inspect a Safetensors header\n  safetensors-import   Import a Safetensors model into an HPSI container\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version\n",
+        "hpsi {}\n\n{}\n\nCommands:\n  inspect              Inspect a container's tensor and block directories\n  verify               Verify the container's integrity records\n  calibrate            Compute a calibration document from an activation tensor\n  safetensors-inspect  Inspect a Safetensors header\n  safetensors-import   Import a Safetensors model into an HPSI container\n  manifest-verify      Verify a version 3 manifest against a Safetensors model\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version\n",
         env!("CARGO_PKG_VERSION"),
         usage()
     )

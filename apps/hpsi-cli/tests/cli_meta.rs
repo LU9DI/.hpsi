@@ -62,6 +62,10 @@ fn long_help_succeeds_and_lists_real_commands() {
         "help must list safetensors-import"
     );
     assert!(
+        text.contains("manifest-verify"),
+        "help must list manifest-verify"
+    );
+    assert!(
         text.contains(env!("CARGO_PKG_VERSION")),
         "help must show the package version"
     );
