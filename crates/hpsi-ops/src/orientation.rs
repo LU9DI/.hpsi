@@ -28,6 +28,7 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 mod manifest_v2;
+pub mod manifest_v3;
 
 /// Format identifier an architecture manifest must declare to be accepted.
 pub const ARCHITECTURE_MANIFEST_FORMAT: &str = "hpsi-architecture-manifest";

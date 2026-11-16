@@ -7,6 +7,7 @@ mod model_import_writer;
 mod orientation;
 mod projection;
 mod safetensors;
+pub mod sha256;
 mod vq;
 
 pub use activation::{
@@ -20,6 +21,7 @@ pub use model_import_writer::{
     write_model_import_to_hpsi, write_model_import_to_hpsi_calibrated,
     write_model_import_to_hpsi_path, write_model_import_to_hpsi_path_calibrated,
 };
+pub use orientation::manifest_v3;
 pub use orientation::{
     ARCHITECTURE_MANIFEST_FORMAT, ARCHITECTURE_MANIFEST_VERSION, ArchitectureExpectation,
     ArchitectureFacts, EntryLayout, LayoutContext, LayoutViolation, ManifestIdentity,
