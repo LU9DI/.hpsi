@@ -1,8 +1,200 @@
 {
  "phase": "P0-4M",
- "updated_by": "P0-4O: invent\u00e1rio regener\u00e1vel por tools/manifest_v3_fixtures.py",
- "purpose": "invent\u00e1rio de todo artefato usado como refer\u00eancia, com origem, tamanho e hash",
+ "updated_by": "P0-4R: inventário ampliado com as fixtures de container; regenerável por tools/manifest_v3_container_suite.py",
+ "purpose": "inventário de todo artefato usado como referência, com origem, tamanho e hash",
  "fixtures": [
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/bound-extra.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26476,
+   "sha256": "01fdde771b177222e95f31df2742073454d6f67cdd21064730288b1ef0947fd6"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/bound-rank1.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26492,
+   "sha256": "b9d8653bd64aa980b0d834f8d2a9ffa22cdf48a833c75acd89ef439a39a815bf"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/bound.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26492,
+   "sha256": "e0d62f5513570424fab5dd806b62e25d4fda64d5a5ca6909dd9965547d169c25"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/class-only.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26320,
+   "sha256": "e1450b17cf65a7378359a59fe72bd56d214057fa2286c7dca082cfb0e27ac808"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/legacy.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26676,
+   "sha256": "d213a4b17cf542e1a2832159f16c46c16bf5be2ca85d9e995de265492e334e0b"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/no-source-sha.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 25752,
+   "sha256": "3e505adb28ad3487032af255195778020628ca99afa65a1ef54822d6c9349549"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qclass-conflict.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26504,
+   "sha256": "2f1777b514dcfc547ae3214bd9d7d0e17f52bef142d9778ae74c711de7ec4c09"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qclass-rank-bias.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "998f4de0b0c0bb5405a244b8fbb13e6917c015b60e1e84e7fe50da3cc45607ed"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qclass-rank.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "95143df6eb77c799036fe2c9511a1f0895c5be0ce9e7023979834fa97834edf5"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qclass-unknown.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "e2753957a7225f18501d94e39e965e510ee4f16e915e78edc735c46d16757253"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qclass-vocabulary.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "2f2fffe3075b8dc0fd12d56fc4fbfb33c84992d99f6780439734d2fcec7396a2"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qcodec.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "39deb914e994b00e0cf62e3836b3bf693ee7c3d7818c205988c70f49f9c4eebb"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qdeclared-mismatch.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "0636e236fe01003530d4b6b5af0efb639d4bf229a9bf9e3e6102f831e8a5e293"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qdisposition-norm.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "e94d293ed2c2313f622b934bb7717320189c3b49f3edf26ca6043918d7857342"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qdisposition.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "9e1984c8630d6b248fcf4f35da15fe5f5ef666cd69199f34a5c8c4ecc2579b73"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qduplicate.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26840,
+   "sha256": "9935a107370a08ee0689e2c3ad53d467e69e8e77d54600248b2de02339276ea4"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qextra-key.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26512,
+   "sha256": "46c6113c77272144300ae0dde5343be882706f54c7eee6c75496ef20a6842464"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qfingerprint.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "6a393db0781b754cfbe5cce79b78dde280a44dd5f22b9b1d731e107d4d41e00b"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qmanifest-bytes.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26488,
+   "sha256": "09a4a34a174622470cce72ce0c385b520d3d08bdd539f5754b372f7d892c8783"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qmanifests-sha.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "b8c17eafbed4b7b74acfa17a09501322cfe463fc83880a40282ee194b3af4e56"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qorphan.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26560,
+   "sha256": "0bc318fdae7b914e430b46e12a4ec2d740e526a46c7039414ea7134ce31396f8"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qraw-with-digest.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26576,
+   "sha256": "c9dd6cbb59d4ef3a43bf03b909fd2f57951d49ace2bf1d9a1fc06bd7aa8db6b7"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qrole-conflict.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26504,
+   "sha256": "a0091479a787cd65ea3ac8e2d4674ac020eb842b847901927f52b8cab3672fbc"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qschema-version.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "db8106da23a7764174717a5c428318f0ba011791ea7f3271d533cf3014e2ad61"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/qtampered-mask.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "3567be80ca48984cdbe3e54feb99528f65e57a19a3f3e3d9c340e6a473dabec5"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/containers/quppercase-sha.hpsi",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 26496,
+   "sha256": "7281509e8012795ecb67cabadd72ed591c5a9f5fd2f348f8becdd36702c78774"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/documents/config.json",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 328,
+   "sha256": "d72b505c8645c4eea5dffeaf39ae9ca8c7d10b61b263a49bb5a678ac8c10f8f4"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/documents/manifest-clean.json",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 12691,
+   "sha256": "dd698cf13e9638ef2a016ccc995a5e2126675a249e63facf136ad4d307946644"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/documents/manifest-extra.json",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 12400,
+   "sha256": "c6b1d5c62e0b57a0a8a91602565ea6bf7c3eb186ce4fbbb5abc5e7cdb43a400e"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/documents/manifest-other.json",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 12691,
+   "sha256": "87af60f94dc8d5267781d46aa092266a95f44898f8368f20c567c3db4b15e896"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/documents/manifest-rank1.json",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 12711,
+   "sha256": "edd65739c3eaffb28bf28509c7ec8b44f3544596554db465d591280ca07abce2"
+  },
+  {
+   "path": "tests/fixtures/manifest_v3/container/sources/tiny-clean.safetensors",
+   "origin": "P0-4R (gerado por tools/manifest_v3_container_suite.py)",
+   "bytes": 38894,
+   "sha256": "337bd17f7df90aa68acb70ea9017a1b39d277e0933bd6b9acb6491b39d4c47f0"
+  },
   {
    "path": "tests/fixtures/manifest_v3/corpus/cases.json",
    "origin": "P0-4N (gerado por tools/manifest_v3_fixtures.py)",
@@ -219,7 +411,7 @@
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/20-proposed-v3.json",
    "bytes": 39296,
    "sha256": "99d2db7e95d49c427a4d717a51e1d374b11aa9d35e01575f9fd71ed8231be5d2",
-   "origin": "P0-4K (prot\u00f3tipo)"
+   "origin": "P0-4K (protótipo)"
   },
   {
    "path": "C:/Users/lucas/HPSI/tests/fixtures/smollm2-135m-instruct.manifest.v2.json",
@@ -269,25 +461,25 @@
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseV3/verify_corpus.py",
    "bytes": 8649,
    "sha256": "9884dbb6990c31a1308afbe1fec742be56c66a1b7711b4a10ec147b7e0644894",
-   "role": "aplica as muta\u00e7\u00f5es do corpus e confirma os c\u00f3digos esperados contra o verificador de refer\u00eancia"
+   "role": "aplica as mutações do corpus e confirma os códigos esperados contra o verificador de referência"
   },
   {
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/profile.py",
    "bytes": 11237,
    "sha256": "44964ce6d722668611f6388bd7f994dde7df617f00cbb657d116e4240207710d",
-   "role": "perfil GPT-NeoX usado para derivar o modelo sint\u00e9tico do corpus"
+   "role": "perfil GPT-NeoX usado para derivar o modelo sintético do corpus"
   },
   {
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/verify.py",
    "bytes": 16481,
    "sha256": "3bc34e1a96aac72b914fe686cbd5afaa6ec39a9c66a320740aeab93dfeec685f",
-   "role": "verificador de refer\u00eancia da P0-4K (n\u00e3o \u00e9 c\u00f3digo de produto)"
+   "role": "verificador de referência da P0-4K (não é código de produto)"
   },
   {
    "path": "C:/Users/lucas/HPSI/.tmp-phase4/phaseNeoXDesign/controls.py",
    "bytes": 14793,
    "sha256": "b2987f52c97c3547bf653b2ff1637812ccba1de7373084b0689256c1ac58c49a",
-   "role": "construtor do modelo sint\u00e9tico e dos arquivos forjados"
+   "role": "construtor do modelo sintético e dos arquivos forjados"
   }
  ]
 }

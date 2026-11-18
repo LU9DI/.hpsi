@@ -8,6 +8,8 @@
 
 tests/fixtures/manifest_v3/**/*.json       text eol=lf
 tests/fixtures/manifest_v3/**/*.safetensors -text
+# Containers are opaque binary artifacts: a checkout must never convert them.
+tests/fixtures/manifest_v3/**/*.hpsi      -text
 
 tests/fixtures/smollm2-*.manifest.v2.json  text eol=lf
 tests/fixtures/manifest_rules_cases.json   text eol=lf

@@ -186,6 +186,16 @@ def build(hpsi: str) -> None:
 
     # A document that declares `masked_bias` at rank 1 (QN32); the v2 document
     # (QN27) and the oversized document (QN28) are cases over existing fixtures.
+    # A document that omits one tensor the source carries (QN24): the container
+    # legitimately holds a tensor the document does not describe.
+    extra = json.loads(json.dumps(document))
+    extra["tensors"] = [
+        entry
+        for entry in extra["tensors"]
+        if entry["name"] != "gpt_neox.layers.0.mlp.dense_h_to_4h.bias"
+    ]
+    write_json(FIXTURES / "documents/manifest-extra.json", extra)
+
     rank1 = json.loads(json.dumps(document))
     for entry in rank1["tensors"]:
         if entry["name"].endswith("masked_bias"):
@@ -207,6 +217,10 @@ def build(hpsi: str) -> None:
 
     bound = FIXTURES / "containers/bound.hpsi"
     import_container(hpsi, source, FIXTURES / "documents/manifest-clean.json", bound)
+    import_container(
+        hpsi, source, FIXTURES / "documents/manifest-extra.json",
+        FIXTURES / "containers/bound-extra.hpsi",
+    )
     import_container(
         hpsi, source, FIXTURES / "documents/manifest-rank1.json",
         FIXTURES / "containers/bound-rank1.hpsi",
@@ -262,6 +276,11 @@ def build(hpsi: str) -> None:
     mutate(bound, FIXTURES / "containers/qclass-vocabulary.hpsi", set_class(matrix, "weights"))
     mutate(bound, FIXTURES / "containers/qclass-unknown.hpsi", set_class(matrix, "unknown"))
     mutate(bound, FIXTURES / "containers/qclass-rank.hpsi", set_class(norm, "matrix"))
+    mutate(
+        bound,
+        FIXTURES / "containers/qclass-rank-bias.hpsi",
+        set_class("gpt_neox.layers.0.mlp.dense_h_to_4h.bias", "matrix"),
+    )
     # A rank-2 tensor relabelled to the other rank-2 class: a conflict with no
     # accompanying rank violation, so the case isolates §4.4.
     mutate(bound, FIXTURES / "containers/qclass-conflict.hpsi", set_class(matrix, "embedding_matrix"))
@@ -405,6 +424,15 @@ def run_cases(hpsi: str) -> int:
          ["v3.binding.class_conflict"]),
         ("QN16", "role conflict", containers_dir / "qrole-conflict.hpsi", (), 1,
          ["v3.binding.role_conflict"]),
+        ("QN10", "quantized without source_sha256, require_sha256", containers_dir / "no-source-sha.hpsi", (), 0,
+         ["v3.source.sha256_unverifiable"]),
+        ("QN14", "class matrix on rank 1", containers_dir / "qclass-rank-bias.hpsi", (), 1,
+         ["v3.binding.class_rank"]),
+        # Every gpt_neox tensor is a profile slot, and `profile` runs before
+        # `source`, so the omission is refused one plane earlier than §14.3
+        # states. Same fact, earlier refusal; see P0-4R §6.
+        ("QN24", "tensor not described by the document", containers_dir / "bound-extra.hpsi", (), 1,
+         ["v3.profile.missing_slot"]),
         ("QN19", "norm with quantize_vq", containers_dir / "qdisposition-norm.hpsi", (), 1,
          ["v3.source.disposition_incompatible"]),
         ("QN26", "shared_group digests differ", containers_dir / "qtampered-mask.hpsi", (), 1,
@@ -430,7 +458,10 @@ def run_cases(hpsi: str) -> int:
 
     failures = 0
     executed = 0
-    documents = {"QN32": FIXTURES / "documents/manifest-rank1.json"}
+    documents = {
+        "QN24": FIXTURES / "documents/manifest-extra.json",
+        "QN32": FIXTURES / "documents/manifest-rank1.json",
+    }
     for case_id, description, container, flags, expected_exit, expected_codes in cases:
         if not container.exists():
             print(f"SKIP {case_id}: {container.name} absent")
