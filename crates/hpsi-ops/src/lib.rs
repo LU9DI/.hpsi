@@ -18,8 +18,10 @@ pub use model_import::{
     TensorDisposition, UnsupportedTensorPolicy,
 };
 pub use model_import_writer::{
-    write_model_import_to_hpsi, write_model_import_to_hpsi_calibrated,
-    write_model_import_to_hpsi_path, write_model_import_to_hpsi_path_calibrated,
+    ManifestBinding, write_model_import_to_hpsi, write_model_import_to_hpsi_bound,
+    write_model_import_to_hpsi_calibrated, write_model_import_to_hpsi_path,
+    write_model_import_to_hpsi_path_bound, write_model_import_to_hpsi_path_calibrated,
+    write_model_import_to_hpsi_path_calibrated_bound,
 };
 pub use orientation::manifest_v3;
 pub use orientation::{

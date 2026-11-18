@@ -1,3 +1,4 @@
+use crate::orientation::manifest_v3::Class;
 use crate::orientation::{ArchitectureFacts, TensorRole};
 use crate::{
     ActivationCalibration, SafeTensorFile, VqError, WeightOrientation, WeightOrientationSource,
@@ -155,7 +156,12 @@ impl ModelImportPlan {
             .map_err(|_| VqError("could not allocate model import tensor plan"))?;
 
         for tensor in names {
-            if tensor.shape.is_empty() || tensor.shape.len() > 8 || tensor.shape.contains(&0) {
+            // Rank 0 is accepted (contract P0-4Q §6.1): `masked_bias` of the
+            // Pythia is `F16 []`, the format describes a scalar and the reader
+            // has always accepted one. It can never be VQ-quantized, because
+            // there is no axis to group, so it falls through to `preserve_raw`
+            // below by construction rather than by a special case here.
+            if tensor.shape.len() > 8 || tensor.shape.contains(&0) {
                 return Err(VqError(
                     "source tensor rank or dimensions are incompatible with HPSI",
                 ));
@@ -273,6 +279,46 @@ impl ModelImportPlan {
             });
         }
         Ok(Self { tensors })
+    }
+}
+
+impl ModelImportPlan {
+    /// Force the dispositions the document requires (P0-4Q §4.1, B1.7).
+    ///
+    /// A non-matrix class (`norm`, `bias`, `mask`, `constant`, `auxiliary`) MUST
+    /// be `preserve_raw`; quantizing one is `v3.source.disposition_incompatible`.
+    /// This is a producer obligation, not a verifier tolerance: the importer can
+    /// only learn the class from a v3 document, so the v1/v2 path is untouched.
+    ///
+    /// A calibrated tensor is refused instead of silently downgraded: dropping a
+    /// measured second moment would produce an artifact that no longer explains
+    /// how it was encoded, and the calibration was bought with activation data.
+    pub fn apply_manifest_classes(
+        &mut self,
+        classes: &std::collections::BTreeMap<String, Class>,
+    ) -> Result<(), VqError> {
+        for planned in &mut self.tensors {
+            let Some(class) = classes.get(&planned.source_name) else {
+                continue;
+            };
+            if matches!(class, Class::Matrix | Class::EmbeddingMatrix) {
+                continue;
+            }
+            if planned.disposition == TensorDisposition::QuantizeVq {
+                if planned.calibration_samples.is_some()
+                    || planned.activation_second_moment.is_some()
+                    || planned.orientation_source == WeightOrientationSource::Calibration
+                {
+                    return Err(VqError(
+                        "a non-matrix class cannot be encoded with calibration as a projection",
+                    ));
+                }
+                planned.disposition = TensorDisposition::PreserveRaw;
+                planned.codebook_name = None;
+                planned.indices_name = None;
+            }
+        }
+        Ok(())
     }
 }
 

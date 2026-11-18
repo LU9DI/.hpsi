@@ -1,4 +1,5 @@
 use crate::orientation::TensorRole;
+use crate::orientation::manifest_v3::{Class, Document, VERSION, parse};
 use crate::{
     CODEBOOK_SIZE, CalibratedModelImportPlan, CalibrationProvenance, GROUP_SIZE, ModelImportPlan,
     SafeTensorFile, TensorDisposition, VqConfig, VqError, VqMatrix, WeightOrientation,
@@ -8,7 +9,7 @@ use hpsi_format::{
     DType, FileSource, ModelReader, ModelWriter, ReaderLimits, StreamingTensorInput, WriterStats,
 };
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 #[cfg(unix)]
@@ -172,6 +173,64 @@ fn source_dtype(dtype: &str) -> Result<DType, VqError> {
 
 static IMPORT_OUTPUT_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+/// The declaration a container carries when it was imported from a version 3
+/// document (P0-4Q D25, B1.7).
+///
+/// D25 is a switch, not a nuance: with a v1/v2 manifest — or with no manifest at
+/// all — the import MUST write none of this, because the byte-for-byte goldens of
+/// the SmolLM2 depend on the emitted artifact not changing (§11.2). Passing
+/// `None` is therefore not an omission; it is the v1/v2 path.
+#[derive(Debug, Clone)]
+pub struct ManifestBinding {
+    pub fingerprint: String,
+    pub schema_version: i64,
+    pub manifest_bytes: u64,
+    pub manifest_sha256: String,
+    /// `class` per source tensor, from `tensors[]` of the document (§4 of P0-4Q).
+    pub classes: BTreeMap<String, Class>,
+    /// `tensors[].sha256` per source tensor, written as `source_sha256` only for
+    /// `quantize_vq` (D18 revised: it is the only non-recomputable half).
+    pub source_sha256: BTreeMap<String, String>,
+}
+
+impl ManifestBinding {
+    /// Read the declaration out of a version 3 document that already passed the
+    /// schema plane.
+    ///
+    /// A document that does not parse is refused here rather than at the end of
+    /// a long import: a container that declares a digest of a document no reader
+    /// can validate would be unauditable by construction.
+    pub fn from_document_bytes(bytes: &[u8]) -> Result<Self, VqError> {
+        let document: Document = parse(bytes)
+            .map_err(|_| VqError("architecture manifest is not a valid version 3 document"))?;
+        let mut classes = BTreeMap::new();
+        let mut source_sha256 = BTreeMap::new();
+        for entry in &document.tensors {
+            classes.insert(entry.name.clone(), entry.class);
+            if let Some(digest) = &entry.sha256 {
+                source_sha256.insert(entry.name.clone(), digest.clone());
+            }
+        }
+        Ok(Self {
+            fingerprint: document.architecture.fingerprint.clone(),
+            schema_version: VERSION,
+            manifest_bytes: bytes.len() as u64,
+            manifest_sha256: crate::sha256::digest_hex(bytes),
+            classes,
+            source_sha256,
+        })
+    }
+
+    fn declaration(&self) -> serde_json::Value {
+        json!({
+            "fingerprint": self.fingerprint,
+            "schema_version": self.schema_version,
+            "manifest_bytes": self.manifest_bytes,
+            "manifest_sha256": self.manifest_sha256,
+        })
+    }
+}
+
 /// Build, reopen, verify, and publish a model import without exposing a partial
 /// destination. The destination is never overwritten; temporary output is
 /// created in the same directory so publication can use a hard link.
@@ -182,7 +241,50 @@ pub fn write_model_import_to_hpsi_path(
     config: VqConfig,
     block_rows: usize,
 ) -> Result<WriterStats, VqError> {
-    write_model_import_to_hpsi_path_inner(source, plan, None, destination, config, block_rows)
+    write_model_import_to_hpsi_path_inner(source, plan, None, None, destination, config, block_rows)
+}
+
+/// Publish an import that declares the version 3 document it came from
+/// (P0-4Q B1.7, D25). Only this entry point writes `metadata.model.architecture`
+/// and the per-tensor `class` / `source_sha256`; every other path is the frozen
+/// v1/v2 path.
+pub fn write_model_import_to_hpsi_path_bound(
+    source: &SafeTensorFile,
+    plan: &ModelImportPlan,
+    binding: &ManifestBinding,
+    destination: impl AsRef<Path>,
+    config: VqConfig,
+    block_rows: usize,
+) -> Result<WriterStats, VqError> {
+    write_model_import_to_hpsi_path_inner(
+        source,
+        plan,
+        None,
+        Some(binding),
+        destination,
+        config,
+        block_rows,
+    )
+}
+
+/// Publish a bound import and its calibration provenance atomically.
+pub fn write_model_import_to_hpsi_path_calibrated_bound(
+    source: &SafeTensorFile,
+    calibrated_plan: &CalibratedModelImportPlan,
+    binding: &ManifestBinding,
+    destination: impl AsRef<Path>,
+    config: VqConfig,
+    block_rows: usize,
+) -> Result<WriterStats, VqError> {
+    write_model_import_to_hpsi_path_inner(
+        source,
+        &calibrated_plan.plan,
+        Some(&calibrated_plan.calibrations),
+        Some(binding),
+        destination,
+        config,
+        block_rows,
+    )
 }
 
 /// Publish an import and its calibration provenance atomically.
@@ -197,6 +299,7 @@ pub fn write_model_import_to_hpsi_path_calibrated(
         source,
         &calibrated_plan.plan,
         Some(&calibrated_plan.calibrations),
+        None,
         destination,
         config,
         block_rows,
@@ -207,6 +310,7 @@ fn write_model_import_to_hpsi_path_inner(
     source: &SafeTensorFile,
     plan: &ModelImportPlan,
     calibrations: Option<&[CalibrationProvenance]>,
+    binding: Option<&ManifestBinding>,
     destination: impl AsRef<Path>,
     config: VqConfig,
     block_rows: usize,
@@ -247,6 +351,7 @@ fn write_model_import_to_hpsi_path_inner(
             source,
             plan,
             calibrations,
+            binding,
             temporary.file.as_mut().expect("temporary output is open"),
             config,
             block_rows,
@@ -291,7 +396,27 @@ pub fn write_model_import_to_hpsi<W: Write + Seek>(
     config: VqConfig,
     block_rows: usize,
 ) -> Result<WriterStats, VqError> {
-    write_model_import_to_hpsi_inner(source, plan, None, output, config, block_rows)
+    write_model_import_to_hpsi_inner(source, plan, None, None, output, config, block_rows)
+}
+
+/// Write a bound import to an arbitrary sink (P0-4Q B1.7).
+pub fn write_model_import_to_hpsi_bound<W: Write + Seek>(
+    source: &SafeTensorFile,
+    plan: &ModelImportPlan,
+    binding: &ManifestBinding,
+    output: &mut W,
+    config: VqConfig,
+    block_rows: usize,
+) -> Result<WriterStats, VqError> {
+    write_model_import_to_hpsi_inner(
+        source,
+        plan,
+        None,
+        Some(binding),
+        output,
+        config,
+        block_rows,
+    )
 }
 
 /// Write an import artifact with validated calibration provenance.
@@ -306,6 +431,7 @@ pub fn write_model_import_to_hpsi_calibrated<W: Write + Seek>(
         source,
         &calibrated_plan.plan,
         Some(&calibrated_plan.calibrations),
+        None,
         output,
         config,
         block_rows,
@@ -316,6 +442,7 @@ fn write_model_import_to_hpsi_inner<W: Write + Seek>(
     source: &SafeTensorFile,
     plan: &ModelImportPlan,
     calibrations: Option<&[CalibrationProvenance]>,
+    binding: Option<&ManifestBinding>,
     output: &mut W,
     config: VqConfig,
     block_rows: usize,
@@ -435,10 +562,13 @@ fn write_model_import_to_hpsi_inner<W: Write + Seek>(
                 "import plan no longer matches source tensor metadata",
             ));
         }
-        // HPSI tensor descriptors require ranks 1 through 8 and non-zero
-        // dimensions. Safetensors also permits scalar and zero-sized shapes,
-        // so reject those here rather than after spooling the complete payload.
-        if info.shape.is_empty() || info.shape.len() > 8 || info.shape.contains(&0) {
+        // HPSI tensor descriptors accept ranks 0 through 8 and non-zero
+        // dimensions. Rank 0 is a scalar (P0-4Q §6.1/D20): the format describes
+        // it, the reader accepts it and the writer guards it with the
+        // single-element rule of §6.2. Safetensors also permits zero-sized
+        // shapes, and those are still refused here rather than after spooling
+        // the complete payload.
+        if info.shape.len() > 8 || info.shape.contains(&0) {
             return Err(VqError("source tensor shape cannot be represented in HPSI"));
         }
         match planned.disposition {
@@ -774,14 +904,52 @@ fn write_model_import_to_hpsi_inner<W: Write + Seek>(
             "name": planned.source_name,
             "source_dtype": planned.source_dtype,
             "source_shape": planned.source_shape,
-            "weight_orientation": planned.weight_orientation.as_str(),
-            "orientation_source": planned.orientation_source.as_str(),
             "tensor_role": emitted_role.as_str(),
             "disposition": match planned.disposition {
                 TensorDisposition::QuantizeVq => "quantize_vq",
                 TensorDisposition::PreserveRaw => "preserve_raw"
             }
         });
+        // P0-4Q §7.1: `weight_orientation` is a claim about a matrix layout, and
+        // it may exist only where a matrix does. Rank 0 never had a referent, so
+        // it is dropped on every path. Ranks 1 and 3..=8 had a referent neither,
+        // but v1/v2 artifacts already carry the field there and §11.2 freezes
+        // them byte for byte, so the tightening applies to the v3 import path,
+        // where no golden exists. Ranks 2 keep it unless the document says the
+        // tensor is a buffer, which is the contamination §7.1 exists to stop.
+        let rank = planned.source_shape.len();
+        let class = binding.and_then(|binding| binding.classes.get(&planned.source_name).copied());
+        let buffer_class = matches!(
+            class,
+            Some(Class::Mask | Class::Constant | Class::Auxiliary)
+        );
+        let emit_orientation = if rank == 0 || buffer_class {
+            false
+        } else if rank == 2 {
+            true
+        } else {
+            binding.is_none()
+        };
+        if emit_orientation {
+            source_entry["weight_orientation"] = json!(planned.weight_orientation.as_str());
+            source_entry["orientation_source"] = json!(planned.orientation_source.as_str());
+        }
+        // P0-4Q §4.1: `class` is descriptive, optional, and written only when the
+        // document states it. A producer writes it together with the declaration
+        // (B1.7), never on its own.
+        if let Some(class) = class {
+            source_entry["class"] = json!(class.as_str());
+        }
+        // P0-4Q §5.3 (D18 revised): `source_sha256` is written if and only if the
+        // tensor is `quantize_vq`. For `preserve_raw` the digest is recomputable
+        // from the payload, so writing it would be a trap for the next reader.
+        if planned.disposition == TensorDisposition::QuantizeVq {
+            if let Some(digest) =
+                binding.and_then(|binding| binding.source_sha256.get(&planned.source_name))
+            {
+                source_entry["source_sha256"] = json!(digest);
+            }
+        }
         if let (true, Some(axis)) = (rank2, planned.index_axis) {
             source_entry["index_axis"] = json!(axis);
         }
@@ -835,6 +1003,11 @@ fn write_model_import_to_hpsi_inner<W: Write + Seek>(
         "metadata_version": 1,
         "tensor_names": metadata_tensor_names
     });
+    // P0-4Q D25: the declaration exists only when the import was given a v3
+    // document. `source_format` stays exactly as it was (§3.1).
+    if let Some(binding) = binding {
+        metadata["model"]["architecture"] = binding.declaration();
+    }
     let metadata_bytes = hpsi_format::serialize_metadata_limited(&metadata, 16 * 1024 * 1024)
         .map_err(|_| VqError("model import metadata exceeds HPSI byte or allocation limit"))?;
     hpsi_format::Metadata::parse(&metadata_bytes, &ReaderLimits::default())
@@ -1644,7 +1817,11 @@ mod tests {
         assert_eq!(stats.tensor_count, 3);
     }
     #[test]
-    fn rejects_scalar_safetensors_during_import_planning() {
+    fn accepts_rank_zero_and_preserves_it_raw() {
+        // P0-4Q §6.1/D20 reverses the old refusal: `masked_bias` of the Pythia is
+        // `F16 []`, the format describes a scalar and the reader has always
+        // accepted one, so the planner accepts it too — and it can only ever be
+        // `preserve_raw`, because there is no axis to group.
         let header = br#"{"scalar":{"dtype":"F32","shape":[],"data_offsets":[0,4]}}"#;
         let mut bytes = Vec::new();
         bytes.extend_from_slice(&(header.len() as u64).to_le_bytes());
@@ -1654,10 +1831,42 @@ mod tests {
             SafeTensorFile::open(Arc::new(MemorySource::new(Arc::<[u8]>::from(bytes))), 4096)
                 .unwrap();
 
-        assert!(
-            ModelImportPlan::build(&source, &[], UnsupportedTensorPolicy::AllowRawPreservation,)
-                .is_err()
-        );
+        let plan =
+            ModelImportPlan::build(&source, &[], UnsupportedTensorPolicy::AllowRawPreservation)
+                .expect("rank 0 is accepted");
+        assert_eq!(plan.tensors.len(), 1);
+        assert_eq!(plan.tensors[0].source_shape, Vec::<u64>::new());
+        assert_eq!(plan.tensors[0].disposition, TensorDisposition::PreserveRaw);
+        assert!(plan.tensors[0].codebook_name.is_none());
+
+        // The single-element rule of §6.2 is the writer's guard, not the
+        // planner's, so the plan reaches the writer and the writer accepts it.
+        let mut output = Cursor::new(Vec::new());
+        assert!(write_model_import_to_hpsi(&source, &plan, &mut output, config(), 1).is_ok());
+    }
+
+    #[test]
+    fn rejects_rank_zero_with_a_packed_or_opaque_dtype() {
+        // §6.2: `Opaque` has no size derived from dimensions and a sub-byte
+        // element would make `logical_nbytes == itemsize` false by construction,
+        // so both are refused by the writer's scalar guard.
+        use hpsi_format::DType;
+        for dtype in [DType::Opaque, DType::PackedU4, DType::PackedI1] {
+            let mut output = Cursor::new(Vec::new());
+            let tensors = [StreamingTensorInput {
+                tensor_id: 0,
+                name: "scalar".to_owned(),
+                dtype,
+                dimensions: Vec::new(),
+                block_lengths: vec![1],
+            }];
+            let result = ModelWriter::write_streaming(&mut output, &tensors, |_, _, out| {
+                out.write_all(&[0])
+                    .map(|()| 1)
+                    .map_err(|error| hpsi_format::FormatError::Io(error.to_string()))
+            });
+            assert!(result.is_err(), "{dtype:?} must be refused at rank 0");
+        }
     }
 
     #[test]
