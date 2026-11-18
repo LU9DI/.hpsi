@@ -1,0 +1,933 @@
+//! The container as a verification source (P0-4Q §3–§5, §9.1).
+//!
+//! A container is *not* a second kind of document and it is not a second way of
+//! stating architecture: it is an untrusted metadata object plus opaque payload
+//! blocks. Three things are read from it and nothing else:
+//!
+//! 1. `metadata.model.architecture` — the declaration (§3), four keys, no path,
+//!    no instant, no host;
+//! 2. `user.source_tensors[]` — the provenance (§4.1, §5.3), one entry per source
+//!    tensor, carrying an optional `class`, an optional `source_sha256` and the
+//!    recorded disposition;
+//! 3. the directories and payload blocks — the only bytes that can falsify either
+//!    of the above.
+//!
+//! Everything here treats (1) and (2) as claims. `class_assurance` is computed
+//! per run (§4.2) and never read back from a container: a container that stores
+//! it is non-conforming, and §4.3 makes that a declaration defect.
+
+use super::planes::SourceTensor;
+use super::schema::{Class, Document, Failure};
+use crate::sha256::{Sha256, hex};
+use hpsi_format::{
+    DType as ContainerDType, FileSource, ModelReader, RandomAccessSource, ReaderLimits,
+};
+use serde_json::Value;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+/// The two explicit execution modes of P0-4Q §2.2 (D23).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BindingMode {
+    Optional,
+    Required,
+}
+
+impl BindingMode {
+    pub fn parse(token: &str) -> Option<Self> {
+        match token {
+            "optional" => Some(BindingMode::Optional),
+            "required" => Some(BindingMode::Required),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BindingMode::Optional => "optional",
+            BindingMode::Required => "required",
+        }
+    }
+}
+
+/// The four keys of §3.2, and the size bound the contract states for the
+/// document they describe.
+pub const MAX_MANIFEST_BYTES: u64 = 67_108_864;
+
+/// A well-formed declaration: the container's single claim about its origin.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declaration {
+    pub fingerprint: String,
+    pub schema_version: i64,
+    pub manifest_bytes: u64,
+    pub manifest_sha256: String,
+}
+
+#[derive(Debug, Clone)]
+pub enum DeclarationState {
+    /// No `model.architecture` key at all.
+    Absent,
+    /// Present but not conforming (§3.2). Carries the precise defect.
+    Malformed(Failure),
+    Present(Declaration),
+}
+
+impl DeclarationState {
+    pub fn present(&self) -> bool {
+        matches!(self, DeclarationState::Present(_))
+    }
+}
+
+/// One `user.source_tensors[]` entry, parsed without trusting it.
+#[derive(Debug, Clone, Default)]
+pub struct Provenance {
+    pub name: String,
+    pub class: Option<Class>,
+    /// The raw token, kept so a diagnostic can name what was written.
+    pub class_token: Option<String>,
+    pub disposition: Option<String>,
+    pub source_sha256: Option<String>,
+    pub source_dtype: Option<String>,
+    pub source_shape: Option<Vec<u64>>,
+    pub tensor_role: Option<String>,
+}
+
+impl Provenance {
+    fn quantized(&self) -> bool {
+        self.disposition.as_deref() == Some("quantize_vq")
+    }
+}
+
+/// One payload-bearing tensor of the container, as the directories describe it.
+#[derive(Debug, Clone)]
+pub struct Artifact {
+    pub dtype: ContainerDType,
+    pub shape: Vec<u64>,
+    pub codec: u16,
+    /// `(logical_offset, logical_length, payload_offset, payload_length)`, in
+    /// `block_id` order.
+    pub blocks: Vec<(u64, u64, u64, u64)>,
+}
+
+impl Artifact {
+    pub fn logical_nbytes(&self) -> u64 {
+        self.blocks.iter().map(|block| block.1).sum()
+    }
+}
+
+/// What the source plane is allowed to compare for one source identity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Identity {
+    /// Recomputable from the container's own bytes (§5.1, §5.4 `recomputed`).
+    Recomputed { digest: String },
+    /// Only the producer's claim exists (§5.3, §5.4 `declared`).
+    Declared { digest: String },
+    /// The document declares a digest and nothing in the container compares to it.
+    Unavailable,
+}
+
+/// The per-tensor class state of §4.2, computed for one execution.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClassState {
+    None,
+    ContainerDeclared,
+    ManifestDeclared,
+    Confirmed,
+}
+
+/// A container opened for verification: directories, provenance and declaration.
+pub struct ContainerSource {
+    reader: ModelReader,
+    data: Arc<FileSource>,
+    artifacts: BTreeMap<String, Artifact>,
+    tensors: BTreeMap<String, SourceTensor>,
+    codecs: BTreeMap<String, u16>,
+    provenance: BTreeMap<String, Provenance>,
+    duplicates: Vec<String>,
+    unparsed: Vec<Failure>,
+    declaration: DeclarationState,
+    digests: RefCell<HashMap<String, String>>,
+}
+
+impl ContainerSource {
+    pub fn open(path: &std::path::Path) -> Result<Self, String> {
+        let data = Arc::new(FileSource::open(path).map_err(|error| error.to_string())?);
+        let reader = ModelReader::open(data.clone(), &ReaderLimits::default())
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        Ok(Self::from_reader(reader, data))
+    }
+
+    pub fn from_reader(reader: ModelReader, data: Arc<FileSource>) -> Self {
+        let mut artifacts = BTreeMap::new();
+        for tensor in reader.tensors() {
+            let Some(name) = reader
+                .metadata
+                .tensor_names
+                .get(tensor.name_ref as usize)
+                .cloned()
+            else {
+                continue;
+            };
+            let mut blocks = Vec::with_capacity(tensor.block_count as usize);
+            for block_id in 0..tensor.block_count {
+                if let Ok(block) = reader.block(tensor.tensor_id, block_id) {
+                    blocks.push((
+                        block.logical_offset,
+                        block.logical_length,
+                        block.payload_offset,
+                        block.payload_length,
+                    ));
+                }
+            }
+            artifacts.insert(
+                name,
+                Artifact {
+                    dtype: tensor.dtype,
+                    shape: tensor.dimensions[..usize::from(tensor.rank)].to_vec(),
+                    codec: tensor.codec,
+                    blocks,
+                },
+            );
+        }
+
+        let mut unparsed = Vec::new();
+        let declaration = parse_declaration(reader.metadata.value.get("model"), &mut unparsed);
+        let (provenance, duplicates) =
+            parse_provenance(reader.metadata.value.get("user"), &mut unparsed);
+
+        // The source identities the container advertises: every payload tensor by
+        // its own name — except the generated VQ payloads, which belong to a
+        // quantized source tensor and have no source identity of their own — plus
+        // every quantized source name, which has no payload of its own but is
+        // still a tensor the document may describe.
+        //
+        // Skipping the generated payloads is what keeps `v3.source.omitted` and
+        // `v3.source.codec_unsupported` from firing on a conforming VQ import:
+        // `.hpsi_vq.codebook` is not a tensor the document describes, and its
+        // codec is not RAW because there is nothing to decode.
+        let mut tensors = BTreeMap::new();
+        let mut codecs = BTreeMap::new();
+        for (name, artifact) in &artifacts {
+            if generated_payload(name, &provenance) {
+                continue;
+            }
+            codecs.insert(name.clone(), artifact.codec);
+            tensors.insert(
+                name.clone(),
+                SourceTensor {
+                    dtype: dtype_label(artifact.dtype),
+                    shape: artifact.shape.clone(),
+                    start: artifact.blocks.first().map(|block| block.2).unwrap_or(0),
+                    end: artifact
+                        .blocks
+                        .last()
+                        .map(|block| block.2 + block.3)
+                        .unwrap_or(0),
+                },
+            );
+        }
+        for entry in provenance.values() {
+            if !entry.quantized() {
+                continue;
+            }
+            // No codec entry: a quantized source tensor has no payload this
+            // verifier can decode, and D24's RAW requirement is about payloads
+            // that are hashed or submitted to a predicate.
+            tensors.insert(
+                entry.name.clone(),
+                SourceTensor {
+                    dtype: entry.source_dtype.clone().unwrap_or_default(),
+                    shape: entry.source_shape.clone().unwrap_or_default(),
+                    start: 0,
+                    end: 0,
+                },
+            );
+        }
+
+        Self {
+            reader,
+            data,
+            artifacts,
+            tensors,
+            codecs,
+            provenance,
+            duplicates,
+            unparsed,
+            declaration,
+            digests: RefCell::new(HashMap::new()),
+        }
+    }
+
+    /// The underlying reader, for callers that need the integrity records.
+    pub fn reader(&self) -> &ModelReader {
+        &self.reader
+    }
+
+    pub fn declaration(&self) -> &DeclarationState {
+        &self.declaration
+    }
+
+    pub fn provenance(&self, name: &str) -> Option<&Provenance> {
+        self.provenance.get(name)
+    }
+
+    pub fn provenance_entries(&self) -> impl Iterator<Item = &Provenance> {
+        self.provenance.values()
+    }
+
+    pub fn duplicate_names(&self) -> &[String] {
+        &self.duplicates
+    }
+
+    /// Defects found while reading the declaration or the provenance. They are
+    /// binding-plane diagnostics, because both objects are part of the claim.
+    pub fn unparsed(&self) -> &[Failure] {
+        &self.unparsed
+    }
+
+    pub fn source_names(&self) -> impl Iterator<Item = &String> {
+        self.tensors.keys()
+    }
+
+    /// The identity the source plane compares against the document.
+    pub fn source_tensor(&self, name: &str) -> Option<&SourceTensor> {
+        self.tensors.get(name)
+    }
+
+    pub fn artifact(&self, name: &str) -> Option<&Artifact> {
+        self.artifacts.get(name)
+    }
+
+    /// The codec of the artifact behind a source identity, when it has one.
+    pub fn codec(&self, name: &str) -> Option<u16> {
+        self.codecs.get(name).copied()
+    }
+
+    /// Rank of the tensor this container claims to hold under `name`.
+    pub fn rank(&self, name: &str) -> Option<usize> {
+        if let Some(entry) = self.provenance.get(name) {
+            if entry.quantized() {
+                return entry.source_shape.as_ref().map(Vec::len);
+            }
+        }
+        if let Some(artifact) = self.artifacts.get(name) {
+            return Some(artifact.shape.len());
+        }
+        self.provenance
+            .get(name)
+            .and_then(|entry| entry.source_shape.as_ref())
+            .map(Vec::len)
+    }
+
+    /// §4.2/§5.4: what can be compared for this source identity.
+    pub fn identity(&self, name: &str) -> Option<Identity> {
+        if let Some(entry) = self.provenance.get(name) {
+            if entry.quantized() {
+                return Some(match &entry.source_sha256 {
+                    Some(digest) => Identity::Declared {
+                        digest: digest.clone(),
+                    },
+                    None => Identity::Unavailable,
+                });
+            }
+        }
+        self.digest(name)
+            .map(|digest| Identity::Recomputed { digest })
+    }
+
+    /// `payload_sha256` (§5.1): the SHA-256 of the concatenated block payloads in
+    /// increasing `block_id` order, streamed so a 4 MiB mask never becomes a 4 MiB
+    /// allocation here.
+    pub fn digest(&self, name: &str) -> Option<String> {
+        if let Some(cached) = self.digests.borrow().get(name) {
+            return Some(cached.clone());
+        }
+        let artifact = self.artifacts.get(name)?;
+        if artifact.blocks.is_empty() {
+            return None;
+        }
+        let mut hasher = Sha256::new();
+        let mut buffer = vec![0_u8; 64 * 1024];
+        for (_, _, payload_offset, payload_length) in &artifact.blocks {
+            let mut offset = *payload_offset;
+            let mut remaining = *payload_length;
+            while remaining > 0 {
+                let take = (remaining as usize).min(buffer.len());
+                self.data.read_exact_at(offset, &mut buffer[..take]).ok()?;
+                hasher.update(&buffer[..take]);
+                offset += take as u64;
+                remaining -= take as u64;
+            }
+        }
+        let digest = hex(&hasher.finish());
+        self.digests
+            .borrow_mut()
+            .insert(name.to_owned(), digest.clone());
+        Some(digest)
+    }
+
+    /// Read `buffer.len()` logical bytes starting at `offset` inside the tensor's
+    /// payload, joining blocks by their declared logical offsets.
+    pub fn read_logical(&self, name: &str, offset: u64, buffer: &mut [u8]) -> Result<(), Failure> {
+        let artifact = self.artifacts.get(name).ok_or_else(|| {
+            Failure::new(
+                "v3.source.missing",
+                name.to_owned(),
+                format!("`{name}`: payload could not be read"),
+            )
+        })?;
+        let mut written = 0_usize;
+        let mut cursor = offset;
+        while written < buffer.len() {
+            let block = artifact
+                .blocks
+                .iter()
+                .find(|block| cursor >= block.0 && cursor < block.0 + block.1)
+                .ok_or_else(|| {
+                    Failure::new(
+                        "v3.source.missing",
+                        name.to_owned(),
+                        format!("`{name}`: payload could not be read"),
+                    )
+                })?;
+            let inside = cursor - block.0;
+            let available = block.1 - inside;
+            let take = ((buffer.len() - written) as u64).min(available) as usize;
+            self.data
+                .read_exact_at(block.2 + inside, &mut buffer[written..written + take])
+                .map_err(|_| {
+                    Failure::new(
+                        "v3.source.missing",
+                        name.to_owned(),
+                        format!("`{name}`: payload could not be read"),
+                    )
+                })?;
+            written += take;
+            cursor += take as u64;
+        }
+        Ok(())
+    }
+
+    pub fn read_payload(&self, name: &str) -> Option<Vec<u8>> {
+        let artifact = self.artifacts.get(name)?;
+        let length = usize::try_from(artifact.logical_nbytes()).ok()?;
+        let mut buffer = vec![0_u8; length];
+        self.read_logical(name, 0, &mut buffer).ok()?;
+        Some(buffer)
+    }
+
+    /// §4.2: the class state of one compared tensor for this run.
+    ///
+    /// `confirmed` additionally requires the container to carry a well-formed
+    /// declaration, because a document does not confirm itself: "para obter
+    /// `confirmed` é preciso reimportar com um documento v3" (§4.2). A container
+    /// that states a class but no declaration is `container_declared`, which is
+    /// exactly what Q8 measures.
+    pub fn class_state(
+        &self,
+        document: &Document,
+        name: &str,
+        identity_verified: bool,
+    ) -> ClassState {
+        let container_class = self.provenance.get(name).and_then(|entry| entry.class);
+        let document_class = document.entry(name).map(|entry| entry.class);
+        match (container_class, document_class) {
+            (None, None) => ClassState::None,
+            (None, Some(_)) => ClassState::ManifestDeclared,
+            (Some(_), None) => ClassState::ContainerDeclared,
+            (Some(container), Some(manifest)) => {
+                if container != manifest {
+                    // A conflict is reported as a violation and no assurance is
+                    // assigned to the tensor (§4.4); it is counted as neither.
+                    ClassState::None
+                } else if identity_verified && self.declaration.present() {
+                    ClassState::Confirmed
+                } else {
+                    ClassState::ContainerDeclared
+                }
+            }
+        }
+    }
+}
+
+/// The label a diagnostic prints for a container dtype.
+///
+/// A type the document vocabulary can express keeps that exact token, so a
+/// `dtype_mismatch` reads the same in both modes; anything else prints the
+/// container's own name, because a diagnostic must be able to name a type the
+/// document cannot describe instead of pretending it is one.
+fn dtype_label(dtype: ContainerDType) -> String {
+    match dtype {
+        ContainerDType::F16 => "F16".to_owned(),
+        ContainerDType::Bf16 => "BF16".to_owned(),
+        ContainerDType::F32 => "F32".to_owned(),
+        ContainerDType::U8 => "U8".to_owned(),
+        ContainerDType::I8 => "I8".to_owned(),
+        ContainerDType::F64 => "F64".to_owned(),
+        ContainerDType::I16 => "I16".to_owned(),
+        ContainerDType::I32 => "I32".to_owned(),
+        ContainerDType::I64 => "I64".to_owned(),
+        ContainerDType::PackedU4 => "PackedU4".to_owned(),
+        ContainerDType::PackedI4 => "PackedI4".to_owned(),
+        ContainerDType::PackedU2 => "PackedU2".to_owned(),
+        ContainerDType::PackedI2 => "PackedI2".to_owned(),
+        ContainerDType::PackedU1 => "PackedU1".to_owned(),
+        ContainerDType::PackedI1 => "PackedI1".to_owned(),
+        ContainerDType::Opaque => "Opaque".to_owned(),
+    }
+}
+
+fn parse_declaration(model: Option<&Value>, unparsed: &mut Vec<Failure>) -> DeclarationState {
+    let Some(model) = model.and_then(Value::as_object) else {
+        return DeclarationState::Absent;
+    };
+    let Some(value) = model.get("architecture") else {
+        return DeclarationState::Absent;
+    };
+    match parse_declaration_object(value) {
+        Ok(declaration) => DeclarationState::Present(declaration),
+        Err(failure) => {
+            unparsed.push(failure.clone());
+            DeclarationState::Malformed(failure)
+        }
+    }
+}
+
+const DECLARATION_KEYS: [&str; 4] = [
+    "fingerprint",
+    "schema_version",
+    "manifest_bytes",
+    "manifest_sha256",
+];
+
+/// §3.2 and §5.3 both say "64 lowercase hexadecimal digits", and the difference
+/// from the document grammar is deliberate: an uppercase digest is not a digest
+/// that failed to match, it is a malformed declaration, and the contract gives
+/// the two different codes.
+fn is_lower_sha256(token: &str) -> bool {
+    token.len() == 64
+        && token
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn declaration_failure(detail: String) -> Failure {
+    Failure::new("v3.binding.declaration", "", detail)
+}
+
+fn parse_declaration_object(value: &Value) -> Result<Declaration, Failure> {
+    let Some(object) = value.as_object() else {
+        return Err(declaration_failure(
+            "`metadata.model.architecture` must be an object with exactly the four keys `fingerprint`, `schema_version`, `manifest_bytes` and `manifest_sha256`".to_owned(),
+        ));
+    };
+    for key in object.keys() {
+        if !DECLARATION_KEYS.contains(&key.as_str()) {
+            return Err(declaration_failure(format!(
+                "`metadata.model.architecture` has unexpected key `{key}`; the object is closed to the four keys of the binding contract"
+            )));
+        }
+    }
+    for key in DECLARATION_KEYS {
+        match object.get(key) {
+            None => {
+                return Err(declaration_failure(format!(
+                    "`metadata.model.architecture` is missing `{key}`"
+                )));
+            }
+            Some(Value::Null) => {
+                return Err(declaration_failure(format!(
+                    "`metadata.model.architecture.{key}` must not be null"
+                )));
+            }
+            Some(_) => {}
+        }
+    }
+    let fingerprint = match object.get("fingerprint").and_then(Value::as_str) {
+        Some(token) => token.to_owned(),
+        None => {
+            return Err(declaration_failure(
+                "`metadata.model.architecture.fingerprint` must be a string".to_owned(),
+            ));
+        }
+    };
+    if !super::schema::valid_fingerprint(&fingerprint) {
+        return Err(declaration_failure(format!(
+            "`metadata.model.architecture.fingerprint` is `{fingerprint}`, which is not `hpsi-fp/<family>/<major>`"
+        )));
+    }
+    let schema_version = match object.get("schema_version").and_then(Value::as_i64) {
+        Some(value) => value,
+        None => {
+            return Err(declaration_failure(
+                "`metadata.model.architecture.schema_version` must be an integer".to_owned(),
+            ));
+        }
+    };
+    let manifest_bytes = match object.get("manifest_bytes").and_then(Value::as_u64) {
+        Some(value) if (1..=MAX_MANIFEST_BYTES).contains(&value) => value,
+        Some(value) => {
+            return Err(declaration_failure(format!(
+                "`metadata.model.architecture.manifest_bytes` is {value}, outside 1..={MAX_MANIFEST_BYTES}"
+            )));
+        }
+        None => {
+            return Err(declaration_failure(
+                "`metadata.model.architecture.manifest_bytes` must be an integer".to_owned(),
+            ));
+        }
+    };
+    let manifest_sha256 = match object.get("manifest_sha256").and_then(Value::as_str) {
+        Some(token) if is_lower_sha256(token) => token.to_owned(),
+        Some(token) => {
+            return Err(declaration_failure(format!(
+                "`metadata.model.architecture.manifest_sha256` is `{token}`, which is not 64 lowercase hexadecimal digits"
+            )));
+        }
+        None => {
+            return Err(declaration_failure(
+                "`metadata.model.architecture.manifest_sha256` must be a string".to_owned(),
+            ));
+        }
+    };
+    Ok(Declaration {
+        fingerprint,
+        schema_version,
+        manifest_bytes,
+        manifest_sha256,
+    })
+}
+
+fn parse_provenance(
+    user: Option<&Value>,
+    unparsed: &mut Vec<Failure>,
+) -> (BTreeMap<String, Provenance>, Vec<String>) {
+    let mut entries: BTreeMap<String, Provenance> = BTreeMap::new();
+    let mut duplicates = Vec::new();
+    let Some(array) = user
+        .and_then(Value::as_object)
+        .and_then(|object| object.get("source_tensors"))
+        .and_then(Value::as_array)
+    else {
+        return (entries, duplicates);
+    };
+    for value in array {
+        let Some(object) = value.as_object() else {
+            unparsed.push(declaration_failure(
+                "`user.source_tensors` must be an array of objects".to_owned(),
+            ));
+            continue;
+        };
+        let Some(name) = object.get("name").and_then(Value::as_str) else {
+            unparsed.push(declaration_failure(
+                "every `user.source_tensors` entry needs a string `name`".to_owned(),
+            ));
+            continue;
+        };
+        let mut entry = Provenance {
+            name: name.to_owned(),
+            ..Provenance::default()
+        };
+        match object.get("class") {
+            None => {}
+            Some(Value::String(token)) => {
+                entry.class_token = Some(token.clone());
+                match Class::parse(token) {
+                    Some(class) => entry.class = Some(class),
+                    None if token == "unknown" => unparsed.push(Failure::new(
+                        "v3.binding.declaration",
+                        name.to_owned(),
+                        format!(
+                            "`{name}`: `class` is `unknown`, which the contract reserves and forbids in a container"
+                        ),
+                    )),
+                    None => unparsed.push(Failure::new(
+                        "v3.binding.declaration",
+                        name.to_owned(),
+                        format!(
+                            "`{name}`: `class` is `{token}`, outside the vocabulary `matrix`, `embedding_matrix`, `norm`, `bias`, `mask`, `constant`, `auxiliary`"
+                        ),
+                    )),
+                }
+            }
+            Some(_) => unparsed.push(Failure::new(
+                "v3.binding.declaration",
+                name.to_owned(),
+                format!("`{name}`: `class` must be a string"),
+            )),
+        }
+        if let Some(token) = object.get("disposition").and_then(Value::as_str) {
+            entry.disposition = Some(token.to_owned());
+        }
+        match object.get("source_sha256") {
+            None => {}
+            Some(Value::String(token)) if is_lower_sha256(token) => {
+                entry.source_sha256 = Some(token.clone());
+            }
+            Some(Value::String(token)) => unparsed.push(Failure::new(
+                "v3.binding.declaration",
+                name.to_owned(),
+                format!(
+                    "`{name}`: `source_sha256` is `{token}`, which is not 64 lowercase hexadecimal digits"
+                ),
+            )),
+            Some(_) => unparsed.push(Failure::new(
+                "v3.binding.declaration",
+                name.to_owned(),
+                format!("`{name}`: `source_sha256` must be a string"),
+            )),
+        }
+        if let Some(token) = object.get("source_dtype").and_then(Value::as_str) {
+            entry.source_dtype = Some(token.to_owned());
+        }
+        if let Some(array) = object.get("source_shape").and_then(Value::as_array) {
+            let shape: Option<Vec<u64>> = array.iter().map(Value::as_u64).collect();
+            entry.source_shape = shape;
+        }
+        if let Some(token) = object.get("tensor_role").and_then(Value::as_str) {
+            entry.tensor_role = Some(token.to_owned());
+        }
+        if entries.contains_key(name) {
+            if !duplicates.iter().any(|item| item == name) {
+                duplicates.push(name.to_owned());
+            }
+            continue;
+        }
+        entries.insert(name.to_owned(), entry);
+    }
+    (entries, duplicates)
+}
+
+/// True when `name` is a payload this import generated for a quantized tensor.
+fn generated_payload(name: &str, provenance: &BTreeMap<String, Provenance>) -> bool {
+    for suffix in [".hpsi_vq.codebook", ".hpsi_vq.indices"] {
+        if let Some(prefix) = name.strip_suffix(suffix) {
+            return provenance.get(prefix).is_some_and(Provenance::quantized);
+        }
+    }
+    false
+}
+
+/// Everything the binding plane needs that is not a diagnostic by itself.
+pub struct BindingContext {
+    pub mode: BindingMode,
+    pub document_bytes: usize,
+    pub document_sha256: String,
+}
+
+/// P0-4Q §9.1 plane `binding`: *does this document describe this container?*
+///
+/// Every occurrence is accumulated (§9.2). A violation here stops the run before
+/// `profile`, `source` and `content`, so that a document belonging to another
+/// container does not produce 94 `v3.source.missing` lines.
+pub fn check_binding(
+    document: &Document,
+    container: &ContainerSource,
+    context: &BindingContext,
+) -> Vec<Failure> {
+    let mut failures = Vec::new();
+
+    for failure in container.unparsed() {
+        failures.push(failure.clone());
+    }
+
+    for name in container.duplicate_names() {
+        failures.push(Failure::new(
+            "v3.binding.metadata_duplicate",
+            name.clone(),
+            format!(
+                "`user.source_tensors` has more than one entry named `{name}`; the verifier does not choose between them"
+            ),
+        ));
+    }
+
+    match container.declaration() {
+        DeclarationState::Absent => {
+            let (code, detail) = match context.mode {
+                BindingMode::Optional => (
+                    "v3.binding.undeclared",
+                    "the container declares no `metadata.model.architecture`, and `--binding optional` treats that as a finding".to_owned(),
+                ),
+                BindingMode::Required => (
+                    "v3.binding.required",
+                    "the container declares no `metadata.model.architecture`, and `--binding required` requires one".to_owned(),
+                ),
+            };
+            failures.push(Failure::new(code, "", detail));
+        }
+        DeclarationState::Malformed(_) => {
+            // Already reported through `unparsed`, with the precise trigger.
+        }
+        DeclarationState::Present(declaration) => {
+            if declaration.manifest_bytes != context.document_bytes as u64 {
+                failures.push(Failure::new(
+                    "v3.binding.manifest_bytes",
+                    "",
+                    format!(
+                        "`manifest_bytes` is {}, the document is {} bytes",
+                        declaration.manifest_bytes, context.document_bytes
+                    ),
+                ));
+            }
+            if declaration.manifest_sha256 != context.document_sha256 {
+                failures.push(Failure::new(
+                    "v3.binding.manifest_sha256",
+                    "",
+                    format!(
+                        "`manifest_sha256` is `{}`, the document's SHA-256 is `{}`",
+                        declaration.manifest_sha256, context.document_sha256
+                    ),
+                ));
+            }
+            if declaration.schema_version != super::schema::VERSION {
+                failures.push(Failure::new(
+                    "v3.binding.schema_version",
+                    "",
+                    format!(
+                        "`schema_version` is {}, expected {}",
+                        declaration.schema_version,
+                        super::schema::VERSION
+                    ),
+                ));
+            }
+            if declaration.fingerprint != document.architecture.fingerprint {
+                failures.push(Failure::new(
+                    "v3.binding.fingerprint",
+                    "",
+                    format!(
+                        "`fingerprint` is `{}`, the document declares `{}`",
+                        declaration.fingerprint, document.architecture.fingerprint
+                    ),
+                ));
+            }
+        }
+    }
+
+    let tensor_names: std::collections::HashSet<&str> = container
+        .reader()
+        .metadata
+        .tensor_names
+        .iter()
+        .map(String::as_str)
+        .collect();
+
+    for entry in container.provenance_entries() {
+        // §8.1 line 9. A quantized source tensor has no payload tensor named after
+        // itself by construction — its bytes live in `<name>.hpsi_vq.codebook`
+        // and `<name>.hpsi_vq.indices` — so "present in `tensor_names`" would
+        // declare every conforming VQ import an orphan. The entry counts as
+        // present when those two generated payloads exist.
+        let present = if tensor_names.contains(entry.name.as_str()) {
+            true
+        } else if entry.quantized() {
+            let codebook = format!("{}.hpsi_vq.codebook", entry.name);
+            let indices = format!("{}.hpsi_vq.indices", entry.name);
+            container.artifact(&codebook).is_some() && container.artifact(&indices).is_some()
+        } else {
+            false
+        };
+        if !present {
+            failures.push(Failure::new(
+                "v3.binding.metadata_orphan",
+                entry.name.clone(),
+                format!(
+                    "`{}` has a `user.source_tensors` entry but is not in the container's `tensor_names`",
+                    entry.name
+                ),
+            ));
+        }
+        if let Some(class) = entry.class {
+            if let Some(rank) = container.rank(&entry.name) {
+                if !class_matches_rank(class, rank) {
+                    failures.push(Failure::new(
+                        "v3.binding.class_rank",
+                        entry.name.clone(),
+                        format!(
+                            "`{}`: class `{}` requires {}, the container's tensor has rank {rank}",
+                            entry.name,
+                            class.as_str(),
+                            rank_requirement(class)
+                        ),
+                    ));
+                }
+            }
+        }
+        if entry.source_sha256.is_some() && !entry.quantized() {
+            failures.push(Failure::new(
+                "v3.binding.declaration",
+                entry.name.clone(),
+                format!(
+                    "`{}`: `source_sha256` must not be recorded for a `preserve_raw` tensor, where it is recomputable",
+                    entry.name
+                ),
+            ));
+        }
+        let Some(described) = document.entry(&entry.name) else {
+            continue;
+        };
+        if let Some(class) = entry.class {
+            if class != described.class {
+                failures.push(Failure::new(
+                    "v3.binding.class_conflict",
+                    entry.name.clone(),
+                    format!(
+                        "`{}`: the container declares class `{}`, the document declares `{}`",
+                        entry.name,
+                        class.as_str(),
+                        described.class.as_str()
+                    ),
+                ));
+            }
+        }
+        if let Some(role) = entry.tensor_role.as_deref() {
+            let container_role = role.trim();
+            let document_roles: Vec<&str> = described
+                .tensor_role
+                .iter()
+                .map(String::as_str)
+                .filter(|token| *token != "unknown")
+                .collect();
+            if !container_role.is_empty()
+                && container_role != "unknown"
+                && !document_roles.is_empty()
+                && !document_roles.contains(&container_role)
+            {
+                failures.push(Failure::new(
+                    "v3.binding.role_conflict",
+                    entry.name.clone(),
+                    format!(
+                        "`{}`: the container declares tensor_role `{container_role}`, the document declares [{}]",
+                        entry.name,
+                        document_roles
+                            .iter()
+                            .map(|token| format!("`{token}`"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                ));
+            }
+        }
+    }
+
+    failures
+}
+
+/// §4.1: which ranks a class admits.
+pub fn class_matches_rank(class: Class, rank: usize) -> bool {
+    match class {
+        Class::Matrix | Class::EmbeddingMatrix => rank == 2,
+        Class::Norm | Class::Bias => rank == 1,
+        Class::Mask => (1..=8).contains(&rank),
+        Class::Constant | Class::Auxiliary => rank <= 8,
+    }
+}
+
+fn rank_requirement(class: Class) -> &'static str {
+    match class {
+        Class::Matrix | Class::EmbeddingMatrix => "rank 2",
+        Class::Norm | Class::Bias => "rank 1",
+        Class::Mask => "rank 1..=8",
+        Class::Constant | Class::Auxiliary => "rank 0..=8",
+    }
+}

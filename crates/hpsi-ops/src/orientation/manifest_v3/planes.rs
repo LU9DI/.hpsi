@@ -9,10 +9,18 @@
 //! Payload bytes are streamed: the digest is computed in bounded chunks and the
 //! mask predicate reads one row at a time, so a 4 MiB mask or a falsely declared
 //! huge tensor never causes an allocation proportional to the declared size.
+//!
+//! Two sources implement [`TensorSource`] (P0-4Q B1.1): a Safetensors file, which
+//! is the historical mode, and an HPSI container, which adds the binding and the
+//! provenance of §5. Nothing else in this module branches on which one it got,
+//! except the four places where the contract itself distinguishes them: the
+//! `assurance=` label of a digest line, `v3.source.codec_unsupported`,
+//! `v3.source.disposition_incompatible` and `v3.source.sha256_unverifiable`.
 
 use super::codes;
+use super::container::{ContainerSource, Identity};
 use super::profile::{Profile, ROPE_INV_FREQ_BYTES, ROPE_INV_FREQ_DIM};
-use super::schema::{DType, Document, Entry, Failure, Predicate};
+use super::schema::{Class, DType, Document, Entry, Failure, Predicate};
 use crate::sha256::Sha256;
 use hpsi_format::{FileSource, RandomAccessSource};
 use std::collections::{BTreeMap, HashMap};
@@ -21,20 +29,44 @@ use std::sync::Arc;
 pub const MAX_HEADER_BYTES: usize = 64 * 1024 * 1024;
 const CHUNK: usize = 64 * 1024;
 
+/// What a source states about one tensor, in the vocabulary the document uses.
+#[derive(Debug, Clone)]
+pub struct SourceTensor {
+    /// The dtype token a diagnostic prints. In Safetensors mode this is always a
+    /// document token; a container may name a type the document cannot express.
+    pub dtype: String,
+    pub shape: Vec<u64>,
+    pub start: u64,
+    pub end: u64,
+}
+
+/// The source abstraction of B1.1: four reads and an identity.
+pub trait TensorSource {
+    fn names(&self) -> Vec<String>;
+
+    fn tensor(&self, name: &str) -> Option<&SourceTensor>;
+
+    /// §5.4: which digest, if any, can be compared for this tensor.
+    fn identity(&self, name: &str) -> Option<Identity>;
+
+    /// Read logical payload bytes, joining blocks by their declared offsets.
+    fn read_logical(&self, name: &str, offset: u64, buffer: &mut [u8]) -> Result<(), Failure>;
+
+    fn read_payload(&self, name: &str) -> Option<Vec<u8>>;
+
+    /// `Some` only when the source is a container, which is what makes the
+    /// `binding`, `vinculo:` and `identidade:` surfaces exist at all.
+    fn container(&self) -> Option<&ContainerSource> {
+        None
+    }
+}
+
 /// A Safetensors file read by offset. Only the header is parsed; payloads are
 /// never loaded whole.
 pub struct Source {
     data: Arc<FileSource>,
     tensors: BTreeMap<String, SourceTensor>,
     digests: std::cell::RefCell<HashMap<String, String>>,
-}
-
-#[derive(Debug, Clone)]
-pub struct SourceTensor {
-    pub dtype: DType,
-    pub shape: Vec<u64>,
-    pub start: u64,
-    pub end: u64,
 }
 
 impl Source {
@@ -55,7 +87,7 @@ impl Source {
             tensors.insert(
                 info.name.clone(),
                 SourceTensor {
-                    dtype,
+                    dtype: dtype.as_str().to_owned(),
                     shape: info.shape.clone(),
                     start: region + info.data_start,
                     end: region + info.data_end,
@@ -69,10 +101,6 @@ impl Source {
         })
     }
 
-    pub fn names(&self) -> impl Iterator<Item = &String> {
-        self.tensors.keys()
-    }
-
     pub fn tensor(&self, name: &str) -> Option<&SourceTensor> {
         self.tensors.get(name)
     }
@@ -83,16 +111,6 @@ impl Source {
 
     pub fn is_empty(&self) -> bool {
         self.tensors.is_empty()
-    }
-
-    fn read(&self, offset: u64, buffer: &mut [u8]) -> Result<(), Failure> {
-        self.data.read_exact_at(offset, buffer).map_err(|error| {
-            Failure::new(
-                "v3.source.missing",
-                "",
-                format!("source read failed at offset {offset}: {error}"),
-            )
-        })
     }
 
     /// Streaming SHA-256 of one payload, computed once and cached.
@@ -119,14 +137,72 @@ impl Source {
             .insert(name.to_owned(), digest.clone());
         Some(digest)
     }
+}
 
-    /// Read a payload slice, used by the scalar predicates.
+impl TensorSource for Source {
+    fn names(&self) -> Vec<String> {
+        self.tensors.keys().cloned().collect()
+    }
+
+    fn tensor(&self, name: &str) -> Option<&SourceTensor> {
+        self.tensors.get(name)
+    }
+
+    fn identity(&self, name: &str) -> Option<Identity> {
+        self.digest(name)
+            .map(|digest| Identity::Recomputed { digest })
+    }
+
+    fn read_logical(&self, name: &str, offset: u64, buffer: &mut [u8]) -> Result<(), Failure> {
+        let tensor = self.tensors.get(name).ok_or_else(|| {
+            Failure::new(
+                "v3.source.missing",
+                name.to_owned(),
+                format!("`{name}`: the source could not be read"),
+            )
+        })?;
+        let at = tensor.start + offset;
+        self.data.read_exact_at(at, buffer).map_err(|error| {
+            Failure::new(
+                "v3.source.missing",
+                name.to_owned(),
+                format!("`{name}`: source read failed at offset {at}: {error}"),
+            )
+        })
+    }
+
     fn read_payload(&self, name: &str) -> Option<Vec<u8>> {
         let tensor = self.tensors.get(name)?;
         let length = usize::try_from(tensor.end.checked_sub(tensor.start)?).ok()?;
         let mut buffer = vec![0_u8; length];
         self.data.read_exact_at(tensor.start, &mut buffer).ok()?;
         Some(buffer)
+    }
+}
+
+impl TensorSource for ContainerSource {
+    fn names(&self) -> Vec<String> {
+        self.source_names().cloned().collect()
+    }
+
+    fn tensor(&self, name: &str) -> Option<&SourceTensor> {
+        self.source_tensor(name)
+    }
+
+    fn identity(&self, name: &str) -> Option<Identity> {
+        ContainerSource::identity(self, name)
+    }
+
+    fn read_logical(&self, name: &str, offset: u64, buffer: &mut [u8]) -> Result<(), Failure> {
+        ContainerSource::read_logical(self, name, offset, buffer)
+    }
+
+    fn read_payload(&self, name: &str) -> Option<Vec<u8>> {
+        ContainerSource::read_payload(self, name)
+    }
+
+    fn container(&self) -> Option<&ContainerSource> {
+        Some(self)
     }
 }
 
@@ -143,14 +219,27 @@ fn source_failure(code: &'static str, name: &str, detail: String) -> Failure {
     Failure::new(code, name.to_owned(), detail)
 }
 
+/// The `assurance=` label of §5.4, appended only in container mode: the 74 golden
+/// lines of the Safetensors mode are byte-frozen (§9.1, §11.2) and that mode has
+/// exactly one possible label, so printing it there would change lines whose
+/// meaning already cannot vary.
+fn label(container: bool, kind: &str) -> String {
+    if container {
+        format!(" (assurance={kind})")
+    } else {
+        String::new()
+    }
+}
+
 /// Plane 3. Every occurrence is accumulated (§9.2).
 pub fn check_source(
     document: &Document,
     profile: &Profile,
-    source: &Source,
+    source: &dyn TensorSource,
     config_file: Option<&[u8]>,
 ) -> Vec<Failure> {
     let mut failures = Vec::new();
+    let container = source.container().is_some();
 
     for entry in &document.tensors {
         let Some(tensor) = source.tensor(&entry.name) else {
@@ -176,31 +265,57 @@ pub fn check_source(
                 ),
             ));
         }
-        if tensor.dtype != entry.dtype {
+        if tensor.dtype != entry.dtype.as_str() {
             failures.push(source_failure(
                 "v3.source.dtype_mismatch",
                 &entry.name,
                 format!(
                     "`{}`: source dtype {} differs from declared {}",
                     entry.name,
-                    tensor.dtype.as_str(),
+                    tensor.dtype,
                     entry.dtype.as_str()
                 ),
             ));
         }
         if let Some(declared) = &entry.sha256 {
-            match source.digest(&entry.name) {
-                Some(observed) if &observed != declared => {
+            match source.identity(&entry.name) {
+                Some(Identity::Recomputed { digest }) => {
+                    if &digest != declared {
+                        failures.push(source_failure(
+                            "v3.source.sha256_mismatch",
+                            &entry.name,
+                            format!(
+                                "`{}`: payload sha256 is `{digest}`, declared `{declared}`{}",
+                                entry.name,
+                                label(container, "recomputed")
+                            ),
+                        ));
+                    }
+                }
+                Some(Identity::Declared { digest }) => {
+                    if &digest != declared {
+                        failures.push(source_failure(
+                            "v3.source.sha256_mismatch",
+                            &entry.name,
+                            format!(
+                                "`{}`: declared source_sha256 is `{digest}`, the document declares `{declared}`{}",
+                                entry.name,
+                                label(container, "declared")
+                            ),
+                        ));
+                    }
+                }
+                Some(Identity::Unavailable) => {
                     failures.push(source_failure(
-                        "v3.source.sha256_mismatch",
+                        codes::SHA256_UNVERIFIABLE,
                         &entry.name,
                         format!(
-                            "`{}`: payload sha256 is `{observed}`, declared `{declared}`",
-                            entry.name
+                            "`{}`: the tensor is `quantize_vq` and the container records no `source_sha256`, so the document's digest `{declared}` cannot be compared{}",
+                            entry.name,
+                            label(container, "unavailable")
                         ),
                     ));
                 }
-                Some(_) => {}
                 None => failures.push(source_failure(
                     "v3.source.missing",
                     &entry.name,
@@ -210,14 +325,19 @@ pub fn check_source(
         }
     }
 
-    let described = document.names();
+    if let Some(container_source) = source.container() {
+        failures.extend(container_source_failures(document, container_source));
+    }
+
+    let described: std::collections::HashSet<String> =
+        document.names().into_iter().map(str::to_owned).collect();
     for name in source.names() {
         if described.contains(name.as_str()) {
             continue;
         }
         failures.push(source_failure(
             "v3.source.omitted",
-            name,
+            &name,
             format!("`{name}` is present in the source but not described"),
         ));
     }
@@ -237,11 +357,11 @@ pub fn check_source(
 
     for (label, members) in shared_groups(document) {
         let first = members[0];
-        let Some(reference) = source.digest(first) else {
+        let Some(reference) = source.identity(first).and_then(recomputed_digest) else {
             continue;
         };
         for member in &members[1..] {
-            let Some(digest) = source.digest(member) else {
+            let Some(digest) = source.identity(member).and_then(recomputed_digest) else {
                 continue;
             };
             if digest != reference {
@@ -259,7 +379,9 @@ pub fn check_source(
     if !profile.tie_word_embeddings {
         let input = "gpt_neox.embed_in.weight";
         let output = "embed_out.weight";
-        if let (Some(left), Some(right)) = (source.digest(input), source.digest(output)) {
+        let left = source.identity(input).and_then(recomputed_digest);
+        let right = source.identity(output).and_then(recomputed_digest);
+        if let (Some(left), Some(right)) = (left, right) {
             if left == right {
                 failures.push(source_failure(
                     "v3.source.tied_payload_equal",
@@ -307,9 +429,11 @@ pub fn check_source(
                 ));
             }
             if let Ok(parsed) = serde_json::from_slice::<serde_json::Value>(bytes) {
-                if let Err(mut failure) =
-                    super::profile::compare_config(&document.architecture.config, &parsed, super::profile::CONSUMED_KEYS)
-                {
+                if let Err(mut failure) = super::profile::compare_config(
+                    &document.architecture.config,
+                    &parsed,
+                    super::profile::CONSUMED_KEYS,
+                ) {
                     failure.name = declared.path.clone();
                     failures.push(failure);
                 }
@@ -324,6 +448,69 @@ pub fn check_source(
     }
 
     failures
+}
+
+fn recomputed_digest(identity: Identity) -> Option<String> {
+    match identity {
+        Identity::Recomputed { digest } => Some(digest),
+        _ => None,
+    }
+}
+
+/// The three source conditions that only a container can raise (P0-4Q §8.1
+/// lines 15, 16 and 10.2). `sha256_unverifiable` is raised per described tensor
+/// in `check_source`; these two are properties of the artifact set.
+fn container_source_failures(document: &Document, container: &ContainerSource) -> Vec<Failure> {
+    let mut failures = Vec::new();
+
+    // §8.1 line 15 / D24: only the RAW codec has a decoder, so a payload under
+    // any other codec can be neither hashed nor submitted to a predicate.
+    for name in container.source_names() {
+        if let Some(codec) = container.codec(name) {
+            if codec != 1 {
+                failures.push(source_failure(
+                    "v3.source.codec_unsupported",
+                    name,
+                    format!(
+                        "`{name}`: codec is {codec}, and only the RAW codec (1) can be verified"
+                    ),
+                ));
+            }
+        }
+    }
+
+    // §8.1 line 16: a non-matrix class may not be quantized. The document is the
+    // architectural authority, so it decides what the tensor is; the container's
+    // own class is consulted only when the document does not describe the tensor.
+    for entry in container.provenance_entries() {
+        let class = document
+            .entry(&entry.name)
+            .map(|described| described.class)
+            .or(entry.class);
+        let Some(class) = class else {
+            continue;
+        };
+        if entry.disposition.as_deref() != Some("quantize_vq") {
+            continue;
+        }
+        if !is_matrix_class(class) {
+            failures.push(source_failure(
+                "v3.source.disposition_incompatible",
+                &entry.name,
+                format!(
+                    "`{}`: class `{}` must be `preserve_raw`, but the container records `quantize_vq`",
+                    entry.name,
+                    class.as_str()
+                ),
+            ));
+        }
+    }
+
+    failures
+}
+
+pub fn is_matrix_class(class: Class) -> bool {
+    matches!(class, Class::Matrix | Class::EmbeddingMatrix)
 }
 
 fn shared_groups(document: &Document) -> Vec<(String, Vec<&str>)> {
@@ -351,12 +538,23 @@ fn shared_groups(document: &Document) -> Vec<(String, Vec<&str>)> {
 // --------------------------------------------------------------------------
 
 /// Plane 4. Only the payload can falsify a document that lies coherently.
-pub fn check_content(document: &Document, source: &Source) -> Vec<Failure> {
+pub fn check_content(document: &Document, source: &dyn TensorSource) -> Vec<Failure> {
     let mut failures = Vec::new();
     for entry in &document.tensors {
         let Some(predicate) = &entry.predicate else {
             continue;
         };
+        // A tensor the source does not carry was already reported as
+        // `v3.source.missing`. Evaluating its predicate would report the same
+        // absence a second time, in a plane whose question is what the bytes
+        // *are*, not whether they exist (§9.2).
+        //
+        // Scoped to container mode on purpose: §9.1 freezes the Safetensors mode
+        // and its 74 golden lines "em nada", so the historical behaviour of that
+        // mode is preserved even here.
+        if source.container().is_some() && source.tensor(&entry.name).is_none() {
+            continue;
+        }
         if let Err(detail) = check_predicate(entry, predicate, source) {
             failures.push(source_failure(
                 "v3.content.predicate",
@@ -371,7 +569,11 @@ pub fn check_content(document: &Document, source: &Source) -> Vec<Failure> {
     failures
 }
 
-fn check_predicate(entry: &Entry, predicate: &Predicate, source: &Source) -> Result<(), String> {
+fn check_predicate(
+    entry: &Entry,
+    predicate: &Predicate,
+    source: &dyn TensorSource,
+) -> Result<(), String> {
     match predicate.kind.as_str() {
         "causal_mask_tril" => {
             let side = *entry.shape.get(2).ok_or("shape is not rank 4")?;
@@ -397,9 +599,9 @@ fn check_predicate(entry: &Entry, predicate: &Predicate, source: &Source) -> Res
             }
             let mut row = vec![0_u8; side as usize];
             for index in 0..side {
-                let offset = tensor.start + index * side;
+                let offset = index * side;
                 source
-                    .read(offset, &mut row)
+                    .read_logical(&entry.name, offset, &mut row)
                     .map_err(|_| "payload could not be read".to_owned())?;
                 let ones = (index + 1) as usize;
                 for (column, byte) in row.iter().enumerate() {

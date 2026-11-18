@@ -19,15 +19,21 @@
 //! by `(plane, code, name bytes, detail bytes)`.
 
 mod codes;
+mod container;
 mod planes;
 mod profile;
 mod schema;
 
 pub use codes::{CODES, Plane, Severity};
-pub use planes::Source;
+pub use container::{
+    BindingContext, BindingMode, ClassState, ContainerSource, Declaration, DeclarationState,
+    Identity, Provenance, check_binding,
+};
+pub use planes::{Source, SourceTensor, TensorSource};
 pub use profile::{GPT_NEOX, Profile, Slot};
 pub use schema::{
-    Class, DType, Document, Failure, MAX_DOCUMENT_BYTES, valid_fingerprint, valid_name,
+    Class, DType, Document, Failure, MAX_DOCUMENT_BYTES, VERSION, is_sha256, parse,
+    valid_fingerprint, valid_name,
 };
 
 use codes::plane_of;
@@ -58,6 +64,52 @@ impl Line {
 pub struct Report {
     pub fingerprint: String,
     pub lines: Vec<Line>,
+    /// Present only in container mode (§9.4).
+    pub summary: Option<ContainerSummary>,
+}
+
+/// The two aggregate lines of P0-4Q §9.4. They exist so that the distinctions of
+/// §4.2 (class) and §5.4 (identity) are visible aggregated, not only line by line.
+#[derive(Debug, Clone)]
+pub struct ContainerSummary {
+    pub mode: BindingMode,
+    pub declared: bool,
+    pub fingerprint: Option<String>,
+    pub manifest_sha256: Option<String>,
+    pub recomputed: usize,
+    pub declared_identity: usize,
+    pub unavailable: usize,
+    pub confirmed: usize,
+    pub only_container: usize,
+    pub only_manifest: usize,
+    pub absent: usize,
+}
+
+impl ContainerSummary {
+    pub fn lines(&self) -> Vec<String> {
+        let fingerprint = self.fingerprint.clone().unwrap_or_else(|| "-".to_owned());
+        let manifest = self
+            .manifest_sha256
+            .clone()
+            .unwrap_or_else(|| "-".to_owned());
+        vec![
+            format!(
+                "vinculo: modo={} declarado={} fingerprint={fingerprint} manifesto={manifest}",
+                self.mode.as_str(),
+                if self.declared { "sim" } else { "nao" }
+            ),
+            format!(
+                "identidade: recomputada={} declarada={} indisponivel={} classes: confirmadas={} so_container={} so_manifesto={} ausentes={}",
+                self.recomputed,
+                self.declared_identity,
+                self.unavailable,
+                self.confirmed,
+                self.only_container,
+                self.only_manifest,
+                self.absent
+            ),
+        ]
+    }
 }
 
 impl Report {
@@ -65,6 +117,7 @@ impl Report {
         Self {
             fingerprint: fingerprint.into(),
             lines: Vec::new(),
+            summary: None,
         }
     }
 
@@ -136,13 +189,37 @@ impl Report {
             self.violations(),
             self.findings()
         ));
+        if let Some(summary) = &self.summary {
+            lines.extend(summary.lines());
+        }
         lines
     }
 }
 
 /// Verify one document against one source. `config_file` is the raw content of
 /// the configuration file, or `None` when the caller does not have it (§9.4).
-pub fn verify(document: &[u8], source: &Source, config_file: Option<&[u8]>) -> Report {
+pub fn verify(document: &[u8], source: &dyn TensorSource, config_file: Option<&[u8]>) -> Report {
+    verify_with_mode(document, source, config_file, None)
+}
+
+/// Verify one document against one container (P0-4Q §9.1). The only difference
+/// from `verify` is the `binding` plane between `schema` and `profile`, the
+/// execution mode, and the two summary lines of §9.4.
+pub fn verify_container(
+    document: &[u8],
+    container: &ContainerSource,
+    config_file: Option<&[u8]>,
+    mode: BindingMode,
+) -> Report {
+    verify_with_mode(document, container, config_file, Some(mode))
+}
+
+fn verify_with_mode(
+    document: &[u8],
+    source: &dyn TensorSource,
+    config_file: Option<&[u8]>,
+    mode: Option<BindingMode>,
+) -> Report {
     let mut report = Report::new("");
 
     // Plane 1 — a first failure ends the verification without a report (§9.2).
@@ -156,6 +233,31 @@ pub fn verify(document: &[u8], source: &Source, config_file: Option<&[u8]>) -> R
     };
     report.fingerprint = parsed.architecture.fingerprint.clone();
 
+    // Plane 1.5 — `binding`, container mode only. A violation stops the run: a
+    // document that belongs to another container must not produce 94
+    // `v3.source.missing` lines (§9.2).
+    if let (Some(mode), Some(container)) = (mode, source.container()) {
+        let context = BindingContext {
+            mode,
+            document_bytes: document.len(),
+            document_sha256: crate::sha256::digest_hex(document),
+        };
+        let failures = check_binding(&parsed, container, &context);
+        let mut stops = false;
+        for failure in failures {
+            let severity = binding_severity(&failure);
+            if severity == Severity::Violation {
+                stops = true;
+            }
+            report.push(severity, failure);
+        }
+        if stops {
+            report.summary = Some(summarize(&parsed, container, mode, &report));
+            report.sort();
+            return report;
+        }
+    }
+
     // Plane 2 — resolve the fingerprint, then compare slots.
     let derived = match profile::resolve(
         &parsed.architecture.fingerprint,
@@ -164,6 +266,9 @@ pub fn verify(document: &[u8], source: &Source, config_file: Option<&[u8]>) -> R
         Ok(derived) => derived,
         Err(failure) => {
             report.push(Severity::Violation, failure);
+            if let (Some(mode), Some(container)) = (mode, source.container()) {
+                report.summary = Some(summarize(&parsed, container, mode, &report));
+            }
             report.sort();
             return report;
         }
@@ -189,8 +294,85 @@ pub fn verify(document: &[u8], source: &Source, config_file: Option<&[u8]>) -> R
         }
     }
 
+    if let (Some(mode), Some(container)) = (mode, source.container()) {
+        report.summary = Some(summarize(&parsed, container, mode, &report));
+    }
     report.sort();
     report
+}
+
+/// P0-4Q §10: the two fixed findings of the binding and source planes; every
+/// other code in those planes is a violation.
+fn binding_severity(failure: &Failure) -> Severity {
+    match failure.code {
+        codes::BINDING_UNDECLARED => Severity::Finding,
+        _ => Severity::Violation,
+    }
+}
+
+/// Compute the §9.4 aggregates. `confirmed` also requires that the source plane
+/// left no violation for the tensor (§4.2).
+fn summarize(
+    document: &Document,
+    container: &ContainerSource,
+    mode: BindingMode,
+    report: &Report,
+) -> ContainerSummary {
+    use std::collections::BTreeSet;
+
+    let violated: BTreeSet<&str> = report
+        .lines
+        .iter()
+        .filter(|line| line.severity == Severity::Violation)
+        .map(|line| line.name.as_str())
+        .collect();
+
+    let mut compared: BTreeSet<String> = BTreeSet::new();
+    for entry in &document.tensors {
+        if container.identity(&entry.name).is_some() {
+            compared.insert(entry.name.clone());
+        }
+    }
+    for name in container.source_names() {
+        if container.identity(name).is_some() {
+            compared.insert(name.clone());
+        }
+    }
+
+    let mut summary = ContainerSummary {
+        mode,
+        declared: container.declaration().present(),
+        fingerprint: None,
+        manifest_sha256: None,
+        recomputed: 0,
+        declared_identity: 0,
+        unavailable: 0,
+        confirmed: 0,
+        only_container: 0,
+        only_manifest: 0,
+        absent: 0,
+    };
+    if let DeclarationState::Present(declaration) = container.declaration() {
+        summary.fingerprint = Some(declaration.fingerprint.clone());
+        summary.manifest_sha256 = Some(declaration.manifest_sha256.clone());
+    }
+
+    for name in &compared {
+        match container.identity(name) {
+            Some(Identity::Recomputed { .. }) => summary.recomputed += 1,
+            Some(Identity::Declared { .. }) => summary.declared_identity += 1,
+            Some(Identity::Unavailable) => summary.unavailable += 1,
+            None => {}
+        }
+        match container.class_state(document, name, !violated.contains(name.as_str())) {
+            ClassState::Confirmed => summary.confirmed += 1,
+            ClassState::ContainerDeclared => summary.only_container += 1,
+            ClassState::ManifestDeclared => summary.only_manifest += 1,
+            ClassState::None => summary.absent += 1,
+        }
+    }
+
+    summary
 }
 
 /// Contract §9.4: exactly two conditions may be downgraded, and only by `rules`.
@@ -211,6 +393,7 @@ fn severity_for(failure: &Failure, document: &Document) -> Severity {
             }
         }
         codes::CONFIG_FILE_UNVERIFIED => Severity::Finding,
+        codes::SHA256_UNVERIFIABLE => Severity::Finding,
         _ => Severity::Violation,
     }
 }
@@ -567,6 +750,27 @@ pub fn verify_paths(
     };
     let source = Source::open(source)?;
     Ok(verify(&bytes, &source, config_bytes.as_deref()))
+}
+
+/// Container-mode convenience wrapper (P0-4Q §13).
+pub fn verify_container_paths(
+    document: &std::path::Path,
+    container: &std::path::Path,
+    config: Option<&std::path::Path>,
+    mode: BindingMode,
+) -> Result<Report, String> {
+    let bytes = read_bounded(document, MAX_DOCUMENT_BYTES)?;
+    let config_bytes = match config {
+        Some(path) => Some(read_bounded(path, 1024 * 1024)?),
+        None => None,
+    };
+    let source = ContainerSource::open(container)?;
+    Ok(verify_container(
+        &bytes,
+        &source,
+        config_bytes.as_deref(),
+        mode,
+    ))
 }
 
 /// The report for a document that exceeds the byte limit (§8).
