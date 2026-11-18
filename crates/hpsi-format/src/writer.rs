@@ -200,8 +200,11 @@ impl ModelWriter {
                     "invalid or duplicate tensor name",
                 ));
             }
-            if tensor.dimensions.is_empty()
-                || tensor.dimensions.len() > 8
+            // Rank 0 is a scalar: the format has always described it
+            // (`docs/format-v0.1.md`) and the reader has always accepted it, so
+            // the writer accepts it too, under the single-element rule of
+            // `validate_scalar`.
+            if tensor.dimensions.len() > 8
                 || tensor.dimensions.contains(&0)
                 || tensor.block_lengths.is_empty()
                 || tensor.block_lengths.iter().any(|length| *length == 0)
@@ -332,6 +335,7 @@ impl ModelWriter {
                     .ok_or(FormatError::ArithmeticOverflow("tensor logical bytes"))
             })?;
             validate_shape(tensor.dtype, &tensor.dimensions, logical)?;
+            validate_scalar(tensor.dtype, &tensor.dimensions, logical)?;
             let mut entry = [0_u8; 128];
             put32(&mut entry, 0, tensor.tensor_id);
             entry[4] = tensor.dimensions.len() as u8;
@@ -498,11 +502,7 @@ impl ModelWriter {
                     "invalid or duplicate tensor name",
                 ));
             }
-            if t.dimensions.is_empty()
-                || t.dimensions.len() > 8
-                || t.dimensions.contains(&0)
-                || t.blocks.is_empty()
-            {
+            if t.dimensions.len() > 8 || t.dimensions.contains(&0) || t.blocks.is_empty() {
                 return Err(FormatError::InvalidTensor(
                     "invalid tensor rank, dimensions, or blocks",
                 ));
@@ -621,6 +621,7 @@ impl ModelWriter {
                     .ok_or(FormatError::ArithmeticOverflow("tensor logical bytes"))
             })?;
             validate_shape(t.dtype, &t.dimensions, logical)?;
+            validate_scalar(t.dtype, &t.dimensions, logical)?;
             let mut e = [0u8; 128];
             put32(&mut e, 0, t.tensor_id);
             e[4] = t.dimensions.len() as u8;
@@ -712,6 +713,40 @@ impl ModelWriter {
             block_count: block_count as u32,
         })
     }
+}
+
+/// Rank 0 holds exactly one logical element (contract P0-4Q §6.2).
+///
+/// `Opaque` and the packed dtypes are refused: an opaque payload has no size
+/// derived from dimensions, and a sub-byte element would make
+/// `logical_nbytes == itemsize` false by construction rather than by content.
+fn validate_scalar(dtype: DType, dims: &[u64], bytes: u64) -> Result<()> {
+    if !dims.is_empty() {
+        return Ok(());
+    }
+    let itemsize = match dtype {
+        DType::U8 | DType::I8 => 1,
+        DType::F16 | DType::Bf16 | DType::I16 => 2,
+        DType::F32 | DType::I32 => 4,
+        DType::F64 | DType::I64 => 8,
+        DType::PackedU4
+        | DType::PackedI4
+        | DType::PackedU2
+        | DType::PackedI2
+        | DType::PackedU1
+        | DType::PackedI1
+        | DType::Opaque => {
+            return Err(FormatError::InvalidTensor(
+                "rank-0 tensors require a scalar dtype with a derived byte size",
+            ));
+        }
+    };
+    if bytes != itemsize {
+        return Err(FormatError::InvalidTensor(
+            "rank-0 tensor must hold exactly one element",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_shape(dtype: DType, dims: &[u64], bytes: u64) -> Result<()> {
