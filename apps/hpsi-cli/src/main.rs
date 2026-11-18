@@ -1,8 +1,9 @@
 use hpsi_format::{DType, FileSource, ModelReader, ReaderLimits};
 use hpsi_ops::{
-    ActivationCalibration, ArchitectureFacts, ModelImportPlan, OrientationAudit,
+    ActivationCalibration, ArchitectureFacts, ManifestBinding, ModelImportPlan, OrientationAudit,
     UnsupportedTensorPolicy, VqConfig, audit_container, write_model_import_to_hpsi_path,
-    write_model_import_to_hpsi_path_calibrated,
+    write_model_import_to_hpsi_path_bound, write_model_import_to_hpsi_path_calibrated,
+    write_model_import_to_hpsi_path_calibrated_bound,
 };
 use serde_json::json;
 use std::fs;
@@ -98,11 +99,18 @@ fn run(args: Vec<String>) -> Result<(), String> {
                     .get(tensor.name_ref as usize)
                     .map(String::as_str)
                     .unwrap_or("<invalid-name-ref>");
-                let shape = tensor.dimensions[..usize::from(tensor.rank)]
-                    .iter()
-                    .map(u64::to_string)
-                    .collect::<Vec<_>>()
-                    .join("x");
+                // Rank 0 is a scalar and renders as `shape=[]` (P0-4Q §6.3): an
+                // empty string is ambiguous with "the field is missing", and no
+                // writer v0.1 produced a rank-0 tensor before the guard of §6.2.
+                let shape = if tensor.rank == 0 {
+                    "[]".to_owned()
+                } else {
+                    tensor.dimensions[..usize::from(tensor.rank)]
+                        .iter()
+                        .map(u64::to_string)
+                        .collect::<Vec<_>>()
+                        .join("x")
+                };
                 let stored = (0..tensor.block_count).try_fold(0u64, |sum, block_id| {
                     let block = reader
                         .block(tensor.tensor_id, block_id)
@@ -296,6 +304,32 @@ fn load_architecture(path: &str) -> Result<ArchitectureFacts, String> {
     ArchitectureFacts::from_json(&contents).map_err(|e| format!("{path}: {e}"))
 }
 
+/// Read a manifest as a version 3 binding, or `None` when it is a v1/v2 document.
+///
+/// The two dialects are distinguished by their own `format` token, never by
+/// guessing: a v1/v2 manifest must keep following the historical path byte for
+/// byte (§11.2), and a v3 manifest must never be handed to the v1/v2 parser,
+/// which would refuse it with a message about a missing field instead of saying
+/// "this is a different dialect".
+fn load_document(path: &str) -> Result<Option<ManifestBinding>, String> {
+    let bytes = hpsi_ops::manifest_v3::read_bounded(
+        Path::new(path),
+        hpsi_ops::manifest_v3::MAX_DOCUMENT_BYTES,
+    )
+    .map_err(|e| format!("{path}: {e}"))?;
+    let parsed: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|e| format!("{path}: not a JSON document: {e}"))?;
+    let is_v3 = parsed.get("format").and_then(serde_json::Value::as_str)
+        == Some("hpsi-architecture-manifest")
+        && parsed.get("version").and_then(serde_json::Value::as_i64) == Some(3);
+    if !is_v3 {
+        return Ok(None);
+    }
+    ManifestBinding::from_document_bytes(&bytes)
+        .map(Some)
+        .map_err(|e| format!("{path}: {e}"))
+}
+
 /// Parse the optional trailing `--architecture <manifest.json>` flag.
 fn take_architecture_flag(
     args: &[String],
@@ -402,11 +436,17 @@ fn import_safetensors_command(args: &[String]) -> Result<(), String> {
             _ => return Err(usage()),
         }
     }
-    let facts = match architecture_path.as_deref() {
-        Some(path) => Some(load_architecture(path)?),
-        None => None,
+    // P0-4Q D25: a version 3 document binds the artifact to itself. A v1/v2
+    // manifest keeps the historical path, and no manifest at all keeps it too;
+    // only the v3 case writes `metadata.model.architecture` and the per-tensor
+    // `class` / `source_sha256`.
+    let (facts, binding) = match architecture_path.as_deref() {
+        Some(path) => match load_document(path)? {
+            Some(binding) => (None, Some(binding)),
+            None => (Some(load_architecture(path)?), None),
+        },
+        None => (None, None),
     };
-
     let source = Arc::new(FileSource::open(source_path).map_err(|e| e.to_string())?);
     let safetensors =
         hpsi_ops::SafeTensorFile::open(source, 100 * 1024 * 1024).map_err(|e| e.to_string())?;
@@ -477,14 +517,31 @@ fn import_safetensors_command(args: &[String]) -> Result<(), String> {
         if let Some(facts) = facts.as_ref() {
             calibrated.plan.apply_architecture_roles(facts)?;
         }
+        // P0-4Q §4.1: the document decides which classes may be quantized.
+        if let Some(binding) = binding.as_ref() {
+            calibrated
+                .plan
+                .apply_manifest_classes(&binding.classes)
+                .map_err(|e| e.to_string())?;
+        }
         check_plan_orientation(&calibrated.plan, facts.as_ref())?;
-        write_model_import_to_hpsi_path_calibrated(
-            &safetensors,
-            &calibrated,
-            destination,
-            VqConfig::default(),
-            128,
-        )
+        match binding.as_ref() {
+            Some(binding) => write_model_import_to_hpsi_path_calibrated_bound(
+                &safetensors,
+                &calibrated,
+                binding,
+                destination,
+                VqConfig::default(),
+                128,
+            ),
+            None => write_model_import_to_hpsi_path_calibrated(
+                &safetensors,
+                &calibrated,
+                destination,
+                VqConfig::default(),
+                128,
+            ),
+        }
         .map_err(|e| e.to_string())?
     } else {
         let mut plan =
@@ -492,9 +549,30 @@ fn import_safetensors_command(args: &[String]) -> Result<(), String> {
         if let Some(facts) = facts.as_ref() {
             plan.apply_architecture_roles(facts)?;
         }
+        // P0-4Q §4.1: the document decides which classes may be quantized.
+        if let Some(binding) = binding.as_ref() {
+            plan.apply_manifest_classes(&binding.classes)
+                .map_err(|e| e.to_string())?;
+        }
         check_plan_orientation(&plan, facts.as_ref())?;
-        write_model_import_to_hpsi_path(&safetensors, &plan, destination, VqConfig::default(), 128)
-            .map_err(|e| e.to_string())?
+        match binding.as_ref() {
+            Some(binding) => write_model_import_to_hpsi_path_bound(
+                &safetensors,
+                &plan,
+                binding,
+                destination,
+                VqConfig::default(),
+                128,
+            ),
+            None => write_model_import_to_hpsi_path(
+                &safetensors,
+                &plan,
+                destination,
+                VqConfig::default(),
+                128,
+            ),
+        }
+        .map_err(|e| e.to_string())?
     };
     println!("OK: imported {} HPSI tensors", stats.tensor_count);
     println!("calibration_files: {}", calibrations.len());
@@ -556,12 +634,12 @@ fn inspect_safetensors(path: &str) -> Result<(), String> {
 }
 
 fn usage() -> String {
-    "usage: hpsi <inspect|verify> <model.hpsi> [--architecture <manifest.json>] | hpsi calibrate <model.hpsi> <tensor-id> | hpsi safetensors-inspect <model.safetensors> | hpsi safetensors-import <model.safetensors> <output.hpsi> [--calibration-dir <dir>] [--reject-raw] [--architecture <manifest.json>] | hpsi manifest-verify <manifest.json> --source <model.safetensors> [--config <config.json>]".to_owned()
+    "usage: hpsi <inspect|verify> <model.hpsi> [--architecture <manifest.json>] | hpsi calibrate <model.hpsi> <tensor-id> | hpsi safetensors-inspect <model.safetensors> | hpsi safetensors-import <model.safetensors> <output.hpsi> [--calibration-dir <dir>] [--reject-raw] [--architecture <manifest.json>] | hpsi manifest-verify <manifest.json> (--source <model.safetensors> | --container <model.hpsi>) [--config <config.json>] [--binding optional|required]".to_owned()
 }
 
 fn help() -> String {
     format!(
-        "hpsi {}\n\n{}\n\nCommands:\n  inspect              Inspect a container's tensor and block directories\n  verify               Verify the container's integrity records\n  calibrate            Compute a calibration document from an activation tensor\n  safetensors-inspect  Inspect a Safetensors header\n  safetensors-import   Import a Safetensors model into an HPSI container\n  manifest-verify      Verify a version 3 manifest against a Safetensors model\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version\n",
+        "hpsi {}\n\n{}\n\nCommands:\n  inspect              Inspect a container's tensor and block directories\n  verify               Verify the container's integrity records\n  calibrate            Compute a calibration document from an activation tensor\n  safetensors-inspect  Inspect a Safetensors header\n  safetensors-import   Import a Safetensors model into an HPSI container\n  manifest-verify      Verify a version 3 manifest against a Safetensors or HPSI source\n\nOptions:\n  -h, --help     Print this help\n  -V, --version  Print the version\n",
         env!("CARGO_PKG_VERSION"),
         usage()
     )
