@@ -64,6 +64,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "fuzz_manifest_v3_container"
+path = "fuzz_targets/fuzz_manifest_v3_container.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "fuzz_manifest_audit"
 path = "fuzz_targets/fuzz_manifest_audit.rs"
 test = false

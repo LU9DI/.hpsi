@@ -9,7 +9,7 @@
 //! * it never panics — a manifest is untrusted input and a crash would be a
 //!   denial of service in the only component that is supposed to distrust it;
 //! * the exit code is one of the three the contract defines;
-//! * every line names a code from the closed catalogue of 56 — a verifier that
+//! * every line names a code from the closed catalogue of 71 — a verifier that
 //!   invents a code has quietly become a second specification;
 //! * the report is identical on a second run and already sorted, because §9.3
 //!   promises both implementations produce the same sequence of lines.
@@ -40,9 +40,13 @@ fn fixture(name: &str) -> Option<PathBuf> {
 fn rank(code: &str) -> u8 {
     match code.split('.').nth(1) {
         Some("schema") => 0,
-        Some("profile") => 1,
-        Some("source") => 2,
-        _ => 3,
+        // `binding` exists only in container mode, which this target never
+        // enters, but the catalogue is shared and the ordering must stay total.
+        Some("binding") => 1,
+        Some("profile") => 2,
+        Some("source") => 3,
+        Some("content") => 4,
+        _ => 5,
     }
 }
 
