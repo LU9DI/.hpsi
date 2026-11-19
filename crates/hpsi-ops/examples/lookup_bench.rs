@@ -169,17 +169,36 @@ fn dump(path: &str) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 // Benchmark
 
-fn summarise(samples: &[Duration]) -> (Duration, Duration, Duration) {
-    let mut sorted = samples.to_vec();
-    sorted.sort_unstable();
-    let median = sorted[sorted.len() / 2];
-    let p95 = sorted[(sorted.len() * 95 / 100).min(sorted.len() - 1)];
-    (sorted[0], median, p95)
+struct Summary {
+    min: Duration,
+    p10: Duration,
+    median: Duration,
+    p90: Duration,
+    max: Duration,
+    iterations: usize,
 }
 
-fn measure(iterations: usize, mut body: impl FnMut()) -> (Duration, Duration, Duration) {
-    // Warm-up: one untimed pass so the first allocation is not the measurement.
+fn summarise(samples: &[Duration]) -> Summary {
+    let mut sorted = samples.to_vec();
+    sorted.sort_unstable();
+    let at = |percent: usize| sorted[(sorted.len() * percent / 100).min(sorted.len() - 1)];
+    Summary {
+        min: sorted[0],
+        p10: at(10),
+        median: at(50),
+        p90: at(90),
+        max: sorted[sorted.len() - 1],
+        iterations: sorted.len(),
+    }
+}
+
+/// Run `body` at least `iterations` times, discarding one warm-up pass.
+///
+/// B2.2 requires at least 20 samples per configuration, so the floor is enforced here
+/// rather than trusted to the caller.
+fn measure(iterations: usize, mut body: impl FnMut()) -> Summary {
     body();
+    let iterations = iterations.max(20);
     let mut samples = Vec::with_capacity(iterations);
     for _ in 0..iterations {
         let started = Instant::now();
@@ -200,10 +219,18 @@ fn bench_one(
     let mut executor = HpsiVqExecutor::new(reader, layout).map_err(|error| error.to_string())?;
     let mut output = vec![0.0_f32; ids.len() * cols];
 
+    // Initialization is measured separately: it pays the codebook read and the whole
+    // row-map validation, and a caller can amortise it across many batches.
+    let construction = measure(20, || {
+        let executor = HpsiVqExecutor::new(reader, layout).unwrap();
+        std::hint::black_box(executor);
+    });
+
     let iterations = if ids.len() <= 64 { 200 } else { 20 };
-    let (best, median, p95) = measure(iterations, || {
+    let per_call = measure(iterations, || {
         executor.lookup_rows(ids, &mut output).unwrap();
     });
+    let median = per_call.median;
     let rows_per_second = ids.len() as f64 / median.as_secs_f64();
     let decoded_mib_per_second =
         (ids.len() * cols * 4) as f64 / median.as_secs_f64() / (1024.0 * 1024.0);
@@ -226,7 +253,7 @@ fn bench_one(
     // Naive baseline: for every requested row, read its block into a fresh buffer
     // and build a freshly validated view over that single block. It decodes with the
     // same core, so the difference measures batching and reuse, not arithmetic.
-    let (naive_best, naive_median, _) = measure(iterations.min(20), || {
+    let naive = measure(iterations.min(40), || {
         let mut scratch = vec![0.0_f32; cols];
         let mut accumulated = 0.0_f32;
         for id in ids {
@@ -252,19 +279,32 @@ fn bench_one(
         "codebook_count": layout.codebook_count,
         "bytes_per_row": bytes_per_row,
         "blocks_touched": distinct_blocks.len(),
+        "initialization": {
+            "iterations": construction.iterations,
+            "min_ms": construction.min.as_secs_f64() * 1e3,
+            "p10_ms": construction.p10.as_secs_f64() * 1e3,
+            "median_ms": construction.median.as_secs_f64() * 1e3,
+            "p90_ms": construction.p90.as_secs_f64() * 1e3,
+            "max_ms": construction.max.as_secs_f64() * 1e3,
+        },
         "batched": {
-            "best_ms": best.as_secs_f64() * 1e3,
+            "iterations": per_call.iterations,
+            "min_ms": per_call.min.as_secs_f64() * 1e3,
+            "p10_ms": per_call.p10.as_secs_f64() * 1e3,
             "median_ms": median.as_secs_f64() * 1e3,
-            "p95_ms": p95.as_secs_f64() * 1e3,
+            "p90_ms": per_call.p90.as_secs_f64() * 1e3,
+            "max_ms": per_call.max.as_secs_f64() * 1e3,
             "rows_per_second": rows_per_second,
             "decoded_mib_per_second": decoded_mib_per_second,
             "checksum": checksum,
         },
         "naive_per_row": {
-            "best_ms": naive_best.as_secs_f64() * 1e3,
-            "median_ms": naive_median.as_secs_f64() * 1e3,
+            "iterations": naive.iterations,
+            "min_ms": naive.min.as_secs_f64() * 1e3,
+            "median_ms": naive.median.as_secs_f64() * 1e3,
+            "p90_ms": naive.p90.as_secs_f64() * 1e3,
         },
-        "speedup_vs_naive": naive_median.as_secs_f64() / median.as_secs_f64(),
+        "speedup_vs_naive": naive.median.as_secs_f64() / median.as_secs_f64(),
         "kernel_resident_bytes": {
             "codebook": 4 * 16 * GROUP * layout.codebook_count,
             "index_block_buffer": block_bytes,
@@ -341,7 +381,7 @@ fn bench(container: Option<&str>, ids: Option<HpsiVqLayout>) -> Result<(), Strin
             &ReaderLimits::default(),
         )
         .map_err(|error| error.to_string())?;
-        for count in [1usize, 64, 4096] {
+        for count in [1usize, 64, 4096, 16384] {
             let batch = request_ids(vq.rows, count);
             results.push(bench_one(
                 &format!("container {path} batch={count}"),
