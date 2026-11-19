@@ -13,7 +13,9 @@
 //! that no assurance label is ever laundered across an identity that cannot carry
 //! it.
 
-use hpsi_ops::manifest_v3::{BindingMode, Report, verify_container_paths};
+use hpsi_ops::manifest_v3::{
+    BindingMode, ContainerSource, Report, verify_container, verify_container_paths,
+};
 use std::path::{Path, PathBuf};
 
 fn fixtures() -> PathBuf {
@@ -309,4 +311,56 @@ fn rank_zero_is_matched_against_an_empty_shape_and_never_a_mismatch() {
         33
     );
     assert_eq!(summary.only_container, 0);
+}
+
+#[test]
+fn a_container_opened_from_memory_reports_exactly_what_the_file_reports() {
+    // `from_memory` exists so the container fuzz target can run in process. It
+    // must not become a second implementation: the same bytes have to produce
+    // the same report through either constructor, in both modes.
+    let bytes = std::fs::read(container("bound.hpsi")).expect("fixture");
+    let source = ContainerSource::from_memory(bytes).expect("opens");
+    let document_bytes = std::fs::read(document("manifest-clean.json")).expect("document");
+    let config_bytes = std::fs::read(config()).expect("config");
+    for mode in [BindingMode::Optional, BindingMode::Required] {
+        let from_memory = verify_container(&document_bytes, &source, Some(&config_bytes), mode);
+        let from_disk = run("bound.hpsi", mode);
+        assert_eq!(from_memory.render(), from_disk.render(), "{mode:?}");
+        assert_eq!(from_memory.exit_code(), from_disk.exit_code(), "{mode:?}");
+    }
+}
+
+#[test]
+fn a_truncated_container_is_refused_before_any_report_exists() {
+    let bytes = std::fs::read(container("bound.hpsi")).expect("fixture");
+    for fraction in [0, 1, 64, 128, 512] {
+        let cut = (bytes.len() * fraction / 1024).min(bytes.len());
+        assert!(
+            ContainerSource::from_memory(bytes[..cut].to_vec()).is_err(),
+            "a container cut to {cut} bytes was accepted"
+        );
+    }
+    assert!(ContainerSource::from_memory(Vec::new()).is_err());
+}
+
+#[test]
+fn memory_and_file_constructors_agree_on_an_undeclared_container() {
+    let bytes = std::fs::read(container("legacy.hpsi")).expect("fixture");
+    let source = ContainerSource::from_memory(bytes).expect("opens");
+    let document_bytes = std::fs::read(document("manifest-clean.json")).expect("document");
+    let config_bytes = std::fs::read(config()).expect("config");
+    let from_memory = verify_container(
+        &document_bytes,
+        &source,
+        Some(&config_bytes),
+        BindingMode::Optional,
+    );
+    let from_disk = run("legacy.hpsi", BindingMode::Optional);
+    assert_eq!(from_memory.render(), from_disk.render());
+    assert!(
+        from_memory
+            .lines
+            .iter()
+            .any(|line| line.code == "v3.binding.undeclared")
+    );
 }

@@ -139,7 +139,7 @@ pub enum ClassState {
 /// A container opened for verification: directories, provenance and declaration.
 pub struct ContainerSource {
     reader: ModelReader,
-    data: Arc<FileSource>,
+    data: Arc<dyn RandomAccessSource>,
     artifacts: BTreeMap<String, Artifact>,
     tensors: BTreeMap<String, SourceTensor>,
     codecs: BTreeMap<String, u16>,
@@ -158,7 +158,20 @@ impl ContainerSource {
         Ok(Self::from_reader(reader, data))
     }
 
-    pub fn from_reader(reader: ModelReader, data: Arc<FileSource>) -> Self {
+    /// Open an artifact that is already in memory.
+    ///
+    /// The verifier never needs a path: every read goes through the same
+    /// `RandomAccessSource` the file-backed constructor uses, so the container
+    /// fuzz target can exercise the whole binding plane in process instead of
+    /// writing a temporary file per input.
+    pub fn from_memory(bytes: Vec<u8>) -> Result<Self, String> {
+        let data: Arc<dyn RandomAccessSource> = Arc::new(hpsi_format::MemorySource::new(bytes));
+        let reader = ModelReader::open(data.clone(), &ReaderLimits::default())
+            .map_err(|error| error.to_string())?;
+        Ok(Self::from_reader(reader, data))
+    }
+
+    pub fn from_reader(reader: ModelReader, data: Arc<dyn RandomAccessSource>) -> Self {
         let mut artifacts = BTreeMap::new();
         for tensor in reader.tensors() {
             let Some(name) = reader
