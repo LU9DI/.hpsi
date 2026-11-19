@@ -176,6 +176,111 @@ fn selectors_per_row(cols: usize, codebook_count: usize) -> Result<usize, VqErro
     Ok(selectors)
 }
 
+/// Largest row batch a single lookup call accepts.
+///
+/// The kernel's own scratch is one 12-byte slot per requested row, so this bound
+/// keeps it at 12 MiB whatever the caller asks for. The caller's own output buffer
+/// is the binding constraint in every realistic use: a full batch of this size over
+/// Pythia's 512 columns would need a 2 GiB output.
+const MAX_LOOKUP_ROWS: usize = 1 << 20;
+
+/// Packed bytes for exactly one matrix row, or an error when a row is not addressable.
+///
+/// The selector stream is packed across the *whole matrix*, two selectors per byte,
+/// so a row only starts on a byte boundary when its selector count is even. Row-level
+/// decoding therefore requires `groups * codebook_count` to be even and a multiple of
+/// two, which is precisely what `selectors_per_row` enforces. A matrix with an odd
+/// selector count per row (for example one group and one codebook) is still decodable
+/// as a whole matrix by `matvec`, but it has no row boundaries and cannot be looked up
+/// row by row.
+fn row_selector_bytes(cols: usize, codebook_count: usize) -> Result<usize, VqError> {
+    selectors_per_row(cols, codebook_count)
+        .map(|selectors| selectors / 2)
+        .map_err(|_| {
+            VqError(
+                "row-addressed decoding requires an even selector count per row: the packed \
+                 selector stream is not row aligned for this shape",
+            )
+        })
+}
+
+/// Decode one row from that row's packed selectors into `output`.
+///
+/// This is the single interpretation of the representation in the crate: the
+/// selector for a group and stage is `group * codebook_count + stage`, stored low
+/// nibble first, and the centroid for a code is
+/// `codebook[(stage * CODEBOOK_SIZE + code) * GROUP_SIZE ..][..GROUP_SIZE]`.
+/// Stages are summed additively **in stage order**, starting from the first
+/// stage's centroid, so the result is bit-reproducible and does not depend on
+/// any accumulator initialised to zero.
+///
+/// Every read and write goes through `get`/`get_mut`, so the function is
+/// panic-free for any input: a malformed selector stream, an absent centroid or
+/// a short output buffer returns an error instead of indexing out of bounds.
+fn decode_selectors_into(
+    selectors: &[u8],
+    cols: usize,
+    codebook_count: usize,
+    codebook: &[f32],
+    output: &mut [f32],
+) -> Result<(), VqError> {
+    let expected_bytes = row_selector_bytes(cols, codebook_count)?;
+    if output.len() != cols {
+        return Err(VqError("decoded row length does not match matrix columns"));
+    }
+    let expected_codebook = CODEBOOK_VALUES
+        .checked_mul(codebook_count)
+        .ok_or(VqError("codebook value count overflow"))?;
+    if codebook.len() != expected_codebook {
+        return Err(VqError(
+            "codebook length does not match the selector layout",
+        ));
+    }
+    if selectors.len() != expected_bytes {
+        return Err(VqError(
+            "packed selector length does not match one matrix row",
+        ));
+    }
+    let groups = cols / GROUP_SIZE;
+    for group in 0..groups {
+        let mut row_values = [0.0_f32; GROUP_SIZE];
+        for stage in 0..codebook_count {
+            let selector = group
+                .checked_mul(codebook_count)
+                .and_then(|base| base.checked_add(stage))
+                .ok_or(VqError("selector index overflow"))?;
+            let packed = *selectors
+                .get(selector / 2)
+                .ok_or(VqError("selector index exceeds the packed stream"))?;
+            let code = usize::from(if selector % 2 == 0 {
+                packed & 0x0f
+            } else {
+                packed >> 4
+            });
+            let offset = (stage * CODEBOOK_SIZE + code) * GROUP_SIZE;
+            let centroid = codebook
+                .get(offset..offset + GROUP_SIZE)
+                .ok_or(VqError("selector points outside the codebook"))?;
+            for dimension in 0..GROUP_SIZE {
+                // The first stage assigns rather than accumulates, so a single
+                // codebook reproduces its centroid exactly, bit for bit, including
+                // the sign of a zero.
+                if stage == 0 {
+                    row_values[dimension] = centroid[dimension];
+                } else {
+                    row_values[dimension] += centroid[dimension];
+                }
+            }
+        }
+        let start = group * GROUP_SIZE;
+        output
+            .get_mut(start..start + GROUP_SIZE)
+            .ok_or(VqError("decoded row exceeds the output buffer"))?
+            .copy_from_slice(&row_values);
+    }
+    Ok(())
+}
+
 /// Matrix represented by packed 4-bit selectors into one through four additive codebooks.
 /// Runtime multiplication consumes the representation directly.
 #[derive(Debug, Clone)]
@@ -1117,6 +1222,74 @@ impl<'a> VqMatrixView<'a> {
         }
         Ok(())
     }
+
+    /// Decode one complete row of this view into `output` (`self.cols` values).
+    ///
+    /// `row` is relative to the view, not to the logical matrix: a view built over
+    /// a single index block addresses that block's rows. No other row is read and
+    /// no dense matrix is materialised.
+    pub fn decode_row(&self, row: usize, output: &mut [f32]) -> Result<(), VqError> {
+        if row >= self.rows {
+            return Err(VqError("requested VQ row is outside the view"));
+        }
+        if output.len() != self.cols {
+            return Err(VqError("decoded row length does not match matrix columns"));
+        }
+        let bytes_per_row = row_selector_bytes(self.cols, self.codebook_count)?;
+        let start = row
+            .checked_mul(bytes_per_row)
+            .ok_or(VqError("VQ row offset overflow"))?;
+        let end = start
+            .checked_add(bytes_per_row)
+            .ok_or(VqError("VQ row range overflow"))?;
+        let selectors = self
+            .packed_indices
+            .get(start..end)
+            .ok_or(VqError("VQ row range exceeds the packed selectors"))?;
+        decode_selectors_into(
+            selectors,
+            self.cols,
+            self.codebook_count,
+            self.codebook,
+            output,
+        )
+    }
+
+    /// Decode `rows.len()` rows of this view, in the given order.
+    ///
+    /// Row ids are relative to the view, the order of `rows` is preserved and a
+    /// repeated id is decoded again rather than memoised: memoisation would be an
+    /// optimisation, not a semantic. `output` must hold exactly `rows.len() * cols`
+    /// values, with row `i` at `output[i * cols .. (i + 1) * cols]`.
+    pub fn decode_rows(&self, rows: &[u32], output: &mut [f32]) -> Result<(), VqError> {
+        let expected = rows
+            .len()
+            .checked_mul(self.cols)
+            .ok_or(VqError("decoded batch length overflow"))?;
+        if output.len() != expected {
+            return Err(VqError(
+                "decoded batch length does not match the requested rows",
+            ));
+        }
+        if rows.len() > MAX_LOOKUP_ROWS {
+            return Err(VqError("decoded batch exceeds the kernel row limit"));
+        }
+        for (position, row) in rows.iter().enumerate() {
+            let row =
+                usize::try_from(*row).map_err(|_| VqError("VQ row id exceeds address space"))?;
+            let start = position
+                .checked_mul(self.cols)
+                .ok_or(VqError("decoded batch offset overflow"))?;
+            let end = start
+                .checked_add(self.cols)
+                .ok_or(VqError("decoded batch range overflow"))?;
+            let destination = output
+                .get_mut(start..end)
+                .ok_or(VqError("decoded batch exceeds the output buffer"))?;
+            self.decode_row(row, destination)?;
+        }
+        Ok(())
+    }
 }
 
 /// Compute a selected output-row range from an HPSI VQ tensor pair.
@@ -1140,6 +1313,17 @@ struct HpsiIndexBlock {
     end_row: usize,
 }
 
+/// One requested row resolved to its index block, before blocks are visited.
+///
+/// Fields are `u32` so the scratch is 12 bytes per requested row; both are
+/// bounded by `MAX_LOOKUP_ROWS` and by the container's directory limits.
+#[derive(Debug, Clone, Copy)]
+struct LookupSlot {
+    block_index: u32,
+    row_in_block: u32,
+    destination_row: u32,
+}
+
 /// Prepared executor for repeated row-window operations over an HPSI VQ tensor pair.
 ///
 /// The shared codebook and index-block row map are loaded/validated once. Each
@@ -1151,6 +1335,10 @@ pub struct HpsiVqExecutor<'a> {
     codebook: Vec<f32>,
     bytes_per_row: usize,
     index_blocks: Vec<HpsiIndexBlock>,
+    /// Reused between `lookup_rows` calls so a steady-state lookup allocates
+    /// nothing: one slot per requested row and one index-block payload.
+    scratch: Vec<LookupSlot>,
+    block_buffer: Vec<u8>,
 }
 
 impl<'a> HpsiVqExecutor<'a> {
@@ -1288,6 +1476,8 @@ impl<'a> HpsiVqExecutor<'a> {
             codebook,
             bytes_per_row,
             index_blocks,
+            scratch: Vec::new(),
+            block_buffer: Vec::new(),
         })
     }
 
@@ -1358,6 +1548,137 @@ impl<'a> HpsiVqExecutor<'a> {
         }
         Ok(())
     }
+
+    /// Decode `rows.len()` complete rows by absolute row id, in the given order.
+    ///
+    /// This is the lookup path: it reads only the index blocks that intersect the
+    /// requested rows, reads each such block once regardless of how many of its
+    /// rows were asked for, and never reconstructs a dense matrix. Repeated and
+    /// out-of-order ids are supported; the output keeps the caller's order.
+    ///
+    /// Determinism: the visit order of blocks is determined by the resolved block
+    /// index and the destination row, not by request order, and each row's stage
+    /// sum has a fixed order, so two calls with the same inputs produce identical
+    /// bits.
+    pub fn lookup_rows(&mut self, rows: &[u32], output: &mut [f32]) -> Result<(), VqError> {
+        let cols = self.layout.cols;
+        let expected = rows
+            .len()
+            .checked_mul(cols)
+            .ok_or(VqError("HPSI lookup output length overflow"))?;
+        if output.len() != expected {
+            return Err(VqError(
+                "HPSI lookup output length does not match the requested rows",
+            ));
+        }
+        if rows.len() > MAX_LOOKUP_ROWS {
+            return Err(VqError("HPSI lookup batch exceeds the kernel row limit"));
+        }
+        if rows.is_empty() {
+            // An empty batch is valid: it decodes nothing and reads nothing.
+            return Ok(());
+        }
+
+        self.scratch.clear();
+        self.scratch
+            .try_reserve(rows.len())
+            .map_err(|_| VqError("could not allocate HPSI lookup scratch"))?;
+        for (destination, row) in rows.iter().enumerate() {
+            let row = usize::try_from(*row)
+                .map_err(|_| VqError("HPSI lookup row exceeds address space"))?;
+            if row >= self.layout.rows {
+                return Err(VqError("requested VQ row is outside the matrix"));
+            }
+            let block_index = self
+                .index_blocks
+                .partition_point(|descriptor| descriptor.end_row <= row);
+            let descriptor = self
+                .index_blocks
+                .get(block_index)
+                .ok_or(VqError("requested VQ row has no index block"))?;
+            if row < descriptor.first_row {
+                return Err(VqError("HPSI index blocks do not cover the requested row"));
+            }
+            self.scratch.push(LookupSlot {
+                block_index: u32::try_from(block_index)
+                    .map_err(|_| VqError("HPSI index block index exceeds address space"))?,
+                row_in_block: u32::try_from(row - descriptor.first_row)
+                    .map_err(|_| VqError("HPSI index row offset exceeds address space"))?,
+                destination_row: u32::try_from(destination)
+                    .map_err(|_| VqError("HPSI lookup destination exceeds address space"))?,
+            });
+        }
+        // Visit blocks in directory order and destinations in request order, so the
+        // read sequence is a function of the resolved rows and never of hashing or
+        // iteration order.
+        self.scratch
+            .sort_unstable_by_key(|slot| (slot.block_index, slot.destination_row));
+
+        let mut position = 0usize;
+        while position < self.scratch.len() {
+            let block_index = self.scratch[position].block_index;
+            let descriptor = *self
+                .index_blocks
+                .get(block_index as usize)
+                .ok_or(VqError("HPSI index block index is out of range"))?;
+            let mut end = position + 1;
+            while end < self.scratch.len() && self.scratch[end].block_index == block_index {
+                end += 1;
+            }
+
+            let block = self
+                .reader
+                .block(self.layout.indices_tensor_id, descriptor.block_id)
+                .map_err(|_| VqError("invalid HPSI index block descriptor"))?;
+            let payload_length = usize::try_from(block.payload_length)
+                .map_err(|_| VqError("HPSI index block payload exceeds address space"))?;
+            self.block_buffer.clear();
+            self.block_buffer
+                .try_reserve_exact(payload_length)
+                .map_err(|_| VqError("could not allocate the HPSI index block buffer"))?;
+            self.block_buffer.resize(payload_length, 0);
+            self.reader
+                .read_block_into(
+                    self.layout.indices_tensor_id,
+                    descriptor.block_id,
+                    &mut self.block_buffer,
+                )
+                .map_err(|_| VqError("failed to read selected HPSI index block"))?;
+
+            for slot in &self.scratch[position..end] {
+                let byte_start = usize::try_from(slot.row_in_block)
+                    .ok()
+                    .and_then(|row| row.checked_mul(self.bytes_per_row))
+                    .ok_or(VqError("selected HPSI index offset overflow"))?;
+                let byte_end = byte_start
+                    .checked_add(self.bytes_per_row)
+                    .ok_or(VqError("selected HPSI index range overflow"))?;
+                let selectors = self
+                    .block_buffer
+                    .get(byte_start..byte_end)
+                    .ok_or(VqError("selected VQ row exceeds the index block payload"))?;
+                let destination = slot.destination_row as usize;
+                let start = destination
+                    .checked_mul(cols)
+                    .ok_or(VqError("HPSI lookup destination offset overflow"))?;
+                let stop = start
+                    .checked_add(cols)
+                    .ok_or(VqError("HPSI lookup destination range overflow"))?;
+                let out_row = output
+                    .get_mut(start..stop)
+                    .ok_or(VqError("HPSI lookup destination exceeds the output buffer"))?;
+                decode_selectors_into(
+                    selectors,
+                    cols,
+                    self.layout.codebook_count,
+                    &self.codebook,
+                    out_row,
+                )?;
+            }
+            position = end;
+        }
+        Ok(())
+    }
 }
 
 /// Convenience function for one-off row windows. For repeated calls, prepare
@@ -1370,6 +1691,17 @@ pub fn matvec_hpsi_rows(
     output: &mut [f32],
 ) -> Result<(), VqError> {
     HpsiVqExecutor::new(reader, layout)?.matvec_rows(input, first_row, output)
+}
+
+/// Convenience function for one-off row lookups. For repeated calls, prepare an
+/// `HpsiVqExecutor` once so its codebook and row map survive across batches.
+pub fn lookup_hpsi_rows(
+    reader: &ModelReader,
+    layout: HpsiVqLayout,
+    rows: &[u32],
+    output: &mut [f32],
+) -> Result<(), VqError> {
+    HpsiVqExecutor::new(reader, layout)?.lookup_rows(rows, output)
 }
 
 fn beam_search_additive(

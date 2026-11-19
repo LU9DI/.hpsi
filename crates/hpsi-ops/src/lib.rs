@@ -41,5 +41,5 @@ pub use safetensors::{SafeTensorError, SafeTensorFile, SafeTensorInfo, Transpose
 
 pub use vq::{
     CODEBOOK_SIZE, GROUP_SIZE, HpsiVqExecutor, HpsiVqLayout, VqConfig, VqError,
-    VqHpsiExportOptions, VqMatrix, VqMatrixView, VqTensorNames, matvec_hpsi_rows,
+    VqHpsiExportOptions, VqMatrix, VqMatrixView, VqTensorNames, lookup_hpsi_rows, matvec_hpsi_rows,
 };
