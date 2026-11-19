@@ -58,11 +58,17 @@ CONSUMED_KEYS = (
     "vocab_size",
 )
 
-SCHEMA, PROFILE, SOURCE, CONTENT = 0, 1, 2, 3
-PLANE_NAMES = ("schema", "profile", "source", "content")
+# P0-4Q §9.1: `binding` sits between `schema` and `profile` and exists only in
+# container mode. The numbering of P0-4L §9.1 stays valid for Safetensors mode,
+# where `binding` is simply never used.
+SCHEMA, BINDING, PROFILE, SOURCE, CONTENT = 0, 1, 2, 3, 4
+PLANE_NAMES = ("schema", "binding", "profile", "source", "content")
 VIOLATION, FINDING = "violation", "finding"
 
-# (code, plane, exit_two, downgradable) — contract §10, 56 codes.
+# (code, plane, exit_two, downgradable) — 56 codes of P0-4L §10 plus the 15 of
+# P0-4Q §10, frozen at 71. The fifteen are *appended* to their plane so the
+# historical order is a subsequence, and none of them can exit 2: a binding that
+# does not hold is a refusal, not an impossibility of verifying (§9.5).
 CODES: tuple[tuple[str, int, bool, bool], ...] = (
     ("v3.schema.format", SCHEMA, True, False),
     ("v3.schema.version", SCHEMA, True, False),
@@ -92,6 +98,18 @@ CODES: tuple[tuple[str, int, bool, bool], ...] = (
     ("v3.schema.model", SCHEMA, True, False),
     ("v3.schema.provenance", SCHEMA, True, False),
     ("v3.schema.rules", SCHEMA, True, False),
+    ("v3.binding.undeclared", BINDING, False, False),
+    ("v3.binding.required", BINDING, False, False),
+    ("v3.binding.declaration", BINDING, False, False),
+    ("v3.binding.manifest_bytes", BINDING, False, False),
+    ("v3.binding.manifest_sha256", BINDING, False, False),
+    ("v3.binding.fingerprint", BINDING, False, False),
+    ("v3.binding.schema_version", BINDING, False, False),
+    ("v3.binding.metadata_duplicate", BINDING, False, False),
+    ("v3.binding.metadata_orphan", BINDING, False, False),
+    ("v3.binding.class_rank", BINDING, False, False),
+    ("v3.binding.class_conflict", BINDING, False, False),
+    ("v3.binding.role_conflict", BINDING, False, False),
     ("v3.profile.not_registered", PROFILE, True, False),
     ("v3.profile.architecture_mismatch", PROFILE, False, False),
     ("v3.profile.config_key", PROFILE, False, False),
@@ -119,11 +137,16 @@ CODES: tuple[tuple[str, int, bool, bool], ...] = (
     ("v3.source.shared_group_unequal", SOURCE, False, False),
     ("v3.source.tied_payload_equal", SOURCE, False, False),
     ("v3.source.config_file_unverified", SOURCE, False, False),
+    ("v3.source.codec_unsupported", SOURCE, False, False),
+    ("v3.source.disposition_incompatible", SOURCE, False, False),
+    ("v3.source.sha256_unverifiable", SOURCE, False, False),
     ("v3.content.predicate", CONTENT, False, False),
 )
 
 CODE_INDEX = {entry[0]: entry for entry in CODES}
 CONFIG_FILE_UNVERIFIED = "v3.source.config_file_unverified"
+BINDING_UNDECLARED = "v3.binding.undeclared"
+SHA256_UNVERIFIABLE = "v3.source.sha256_unverifiable"
 
 
 def plane_of(code: str) -> int:
@@ -1529,6 +1552,833 @@ class Source:
             return None
         return self.data[tensor["start"] : tensor["end"]]
 
+    def read_logical(self, name: str, offset: int, length: int) -> bytes | None:
+        """Read logical payload bytes, which for Safetensors is one contiguous run."""
+        tensor = self.tensors.get(name)
+        if tensor is None:
+            return None
+        start = tensor["start"] + offset
+        end = start + length
+        if offset < 0 or length < 0 or end > tensor["end"]:
+            return None
+        return self.data[start:end]
+
+    def identity(self, name: str) -> tuple[str, str | None] | None:
+        digest = self.digest(name)
+        return None if digest is None else ("recomputed", digest)
+
+    def container(self) -> "ContainerSource | None":
+        return None
+
+
+# --------------------------------------------------------------------------
+# Container mode (P0-4Q §3-§5, §9). This mirrors `container.rs` decision for
+# decision; the two implementations are compared line by line by
+# `tests/test_manifest_v3_container_parity.py`.
+# --------------------------------------------------------------------------
+
+MAX_MANIFEST_BYTES = 67_108_864
+DECLARATION_KEYS = ("fingerprint", "schema_version", "manifest_bytes", "manifest_sha256")
+CLASS_VOCABULARY = (
+    "matrix",
+    "embedding_matrix",
+    "norm",
+    "bias",
+    "mask",
+    "constant",
+    "auxiliary",
+)
+MATRIX_CLASSES = frozenset(("matrix", "embedding_matrix"))
+
+# v0.1 dtype identifiers (`docs/format-v0.1.md` §5.1).
+CONTAINER_DTYPES = {
+    1: "U8",
+    2: "I8",
+    3: "F16",
+    4: "BF16",
+    5: "F32",
+    6: "F64",
+    7: "I16",
+    8: "I32",
+    9: "I64",
+    10: "PACKED_U4",
+    11: "PACKED_I4",
+    12: "PACKED_U2",
+    13: "PACKED_I2",
+    14: "PACKED_U1",
+    15: "PACKED_I1",
+    16: "OPAQUE",
+}
+
+TENSOR_ENTRY_SIZE = 128
+BLOCK_ENTRY_SIZE = 64
+
+
+def is_lower_sha256(token: Any) -> bool:
+    """§3.2 and §5.3 both say "64 lowercase hexadecimal digits"."""
+    return (
+        isinstance(token, str)
+        and len(token) == 64
+        and all(character in "0123456789abcdef" for character in token)
+    )
+
+
+def class_matches_rank(klass: str, rank: int) -> bool:
+    """§4.1: which ranks a class admits."""
+    if klass in MATRIX_CLASSES:
+        return rank == 2
+    if klass in ("norm", "bias"):
+        return rank == 1
+    if klass == "mask":
+        return 1 <= rank <= 8
+    return rank <= 8
+
+
+def rank_requirement(klass: str) -> str:
+    if klass in MATRIX_CLASSES:
+        return "rank 2"
+    if klass in ("norm", "bias"):
+        return "rank 1"
+    if klass == "mask":
+        return "rank 1..=8"
+    return "rank 0..=8"
+
+
+class ContainerSource:
+    """An HPSI v0.1 artifact read as an untrusted source.
+
+    Only three things are read and nothing else: the declaration in
+    `metadata.model.architecture`, the provenance in `user.source_tensors[]`, and
+    the directories and payload blocks. Everything the container says about
+    itself is a claim; `class_assurance` is computed per run (§4.2) and never read
+    back.
+    """
+
+    def __init__(self, path: str):
+        with open(path, "rb") as handle:
+            data = handle.read()
+        self.path = path
+        self.data = data
+        if len(data) < 128 or data[:4] != b"HPSI":
+            raise SourceError(f"{path}: not an HPSI container")
+        (major, minor, header_size, flags) = struct.unpack_from("<HHII", data, 4)
+        if (major, minor) != (0, 1):
+            raise SourceError(f"{path}: unsupported format version {major}.{minor}")
+        if header_size != 128:
+            raise SourceError(f"{path}: header size is {header_size}, expected 128")
+        if flags != 0:
+            raise SourceError(f"{path}: unknown header flags 0x{flags:x}")
+        (
+            file_size,
+            metadata_offset,
+            metadata_length,
+            tensor_dir_offset,
+            tensor_count,
+            tensor_entry_size,
+            block_dir_offset,
+            block_count,
+            block_entry_size,
+            payload_offset,
+            payload_length,
+            integrity_offset,
+            integrity_count,
+            integrity_entry_size,
+        ) = struct.unpack_from("<QQQQIIQIIQQQII", data, 16)
+        if file_size != len(data):
+            raise SourceError(
+                f"{path}: header declares {file_size} bytes, the file has {len(data)}"
+            )
+        for offset, length, label in (
+            (metadata_offset, metadata_length, "metadata"),
+            (tensor_dir_offset, tensor_count * tensor_entry_size, "tensor directory"),
+            (block_dir_offset, block_count * block_entry_size, "block directory"),
+            (payload_offset, payload_length, "payload"),
+            (integrity_offset, integrity_count * integrity_entry_size, "integrity"),
+        ):
+            if length and (offset < 128 or offset + length > len(data)):
+                raise SourceError(f"{path}: {label} region is out of bounds")
+        if tensor_entry_size != TENSOR_ENTRY_SIZE or block_entry_size != BLOCK_ENTRY_SIZE:
+            raise SourceError(f"{path}: unexpected directory entry sizes")
+        try:
+            metadata = json.loads(
+                data[metadata_offset : metadata_offset + metadata_length].decode("utf-8"),
+                object_pairs_hook=_no_duplicate_pairs,
+                parse_constant=_reject_constant,
+            )
+        except (ValueError, UnicodeDecodeError):
+            raise SourceError(f"{path}: metadata is not valid JSON")
+        if not isinstance(metadata, dict):
+            raise SourceError(f"{path}: metadata is not an object")
+        if metadata.get("format") != "hpsi" or metadata.get("metadata_version") != 1:
+            raise SourceError(f"{path}: metadata is not a v0.1 metadata object")
+        names = metadata.get("tensor_names")
+        if not isinstance(names, list) or not all(
+            isinstance(name, str) and name for name in names
+        ):
+            raise SourceError(f"{path}: tensor_names is not an array of names")
+        if len(set(names)) != len(names):
+            raise SourceError(f"{path}: duplicate tensor name")
+        self.metadata = metadata
+        self.tensor_names = names
+        self.payload_offset = payload_offset
+        self.payload_length = payload_length
+
+        # Block directory: one 64-byte entry per block, grouped by tensor id.
+        blocks_by_tensor: dict[int, list[dict]] = {}
+        for index in range(block_count):
+            base = block_dir_offset + index * BLOCK_ENTRY_SIZE
+            (
+                block_tensor_id,
+                block_id,
+                _block_flags,
+                block_codec,
+                _layout,
+                logical_offset,
+                logical_length,
+                block_payload_offset,
+                block_payload_length,
+                _auxiliary_ref,
+                _checksum_index,
+                _reserved,
+            ) = struct.unpack_from("<IIIHHQQQQQII", data, base)
+            if logical_length == 0 or block_payload_length == 0:
+                raise SourceError(f"{path}: block {index} has an empty range")
+            if block_payload_offset + block_payload_length > payload_offset + payload_length:
+                raise SourceError(
+                    f"{path}: block {index} payload is outside the payload region"
+                )
+            blocks_by_tensor.setdefault(block_tensor_id, []).append(
+                {
+                    "block_id": block_id,
+                    "codec": block_codec,
+                    "logical_offset": logical_offset,
+                    "logical_length": logical_length,
+                    "payload_offset": block_payload_offset,
+                    "payload_length": block_payload_length,
+                }
+            )
+        self.artifacts: dict[str, dict] = {}
+        for index in range(tensor_count):
+            base = tensor_dir_offset + index * TENSOR_ENTRY_SIZE
+            entry = data[base : base + TENSOR_ENTRY_SIZE]
+            tensor_id = struct.unpack_from("<I", entry, 0)[0]
+            rank = entry[4]
+            dtype_id = entry[5]
+            codec = struct.unpack_from("<H", entry, 6)[0]
+            block_total = struct.unpack_from("<I", entry, 12)[0]
+            first_block = struct.unpack_from("<Q", entry, 16)[0]
+            logical_nbytes = struct.unpack_from("<Q", entry, 24)[0]
+            dimensions = list(struct.unpack_from("<8Q", entry, 32))[:rank]
+            name_ref = struct.unpack_from("<I", entry, 96)[0]
+            if name_ref >= len(names):
+                raise SourceError(f"{path}: tensor {index} has an out-of-range name reference")
+            if rank > 8:
+                raise SourceError(f"{path}: tensor {index} has rank {rank}")
+            if any(dimension == 0 for dimension in dimensions):
+                raise SourceError(f"{path}: tensor {index} has a zero dimension")
+            dtype = CONTAINER_DTYPES.get(dtype_id)
+            if dtype is None:
+                raise SourceError(f"{path}: tensor {index} has unknown dtype id {dtype_id}")
+            own = blocks_by_tensor.get(tensor_id, [])
+            if len(own) != block_total:
+                raise SourceError(f"{path}: tensor {index} block count disagrees")
+            own.sort(key=lambda block: block["block_id"])
+            cursor = 0
+            for expected_id, block in enumerate(own):
+                if block["block_id"] != expected_id:
+                    raise SourceError(f"{path}: tensor {index} block ids are not contiguous")
+                if block["logical_offset"] != cursor:
+                    raise SourceError(
+                        f"{path}: tensor {index} logical ranges are not contiguous"
+                    )
+                cursor += block["logical_length"]
+            if cursor != logical_nbytes:
+                raise SourceError(f"{path}: tensor {index} logical length disagrees")
+            width = {
+                "U8": 1,
+                "I8": 1,
+                "F16": 2,
+                "BF16": 2,
+                "F32": 4,
+                "F64": 8,
+                "I16": 2,
+                "I32": 4,
+                "I64": 8,
+            }.get(dtype)
+            if width is not None:
+                elements = 1
+                for dimension in dimensions:
+                    elements *= dimension
+                if elements * width != logical_nbytes:
+                    raise SourceError(
+                        f"{path}: tensor {index} logical length disagrees with its shape"
+                    )
+            if first_block > block_count:
+                raise SourceError(f"{path}: tensor {index} first block is out of range")
+            self.artifacts[names[name_ref]] = {
+                "dtype": dtype,
+                "shape": dimensions,
+                "codec": codec,
+                "logical_nbytes": logical_nbytes,
+                "blocks": own,
+            }
+
+        unparsed: list[Failure] = []
+        self.declaration_state, self.declaration = self._parse_declaration(unparsed)
+        self.provenance, self.duplicates = self._parse_provenance(unparsed)
+        self.unparsed = unparsed
+
+        # Source identities: every payload tensor by its own name, except the
+        # generated VQ payloads, which belong to a quantized source tensor and
+        # have no identity of their own; plus every quantized source name, which
+        # has no payload of its own but is still a tensor the document describes.
+        generated = set()
+        for name, entry in self.provenance.items():
+            if entry["quantized"]:
+                generated.add(f"{name}.hpsi_vq.codebook")
+                generated.add(f"{name}.hpsi_vq.indices")
+        self.tensors: dict[str, dict] = {}
+        self.codecs: dict[str, int] = {}
+        for name, artifact in self.artifacts.items():
+            if name in generated:
+                continue
+            blocks = artifact["blocks"]
+            self.codecs[name] = artifact["codec"]
+            self.tensors[name] = {
+                "dtype": artifact["dtype"],
+                "shape": artifact["shape"],
+                "start": blocks[0]["payload_offset"] if blocks else 0,
+                "end": (
+                    blocks[-1]["payload_offset"] + blocks[-1]["payload_length"]
+                    if blocks
+                    else 0
+                ),
+            }
+        for name, entry in self.provenance.items():
+            if not entry["quantized"]:
+                continue
+            # No codec entry: a quantized source tensor has no payload this
+            # verifier can decode, and D24's RAW requirement is about payloads
+            # that are hashed or submitted to a predicate. Its span is empty
+            # because there is no payload of its own.
+            self.tensors[name] = {
+                "dtype": entry["source_dtype"] or "",
+                "shape": entry["source_shape"] or [],
+                "start": 0,
+                "end": 0,
+            }
+        self._digests: dict[str, str] = {}
+
+    # -- declaration and provenance ---------------------------------------
+
+    @staticmethod
+    def _declaration_failure(detail: str) -> Failure:
+        return Failure("v3.binding.declaration", "", detail)
+
+    def _parse_declaration(self, unparsed: list[Failure]):
+        model = self.metadata.get("model")
+        if not isinstance(model, dict) or "architecture" not in model:
+            return "absent", None
+        value = model["architecture"]
+        if not isinstance(value, dict):
+            unparsed.append(
+                self._declaration_failure(
+                    "`metadata.model.architecture` must be an object with exactly the four "
+                    "keys `fingerprint`, `schema_version`, `manifest_bytes` and "
+                    "`manifest_sha256`"
+                )
+            )
+            return "malformed", None
+        for key in value:
+            if key not in DECLARATION_KEYS:
+                unparsed.append(
+                    self._declaration_failure(
+                        f"`metadata.model.architecture` has unexpected key `{key}`; the object "
+                        "is closed to the four keys of the binding contract"
+                    )
+                )
+                return "malformed", None
+        for key in DECLARATION_KEYS:
+            if key not in value:
+                unparsed.append(
+                    self._declaration_failure(
+                        f"`metadata.model.architecture` is missing `{key}`"
+                    )
+                )
+                return "malformed", None
+            if value[key] is None:
+                unparsed.append(
+                    self._declaration_failure(
+                        f"`metadata.model.architecture.{key}` must not be null"
+                    )
+                )
+                return "malformed", None
+        failed = None
+        fingerprint = value["fingerprint"]
+        if not isinstance(fingerprint, str):
+            failed = self._declaration_failure(
+                "`metadata.model.architecture.fingerprint` must be a string"
+            )
+        elif not valid_fingerprint(fingerprint):
+            failed = self._declaration_failure(
+                f"`metadata.model.architecture.fingerprint` is `{fingerprint}`, which is not "
+                "`hpsi-fp/<family>/<major>`"
+            )
+        schema_version = value["schema_version"]
+        if failed is None and (
+            not isinstance(schema_version, int) or isinstance(schema_version, bool)
+        ):
+            failed = self._declaration_failure(
+                "`metadata.model.architecture.schema_version` must be an integer"
+            )
+        manifest_bytes = value["manifest_bytes"]
+        if failed is None:
+            if not isinstance(manifest_bytes, int) or isinstance(manifest_bytes, bool):
+                failed = self._declaration_failure(
+                    "`metadata.model.architecture.manifest_bytes` must be an integer"
+                )
+            elif not 1 <= manifest_bytes <= MAX_MANIFEST_BYTES:
+                failed = self._declaration_failure(
+                    f"`metadata.model.architecture.manifest_bytes` is {manifest_bytes}, "
+                    f"outside 1..={MAX_MANIFEST_BYTES}"
+                )
+        manifest_sha256 = value["manifest_sha256"]
+        if failed is None:
+            if not isinstance(manifest_sha256, str):
+                failed = self._declaration_failure(
+                    "`metadata.model.architecture.manifest_sha256` must be a string"
+                )
+            elif not is_lower_sha256(manifest_sha256):
+                failed = self._declaration_failure(
+                    f"`metadata.model.architecture.manifest_sha256` is `{manifest_sha256}`, "
+                    "which is not 64 lowercase hexadecimal digits"
+                )
+        if failed is not None:
+            unparsed.append(failed)
+            return "malformed", None
+        return (
+            "present",
+            {
+                "fingerprint": fingerprint,
+                "schema_version": schema_version,
+                "manifest_bytes": manifest_bytes,
+                "manifest_sha256": manifest_sha256,
+            },
+        )
+
+    def _parse_provenance(self, unparsed: list[Failure]):
+        entries: dict[str, dict] = {}
+        duplicates: list[str] = []
+        user = self.metadata.get("user")
+        array = user.get("source_tensors") if isinstance(user, dict) else None
+        if not isinstance(array, list):
+            return entries, duplicates
+        for item in array:
+            if not isinstance(item, dict):
+                unparsed.append(
+                    self._declaration_failure(
+                        "`user.source_tensors` must be an array of objects"
+                    )
+                )
+                continue
+            name = item.get("name")
+            if not isinstance(name, str):
+                unparsed.append(
+                    self._declaration_failure(
+                        "every `user.source_tensors` entry needs a string `name`"
+                    )
+                )
+                continue
+            entry = {
+                "name": name,
+                "class": None,
+                "class_token": None,
+                "disposition": item.get("disposition")
+                if isinstance(item.get("disposition"), str)
+                else None,
+                "source_sha256": None,
+                "source_dtype": item.get("source_dtype")
+                if isinstance(item.get("source_dtype"), str)
+                else None,
+                "source_shape": None,
+                "tensor_role": item.get("tensor_role")
+                if isinstance(item.get("tensor_role"), str)
+                else None,
+            }
+            if "class" in item:
+                token = item["class"]
+                if isinstance(token, str):
+                    entry["class_token"] = token
+                    if token in CLASS_VOCABULARY:
+                        entry["class"] = token
+                    elif token == "unknown":
+                        unparsed.append(
+                            Failure(
+                                "v3.binding.declaration",
+                                name,
+                                f"`{name}`: `class` is `unknown`, which the contract reserves "
+                                "and forbids in a container",
+                            )
+                        )
+                    else:
+                        unparsed.append(
+                            Failure(
+                                "v3.binding.declaration",
+                                name,
+                                f"`{name}`: `class` is `{token}`, outside the vocabulary "
+                                "`matrix`, `embedding_matrix`, `norm`, `bias`, `mask`, "
+                                "`constant`, `auxiliary`",
+                            )
+                        )
+                else:
+                    unparsed.append(
+                        Failure(
+                            "v3.binding.declaration",
+                            name,
+                            f"`{name}`: `class` must be a string",
+                        )
+                    )
+            if "source_sha256" in item:
+                token = item["source_sha256"]
+                if isinstance(token, str) and is_lower_sha256(token):
+                    entry["source_sha256"] = token
+                elif isinstance(token, str):
+                    unparsed.append(
+                        Failure(
+                            "v3.binding.declaration",
+                            name,
+                            f"`{name}`: `source_sha256` is `{token}`, which is not 64 "
+                            "lowercase hexadecimal digits",
+                        )
+                    )
+                else:
+                    unparsed.append(
+                        Failure(
+                            "v3.binding.declaration",
+                            name,
+                            f"`{name}`: `source_sha256` must be a string",
+                        )
+                    )
+            shape = item.get("source_shape")
+            if isinstance(shape, list) and all(as_u64(value) is not None for value in shape):
+                entry["source_shape"] = [as_u64(value) for value in shape]
+            entry["quantized"] = entry["disposition"] == "quantize_vq"
+            if name in entries:
+                if name not in duplicates:
+                    duplicates.append(name)
+                continue
+            entries[name] = entry
+        return entries, duplicates
+
+    # -- source interface -------------------------------------------------
+
+    def names(self) -> list[str]:
+        return sorted(self.tensors, key=lambda name: name.encode("utf-8"))
+
+    def tensor(self, name: str) -> dict | None:
+        return self.tensors.get(name)
+
+    def container(self) -> "ContainerSource":
+        return self
+
+    def codec(self, name: str) -> int | None:
+        return self.codecs.get(name)
+
+    def rank(self, name: str) -> int | None:
+        entry = self.provenance.get(name)
+        if entry is not None and entry["quantized"]:
+            return None if entry["source_shape"] is None else len(entry["source_shape"])
+        artifact = self.artifacts.get(name)
+        if artifact is not None:
+            return len(artifact["shape"])
+        if entry is not None and entry["source_shape"] is not None:
+            return len(entry["source_shape"])
+        return None
+
+    def digest(self, name: str) -> str | None:
+        """`payload_sha256` (§5.1): the block payloads in increasing `block_id`."""
+        if name in self._digests:
+            return self._digests[name]
+        artifact = self.artifacts.get(name)
+        if artifact is None or not artifact["blocks"]:
+            return None
+        hasher = hashlib.sha256()
+        for block in artifact["blocks"]:
+            start = block["payload_offset"]
+            end = start + block["payload_length"]
+            hasher.update(self.data[start:end])
+        value = hasher.hexdigest()
+        self._digests[name] = value
+        return value
+
+    def identity(self, name: str) -> tuple[str, str | None] | None:
+        """§4.2/§5.4: what can be compared for this source identity."""
+        entry = self.provenance.get(name)
+        if entry is not None and entry["quantized"]:
+            digest = entry["source_sha256"]
+            return ("declared", digest) if digest is not None else ("unavailable", None)
+        digest = self.digest(name)
+        return None if digest is None else ("recomputed", digest)
+
+    def read_logical(self, name: str, offset: int, length: int) -> bytes | None:
+        artifact = self.artifacts.get(name)
+        if artifact is None or offset < 0 or length < 0:
+            return None
+        out = bytearray()
+        cursor = offset
+        remaining = length
+        while remaining > 0:
+            block = next(
+                (
+                    item
+                    for item in artifact["blocks"]
+                    if item["logical_offset"] <= cursor
+                    < item["logical_offset"] + item["logical_length"]
+                ),
+                None,
+            )
+            if block is None:
+                return None
+            inside = cursor - block["logical_offset"]
+            available = block["logical_length"] - inside
+            take = min(remaining, available)
+            start = block["payload_offset"] + inside
+            out += self.data[start : start + take]
+            cursor += take
+            remaining -= take
+        return bytes(out)
+
+    def read_payload(self, name: str) -> bytes | None:
+        artifact = self.artifacts.get(name)
+        if artifact is None:
+            return None
+        return self.read_logical(name, 0, artifact["logical_nbytes"])
+
+    def class_state(self, document: dict, name: str, identity_verified: bool) -> str:
+        """§4.2: the class state of one compared tensor for this run."""
+        entry = self.provenance.get(name)
+        container_class = entry["class"] if entry is not None else None
+        described = next(
+            (item for item in document["tensors"] if item["name"] == name), None
+        )
+        document_class = described["class"] if described is not None else None
+        if container_class is None and document_class is None:
+            return "none"
+        if container_class is None:
+            return "manifest_declared"
+        if document_class is None:
+            return "container_declared"
+        if container_class != document_class:
+            return "none"
+        if identity_verified and self.declaration_state == "present":
+            return "confirmed"
+        return "container_declared"
+
+
+def check_binding(
+    document: dict,
+    container: ContainerSource,
+    mode: str,
+    document_bytes: int,
+    document_sha256: str,
+) -> list[Failure]:
+    """P0-4Q §9.1 plane `binding`: does this document describe this container?"""
+    failures: list[Failure] = list(container.unparsed)
+
+    for name in container.duplicates:
+        failures.append(
+            Failure(
+                "v3.binding.metadata_duplicate",
+                name,
+                f"`user.source_tensors` has more than one entry named `{name}`; the verifier "
+                "does not choose between them",
+            )
+        )
+
+    if container.declaration_state == "absent":
+        if mode == "required":
+            failures.append(
+                Failure(
+                    "v3.binding.required",
+                    "",
+                    "the container declares no `metadata.model.architecture`, and "
+                    "`--binding required` requires one",
+                )
+            )
+        else:
+            failures.append(
+                Failure(
+                    BINDING_UNDECLARED,
+                    "",
+                    "the container declares no `metadata.model.architecture`, and "
+                    "`--binding optional` treats that as a finding",
+                )
+            )
+    elif container.declaration_state == "present":
+        declaration = container.declaration
+        if declaration["manifest_bytes"] != document_bytes:
+            failures.append(
+                Failure(
+                    "v3.binding.manifest_bytes",
+                    "",
+                    f"`manifest_bytes` is {declaration['manifest_bytes']}, the document is "
+                    f"{document_bytes} bytes",
+                )
+            )
+        if declaration["manifest_sha256"] != document_sha256:
+            failures.append(
+                Failure(
+                    "v3.binding.manifest_sha256",
+                    "",
+                    f"`manifest_sha256` is `{declaration['manifest_sha256']}`, the document's "
+                    f"SHA-256 is `{document_sha256}`",
+                )
+            )
+        if declaration["schema_version"] != VERSION:
+            failures.append(
+                Failure(
+                    "v3.binding.schema_version",
+                    "",
+                    f"`schema_version` is {declaration['schema_version']}, expected {VERSION}",
+                )
+            )
+        if declaration["fingerprint"] != document["architecture"]["fingerprint"]:
+            failures.append(
+                Failure(
+                    "v3.binding.fingerprint",
+                    "",
+                    f"`fingerprint` is `{declaration['fingerprint']}`, the document declares "
+                    f"`{document['architecture']['fingerprint']}`",
+                )
+            )
+
+    tensor_names = set(container.tensor_names)
+    for name in sorted(container.provenance, key=lambda item: item.encode("utf-8")):
+        entry = container.provenance[name]
+        # §8.1 line 9. A quantized source tensor has no payload tensor named after
+        # itself by construction, so "present in tensor_names" would declare every
+        # conforming VQ import an orphan.
+        if name in tensor_names:
+            present = True
+        elif entry["quantized"]:
+            present = (
+                f"{name}.hpsi_vq.codebook" in container.artifacts
+                and f"{name}.hpsi_vq.indices" in container.artifacts
+            )
+        else:
+            present = False
+        if not present:
+            failures.append(
+                Failure(
+                    "v3.binding.metadata_orphan",
+                    name,
+                    f"`{name}` has a `user.source_tensors` entry but is not in the "
+                    "container's `tensor_names`",
+                )
+            )
+        if entry["class"] is not None:
+            rank = container.rank(name)
+            if rank is not None and not class_matches_rank(entry["class"], rank):
+                failures.append(
+                    Failure(
+                        "v3.binding.class_rank",
+                        name,
+                        f"`{name}`: class `{entry['class']}` requires "
+                        f"{rank_requirement(entry['class'])}, the container's tensor has "
+                        f"rank {rank}",
+                    )
+                )
+        if entry["source_sha256"] is not None and not entry["quantized"]:
+            failures.append(
+                Failure(
+                    "v3.binding.declaration",
+                    name,
+                    f"`{name}`: `source_sha256` must not be recorded for a `preserve_raw` "
+                    "tensor, where it is recomputable",
+                )
+            )
+        described = next(
+            (item for item in document["tensors"] if item["name"] == name), None
+        )
+        if described is None:
+            continue
+        if entry["class"] is not None and entry["class"] != described["class"]:
+            failures.append(
+                Failure(
+                    "v3.binding.class_conflict",
+                    name,
+                    f"`{name}`: the container declares class `{entry['class']}`, the document "
+                    f"declares `{described['class']}`",
+                )
+            )
+        role = entry["tensor_role"]
+        if role is not None:
+            container_role = role.strip()
+            document_roles = [
+                token for token in described["tensor_role"] if token != "unknown"
+            ]
+            if (
+                container_role
+                and container_role != "unknown"
+                and document_roles
+                and container_role not in document_roles
+            ):
+                rendered = ", ".join(f"`{token}`" for token in document_roles)
+                failures.append(
+                    Failure(
+                        "v3.binding.role_conflict",
+                        name,
+                        f"`{name}`: the container declares tensor_role `{container_role}`, "
+                        f"the document declares [{rendered}]",
+                    )
+                )
+    return failures
+
+
+def summarize(
+    document: dict,
+    container: ContainerSource,
+    mode: str,
+    report: "Report",
+) -> list[str]:
+    """The two aggregate lines of §9.4."""
+    violated = {line.name for line in report.lines if line.severity == VIOLATION}
+    compared = {
+        name for name in container.names() if container.identity(name) is not None
+    }
+    counts = {
+        "recomputed": 0,
+        "declared": 0,
+        "unavailable": 0,
+        "confirmed": 0,
+        "container_declared": 0,
+        "manifest_declared": 0,
+        "none": 0,
+    }
+    for name in sorted(compared, key=lambda item: item.encode("utf-8")):
+        identity = container.identity(name)
+        if identity is not None:
+            counts[identity[0]] += 1
+        counts[container.class_state(document, name, name not in violated)] += 1
+
+    if container.declaration_state == "present":
+        fingerprint = container.declaration["fingerprint"]
+        manifest = container.declaration["manifest_sha256"]
+        declared = "sim"
+    else:
+        fingerprint = "-"
+        manifest = "-"
+        declared = "nao"
+    return [
+        f"vinculo: modo={mode} declarado={declared} fingerprint={fingerprint} "
+        f"manifesto={manifest}",
+        "identidade: "
+        f"recomputada={counts['recomputed']} declarada={counts['declared']} "
+        f"indisponivel={counts['unavailable']} classes: "
+        f"confirmadas={counts['confirmed']} so_container={counts['container_declared']} "
+        f"so_manifesto={counts['manifest_declared']} ausentes={counts['none']}",
+    ]
+
 
 def _no_duplicate_pairs(pairs: list[tuple[str, Any]]) -> dict:
     result: dict = {}
@@ -1548,8 +2398,72 @@ def shape_text(shape: list[int]) -> str:
     return "[" + ", ".join(str(value) for value in shape) + "]"
 
 
-def check_source(document: dict, profile: dict, source: Source, config_file: bytes | None) -> list[Failure]:
+def _assurance_label(container_mode: bool, kind: str) -> str:
+    """The `assurance=` label of §5.4, appended only in container mode.
+
+    The 74 golden lines of Safetensors mode are byte-frozen and that mode has
+    exactly one possible label, so printing it there would change lines whose
+    meaning already cannot vary.
+    """
+    return f" (assurance={kind})" if container_mode else ""
+
+
+def _recomputed_digest(source, name: str) -> str | None:
+    """§5.1: only a recomputable digest may be compared across tensors."""
+    identity = source.identity(name)
+    if identity is None or identity[0] != "recomputed":
+        return None
+    return identity[1]
+
+
+def _container_source_failures(document: dict, container) -> list[Failure]:
+    """The two source conditions only a container can raise (§8.1 lines 15, 16).
+
+    `sha256_unverifiable` is raised per described tensor in `check_source`; these
+    two are properties of the artifact set.
+    """
     failures: list[Failure] = []
+    # D24: only the RAW codec has a decoder, so a payload under any other codec
+    # can be neither hashed nor submitted to a predicate.
+    for name in container.names():
+        codec = container.codec(name)
+        if codec is not None and codec != 1:
+            failures.append(
+                Failure(
+                    "v3.source.codec_unsupported",
+                    name,
+                    f"`{name}`: codec is {codec}, and only the RAW codec (1) can be verified",
+                )
+            )
+    # §8.1 line 16: a non-matrix class may not be quantized. The document is the
+    # architectural authority, so it decides what the tensor is; the container's
+    # own class is consulted only when the document does not describe the tensor.
+    for name in sorted(container.provenance, key=lambda item: item.encode("utf-8")):
+        entry = container.provenance[name]
+        if entry["disposition"] != "quantize_vq":
+            continue
+        described = next(
+            (item for item in document["tensors"] if item["name"] == name), None
+        )
+        klass = described["class"] if described is not None else entry["class"]
+        if klass is None or klass in MATRIX_CLASSES:
+            continue
+        failures.append(
+            Failure(
+                "v3.source.disposition_incompatible",
+                name,
+                f"`{name}`: class `{klass}` must be `preserve_raw`, but the container "
+                "records `quantize_vq`",
+            )
+        )
+    return failures
+
+
+def check_source(
+    document: dict, profile: dict, source: "Source | ContainerSource", config_file: bytes | None
+) -> list[Failure]:
+    failures: list[Failure] = []
+    container_mode = source.container() is not None
     for entry in document["tensors"]:
         name = entry["name"]
         tensor = source.tensor(name)
@@ -1580,19 +2494,44 @@ def check_source(document: dict, profile: dict, source: Source, config_file: byt
             )
         declared = entry["sha256"]
         if declared is not None:
-            observed = source.digest(name)
-            if observed is None:
+            identity = source.identity(name)
+            label = _assurance_label(container_mode, identity[0]) if identity else ""
+            if identity is None:
                 failures.append(
                     Failure("v3.source.missing", name, f"`{name}`: payload could not be read")
                 )
-            elif observed != declared:
+            elif identity[0] == "recomputed":
+                if identity[1] != declared:
+                    failures.append(
+                        Failure(
+                            "v3.source.sha256_mismatch",
+                            name,
+                            f"`{name}`: payload sha256 is `{identity[1]}`, declared "
+                            f"`{declared}`{label}",
+                        )
+                    )
+            elif identity[0] == "declared":
+                if identity[1] != declared:
+                    failures.append(
+                        Failure(
+                            "v3.source.sha256_mismatch",
+                            name,
+                            f"`{name}`: declared source_sha256 is `{identity[1]}`, the "
+                            f"document declares `{declared}`{label}",
+                        )
+                    )
+            else:
                 failures.append(
                     Failure(
-                        "v3.source.sha256_mismatch",
+                        SHA256_UNVERIFIABLE,
                         name,
-                        f"`{name}`: payload sha256 is `{observed}`, declared `{declared}`",
+                        f"`{name}`: the tensor is `quantize_vq` and the container records no "
+                        f"`source_sha256`, so the document's digest `{declared}` cannot be "
+                        f"compared{label}",
                     )
                 )
+    if source.container() is not None:
+        failures.extend(_container_source_failures(document, source.container()))
 
     described = set()
     for entry in document["tensors"]:
@@ -1631,11 +2570,11 @@ def check_source(document: dict, profile: dict, source: Source, config_file: byt
         groups[label].append(entry["name"])
     for label in order:
         members = groups[label]
-        reference = source.digest(members[0])
+        reference = _recomputed_digest(source, members[0])
         if reference is None:
             continue
         for member in members[1:]:
-            digest = source.digest(member)
+            digest = _recomputed_digest(source, member)
             if digest is None:
                 continue
             if digest != reference:
@@ -1648,8 +2587,8 @@ def check_source(document: dict, profile: dict, source: Source, config_file: byt
                 )
 
     if not profile["tie_word_embeddings"]:
-        left = source.digest("gpt_neox.embed_in.weight")
-        right = source.digest("embed_out.weight")
+        left = _recomputed_digest(source, "gpt_neox.embed_in.weight")
+        right = _recomputed_digest(source, "embed_out.weight")
         if left is not None and right is not None and left == right:
             failures.append(
                 Failure(
@@ -1707,11 +2646,17 @@ def check_source(document: dict, profile: dict, source: Source, config_file: byt
     return failures
 
 
-def check_content(document: dict, source: Source) -> list[Failure]:
+def check_content(document: dict, source: "Source | ContainerSource") -> list[Failure]:
     failures = []
+    container_mode = source.container() is not None
     for entry in document["tensors"]:
         predicate = entry["predicate"]
         if predicate is None:
+            continue
+        # A tensor the source does not carry was already reported as
+        # `v3.source.missing`. Scoped to container mode so the frozen
+        # Safetensors lines do not move (§9.1).
+        if container_mode and source.tensor(entry["name"]) is None:
             continue
         problem = check_predicate(entry, predicate, source)
         if problem is not None:
@@ -1743,16 +2688,15 @@ def check_predicate(entry: dict, predicate: dict, source: Source) -> str | None:
         tensor = source.tensor(entry["name"])
         if tensor is None:
             return "payload is not present"
-        length = tensor["end"] - tensor["start"]
+        length = max(tensor["end"] - tensor["start"], 0)
         expected = side * side
         if length != expected:
             return f"payload is {length} bytes, expected exactly {expected}"
         if side > 1_048_576:
             return f"mask side {side} exceeds the readable bound"
         for index in range(side):
-            offset = tensor["start"] + index * side
-            row = source.data[offset : offset + side]
-            if len(row) != side:
+            row = source.read_logical(entry["name"], index * side, side)
+            if row is None or len(row) != side:
                 return "payload could not be read"
             ones = index + 1
             for column, byte in enumerate(row):
@@ -1829,6 +2773,8 @@ class Line:
 class Report:
     fingerprint: str = ""
     lines: list[Line] = field(default_factory=list)
+    # Present only in container mode (§9.4).
+    summary: list[str] | None = None
 
     def push(self, severity: str, failure: Failure) -> None:
         self.lines.append(Line(severity, failure.code, failure.name, failure.detail))
@@ -1862,6 +2808,8 @@ class Report:
         rendered.append(
             f"resumo: violacoes={self.violations()} achados={self.findings()} fingerprint={fingerprint}"
         )
+        if self.summary is not None:
+            rendered.extend(self.summary)
         return rendered
 
 
@@ -1870,7 +2818,7 @@ def severity_for(failure: Failure, document: dict) -> str:
         return VIOLATION if document["rules"]["unknown_tensors_reject"] else FINDING
     if failure.code == "v3.source.omitted":
         return VIOLATION if document["rules"]["require_all_source_tensors"] else FINDING
-    if failure.code == CONFIG_FILE_UNVERIFIED:
+    if failure.code in (CONFIG_FILE_UNVERIFIED, SHA256_UNVERIFIABLE):
         return FINDING
     return VIOLATION
 
@@ -2098,7 +3046,17 @@ def check_profile(document: dict, profile: dict) -> tuple[Failure | None, list[t
     return (None, accumulated)
 
 
-def verify(document_bytes: bytes, source: Source, config_file: bytes | None) -> Report:
+def verify(
+    document_bytes: bytes,
+    source: "Source | ContainerSource",
+    config_file: bytes | None,
+    mode: str | None = None,
+) -> Report:
+    """Verify one document against one source.
+
+    `mode` is `None` in Safetensors mode and `optional`/`required` in container
+    mode; it is part of the input, so it appears in the `vinculo:` line.
+    """
     report = Report()
     try:
         document = parse_document(document_bytes)
@@ -2108,12 +3066,34 @@ def verify(document_bytes: bytes, source: Source, config_file: bytes | None) -> 
         return report
 
     report.fingerprint = document["architecture"]["fingerprint"]
+    container = source.container() if mode is not None else None
+
+    # Plane 1.5 — `binding`, container mode only. A violation stops the run: a
+    # document that belongs to another container must not produce 94
+    # `v3.source.missing` lines (§9.2).
+    if container is not None:
+        failures = check_binding(
+            document, container, mode, len(document_bytes), hashlib.sha256(document_bytes).hexdigest()
+        )
+        stops = False
+        for failure in failures:
+            severity = FINDING if failure.code == BINDING_UNDECLARED else VIOLATION
+            if severity == VIOLATION:
+                stops = True
+            report.push(severity, failure)
+        if stops:
+            report.summary = summarize(document, container, mode, report)
+            report.sort()
+            return report
+
     try:
         profile = resolve_profile(
             document["architecture"]["fingerprint"], document["architecture"]["config"]
         )
     except Rejected as rejected:
         report.push(VIOLATION, rejected.failure)
+        if container is not None:
+            report.summary = summarize(document, container, mode, report)
         report.sort()
         return report
 
@@ -2129,19 +3109,24 @@ def verify(document_bytes: bytes, source: Source, config_file: bytes | None) -> 
         for item in check_content(document, source):
             report.push(VIOLATION, item)
 
+    if container is not None:
+        report.summary = summarize(document, container, mode, report)
     report.sort()
     return report
 
 
 USAGE = (
     "usage: python tools/manifest_v3.py <document.json> "
-    "--source <weights.safetensors> [--config <config.json>]"
+    "(--source <weights.safetensors> | --container <model.hpsi>) "
+    "[--config <config.json>] [--binding optional|required]"
 )
 
 
 def main(argv: list[str]) -> int:
     document = None
     source = None
+    container = None
+    binding = None
     config = None
     index = 0
     while index < len(argv):
@@ -2151,6 +3136,21 @@ def main(argv: list[str]) -> int:
             if index >= len(argv):
                 return _usage()
             source = argv[index]
+        elif argument == "--container":
+            index += 1
+            if index >= len(argv):
+                return _usage()
+            container = argv[index]
+        elif argument == "--binding":
+            index += 1
+            if index >= len(argv) or argv[index] not in ("optional", "required"):
+                token = argv[index] if index < len(argv) else ""
+                print(
+                    f"hpsi: --binding takes `optional` or `required`, not `{token}`",
+                    file=sys.stderr,
+                )
+                return _usage()
+            binding = argv[index]
         elif argument == "--config":
             index += 1
             if index >= len(argv):
@@ -2164,8 +3164,20 @@ def main(argv: list[str]) -> int:
         else:
             return _usage()
         index += 1
-    if document is None or source is None:
+    if document is None:
         return _usage()
+    # §13: `--source` and `--container` are mutually exclusive and exactly one is
+    # required; `--binding` only exists with `--container`.
+    if (source is None) == (container is None):
+        if source is not None and container is not None:
+            print("hpsi: --source and --container are mutually exclusive", file=sys.stderr)
+        else:
+            print("hpsi: one of --source or --container is required", file=sys.stderr)
+        return _usage()
+    if binding is not None and container is None:
+        print("hpsi: --binding requires --container", file=sys.stderr)
+        return _usage()
+    mode = (binding or "optional") if container is not None else None
 
     try:
         with open(document, "rb") as handle:
@@ -2191,12 +3203,15 @@ def main(argv: list[str]) -> int:
             if len(config_bytes) > 1024 * 1024:
                 print(f"hpsi: {config}: configuration file exceeds 1 MiB", file=sys.stderr)
                 return 2
-        source_reader = Source(source)
+        if container is not None:
+            source_reader = ContainerSource(container)
+        else:
+            source_reader = Source(source)
     except (OSError, SourceError) as error:
         print(f"hpsi: {error}", file=sys.stderr)
         return 2
 
-    report = verify(raw, source_reader, config_bytes)
+    report = verify(raw, source_reader, config_bytes, mode)
     for line in report.render():
         print(line)
     return report.exit_code()

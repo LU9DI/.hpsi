@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import struct
 import subprocess
 import sys
@@ -88,19 +89,68 @@ def test_case_matches_the_frozen_report(case: dict, workdir: Path) -> None:
     assert observed == case["expect_codes"], case["id"]
 
 
+def contract_codes(path: Path) -> dict[str, tuple[str, bool, bool]]:
+    """Every `| \`v3.x.y\` | ... |` row of a normative contract.
+
+    Returns `code -> (plane, exit_two, downgradable)`. A row is a violation when it
+    starts with `violação`, a fixed finding when it starts with `achado`, and
+    downgradable when it says `violação/finding`.
+    """
+    declared: dict[str, tuple[str, bool, bool]] = {}
+    pattern = re.compile(r"^\| `(v3\.[a-z0-9_.]+)` \| (.+?) \|", re.M)
+    for match in pattern.finditer(path.read_text(encoding="utf-8")):
+        code, first = match.group(1), match.group(2).strip()
+        downgradable = "violação/finding" in first
+        if first.startswith("achado"):
+            declared[code] = (code.split(".")[1], False, False)
+        else:
+            declared[code] = (code.split(".")[1], False, downgradable or first.startswith("violação"))
+    return declared
+
+
 def test_the_python_catalogue_matches_the_frozen_registry() -> None:
+    """The catalogue is the union of the two normative tables.
+
+    P0-4L froze 56 codes in `error-codes.json`; P0-4Q added 15 more in its own
+    §10 table. Neither table may change, and Python must implement exactly their
+    union — no code invented, none missing.
+    """
     registry = read_json(FIXTURES / "error-codes.json")
     declared = {entry["code"] for entry in registry["codes"]}
+    assert len(declared) == 56
+    contract = contract_codes(REPO / "docs" / "audits" / "2026-11-16-hpsi-p04q-container-integration-contract.md")
+    assert len(contract) == 15
+    p04q = set(contract)
     implemented = {entry[0] for entry in manifest_v3.CODES}
-    assert declared == implemented
-    assert len(implemented) == 56
+    assert declared | p04q == implemented
+    assert declared & p04q == set()
+    assert len(implemented) == 71
+
     for entry in manifest_v3.CODES:
         code, plane, exit_two, downgradable = entry
         assert code.startswith(f"v3.{manifest_v3.PLANE_NAMES[plane]}"), code
+        if code in p04q:
+            assert (contract[code][0], contract[code][1]) == (
+                manifest_v3.PLANE_NAMES[plane],
+                exit_two,
+            ), code
+            # §9.5: none of the 15 can exit 2 — a container defect is never a
+            # schema defect.
+            assert exit_two is False, code
+            continue
         registered = next(item for item in registry["codes"] if item["code"] == code)
         assert registered["plane"] == manifest_v3.PLANE_NAMES[plane], code
         assert (registered["exit_code"] == 2) == exit_two, code
         assert registered["downgradable_to_finding"] == downgradable, code
+
+    # The one downgradable code of P0-4Q is the fixed finding of §10.
+    assert dict((code, value[2]) for code, value in contract.items())[
+        "v3.binding.undeclared"
+    ] is False
+    assert {code for code, plane, _, down in manifest_v3.CODES if down} == {
+        "v3.profile.unexpected_tensor",
+        "v3.source.omitted",
+    }
 
 
 def test_every_catalogue_code_is_produced_by_a_case() -> None:
