@@ -16,6 +16,12 @@
    "sha256": "b9d8653bd64aa980b0d834f8d2a9ffa22cdf48a833c75acd89ef439a39a815bf"
   },
   {
+   "path": "tests/fixtures/manifest_v3/container/containers/bound-stored-rank1.hpsi",
+   "origin": "P0-4M (captura)",
+   "bytes": 26496,
+   "sha256": "803811696118c0a144e2a412dbe7875744a0f4e346b514cafe4fcfad471c12b8"
+  },
+  {
    "path": "tests/fixtures/manifest_v3/container/containers/bound.hpsi",
    "origin": "P0-4M (captura)",
    "bytes": 26492,

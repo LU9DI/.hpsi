@@ -169,6 +169,42 @@ def verify(hpsi: str, document: Path, container: Path, *flags: str) -> tuple[int
 # Metadata mutations (P0-4Q §8.1)
 
 
+def as_rank_one(base: Path, destination: Path, name: str) -> None:
+    """Store a rank-0 tensor as rank 1 and say so in its own provenance.
+
+    QN32's fixture (`bound-rank1.hpsi`) changes the *document* to declare `[1]`,
+    and the profile refuses it before `source` runs, because the profile states
+    the shape of `masked_bias` too. This fixture is the other side of the same
+    disagreement and the only way to reach the source plane's shape comparison:
+    the document keeps `shape: []`, the container stores `[1]`, and the
+    provenance records `[1]` as well.
+
+    That makes the artifact internally consistent — `hpsi verify` is green, and
+    its orientation audit agrees with itself — and still wrong against the
+    document. Which is the point: §6.4's `shape: []` ↔ `rank == 0` is a rule
+    about the *pair*, and a container that is self-consistent can violate it.
+    """
+    tampered = containers.load(base)
+    names = tampered.tensor_names()
+    for entry in tampered.tensor_entries:
+        name_ref = struct.unpack_from("<I", entry, 96)[0]
+        if names[name_ref] != name:
+            continue
+        if entry[4] != 0:
+            raise SystemExit(f"{name} is not rank 0 in {base.name}")
+        struct.pack_into("<B", entry, 4, 1)
+        struct.pack_into("<Q", entry, 32, 1)
+        break
+    else:  # pragma: no cover - guard
+        raise SystemExit(f"{name} is absent from {base.name}")
+    for provenance in tampered.metadata["user"]["source_tensors"]:
+        if provenance["name"] == name:
+            provenance["source_shape"] = [1]
+    # The metadata CRC record is refreshed by `save`; the tensor directory is not
+    # covered by any integrity record, so the rank edit needs no further repair.
+    tampered.save(destination)
+
+
 def flip_payload_byte(base: Path, destination: Path, name: str) -> None:
     """Change one payload byte of `name`, as a producer who rewrote the file would.
 
@@ -293,6 +329,15 @@ def build(hpsi: str) -> None:
     import_container(
         hpsi, source, FIXTURES / "documents/manifest-rank1.json",
         FIXTURES / "containers/bound-rank1.hpsi",
+    )
+
+    # QN32's source-plane counterpart: same disagreement, other side. The
+    # document still declares `[]`, so `profile` has nothing to refuse and the
+    # refusal comes from `source`.
+    as_rank_one(
+        bound,
+        FIXTURES / "containers/bound-stored-rank1.hpsi",
+        "gpt_neox.layers.0.attention.masked_bias",
     )
 
     # The legacy artifact of §11.1: same model, no document at all, so no
@@ -534,6 +579,18 @@ def run_cases(hpsi: str) -> int:
         # the case accepts the one the plane order actually produces.
         ("QN32", "rank 0 against a [1] document", containers_dir / "bound-rank1.hpsi", (), 1,
          ["v3.profile.shape_mismatch"]),
+        # D2 of P0-4R.1: the same condition with the refusal in the plane that
+        # owns it. The document keeps `shape: []`, the container stores rank 1,
+        # so `profile` has nothing to say and `source` reports the disagreement.
+        ("QN32b", "stored rank 1 against a [0] document",
+         containers_dir / "bound-stored-rank1.hpsi", (), 1,
+         ["v3.source.shape_mismatch"]),
+        # D2 of P0-4R.1 for QN24: `tied-explicit.hpsi` carries a tensor the clean
+        # document does not describe (it exists for QN25), so this is the
+        # omission reaching `source` with `profile` satisfied.
+        ("QN24b", "container tensor not described by a clean document",
+         containers_dir / "tied-explicit.hpsi", (), 1,
+         ["v3.source.omitted"]),
         ("QN17", "codec 2", containers_dir / "qcodec.hpsi", (), 1,
          ["v3.source.codec_unsupported"]),
         ("QN18", "mask with quantize_vq", containers_dir / "qdisposition.hpsi", (), 1,
