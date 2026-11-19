@@ -38,6 +38,9 @@ CORPUS = ROOT / "tests/fixtures/manifest_v3/corpus"
 FIXTURES = ROOT / "tests/fixtures/manifest_v3/container"
 PYTHIA_DOC = ROOT / "tests/fixtures/manifest_v3/real-pythia70m/manifest-v3.json"
 PYTHIA_MODEL = Path("C:/Users/lucas/AppData/Local/Temp/hpsi-p04j-pythia70m/model.safetensors")
+PYTHIA_CONFIG = ROOT / "tests/fixtures/manifest_v3/real-pythia70m/config.json"
+# 30 MiB, so it is built on demand in scratch space and never committed.
+PYTHIA_CONTAINER = ROOT / ".tmp-phase4/phaseV3R1/pythia94.hpsi"
 
 SANITIZED = [
     "gpt_neox.layers.0.attention.dense.weight",
@@ -138,6 +141,18 @@ def import_container(
         raise SystemExit("import produced no container")
 
 
+def pythia_container(hpsi: str) -> Path | None:
+    """A 94-tensor container of the pinned Pythia, built once into scratch space."""
+    for candidate in (PYTHIA_CONTAINER, ROOT / ".tmp-phase4/phaseV3R/pythia94.hpsi"):
+        if candidate.exists():
+            return candidate
+    if not PYTHIA_MODEL.exists():
+        return None
+    PYTHIA_CONTAINER.parent.mkdir(parents=True, exist_ok=True)
+    import_container(hpsi, PYTHIA_MODEL, PYTHIA_DOC, PYTHIA_CONTAINER)
+    return PYTHIA_CONTAINER
+
+
 def verify(hpsi: str, document: Path, container: Path, *flags: str) -> tuple[int, list[str]]:
     result = subprocess.run(
         [hpsi, "manifest-verify", str(document), "--container", str(container), *flags],
@@ -152,6 +167,40 @@ def verify(hpsi: str, document: Path, container: Path, *flags: str) -> tuple[int
 
 # ---------------------------------------------------------------------------
 # Metadata mutations (P0-4Q §8.1)
+
+
+def flip_payload_byte(base: Path, destination: Path, name: str) -> None:
+    """Change one payload byte of `name`, as a producer who rewrote the file would.
+
+    The block CRC is refreshed, so the artifact stays internally consistent and
+    only the payload's meaning changes — which is what `sha256_mismatch`,
+    `shared_group_unequal` and the `causal_mask_tril` predicate have to catch.
+    `hpsi verify` cannot: it checks the container's integrity, not its content.
+    """
+    tampered = containers.load(base)
+    names = tampered.tensor_names()
+    for entry in tampered.tensor_entries:
+        name_ref = struct.unpack_from("<I", entry, 96)[0]
+        if names[name_ref] != name:
+            continue
+        first_block = struct.unpack_from("<Q", entry, 16)[0]
+        block = tampered.block_entries[first_block]
+        payload_offset, payload_length = struct.unpack_from("<QQ", block, 32)
+        relative = payload_offset - tampered.payload_offset
+        data = bytearray(tampered.payload)
+        data[relative] ^= 0xFF
+        tampered.payload = bytes(data)
+        checksum_index = struct.unpack_from("<I", block, 56)[0]
+        if checksum_index != 0xFFFFFFFF:
+            # The record covers this block's payload, not the whole payload region.
+            record = tampered.integrity_entries[checksum_index]
+            span = tampered.payload[relative : relative + payload_length]
+            struct.pack_into("<I", record, 12, containers.crc32c(span))
+            record[16:28] = b"\x00" * 12
+            assert len(record) == 32, len(record)
+        tampered.save(destination)
+        return
+    raise SystemExit(f"{base}: no tensor named {name}")
 
 
 def mutate(base: Path, destination: Path, edit) -> None:
@@ -213,6 +262,26 @@ def build(hpsi: str) -> None:
         raise SystemExit("same-size document variant changed length")
     (FIXTURES / "documents/manifest-other.json").write_text(
         raw_b, encoding="utf-8", newline="\n"
+    )
+
+    # QN25: a name declared `absent` that the source actually carries. The tied
+    # corpus omits `embed_out.weight` precisely because the embedding is tied, so
+    # the fixture writes it back explicitly — same bytes, same shape — and imports
+    # without a document, because a document that declares the tensor absent
+    # cannot describe a source that holds it.
+    explicit_header, explicit_payload = read_safetensors(source)
+    embed = explicit_header["gpt_neox.embed_in.weight"]
+    start, end = embed["data_offsets"]
+    block = explicit_payload[start:end]
+    explicit_header["embed_out.weight"] = {
+        "dtype": embed["dtype"],
+        "shape": embed["shape"],
+        "data_offsets": [len(explicit_payload), len(explicit_payload) + len(block)],
+    }
+    explicit_source = FIXTURES / "sources/tiny-tied-explicit.safetensors"
+    write_safetensors(explicit_source, explicit_header, explicit_payload + block)
+    import_container(
+        hpsi, explicit_source, None, FIXTURES / "containers/tied-explicit.hpsi"
     )
 
     bound = FIXTURES / "containers/bound.hpsi"
@@ -334,29 +403,51 @@ def build(hpsi: str) -> None:
 
 
     # A payload byte changed under a mask: recomputed digest and predicate both
-    # must notice (§14.3 QN20/QN21). One byte, so the CRC is recomputed too, as a
-    # producer who rewrote the file would have done.
-    tampered = containers.load(bound)
-    names = tampered.tensor_names()
-    for index, entry in enumerate(tampered.tensor_entries):
-        name_ref = struct.unpack_from("<I", entry, 96)[0]
-        if names[name_ref] == mask:
-            first_block = struct.unpack_from("<Q", entry, 16)[0]
-            block = tampered.block_entries[first_block]
-            payload_offset = struct.unpack_from("<Q", block, 32)[0]
-            relative = payload_offset - tampered.payload_offset
-            data = bytearray(tampered.payload)
-            data[relative] ^= 0xFF
-            tampered.payload = bytes(data)
-            checksum_index = struct.unpack_from("<I", block, 56)[0]
-            if checksum_index != 0xFFFFFFFF:
-                record = tampered.integrity_entries[checksum_index]
-                struct.pack_into("<I", record, 12, containers.crc32c(tampered.payload))
-                record[16:28] = b"\x00" * 12
-            break
-    tampered.save(FIXTURES / "containers/qtampered-mask.hpsi")
+    # must notice (§14.3 QN20/QN21). One byte, and the block CRC is refreshed, so
+    # the artifact stays internally consistent — exactly what a producer who
+    # rewrote the file would leave behind, and the reason `hpsi verify` alone is
+    # not enough.
+    flip_payload_byte(bound, FIXTURES / "containers/qtampered-mask.hpsi", mask)
 
+    write_fuzz_seeds(document)
     print(f"fixtures: {FIXTURES}")
+
+
+# ---------------------------------------------------------------------------
+# Fuzz seeds
+
+
+FUZZ_SEEDS = ROOT / "fuzz" / "regressions" / "fuzz_manifest_v3_container"
+
+
+def write_fuzz_seeds(document: Path) -> None:
+    """Seed the container fuzz target with inputs that reach the binding plane.
+
+    The target splits its input as `[u32 little-endian document length][document
+    bytes][container bytes]`. Random bytes essentially never form a valid HPSI
+    header, so a run without seeds would spend its whole budget in the reader and
+    never exercise `binding`; these seeds put it one mutation away from every
+    branch instead.
+
+    A seed is written for each distinct declaration state, because the plane
+    behaves differently in each: declared, undeclared, malformed and absent.
+    """
+    FUZZ_SEEDS.mkdir(parents=True, exist_ok=True)
+    document_bytes = document.read_bytes()
+    prefix = struct.pack("<I", len(document_bytes)) + document_bytes
+    seeds = {
+        "bound": "containers/bound.hpsi",
+        "legacy": "containers/legacy.hpsi",
+        "malformed-declaration": "containers/qschema-version.hpsi",
+        "conflicting-classes": "containers/qclass-conflict.hpsi",
+        "duplicate-provenance": "containers/qduplicate.hpsi",
+        "quantized-without-digest": "containers/no-source-sha.hpsi",
+    }
+    for name, relative in seeds.items():
+        container = FIXTURES / relative
+        if not container.exists():
+            continue
+        (FUZZ_SEEDS / f"{name}.bin").write_bytes(prefix + container.read_bytes())
 
 
 # ---------------------------------------------------------------------------
@@ -453,6 +544,9 @@ def run_cases(hpsi: str) -> int:
          ["v3.source.sha256_mismatch"]),
         ("QN22", "declared digest mismatch", containers_dir / "qdeclared-mismatch.hpsi", (), 1,
          ["v3.source.sha256_mismatch"]),
+        # QN25 — a name the document declares `absent` that the source carries.
+        ("QN25", "absent name present in the source", containers_dir / "tied-explicit.hpsi", (), 1,
+         ["v3.source.absent_present"]),
         ("QR1", "new container read by the v0.1 reader", bound, (), 0, []),
     ]
 
@@ -543,6 +637,65 @@ def run_cases(hpsi: str) -> int:
     executed += 1
     print(f"{'PASS' if ok else 'FAIL'} QN28 oversized document: exit={result.returncode} codes={observed}")
     failures += 0 if ok else 1
+
+    # Q6 (§14.2): six identical causal masks. The two-member group of the tiny
+    # corpus cannot exercise the chain — six is the number the Pythia has, and the
+    # document shares all six in `shared_group` `causal_mask`.
+    pythia = pythia_container(hpsi)
+    if pythia is None:
+        print("SKIP Q6: the pinned Pythia model is not present")
+    else:
+        masks = [
+            entry["name"]
+            for entry in load_json(PYTHIA_DOC)["tensors"]
+            if entry.get("shared_group") == "causal_mask"
+        ]
+        header, payload = read_safetensors(PYTHIA_MODEL)
+        payloads = {
+            name: payload[header[name]["data_offsets"][0] : header[name]["data_offsets"][1]]
+            for name in masks
+        }
+        code, lines = verify(hpsi, PYTHIA_DOC, pythia, "--config", str(PYTHIA_CONFIG))
+        observed = codes(lines)
+        identity = summary(lines, "identidade:")
+        ok = (
+            code == 0
+            and not observed
+            and len(masks) == 6
+            and len(set(payloads.values())) == 1
+            and "recomputada=68 declarada=26 indisponivel=0" in identity
+            and "confirmadas=94" in identity
+        )
+        executed += 1
+        print(
+            f"{'PASS' if ok else 'FAIL'} Q6 six shared masks: exit={code} "
+            f"masks={len(masks)} distinct_payloads={len(set(payloads.values()))}"
+        )
+        if not ok:
+            failures += 1
+            for line in lines:
+                print(f"     | {line}")
+
+        # The same container with one of the six masks tampered: the group is
+        # enforced, not merely reported equal because nobody looked. Without the
+        # CRC refresh the file would be rejected before any plane runs.
+        tampered = pythia.with_name("pythia94-mask-tampered.hpsi")
+        flip_payload_byte(pythia, tampered, masks[3])
+        integrity = subprocess.run([hpsi, "verify", str(tampered)], capture_output=True, text=True)
+        code, lines = verify(hpsi, PYTHIA_DOC, tampered, "--config", str(PYTHIA_CONFIG))
+        observed = codes(lines)
+        ok = (
+            code == 1
+            and integrity.returncode == 0
+            and "v3.source.shared_group_unequal" in observed
+            and "v3.source.sha256_mismatch" in observed
+        )
+        executed += 1
+        print(
+            f"{'PASS' if ok else 'FAIL'} Q6b six shared masks, one tampered: "
+            f"exit={code} integrity={integrity.returncode} codes={observed}"
+        )
+        failures += 0 if ok else 1
 
     # QN23 / QN31: the real E5 container of P0-4P — 88 source tensors, no
     # scalars, and (being pre-B1) `weight_orientation` on every rank. Exactly six
@@ -637,24 +790,18 @@ def run_cases(hpsi: str) -> int:
 def run_pythia(hpsi: str) -> int:
     """Q1/Q2 and criterion 8: the real 94-tensor Pythia container."""
     # Not committed: 30 MB produced from the pinned 166 MB checkpoint, which is
-    # not in the repository. The command that builds it is:
-    #   hpsi safetensors-import <model.safetensors> <out.hpsi>     #        --architecture tests/fixtures/manifest_v3/real-pythia70m/manifest-v3.json
-    for candidate in (
-        FIXTURES / "containers/pythia94.hpsi",
-        ROOT / ".tmp-phase4/phaseV3R/pythia94.hpsi",
-    ):
-        if candidate.exists():
-            container = candidate
-            break
-    else:
-        print("SKIP pythia: container absent")
+    # not in the repository. `pythia_container` imports it into scratch space the
+    # first time and reuses it afterwards.
+    container = pythia_container(hpsi)
+    if container is None:
+        print("SKIP pythia: the pinned model is absent")
         return 0
     failures = 0
     for label, flags, expected_exit in [
         ("Q1 required", ("--binding", "required"), 0),
         ("Q2 optional", (), 0),
     ]:
-        config = FIXTURES.parent / "real-pythia70m/config.json"
+        config = PYTHIA_CONFIG
         code, lines = verify(hpsi, PYTHIA_DOC, container, "--config", str(config), *flags)
         identity = summary(lines, "identidade:")
         vinculo = summary(lines, "vinculo:")
