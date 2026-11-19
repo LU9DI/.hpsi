@@ -944,3 +944,417 @@ fn rank_requirement(class: Class) -> &'static str {
         Class::Constant | Class::Auxiliary => "rank 0..=8",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! The binding plane's pure decisions, tested without a container.
+    //!
+    //! Every function here reads untrusted metadata, so each test is a case the
+    //! contract names explicitly: a vocabulary, a rank table, or a shape the
+    //! declaration and the provenance are allowed to take. The end-to-end cases
+    //! live in `tests/manifest_v3_container.rs`; these are the pieces that would
+    //! be impossible to reach from a fixture without writing a hundred artifacts.
+
+    use super::*;
+    use serde_json::json;
+
+    const DIGEST: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    /// `parse_declaration` reads the `model` object, so the helper wraps the
+    /// architecture value the way a container's metadata does.
+    fn declaration(value: Value) -> (DeclarationState, Vec<Failure>) {
+        let mut unparsed = Vec::new();
+        let model = json!({"architecture": value});
+        let state = parse_declaration(Some(&model), &mut unparsed);
+        (state, unparsed)
+    }
+
+    fn provenance(value: Value) -> (BTreeMap<String, Provenance>, Vec<String>, Vec<Failure>) {
+        let mut unparsed = Vec::new();
+        let (entries, duplicates) = parse_provenance(Some(&value), &mut unparsed);
+        (entries, duplicates, unparsed)
+    }
+
+    fn valid_declaration() -> Value {
+        json!({
+            "fingerprint": "hpsi-fp/gpt_neox/1",
+            "schema_version": 3,
+            "manifest_bytes": 1024,
+            "manifest_sha256": DIGEST,
+        })
+    }
+
+    #[test]
+    fn a_lowercase_sha256_is_sixty_four_hexadecimal_digits() {
+        assert!(is_lower_sha256(DIGEST));
+        assert!(is_lower_sha256(&"0".repeat(64)));
+    }
+
+    #[test]
+    fn an_uppercase_sha256_is_not_a_token() {
+        // §3.2 and §5.3 both say lowercase, and `quppercase-sha.hpsi` is the
+        // fixture: the token is refused rather than normalised.
+        assert!(!is_lower_sha256(&DIGEST.to_uppercase()));
+        assert!(!is_lower_sha256(&format!("{DIGEST}0")));
+        assert!(!is_lower_sha256(&DIGEST[..63]));
+        assert!(!is_lower_sha256(&format!("g{}", &DIGEST[1..])));
+        assert!(!is_lower_sha256(""));
+    }
+
+    #[test]
+    fn a_matrix_class_admits_rank_two_only() {
+        assert!(class_matches_rank(Class::Matrix, 2));
+        assert!(!class_matches_rank(Class::Matrix, 0));
+        assert!(!class_matches_rank(Class::Matrix, 1));
+        assert!(!class_matches_rank(Class::Matrix, 3));
+    }
+
+    #[test]
+    fn an_embedding_matrix_admits_rank_two_only() {
+        assert!(class_matches_rank(Class::EmbeddingMatrix, 2));
+        assert!(!class_matches_rank(Class::EmbeddingMatrix, 1));
+    }
+
+    #[test]
+    fn norm_and_bias_admit_rank_one_only() {
+        for class in [Class::Norm, Class::Bias] {
+            assert!(class_matches_rank(class, 1), "{class:?}");
+            assert!(!class_matches_rank(class, 0), "{class:?}");
+            assert!(!class_matches_rank(class, 2), "{class:?}");
+        }
+    }
+
+    #[test]
+    fn a_mask_admits_rank_one_to_eight() {
+        assert!(!class_matches_rank(Class::Mask, 0));
+        for rank in 1..=8 {
+            assert!(class_matches_rank(Class::Mask, rank), "rank {rank}");
+        }
+        assert!(!class_matches_rank(Class::Mask, 9));
+    }
+
+    #[test]
+    fn constant_and_auxiliary_admit_rank_zero() {
+        for class in [Class::Constant, Class::Auxiliary] {
+            assert!(class_matches_rank(class, 0), "{class:?}");
+            assert!(class_matches_rank(class, 8), "{class:?}");
+            assert!(!class_matches_rank(class, 9), "{class:?}");
+        }
+    }
+
+    #[test]
+    fn every_class_states_the_rank_it_requires() {
+        assert_eq!(rank_requirement(Class::Matrix), "rank 2");
+        assert_eq!(rank_requirement(Class::EmbeddingMatrix), "rank 2");
+        assert_eq!(rank_requirement(Class::Norm), "rank 1");
+        assert_eq!(rank_requirement(Class::Bias), "rank 1");
+        assert_eq!(rank_requirement(Class::Mask), "rank 1..=8");
+        assert_eq!(rank_requirement(Class::Constant), "rank 0..=8");
+        assert_eq!(rank_requirement(Class::Auxiliary), "rank 0..=8");
+    }
+
+    #[test]
+    fn a_missing_model_object_is_an_absent_declaration() {
+        let mut unparsed = Vec::new();
+        let state = parse_declaration(None, &mut unparsed);
+        assert!(matches!(state, DeclarationState::Absent));
+        assert!(unparsed.is_empty());
+    }
+
+    #[test]
+    fn a_model_object_without_architecture_is_absent() {
+        let mut unparsed = Vec::new();
+        let state = parse_declaration(Some(&json!({"family": "gpt_neox"})), &mut unparsed);
+        assert!(matches!(state, DeclarationState::Absent));
+        assert!(unparsed.is_empty());
+    }
+
+    #[test]
+    fn a_complete_declaration_is_accepted() {
+        let (state, unparsed) = declaration(valid_declaration());
+        assert!(unparsed.is_empty(), "{unparsed:?}");
+        match state {
+            DeclarationState::Present(declaration) => {
+                assert_eq!(declaration.fingerprint, "hpsi-fp/gpt_neox/1");
+                assert_eq!(declaration.schema_version, 3);
+                assert_eq!(declaration.manifest_bytes, 1024);
+                assert_eq!(declaration.manifest_sha256, DIGEST);
+            }
+            other => panic!("expected a present declaration, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_declaration_that_is_not_an_object_is_malformed() {
+        let (state, unparsed) = declaration(json!(["hpsi-fp/gpt_neox/1"]));
+        assert!(matches!(state, DeclarationState::Malformed(_)));
+        assert_eq!(unparsed.len(), 1);
+        assert_eq!(unparsed[0].code, "v3.binding.declaration");
+    }
+
+    #[test]
+    fn an_extra_declaration_key_is_malformed() {
+        // The object is closed: `producer` is not one of the four keys.
+        let mut value = valid_declaration();
+        value["producer"] = json!("hpsi");
+        let (state, unparsed) = declaration(value);
+        assert!(matches!(state, DeclarationState::Malformed(_)));
+        assert_eq!(unparsed.len(), 1);
+        assert!(unparsed[0].detail.contains("producer"), "{:?}", unparsed[0]);
+    }
+
+    #[test]
+    fn every_required_declaration_key_is_required() {
+        for key in [
+            "fingerprint",
+            "schema_version",
+            "manifest_bytes",
+            "manifest_sha256",
+        ] {
+            let mut value = valid_declaration();
+            value.as_object_mut().expect("object").remove(key);
+            let (state, unparsed) = declaration(value);
+            assert!(matches!(state, DeclarationState::Malformed(_)), "{key}");
+            assert_eq!(unparsed.len(), 1, "{key}");
+            assert!(unparsed[0].detail.contains(key), "{key}: {:?}", unparsed[0]);
+        }
+    }
+
+    #[test]
+    fn a_null_declaration_value_is_malformed() {
+        for key in [
+            "fingerprint",
+            "schema_version",
+            "manifest_bytes",
+            "manifest_sha256",
+        ] {
+            let mut value = valid_declaration();
+            value[key] = Value::Null;
+            let (state, unparsed) = declaration(value);
+            assert!(matches!(state, DeclarationState::Malformed(_)), "{key}");
+            assert_eq!(unparsed.len(), 1, "{key}");
+        }
+    }
+
+    #[test]
+    fn a_fingerprint_outside_the_grammar_is_malformed() {
+        for token in ["gpt_neox", "hpsi-fp/gpt_neox", "hpsi-fp/gpt_neox/one", ""] {
+            let mut value = valid_declaration();
+            value["fingerprint"] = json!(token);
+            let (state, unparsed) = declaration(value);
+            assert!(matches!(state, DeclarationState::Malformed(_)), "{token}");
+            assert_eq!(unparsed.len(), 1, "{token}");
+        }
+    }
+
+    #[test]
+    fn a_non_string_fingerprint_is_malformed() {
+        let mut value = valid_declaration();
+        value["fingerprint"] = json!(1);
+        let (state, _) = declaration(value);
+        assert!(matches!(state, DeclarationState::Malformed(_)));
+    }
+
+    #[test]
+    fn a_schema_version_that_is_not_an_integer_is_malformed() {
+        for token in [json!("3"), json!(3.5), json!(true)] {
+            let mut value = valid_declaration();
+            value["schema_version"] = token.clone();
+            let (state, _) = declaration(value);
+            assert!(matches!(state, DeclarationState::Malformed(_)), "{token}");
+        }
+    }
+
+    #[test]
+    fn manifest_bytes_must_be_a_positive_integer_within_the_limit() {
+        for token in [json!(0), json!(-1), json!(67_108_865), json!("1024")] {
+            let mut value = valid_declaration();
+            value["manifest_bytes"] = token.clone();
+            let (state, _) = declaration(value);
+            assert!(matches!(state, DeclarationState::Malformed(_)), "{token}");
+        }
+        let mut value = valid_declaration();
+        value["manifest_bytes"] = json!(67_108_864);
+        let (state, unparsed) = declaration(value);
+        assert!(unparsed.is_empty(), "{unparsed:?}");
+        assert!(matches!(state, DeclarationState::Present(_)));
+    }
+
+    #[test]
+    fn an_uppercase_manifest_sha256_is_malformed() {
+        let mut value = valid_declaration();
+        value["manifest_sha256"] = json!(DIGEST.to_uppercase());
+        let (state, unparsed) = declaration(value);
+        assert!(matches!(state, DeclarationState::Malformed(_)));
+        assert_eq!(unparsed.len(), 1);
+        assert_eq!(unparsed[0].code, "v3.binding.declaration");
+    }
+
+    #[test]
+    fn a_provenance_that_is_not_an_array_is_ignored() {
+        let (entries, duplicates, unparsed) = provenance(json!({"source_tensors": {}}));
+        assert!(entries.is_empty());
+        assert!(duplicates.is_empty());
+        assert!(unparsed.is_empty());
+    }
+
+    #[test]
+    fn a_provenance_entry_that_is_not_an_object_is_reported() {
+        let (entries, _, unparsed) = provenance(json!({"source_tensors": [7]}));
+        assert!(entries.is_empty());
+        assert_eq!(unparsed.len(), 1);
+        assert_eq!(unparsed[0].code, "v3.binding.declaration");
+    }
+
+    #[test]
+    fn a_provenance_entry_needs_a_name() {
+        let (entries, _, unparsed) = provenance(json!({"source_tensors": [{"class": "norm"}]}));
+        assert!(entries.is_empty());
+        assert_eq!(unparsed.len(), 1);
+        assert!(unparsed[0].detail.contains("name"), "{:?}", unparsed[0]);
+    }
+
+    #[test]
+    fn every_class_of_the_vocabulary_is_accepted() {
+        for token in [
+            "matrix",
+            "embedding_matrix",
+            "norm",
+            "bias",
+            "mask",
+            "constant",
+            "auxiliary",
+        ] {
+            let (entries, _, unparsed) = provenance(json!({
+                "source_tensors": [{"name": "t", "class": token}],
+            }));
+            assert!(unparsed.is_empty(), "{token}: {unparsed:?}");
+            let entry = entries.get("t").expect("entry");
+            assert_eq!(entry.class_token.as_deref(), Some(token));
+            assert!(entry.class.is_some(), "{token}");
+        }
+    }
+
+    #[test]
+    fn the_reserved_class_unknown_is_refused() {
+        // `unknown` is what a manifest may say when it does not know; a container
+        // that says it is claiming nothing while looking like a claim.
+        let (entries, _, unparsed) = provenance(json!({
+            "source_tensors": [{"name": "t", "class": "unknown"}],
+        }));
+        assert_eq!(unparsed.len(), 1);
+        assert!(entries.get("t").and_then(|entry| entry.class).is_none());
+    }
+
+    #[test]
+    fn a_class_outside_the_vocabulary_is_refused() {
+        let (entries, _, unparsed) = provenance(json!({
+            "source_tensors": [{"name": "t", "class": "weights"}],
+        }));
+        assert_eq!(unparsed.len(), 1);
+        assert!(unparsed[0].detail.contains("weights"), "{:?}", unparsed[0]);
+        assert!(entries.get("t").expect("entry").class.is_none());
+    }
+
+    #[test]
+    fn a_class_that_is_not_a_string_is_refused() {
+        let (_, _, unparsed) = provenance(json!({
+            "source_tensors": [{"name": "t", "class": 3}],
+        }));
+        assert_eq!(unparsed.len(), 1);
+    }
+
+    #[test]
+    fn a_source_sha256_must_be_a_lowercase_token() {
+        let (entries, _, unparsed) = provenance(json!({
+            "source_tensors": [{"name": "t", "source_sha256": DIGEST}],
+        }));
+        assert!(unparsed.is_empty(), "{unparsed:?}");
+        assert_eq!(
+            entries.get("t").expect("entry").source_sha256.as_deref(),
+            Some(DIGEST)
+        );
+
+        for token in [json!(DIGEST.to_uppercase()), json!(7), json!("abc")] {
+            let (_, _, unparsed) = provenance(json!({
+                "source_tensors": [{"name": "t", "source_sha256": token.clone()}],
+            }));
+            assert_eq!(unparsed.len(), 1, "{token}");
+            assert_eq!(unparsed[0].code, "v3.binding.declaration", "{token}");
+        }
+    }
+
+    #[test]
+    fn a_source_shape_that_is_not_all_integers_is_dropped() {
+        let (entries, _, unparsed) = provenance(json!({
+            "source_tensors": [{"name": "t", "source_shape": [2, 3]}],
+        }));
+        assert!(unparsed.is_empty());
+        assert_eq!(
+            entries.get("t").expect("entry").source_shape.as_deref(),
+            Some(&[2_u64, 3][..])
+        );
+
+        let (entries, _, _) = provenance(json!({
+            "source_tensors": [{"name": "t", "source_shape": [2, "3"]}],
+        }));
+        assert!(entries.get("t").expect("entry").source_shape.is_none());
+    }
+
+    #[test]
+    fn a_duplicate_entry_is_reported_once_and_the_first_one_wins() {
+        let (entries, duplicates, unparsed) = provenance(json!({
+            "source_tensors": [
+                {"name": "t", "class": "norm"},
+                {"name": "t", "class": "matrix"},
+                {"name": "t", "class": "bias"},
+            ],
+        }));
+        assert!(unparsed.is_empty());
+        assert_eq!(duplicates, vec!["t".to_owned()]);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries["t"].class, Some(Class::Norm));
+    }
+
+    #[test]
+    fn a_disposition_of_quantize_vq_is_what_makes_a_tensor_quantized() {
+        for (token, expected) in [
+            ("quantize_vq", true),
+            ("preserve_raw", false),
+            ("QUANTIZE_VQ", false),
+        ] {
+            let (entries, _, _) = provenance(json!({
+                "source_tensors": [{"name": "t", "disposition": token}],
+            }));
+            assert_eq!(entries["t"].quantized(), expected, "disposition `{token}`");
+        }
+        let (entries, _, _) = provenance(json!({"source_tensors": [{"name": "t"}]}));
+        assert!(!entries["t"].quantized());
+    }
+
+    #[test]
+    fn a_generated_payload_belongs_to_a_quantized_tensor_only() {
+        let (quantized, _, _) = provenance(json!({
+            "source_tensors": [{"name": "w", "disposition": "quantize_vq"}],
+        }));
+        assert!(generated_payload("w.hpsi_vq.codebook", &quantized));
+        assert!(generated_payload("w.hpsi_vq.indices", &quantized));
+        assert!(!generated_payload("w", &quantized));
+
+        let (raw, _, _) = provenance(json!({
+            "source_tensors": [{"name": "w", "disposition": "preserve_raw"}],
+        }));
+        assert!(!generated_payload("w.hpsi_vq.codebook", &raw));
+        assert!(!generated_payload("other.hpsi_vq.codebook", &raw));
+    }
+
+    #[test]
+    fn the_declaration_state_reports_whether_it_is_present() {
+        let (present, _) = declaration(valid_declaration());
+        assert!(present.present());
+        let (absent, _) = declaration(json!({}));
+        assert!(!absent.present());
+        let (malformed, _) = declaration(json!({"architecture": 1}));
+        assert!(!malformed.present());
+    }
+}
