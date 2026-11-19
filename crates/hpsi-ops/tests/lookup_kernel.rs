@@ -391,7 +391,7 @@ fn a_row_without_a_byte_boundary_is_refused_not_misaddressed() {
     // The whole-matrix path keeps working, which is why this is a precondition of
     // the lookup and not a defect of the layout.
     let mut whole = vec![0.0_f32; 3];
-    view.matvec(&vec![1.0_f32; GROUP], &mut whole).unwrap();
+    view.matvec(&[1.0_f32; GROUP], &mut whole).unwrap();
 }
 
 #[test]
