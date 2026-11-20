@@ -1,4 +1,4 @@
-"""B2.3 — cross-language parity for causal mask validation and windowed reads.
+"""B2.3/B2.4 — cross-language parity for causal mask validation and windowed reads.
 
 The Rust side is driven through `examples/mask_evidence.rs`, which calls the same
 entry point a consumer must call: `MaskSet::verify`, i.e. the complete four-plane
@@ -11,6 +11,16 @@ verification followed by the mask-specific structural, semantic, identity and
    tensor ids, six block ranges, six payload spans, one digest;
 3. builds negative artifacts whose every CRC32C record is refreshed, so `hpsi
    verify` accepts them, and requires the mask layer to refuse them anyway.
+
+B2.4 scope of this file. The mirrored contract is the **bytes**: a window is the
+payload rows it claims to be, and the set's resident snapshot is exactly the mask
+payloads and nothing else. What B2.4 adds on the Rust side — that the set owns an
+immutable snapshot and that a modification, a truncation or a concurrent writer
+cannot reach a consumer — is *not* mirrored here, because Python has no ownership
+or borrowing model to mirror it with: a dict of `bytes` in CPython is immutable by
+convention at a different level from an `Arc<[u8]>` in Rust, and this driver only
+sees the JSON the Rust example emits. The difference is recorded in §7 of
+`docs/audits/2026-11-19-hpsi-b24-toctou-immutability.md` instead of being faked.
 
 The real Pythia-70M artifact is an untracked pinned input. Tests that need it are
 skipped, with a message, when it is absent; nothing here downloads or writes it.
@@ -225,10 +235,37 @@ def test_the_committed_pair_verifies_and_the_windows_reproduce_the_payload(commi
         payloads.append(payload)
     assert payloads[0] == payloads[1], "the shared group is byte-identical"
 
-    assert committed["window_payload_bytes_read"] == sum(row["rows"] * 8 for row in committed["windows"])
+    # B2.4: a window is served from the immutable snapshot the verified set
+    # owns, so it costs zero container reads. The mirrored contract is unchanged
+    # — the window bytes are still the payload bytes at those rows, checked
+    # above — and the origin is now measured separately.
+    assert committed["window_payload_bytes_read"] == 0, "windows must not read the container"
+    assert committed["snapshot_payload_bytes"] == sum(mask["payload_bytes"] for mask in committed["masks"])
     for window in committed["windows"]:
         expected = payloads[window["mask"]][window["start_row"] * 8 : (window["start_row"] + window["rows"]) * 8]
         assert window["hex"] == expected.hex(), f"mask {window['mask']} row {window['start_row']}"
+
+
+def test_the_window_origin_is_the_snapshot_and_not_the_container(committed: dict) -> None:
+    """B2.4: the set owns its bytes, so a window reads no container bytes.
+
+    The mirrored statement is the count, not the mechanism: the Rust set
+    materialises the payloads once during verification and serves windows from
+    them, so `window_payload_bytes_read` is zero while the window bytes still
+    equal the container payload. Ownership and concurrency are Rust-only and are
+    not asserted here.
+    """
+    assert committed["verified"] is True
+    assert committed["window_payload_bytes_read"] == 0
+    total = sum(mask["payload_bytes"] for mask in committed["masks"])
+    assert committed["snapshot_payload_bytes"] == total
+    # The bytes are still the container's, re-derived here by an independent
+    # reader: parity is on bytes, never on storage.
+    container = containers.load(BASE_CONTAINER)
+    for mask in committed["masks"]:
+        payload = tensor_payload(container, mask["name"])
+        assert hashlib.sha256(payload).hexdigest() == mask["sha256"]
+        assert len(payload) == mask["payload_bytes"]
 
 
 def test_windows_cover_the_first_middle_and_last_rows(committed: dict) -> None:
@@ -275,7 +312,9 @@ def test_the_six_real_masks_verify_and_stay_six(tmp_path: Path) -> None:
         else:
             assert payload == first, "the six payloads are byte-identical and still six tensors"
 
-    assert record["window_payload_bytes_read"] == sum(window["rows"] * 2048 for window in record["windows"])
+    # B2.4: 24 MiB of immutable snapshot, and no container read per window.
+    assert record["window_payload_bytes_read"] == 0
+    assert record["snapshot_payload_bytes"] == 6 * 2048 * 2048
     for window in record["windows"]:
         payload = tensor_payload(container, window["name"])
         start = window["start_row"] * 2048
