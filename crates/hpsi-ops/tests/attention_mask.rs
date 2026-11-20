@@ -278,7 +278,10 @@ fn a_window_is_served_from_the_verified_snapshot_and_costs_no_container_read() {
             mask.sha256,
             "mask {index} must carry the bytes its own digest describes"
         );
-        assert_eq!(payload.iter().filter(|byte| **byte == 1).count() as u64, mask.ones);
+        assert_eq!(
+            payload.iter().filter(|byte| **byte == 1).count() as u64,
+            mask.ones
+        );
     }
 
     source.reset();
@@ -328,9 +331,7 @@ fn consumption_refuses_windows_that_leave_the_verified_set() {
     assert_eq!(error.failure, MaskFailure::Consumption);
 
     let mut two_rows = vec![0_u8; 16];
-    let error = set
-        .read_window(0, 7, &mut two_rows)
-        .unwrap_err();
+    let error = set.read_window(0, 7, &mut two_rows).unwrap_err();
     assert_eq!(error.failure, MaskFailure::Consumption);
     assert!(error.detail.contains("exceed the mask"), "{error}");
 
@@ -532,7 +533,7 @@ fn the_six_pythia_masks_verify_when_the_pinned_artifact_is_present() {
     set.read_row(5, 2047, &mut row).unwrap();
     assert_eq!(source.bytes_read(), 0);
     assert!(
-        row == &set.payload(5).unwrap()[2047 * 2048..],
+        row == set.payload(5).unwrap()[2047 * 2048..],
         "a row must be the snapshot slice the set owns"
     );
     assert!(

@@ -16,7 +16,8 @@
 //! with a message, when it is absent. No test downloads, creates or moves it.
 
 use hpsi_format::{
-    FormatError, MemorySource, ModelReader, RandomAccessSource, ReaderLimits, Result as FormatResult,
+    FormatError, MemorySource, ModelReader, RandomAccessSource, ReaderLimits,
+    Result as FormatResult,
 };
 use hpsi_ops::attention_mask::{MAX_SNAPSHOT_BYTES, MaskFailure, MaskSet};
 use hpsi_ops::sha256::digest_hex;
@@ -57,10 +58,7 @@ fn raw_container(name: &str) -> Vec<u8> {
 /// A scratch copy of the fixture, so a test can mutate, truncate or replace a
 /// real file without touching the committed one. The path is unique per test.
 fn scratch_copy(tag: &str, bytes: &[u8]) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "hpsi-b24-{}-{tag}.hpsi",
-        std::process::id()
-    ));
+    let path = std::env::temp_dir().join(format!("hpsi-b24-{}-{tag}.hpsi", std::process::id()));
     std::fs::write(&path, bytes).expect("scratch container");
     path
 }
@@ -87,7 +85,9 @@ fn layout_of(raw: &[u8], tensor: &str) -> Vec<(u64, u64)> {
             tensor_id = Some(descriptor.tensor_id);
         }
     }
-    let descriptor = reader.tensor(tensor_id.expect("the mask")).expect("descriptor");
+    let descriptor = reader
+        .tensor(tensor_id.expect("the mask"))
+        .expect("descriptor");
     let mut blocks = Vec::new();
     for block_id in 0..descriptor.block_count {
         let block = reader.block(descriptor.tensor_id, block_id).expect("block");
@@ -212,8 +212,13 @@ fn container_over(source: &Arc<MutableSource>) -> hpsi_ops::manifest_v3::Contain
 }
 
 fn verified_over(source: &Arc<MutableSource>) -> MaskSet {
-    MaskSet::verify(&document(), &container_over(source), Some(&config()), Some(2))
-        .expect("the fixture must verify")
+    MaskSet::verify(
+        &document(),
+        &container_over(source),
+        Some(&config()),
+        Some(2),
+    )
+    .expect("the fixture must verify")
 }
 
 /// How many times the four-plane verification reads one exact payload range.
@@ -346,7 +351,11 @@ fn a_verified_set_ignores_a_substituted_payload_with_a_recomputed_crc() {
 
     let mut window = vec![0_u8; 64];
     set.read_window(0, 0, &mut window).expect("reads");
-    assert_eq!(window, tril(8), "the substituted payload must not be consumed");
+    assert_eq!(
+        window,
+        tril(8),
+        "the substituted payload must not be consumed"
+    );
     let _ = std::fs::remove_file(&path);
 }
 
@@ -472,7 +481,6 @@ fn a_clone_keeps_the_same_immutable_bytes_when_the_origin_changes() {
 // 8. A read failure in the middle of a window
 // --------------------------------------------------------------------------
 
-
 #[test]
 fn an_io_failure_during_verification_produces_no_set_and_no_partial_buffer() {
     let raw = raw_container("bound.hpsi");
@@ -571,7 +579,10 @@ fn no_byte_of_a_modified_origin_reaches_a_window() {
             let mut window = vec![0_u8; 8];
             set.read_row(0, row, &mut window).expect("reads");
             let expected: Vec<u8> = (0..8).map(|column| u8::from(column <= row)).collect();
-            assert_eq!(window, expected, "row {row} after overwriting byte {offset}");
+            assert_eq!(
+                window, expected,
+                "row {row} after overwriting byte {offset}"
+            );
             assert!(!window.contains(&0xFF));
         }
     }
@@ -729,16 +740,23 @@ fn the_snapshot_is_bounded_by_the_declared_constant_and_holds_only_the_masks() {
     assert_eq!(set.snapshot_bytes(), 2 * 64);
     assert!(set.snapshot_bytes() < raw.len() as u64);
     for index in 0..set.len() {
-        assert_eq!(set.payload(index).unwrap().len() as u64, set.side() * set.side());
+        assert_eq!(
+            set.payload(index).unwrap().len() as u64,
+            set.side() * set.side()
+        );
     }
     assert!(set.snapshot_bytes() <= MAX_SNAPSHOT_BYTES);
 
     // The real model: six masks of side 2048 is 24 MiB, still under the bound.
-    assert!(6 * 2048 * 2048 <= MAX_SNAPSHOT_BYTES);
+    // `black_box` keeps the figure a runtime value, so this stays a real
+    // assertion instead of a constant the compiler folds away.
+    let real_side = std::hint::black_box(2048_u64);
+    assert_eq!(real_side * real_side * 6, 24 * 1024 * 1024);
+    assert!(real_side * real_side * 6 <= MAX_SNAPSHOT_BYTES);
     // The largest GPT-NeoX-class mask set the roadmap contemplates: 44 layers.
-    assert!(44 * 2048 * 2048 <= MAX_SNAPSHOT_BYTES);
-    // A 2048-wide mask with 64 layers is refused rather than allocated.
-    assert!(65 * 2048 * 2048 > MAX_SNAPSHOT_BYTES);
+    assert!(real_side * real_side * 44 <= MAX_SNAPSHOT_BYTES);
+    // A 2048-wide mask with 65 layers needs more than the declared bound.
+    assert!(real_side * real_side * 65 > MAX_SNAPSHOT_BYTES);
 }
 
 // The budget refusal itself is a unit test in the module, where the private
@@ -775,13 +793,8 @@ fn a_failure_on_a_late_block_of_a_real_mask_still_leaves_no_partial_window() {
     // Fail the fortieth block of the first mask during verification.
     let source = MutableSource::new(raw.clone());
     *source.poison_from.lock().unwrap() = Some(blocks[39].0);
-    let error = MaskSet::verify(
-        &document,
-        &container_over(&source),
-        Some(&config),
-        Some(6),
-    )
-    .expect_err("a partial payload must refuse the set");
+    let error = MaskSet::verify(&document, &container_over(&source), Some(&config), Some(6))
+        .expect_err("a partial payload must refuse the set");
     assert!(
         matches!(
             error.failure,
@@ -813,33 +826,21 @@ fn a_failure_on_a_late_block_of_a_real_mask_still_leaves_no_partial_window() {
             .lock()
             .unwrap()
             .iter()
-            .filter(|(offset, length)| {
-                *offset == block_offset && *length == block_length as usize
-            })
+            .filter(|(offset, length)| *offset == block_offset && *length == block_length as usize)
             .count()
     };
     let source = MutableSource::new(artifact_bytes);
     source.poison_nth_match(block_offset, block_length as usize, already_read);
-    let error = MaskSet::verify(
-        &document,
-        &container_over(&source),
-        Some(&config),
-        Some(6),
-    )
-    .expect_err("a block failure must refuse the set");
+    let error = MaskSet::verify(&document, &container_over(&source), Some(&config), Some(6))
+        .expect_err("a block failure must refuse the set");
     assert_eq!(error.failure, MaskFailure::Origin);
     assert!(error.detail.contains("could not be read"), "{error}");
 
     // And with an intact origin, the same mask verifies and every window is
     // served without touching the file again.
     let source = MutableSource::new(std::fs::read(&artifact).expect("artifact"));
-    let set = MaskSet::verify(
-        &document,
-        &container_over(&source),
-        Some(&config),
-        Some(6),
-    )
-    .expect("the six real masks must verify");
+    let set = MaskSet::verify(&document, &container_over(&source), Some(&config), Some(6))
+        .expect("the six real masks must verify");
     assert_eq!(set.snapshot_bytes(), 6 * 4 * 1024 * 1024);
     source.reset_reads();
     let mut row = vec![0_u8; 2048];
@@ -883,7 +884,9 @@ fn refresh_mask_crcs(bytes: &mut [u8], tensor: &str) {
             tensor_id = Some(descriptor.tensor_id);
         }
     }
-    let descriptor = reader.tensor(tensor_id.expect("the mask")).expect("descriptor");
+    let descriptor = reader
+        .tensor(tensor_id.expect("the mask"))
+        .expect("descriptor");
     let integrity_offset = reader.header.integrity_directory.offset as usize;
     for block_id in 0..descriptor.block_count {
         let block = reader.block(descriptor.tensor_id, block_id).expect("block");

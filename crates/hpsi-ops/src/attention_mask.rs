@@ -645,7 +645,10 @@ impl MaskSet {
             MaskError::new(
                 MaskFailure::Consumption,
                 &mask.name,
-                format!("the verified snapshot has no bytes for [{start_row}, {})", start_row + rows),
+                format!(
+                    "the verified snapshot has no bytes for [{start_row}, {})",
+                    start_row + rows
+                ),
             )
         })?;
 
@@ -968,13 +971,9 @@ fn payload_span(artifact: &crate::manifest_v3::Artifact) -> Result<(u64, u64), M
 /// Refuse a declared mask size whose resident snapshot would exceed
 /// [`MAX_SNAPSHOT_BYTES`], before any payload byte is allocated.
 fn expect_snapshot_budget(side: u64, members: usize, name: &str) -> Result<(), MaskError> {
-    let per_mask = side.checked_mul(side).ok_or_else(|| {
-        MaskError::new(
-            MaskFailure::Structure,
-            name,
-            "mask byte count overflows",
-        )
-    })?;
+    let per_mask = side
+        .checked_mul(side)
+        .ok_or_else(|| MaskError::new(MaskFailure::Structure, name, "mask byte count overflows"))?;
     let total = per_mask
         .checked_mul(u64::try_from(members).unwrap_or(u64::MAX))
         .ok_or_else(|| {
@@ -1052,13 +1051,9 @@ fn scan_snapshot(payload: &[u8], name: &str, side: u64) -> Result<u64, MaskError
             "the mask side does not fit the address space",
         )
     })?;
-    let expected = side.checked_mul(side).ok_or_else(|| {
-        MaskError::new(
-            MaskFailure::Semantics,
-            name,
-            "mask byte count overflows",
-        )
-    })?;
+    let expected = side
+        .checked_mul(side)
+        .ok_or_else(|| MaskError::new(MaskFailure::Semantics, name, "mask byte count overflows"))?;
     if payload.len() as u64 != expected {
         return Err(MaskError::new(
             MaskFailure::Semantics,

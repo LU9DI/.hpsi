@@ -178,7 +178,8 @@ impl Layout {
 
 /// The block payload spans of one tensor, in `block_id` order.
 fn layout_of(raw: &[u8], tensor: &str) -> Layout {
-    let source: Arc<dyn RandomAccessSource> = Arc::new(hpsi_format::MemorySource::new(raw.to_vec()));
+    let source: Arc<dyn RandomAccessSource> =
+        Arc::new(hpsi_format::MemorySource::new(raw.to_vec()));
     let reader = ModelReader::open(source, &ReaderLimits::default()).expect("reader");
     let mut tensor_id = None;
     for descriptor in reader.tensors() {
@@ -192,7 +193,9 @@ fn layout_of(raw: &[u8], tensor: &str) -> Layout {
             tensor_id = Some(descriptor.tensor_id);
         }
     }
-    let descriptor = reader.tensor(tensor_id.expect("the mask")).expect("descriptor");
+    let descriptor = reader
+        .tensor(tensor_id.expect("the mask"))
+        .expect("descriptor");
     let mut blocks = Vec::new();
     for block_id in 0..descriptor.block_count {
         let block = reader.block(descriptor.tensor_id, block_id).expect("block");
@@ -205,11 +208,16 @@ fn layout_of(raw: &[u8], tensor: &str) -> Layout {
 }
 
 fn mask_names(raw: &[u8]) -> Vec<String> {
-    let source: Arc<dyn RandomAccessSource> = Arc::new(hpsi_format::MemorySource::new(raw.to_vec()));
+    let source: Arc<dyn RandomAccessSource> =
+        Arc::new(hpsi_format::MemorySource::new(raw.to_vec()));
     let reader = ModelReader::open(source, &ReaderLimits::default()).expect("reader");
     let mut names = Vec::new();
     for descriptor in reader.tensors() {
-        if let Some(name) = reader.metadata.tensor_names.get(descriptor.name_ref as usize) {
+        if let Some(name) = reader
+            .metadata
+            .tensor_names
+            .get(descriptor.name_ref as usize)
+        {
             if name.ends_with(".attention.bias") {
                 names.push(name.clone());
             }
@@ -281,7 +289,10 @@ fn main() -> Result<(), String> {
     let raw = std::fs::read(&container_path).map_err(|error| error.to_string())?;
 
     let names = mask_names(&raw);
-    let target = names.first().cloned().ok_or("the container carries no mask")?;
+    let target = names
+        .first()
+        .cloned()
+        .ok_or("the container carries no mask")?;
     let layout = layout_of(&raw, &target);
     let side = layout.side;
     let canonical = tril(side as usize);
@@ -321,7 +332,10 @@ fn main() -> Result<(), String> {
             let mut out: Vec<(u64, usize, usize)> = Vec::new();
             for (offset, length) in sorted {
                 if offset >= layout.start() && offset + length as u64 <= layout.end() {
-                    match out.iter_mut().find(|entry| entry.0 == offset && entry.1 == length) {
+                    match out
+                        .iter_mut()
+                        .find(|entry| entry.0 == offset && entry.1 == length)
+                    {
                         Some(entry) => entry.2 += 1,
                         None => out.push((offset, length, 1)),
                     }
@@ -336,7 +350,8 @@ fn main() -> Result<(), String> {
         let outcome = MaskSet::verify(&document, &mask_container, config.as_deref(), expected);
         let total_reads = mask_source.reads_of(layout.start(), layout.end());
 
-        let mask_layer_bytes = mask_source.bytes_of(layout.start(), layout.end())
+        let mask_layer_bytes = mask_source
+            .bytes_of(layout.start(), layout.end())
             .saturating_sub(v3_source.bytes_of(layout.start(), layout.end()));
         let payload_bytes = layout.end() - layout.start();
 
@@ -353,7 +368,7 @@ fn main() -> Result<(), String> {
             "mask_set_verify_total": total_reads,
             "rows_plus_one_digest": side + 1,
             "first_window_after_verify": window_reads,
-            "window_outcome": window_outcome.map_err(|detail| detail).ok(),
+            "window_outcome": window_outcome.err(),
             "mask_layer_own_read_calls": total_reads.saturating_sub(v3_reads),
             "mask_layer_own_bytes": mask_layer_bytes,
             "payload_bytes": payload_bytes,
