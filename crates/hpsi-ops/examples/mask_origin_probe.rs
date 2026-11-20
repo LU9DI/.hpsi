@@ -315,6 +315,21 @@ fn main() -> Result<(), String> {
         );
         let v3_reads = v3_source.reads_of(layout.start(), layout.end());
 
+        let shapes: Vec<(u64, usize, usize)> = {
+            let mut sorted = v3_source.reads.lock().unwrap().clone();
+            sorted.sort();
+            let mut out: Vec<(u64, usize, usize)> = Vec::new();
+            for (offset, length) in sorted {
+                if offset >= layout.start() && offset + length as u64 <= layout.end() {
+                    match out.iter_mut().find(|entry| entry.0 == offset && entry.1 == length) {
+                        Some(entry) => entry.2 += 1,
+                        None => out.push((offset, length, 1)),
+                    }
+                }
+            }
+            out
+        };
+
         let mask_source = MutableSource::new(raw.clone());
         let mask_container = open_over(&mask_source);
         mask_source.reset_reads();
@@ -329,7 +344,7 @@ fn main() -> Result<(), String> {
         let window_outcome = outcome
             .as_ref()
             .map_err(|error| error.detail.clone())
-            .and_then(|set| set.read_window(&mask_container, 0, 0, &mut window).map_err(|e| e.detail));
+            .and_then(|set| set.read_window(0, 0, &mut window).map_err(|e| e.detail));
         let window_reads = mask_source.reads_of(layout.start(), layout.end()) - total_reads;
 
         record["A_reads_of_one_payload"] = json!({
@@ -343,6 +358,7 @@ fn main() -> Result<(), String> {
             "mask_layer_own_bytes": mask_layer_bytes,
             "payload_bytes": payload_bytes,
             "mask_layer_reads_the_payload_once": mask_layer_bytes == payload_bytes,
+            "v3_read_shapes_inside_the_payload": shapes,
         });
     }
 
@@ -404,7 +420,7 @@ fn main() -> Result<(), String> {
         std::fs::write(&path, &hostile).map_err(|error| error.to_string())?;
 
         let mut window = vec![0_u8; (side * side) as usize];
-        let outcome = set.read_window(&container, 0, 0, &mut window);
+        let outcome = set.read_window(0, 0, &mut window);
         record["C_modified_in_place_after_verify"] = json!({
             "outcome": outcome_text(&outcome),
             "detail": detail_text(&outcome),
@@ -434,7 +450,7 @@ fn main() -> Result<(), String> {
             .map_err(|error| error.to_string())?;
 
         let mut window = vec![0xAA_u8; (side * side) as usize];
-        let outcome = set.read_window(&container, 0, 0, &mut window);
+        let outcome = set.read_window(0, 0, &mut window);
         let written = window.iter().take_while(|byte| **byte != 0xAA).count();
         record["D_truncated_after_verify"] = json!({
             "outcome": outcome_text(&outcome),
@@ -461,7 +477,7 @@ fn main() -> Result<(), String> {
             .unwrap_or_else(|| layout.start());
         source.poison_from(Some(boundary));
         let mut window = vec![0xAA_u8; (side * side) as usize];
-        let outcome = set.read_window(&container, 0, 0, &mut window);
+        let outcome = set.read_window(0, 0, &mut window);
         let written = window.iter().take_while(|byte| **byte != 0xAA).count();
         record["E_io_failure_mid_window"] = json!({
             "poison_from": boundary,
@@ -483,7 +499,7 @@ fn main() -> Result<(), String> {
         let set = MaskSet::verify(&document, &container, config.as_deref(), expected)
             .map_err(|error| format!("case F verify: {error}"))?;
         let mut first = vec![0_u8; (side * side) as usize];
-        let first_outcome = set.read_window(&container, 0, 0, &mut first);
+        let first_outcome = set.read_window(0, 0, &mut first);
 
         let start = layout.start() as usize;
         let end = layout.end() as usize;
@@ -494,7 +510,7 @@ fn main() -> Result<(), String> {
         source.overwrite(layout.start(), &hostile[start..end]);
 
         let mut second = vec![0_u8; (side * side) as usize];
-        let second_outcome = set.read_window(&container, 0, 0, &mut second);
+        let second_outcome = set.read_window(0, 0, &mut second);
         record["F_repeated_reads_after_change"] = json!({
             "first_outcome": outcome_text(&first_outcome),
             "second_outcome": outcome_text(&second_outcome),
@@ -572,6 +588,122 @@ fn main() -> Result<(), String> {
             "outcome": outcome_text(&outcome),
             "detail": detail_text(&outcome),
             "set_produced": outcome.is_ok(),
+        });
+    }
+
+    // ----------------------------------------------------------------------
+    // J. Is the recorded identity the digest of the bytes that are consumed?
+    // ----------------------------------------------------------------------
+    {
+        let source = MutableSource::new(raw.clone());
+        let container = open_over(&source);
+        let set = MaskSet::verify(&document, &container, config.as_deref(), expected)
+            .map_err(|error| format!("case J verify: {error}"))?;
+
+        // Change the origin after verification: the snapshot is already taken.
+        let start = layout.start() as usize;
+        let end = layout.end() as usize;
+        let mut hostile = raw.clone();
+        for byte in &mut hostile[start..end] {
+            *byte = 1 - *byte;
+        }
+        source.overwrite(layout.start(), &hostile[start..end]);
+        source.reset_reads();
+
+        let mut digests_agree = true;
+        let mut consumed_equals_recorded = true;
+        for (index, mask) in set.masks().iter().enumerate() {
+            let payload = set.payload(index).expect("a snapshot per mask");
+            digests_agree &= hpsi_ops::sha256::digest_hex(payload) == mask.sha256;
+            let mut window = vec![0_u8; (side * side) as usize];
+            set.read_window(index, 0, &mut window)
+                .map_err(|error| format!("case J window: {error}"))?;
+            consumed_equals_recorded &= window == payload;
+        }
+        record["J_identity_of_consumed_bytes"] = json!({
+            "snapshot_digest_equals_recorded_sha256": digests_agree,
+            "consumed_bytes_equal_snapshot_bytes": consumed_equals_recorded,
+            "consumed_equals_canonical": set.payload(0).map(|payload| payload == canonical.as_slice()).unwrap_or(false),
+            "source_reads_during_reads": source.reads_of(layout.start(), layout.end()),
+            "snapshot_bytes": set.snapshot_bytes(),
+        });
+    }
+
+    // ----------------------------------------------------------------------
+    // K. A clone shares the immutable snapshot: changing the origin after the
+    //    clone cannot make the two disagree.
+    // ----------------------------------------------------------------------
+    {
+        let source = MutableSource::new(raw.clone());
+        let container = open_over(&source);
+        let set = MaskSet::verify(&document, &container, config.as_deref(), expected)
+            .map_err(|error| format!("case K verify: {error}"))?;
+        let clone = set.clone();
+
+        let start = layout.start() as usize;
+        let end = layout.end() as usize;
+        let mut hostile = raw.clone();
+        for byte in &mut hostile[start..end] {
+            *byte = 1 - *byte;
+        }
+        source.overwrite(layout.start(), &hostile[start..end]);
+
+        let mut from_set = vec![0_u8; (side * side) as usize];
+        let mut from_clone = vec![0_u8; (side * side) as usize];
+        let a = set.read_window(0, 0, &mut from_set);
+        let b = clone.read_window(0, 0, &mut from_clone);
+        record["K_clone_shares_immutable_snapshot"] = json!({
+            "set_outcome": outcome_text(&a),
+            "clone_outcome": outcome_text(&b),
+            "clones_agree": from_set == from_clone,
+            "clone_bytes_equal_validated": from_clone == canonical,
+            "clone_snapshot_bytes": clone.snapshot_bytes(),
+            "shares_one_allocation": set.snapshot_bytes() == clone.snapshot_bytes(),
+        });
+    }
+
+    // ----------------------------------------------------------------------
+    // L. Concurrent reads from a shared `&MaskSet` after the origin changed.
+    // ----------------------------------------------------------------------
+    {
+        let source = MutableSource::new(raw.clone());
+        let container = open_over(&source);
+        let set = MaskSet::verify(&document, &container, config.as_deref(), expected)
+            .map_err(|error| format!("case L verify: {error}"))?;
+
+        let start = layout.start() as usize;
+        let end = layout.end() as usize;
+        let mut hostile = raw.clone();
+        for byte in &mut hostile[start..end] {
+            *byte = 1 - *byte;
+        }
+        source.overwrite(layout.start(), &hostile[start..end]);
+
+        let set = Arc::new(set);
+        let mut handles = Vec::new();
+        for _ in 0..8 {
+            let set = set.clone();
+            let canonical = canonical.clone();
+            handles.push(std::thread::spawn(move || {
+                let mut window = vec![0_u8; canonical.len()];
+                let mut mismatches = 0_u32;
+                for _ in 0..16 {
+                    if set.read_window(0, 0, &mut window).is_err() || window != canonical {
+                        mismatches += 1;
+                    }
+                }
+                mismatches
+            }));
+        }
+        let mismatches: u32 = handles
+            .into_iter()
+            .map(|handle| handle.join().expect("reader thread"))
+            .sum();
+        record["L_concurrent_reads"] = json!({
+            "threads": 8,
+            "reads_per_thread": 16,
+            "mismatching_reads": mismatches,
+            "all_reads_identical": mismatches == 0,
         });
     }
 

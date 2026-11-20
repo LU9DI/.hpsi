@@ -27,19 +27,51 @@
 //! Nothing here deduplicates, aliases or rewrites storage, and `representation_ref`
 //! is never read: a mask is a raw `U8` payload and is treated as one.
 //!
+//! # The bytes that are consumed are the bytes that were verified (B2.4)
+//!
+//! A container is a mutable file. `FileSource` reads with `pread`/`seek_read`,
+//! so every read returns whatever the file holds *at that moment*, and B2.3's
+//! `read_window` re-read the container on every call: the digest that was
+//! trusted, the rows that were scanned and the bytes a consumer received came
+//! from three different reads of a path nobody held still. B2.4 closes that
+//! window by **materialising each mask payload exactly once, during
+//! verification, into an immutable buffer that [`MaskSet`] owns**, and by
+//! removing the container from the consumption API entirely:
+//!
+//! * [`MaskSet::verify`] reads each mask payload once, and hashes *and* scans
+//!   *that same buffer*. One read, one set of bytes, one proof.
+//! * The declared SHA-256 in the bound document is the authority that pins the
+//!   buffer: whatever the file did between the four-plane verification and this
+//!   read, a snapshot is accepted only if its own digest equals the digest the
+//!   document declared. Bytes that are not the validated bytes cannot be
+//!   stored, and therefore cannot be consumed later.
+//! * [`MaskSet::read_window`] and [`MaskSet::read_row`] take no container. After
+//!   verification there is no path, no handle and no mutable backing storage in
+//!   the consumption path, so a modification, a truncation or a substitution of
+//!   the file cannot reach a consumer.
+//! * The snapshot is `Arc<[u8]>`: shared immutably between clones of the set,
+//!   never behind a `Cell`, `RefCell` or `Mutex`, so concurrent reads from `&MaskSet`
+//!   are safe by the type system rather than by convention.
+//!
+//! The cost is resident memory, and it is bounded and declared:
+//! [`MAX_SNAPSHOT_BYTES`]. Pythia-70M keeps six `[1, 1, 2048, 2048]` masks, i.e.
+//! 24 MiB — the payload, never the 29.8 MB container.
+//!
 //! # Windowed consumption
 //!
-//! [`MaskSet::read_window`] reads exactly the rows the caller asks for, into the
-//! caller's buffer, and re-validates the triangle of every row it returns. The
-//! module allocates one row (`side` bytes) during verification and nothing per
-//! read, so a 4 MiB mask never becomes a 4 MiB resident copy per layer
-//! (P0-4S §3.3, §9 gate 3).
+//! [`MaskSet::read_window`] copies exactly the rows the caller asks for out of the
+//! snapshot, and re-validates the triangle of every row it returns **before**
+//! writing a single byte into the caller's buffer. A read therefore either
+//! returns a fully validated window or leaves the caller's buffer untouched; an
+//! I/O failure cannot happen at this point at all, because there is no I/O.
 
 use crate::manifest_v3::{
     BindingMode, Class, ContainerSource, DType, Document, Entry, Severity, parse, verify_container,
 };
+use crate::sha256::digest_hex;
 use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::Arc;
 
 /// The one `shared_group` a causal mask may belong to (P0-4L §7).
 pub const MASK_GROUP: &str = "causal_mask";
@@ -51,6 +83,17 @@ pub const MASK_NAME_SUFFIX: &str = ".attention.bias";
 /// same order of magnitude; a larger declared side is refused instead of being
 /// allocated.
 pub const MAX_MASK_SIDE: u64 = 1_048_576;
+
+/// The largest total mask payload a verified set may hold resident.
+///
+/// The masks are snapshotted, not the container: a set holds `side * side` bytes
+/// per mask and nothing else. Pythia-70M needs 6 × 4 MiB = 24 MiB, 9.4% of this
+/// bound; the bound is set above the largest GPT-NeoX-class mask set the roadmap
+/// contemplates (44 layers × 4 MiB = 176 MiB) so that a legitimate model is
+/// refused for its architecture, never for this constant, while a declared
+/// `[1, 1, 1048576, 1048576]` mask (1 TiB) is refused before anything is
+/// allocated.
+pub const MAX_SNAPSHOT_BYTES: u64 = 256 * 1024 * 1024;
 
 // --------------------------------------------------------------------------
 // Errors
@@ -78,6 +121,11 @@ pub enum MaskFailure {
     SharedGroup,
     /// A read asked for something the verified set does not allow.
     Consumption,
+    /// The bytes could not be taken from the container in full, so no set could
+    /// be built. Deterministic: the payload is read exactly once, and a short,
+    /// failed or truncated read refuses the set instead of leaving a partial
+    /// snapshot behind.
+    Origin,
 }
 
 impl MaskFailure {
@@ -92,6 +140,7 @@ impl MaskFailure {
             Self::Identity => "identity",
             Self::SharedGroup => "shared-group",
             Self::Consumption => "consumption",
+            Self::Origin => "origin",
         }
     }
 }
@@ -159,13 +208,36 @@ pub struct MaskIdentity {
 
 /// A verified set of causal masks. The only value from which a mask window can be
 /// read, and only constructible through [`MaskSet::verify`].
-#[derive(Debug, Clone)]
+///
+/// The set owns an immutable snapshot of every mask payload. Nothing in it is
+/// reachable from the container after `verify` returns, and nothing in it can be
+/// mutated through a shared reference.
+#[derive(Clone)]
 pub struct MaskSet {
     group: String,
     fingerprint: String,
     manifest_sha256: String,
     side: u64,
     masks: Vec<MaskIdentity>,
+    /// One immutable payload per mask, in the same order as `masks`. Length is
+    /// `side * side` and is established once, by the only constructor.
+    payloads: Vec<Arc<[u8]>>,
+}
+
+impl fmt::Debug for MaskSet {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // The payloads are 24 MiB in the real model; a derived `Debug` would
+        // print every byte of them.
+        formatter
+            .debug_struct("MaskSet")
+            .field("group", &self.group)
+            .field("fingerprint", &self.fingerprint)
+            .field("manifest_sha256", &self.manifest_sha256)
+            .field("side", &self.side)
+            .field("masks", &self.masks)
+            .field("snapshot_bytes", &self.snapshot_bytes())
+            .finish()
+    }
 }
 
 impl MaskSet {
@@ -310,12 +382,18 @@ impl MaskSet {
 
         let mut side: Option<u64> = None;
         let mut masks: Vec<MaskIdentity> = Vec::with_capacity(members.len());
+        let mut payloads: Vec<Arc<[u8]>> = Vec::with_capacity(members.len());
         let mut reference: Option<(String, String)> = None;
 
         for entry in &members {
             let entry_side = check_entry(entry)?;
             match side {
-                None => side = Some(entry_side),
+                None => {
+                    // The resident budget is decided once, from the declared side,
+                    // before a single payload byte is allocated.
+                    expect_snapshot_budget(entry_side, members.len(), &entry.name)?;
+                    side = Some(entry_side);
+                }
                 Some(known) if known != entry_side => {
                     return Err(MaskError::new(
                         MaskFailure::Structure,
@@ -337,13 +415,12 @@ impl MaskSet {
                     "the document declares no `sha256` for this mask, so its payload cannot be identified",
                 )
             })?;
-            let digest = container.digest(&entry.name).ok_or_else(|| {
-                MaskError::new(
-                    MaskFailure::Identity,
-                    &entry.name,
-                    "the container payload could not be hashed",
-                )
-            })?;
+
+            // One read. The digest below and the triangle scan below are computed
+            // over this buffer and over nothing else, so identity and content can
+            // never describe two different reads of a changing file.
+            let payload = snapshot_payload(container, entry, entry_side)?;
+            let digest = digest_hex(&payload);
             if digest != declared {
                 return Err(MaskError::new(
                     MaskFailure::Identity,
@@ -378,7 +455,7 @@ impl MaskSet {
                 }
             }
 
-            let ones = scan_mask(container, entry, entry_side)?;
+            let ones = scan_snapshot(&payload, &entry.name, entry_side)?;
             masks.push(MaskIdentity {
                 name: entry.name.clone(),
                 layer_index: entry.layer.as_ref().map_or(0, |layer| layer.index),
@@ -390,6 +467,7 @@ impl MaskSet {
                 sha256: digest,
                 ones,
             });
+            payloads.push(Arc::from(payload));
         }
 
         let side = side.ok_or_else(|| {
@@ -405,6 +483,7 @@ impl MaskSet {
             manifest_sha256,
             side,
             masks,
+            payloads,
         })
     }
 
@@ -443,33 +522,58 @@ impl MaskSet {
         self.masks.get(index)
     }
 
-    /// Read `output.len() / side` complete rows starting at `start_row` of one
-    /// mask, and prove the triangle of every row before returning it.
+    /// The immutable payload snapshot of one mask, in full.
     ///
-    /// The caller supplies the buffer: the module allocates nothing per read and
-    /// never keeps a mask resident. A read that would leave the mask, that is not
-    /// a whole number of rows, or that addresses an artifact other than the one
-    /// this set was verified against is refused before any byte is copied.
+    /// This is the exact buffer whose SHA-256 is the recorded [`MaskIdentity::sha256`]
+    /// and whose triangle was proved during verification. It cannot be mutated
+    /// after `verify` returns, and it is the only thing [`MaskSet::read_window`]
+    /// reads.
+    pub fn payload(&self, index: usize) -> Option<&[u8]> {
+        self.payloads.get(index).map(|payload| &payload[..])
+    }
+
+    /// Total resident bytes of the payload snapshot: `side * side * len()`.
+    ///
+    /// Independent of the container: a 29.8 MB container with six masks costs
+    /// 24 MiB here, never 29.8 MB.
+    pub fn snapshot_bytes(&self) -> u64 {
+        self.payloads
+            .iter()
+            .map(|payload| payload.len() as u64)
+            .sum()
+    }
+
+    /// Read `output.len() / side` complete rows starting at `start_row` of one
+    /// mask, from the immutable snapshot, and prove the triangle of every row
+    /// **before** writing anything into `output`.
+    ///
+    /// There is no container argument because there is no container read: after
+    /// verification the bytes live in this set. A read that would leave the mask
+    /// or that is not a whole number of rows is refused, and a row that no longer
+    /// matches the triangle leaves `output` exactly as the caller left it — a
+    /// failed read never exposes a partially valid window.
     ///
     /// An empty `output` is the neutral operation: it reads nothing and succeeds
     /// only when `start_row` is inside the mask.
     pub fn read_window(
         &self,
-        container: &ContainerSource,
         index: usize,
         start_row: u64,
         output: &mut [u8],
     ) -> Result<(), MaskError> {
-        let mask = self.masks.get(index).ok_or_else(|| {
-            MaskError::new(
-                MaskFailure::Consumption,
-                "",
-                format!(
-                    "mask index {index} is outside the verified set of {} mask(s)",
-                    self.masks.len()
-                ),
-            )
-        })?;
+        let (mask, payload) = match (self.masks.get(index), self.payloads.get(index)) {
+            (Some(mask), Some(payload)) => (mask, payload),
+            _ => {
+                return Err(MaskError::new(
+                    MaskFailure::Consumption,
+                    "",
+                    format!(
+                        "mask index {index} is outside the verified set of {} mask(s)",
+                        self.masks.len()
+                    ),
+                ));
+            }
+        };
         let side = self.side;
         let side_bytes = usize::try_from(side).map_err(|_| {
             MaskError::new(
@@ -516,25 +620,6 @@ impl MaskSet {
             ));
         }
 
-        let artifact = container.artifact(&mask.name).ok_or_else(|| {
-            MaskError::new(
-                MaskFailure::Consumption,
-                &mask.name,
-                "the container no longer carries this mask",
-            )
-        })?;
-        let (payload_start, payload_end) = payload_span(artifact)?;
-        if artifact.shape != [1, 1, side, side]
-            || payload_start != mask.payload_start
-            || payload_end != mask.payload_end
-        {
-            return Err(MaskError::new(
-                MaskFailure::Consumption,
-                &mask.name,
-                "the container is not the artifact this mask set was verified against",
-            ));
-        }
-
         let offset = start_row.checked_mul(side).ok_or_else(|| {
             MaskError::new(
                 MaskFailure::Consumption,
@@ -542,16 +627,30 @@ impl MaskSet {
                 "the window offset overflows",
             )
         })?;
-        container
-            .read_logical(&mask.name, offset, output)
-            .map_err(|failure| {
-                MaskError::new(
-                    MaskFailure::Consumption,
-                    &mask.name,
-                    format!("{}: {}", failure.code, failure.detail),
-                )
-            })?;
-        for (step, row) in output.chunks_exact(side_bytes).enumerate() {
+        let start = usize::try_from(offset).map_err(|_| {
+            MaskError::new(
+                MaskFailure::Consumption,
+                &mask.name,
+                "the window offset does not fit the address space",
+            )
+        })?;
+        let end = start.checked_add(output.len()).ok_or_else(|| {
+            MaskError::new(
+                MaskFailure::Consumption,
+                &mask.name,
+                "the window end overflows",
+            )
+        })?;
+        let window = payload.get(start..end).ok_or_else(|| {
+            MaskError::new(
+                MaskFailure::Consumption,
+                &mask.name,
+                format!("the verified snapshot has no bytes for [{start_row}, {})", start_row + rows),
+            )
+        })?;
+
+        // Prove every byte before touching the caller's buffer.
+        for (step, row) in window.chunks_exact(side_bytes).enumerate() {
             let absolute = start_row.checked_add(step as u64).ok_or_else(|| {
                 MaskError::new(MaskFailure::Consumption, &mask.name, "row overflow")
             })?;
@@ -563,17 +662,12 @@ impl MaskSet {
                 )
             })?;
         }
+        output.copy_from_slice(window);
         Ok(())
     }
 
     /// Convenience for one row. `output` must be exactly `side` bytes.
-    pub fn read_row(
-        &self,
-        container: &ContainerSource,
-        index: usize,
-        row: u64,
-        output: &mut [u8],
-    ) -> Result<(), MaskError> {
+    pub fn read_row(&self, index: usize, row: u64, output: &mut [u8]) -> Result<(), MaskError> {
         let side = u64::try_from(output.len()).unwrap_or(u64::MAX);
         if side != self.side {
             return Err(MaskError::new(
@@ -586,7 +680,7 @@ impl MaskSet {
                 ),
             ));
         }
-        self.read_window(container, index, row, output)
+        self.read_window(index, row, output)
     }
 }
 
@@ -871,45 +965,114 @@ fn payload_span(artifact: &crate::manifest_v3::Artifact) -> Result<(u64, u64), M
     Ok((first.2, last.2.saturating_add(last.3)))
 }
 
-/// Read every row of one mask and prove both the 0/1 domain and the lower
-/// triangle, inclusive of the diagonal. One row is resident at a time.
-fn scan_mask(container: &ContainerSource, entry: &Entry, side: u64) -> Result<u64, MaskError> {
+/// Refuse a declared mask size whose resident snapshot would exceed
+/// [`MAX_SNAPSHOT_BYTES`], before any payload byte is allocated.
+fn expect_snapshot_budget(side: u64, members: usize, name: &str) -> Result<(), MaskError> {
+    let per_mask = side.checked_mul(side).ok_or_else(|| {
+        MaskError::new(
+            MaskFailure::Structure,
+            name,
+            "mask byte count overflows",
+        )
+    })?;
+    let total = per_mask
+        .checked_mul(u64::try_from(members).unwrap_or(u64::MAX))
+        .ok_or_else(|| {
+            MaskError::new(
+                MaskFailure::Structure,
+                name,
+                "the mask snapshot total overflows",
+            )
+        })?;
+    if total > MAX_SNAPSHOT_BYTES {
+        return Err(MaskError::new(
+            MaskFailure::Structure,
+            name,
+            format!(
+                "{members} mask(s) of side {side} need {total} resident bytes, above the declared snapshot bound of {MAX_SNAPSHOT_BYTES}"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Take the one and only read of a mask payload into an owned buffer.
+///
+/// The length is the verified logical byte count (`side * side`), checked against
+/// the container's own block directory by [`container_identity`] before this is
+/// called. A short, failed or truncated read refuses the whole set: there is no
+/// partially filled snapshot anywhere, because the buffer is constructed, filled
+/// and only then moved into the set.
+fn snapshot_payload(
+    container: &ContainerSource,
+    entry: &Entry,
+    side: u64,
+) -> Result<Vec<u8>, MaskError> {
+    let length = side
+        .checked_mul(side)
+        .and_then(|bytes| usize::try_from(bytes).ok())
+        .ok_or_else(|| {
+            MaskError::new(
+                MaskFailure::Structure,
+                &entry.name,
+                "mask byte count does not fit the address space",
+            )
+        })?;
+    let mut buffer: Vec<u8> = Vec::new();
+    buffer.try_reserve_exact(length).map_err(|_| {
+        MaskError::new(
+            MaskFailure::Origin,
+            &entry.name,
+            format!("the {length}-byte payload snapshot could not be allocated"),
+        )
+    })?;
+    buffer.resize(length, 0);
+    container
+        .read_logical(&entry.name, 0, &mut buffer)
+        .map_err(|failure| {
+            MaskError::new(
+                MaskFailure::Origin,
+                &entry.name,
+                format!(
+                    "{}: {} — the payload could not be read in full, so no set can be built from it",
+                    failure.code, failure.detail
+                ),
+            )
+        })?;
+    Ok(buffer)
+}
+
+/// Prove the whole snapshot: the 0/1 domain and the lower triangle, inclusive of
+/// the diagonal, row by row, over the very buffer that will be consumed.
+fn scan_snapshot(payload: &[u8], name: &str, side: u64) -> Result<u64, MaskError> {
     let row_bytes = usize::try_from(side).map_err(|_| {
         MaskError::new(
             MaskFailure::Semantics,
-            &entry.name,
+            name,
             "the mask side does not fit the address space",
         )
     })?;
-    let mut row: Vec<u8> = Vec::new();
-    row.try_reserve_exact(row_bytes).map_err(|_| {
+    let expected = side.checked_mul(side).ok_or_else(|| {
         MaskError::new(
             MaskFailure::Semantics,
-            &entry.name,
-            "the validation buffer could not be allocated",
+            name,
+            "mask byte count overflows",
         )
     })?;
-    row.resize(row_bytes, 0);
+    if payload.len() as u64 != expected {
+        return Err(MaskError::new(
+            MaskFailure::Semantics,
+            name,
+            format!(
+                "the payload is {} bytes, a {side}x{side} mask is {expected}",
+                payload.len()
+            ),
+        ));
+    }
     let mut ones = 0_u64;
-    for index in 0..side {
-        let offset = index.checked_mul(side).ok_or_else(|| {
-            MaskError::new(
-                MaskFailure::Semantics,
-                &entry.name,
-                "the row offset overflows",
-            )
-        })?;
-        container
-            .read_logical(&entry.name, offset, &mut row)
-            .map_err(|failure| {
-                MaskError::new(
-                    MaskFailure::Semantics,
-                    &entry.name,
-                    format!("row {index} could not be read: {}", failure.detail),
-                )
-            })?;
-        ones += check_pattern(&row, index, side)
-            .map_err(|error| MaskError::new(MaskFailure::Semantics, &entry.name, error.detail))?;
+    for (index, row) in payload.chunks_exact(row_bytes).enumerate() {
+        ones += check_pattern(row, index as u64, side)
+            .map_err(|error| MaskError::new(MaskFailure::Semantics, name, error.detail))?;
     }
     Ok(ones)
 }
@@ -1201,6 +1364,45 @@ mod tests {
             check_pattern(&[1_u8, 1, 1, 1], 4, 4).unwrap_err().failure,
             MaskFailure::Semantics
         );
+    }
+
+    #[test]
+    fn a_snapshot_above_the_declared_bound_is_refused() {
+        // Six masks of side 2048 is the real model: 24 MiB, accepted.
+        assert!(expect_snapshot_budget(2048, 6, "m").is_ok());
+        // Forty-four layers is the largest GPT-NeoX-class mask set the roadmap
+        // contemplates: 176 MiB, still accepted.
+        assert!(expect_snapshot_budget(2048, 44, "m").is_ok());
+        // Sixty-five layers would need more than the declared bound.
+        let error = expect_snapshot_budget(2048, 65, "m").unwrap_err();
+        assert_eq!(error.failure, MaskFailure::Structure);
+        assert!(error.detail.contains("snapshot bound"), "{error}");
+        // `MAX_MASK_SIDE` alone would allow 1 TiB for one mask; the budget is the
+        // second, independent limit.
+        assert!(expect_snapshot_budget(MAX_MASK_SIDE, 1, "m").is_err());
+        // Overflow is refused rather than wrapped.
+        assert!(expect_snapshot_budget(u64::MAX, 2, "m").is_err());
+    }
+
+    #[test]
+    fn a_snapshot_is_exactly_the_side_squared_bytes_and_the_triangle_is_proved() {
+        let side = 8_usize;
+        let payload = (0..side)
+            .flat_map(|row| (0..side).map(move |column| u8::from(column <= row)))
+            .collect::<Vec<u8>>();
+        assert_eq!(scan_snapshot(&payload, "m", side as u64).unwrap(), 36);
+        // A snapshot of the wrong length is refused, not truncated to fit.
+        assert_eq!(
+            scan_snapshot(&payload[..63], "m", side as u64)
+                .unwrap_err()
+                .failure,
+            MaskFailure::Semantics
+        );
+        // A single leaked upper-triangle cell is named with its coordinate.
+        let mut leaked = payload.clone();
+        leaked[3 * side + 6] = 1;
+        let error = scan_snapshot(&leaked, "m", side as u64).unwrap_err();
+        assert!(error.detail.contains("row 3 column 6 is 1"), "{error}");
     }
 
     #[test]

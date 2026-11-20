@@ -261,82 +261,88 @@ fn the_committed_fixture_masks_verify_and_keep_two_independent_identities() {
 }
 
 #[test]
-fn a_window_reads_only_the_rows_it_returns() {
+fn a_window_is_served_from_the_verified_snapshot_and_costs_no_container_read() {
     let (container, source) = tracked_container("bound.hpsi");
     let set = MaskSet::verify(&document(), &container, Some(&config()), Some(2))
         .expect("the committed fixture must verify");
+
+    // B2.4: after verification the set owns an immutable copy of every payload,
+    // and that copy is the bytes whose digest was checked and whose triangle was
+    // scanned. Nothing between the caller and those bytes can change.
+    assert_eq!(set.snapshot_bytes(), 2 * 64);
+    for (index, mask) in set.masks().iter().enumerate() {
+        let payload = set.payload(index).expect("an owned snapshot per mask");
+        assert_eq!(payload.len(), 64);
+        assert_eq!(
+            hpsi_ops::sha256::digest_hex(payload),
+            mask.sha256,
+            "mask {index} must carry the bytes its own digest describes"
+        );
+        assert_eq!(payload.iter().filter(|byte| **byte == 1).count() as u64, mask.ones);
+    }
+
     source.reset();
 
     let mut one_row = vec![0_u8; 8];
-    set.read_window(&container, 0, 0, &mut one_row).unwrap();
+    set.read_window(0, 0, &mut one_row).unwrap();
     assert_eq!(one_row, [1, 0, 0, 0, 0, 0, 0, 0]);
-    assert_eq!(
-        source.bytes_read(),
-        8,
-        "one row must cost one row, not the 64-byte mask"
-    );
 
     for start in 0..8_u64 {
-        source.reset();
         for mask in 0..set.len() {
             let mut row = vec![0_u8; 8];
-            set.read_row(&container, mask, start, &mut row).unwrap();
+            set.read_row(mask, start, &mut row).unwrap();
             let expected: Vec<u8> = (0..8).map(|column| u8::from(column <= start)).collect();
             assert_eq!(row, expected, "mask {mask} row {start}");
         }
-        assert_eq!(
-            source.bytes_read(),
-            16,
-            "two rows from two masks must cost exactly sixteen bytes"
-        );
     }
 
-    // The whole fixture mask is 64 bytes, and a second read reads it again: no
-    // cache layer may stand between the caller and the verified bytes.
-    source.reset();
+    // Every mask, in full, twice.
     let mut whole = vec![0_u8; 64];
-    set.read_window(&container, 1, 0, &mut whole).unwrap();
-    assert_eq!(source.bytes_read(), 64);
-    source.reset();
+    set.read_window(1, 0, &mut whole).unwrap();
     let mut again = vec![0_u8; 64];
-    set.read_window(&container, 1, 0, &mut again).unwrap();
-    assert_eq!(whole, again);
-    assert_eq!(source.bytes_read(), 64);
+    set.read_window(1, 0, &mut again).unwrap();
+    assert_eq!(whole, again, "a repeated read is identical");
+    assert_eq!(whole, set.payload(1).unwrap());
 
     // The empty window is the neutral operation, inside the mask only.
-    source.reset();
-    set.read_window(&container, 0, 8, &mut []).unwrap();
-    assert_eq!(source.bytes_read(), 0);
+    set.read_window(0, 8, &mut []).unwrap();
+
+    assert_eq!(
+        source.bytes_read(),
+        0,
+        "no window may read the container again: the snapshot is the origin"
+    );
 }
 
 #[test]
 fn consumption_refuses_windows_that_leave_the_verified_set() {
+    // B2.4: no container is opened here at all. A verified set is the whole
+    // origin of a read, so consumption cannot depend on a path.
     let set = verified_fixture(Some(2));
-    let container = open_container("bound.hpsi");
     let mut row = vec![0_u8; 8];
 
-    let error = set.read_window(&container, 2, 0, &mut row).unwrap_err();
+    let error = set.read_window(2, 0, &mut row).unwrap_err();
     assert_eq!(error.failure, MaskFailure::Consumption);
 
-    let error = set.read_row(&container, 0, 0, &mut row[..7]).unwrap_err();
+    let error = set.read_row(0, 0, &mut row[..7]).unwrap_err();
     assert_eq!(error.failure, MaskFailure::Consumption);
 
     let mut two_rows = vec![0_u8; 16];
     let error = set
-        .read_window(&container, 0, 7, &mut two_rows)
+        .read_window(0, 7, &mut two_rows)
         .unwrap_err();
     assert_eq!(error.failure, MaskFailure::Consumption);
     assert!(error.detail.contains("exceed the mask"), "{error}");
 
     let mut odd = vec![0_u8; 9];
-    let error = set.read_window(&container, 0, 0, &mut odd).unwrap_err();
+    let error = set.read_window(0, 0, &mut odd).unwrap_err();
     assert_eq!(error.failure, MaskFailure::Consumption);
     assert!(error.detail.contains("whole number"), "{error}");
 
-    let error = set.read_window(&container, 0, 9, &mut []).unwrap_err();
+    let error = set.read_window(0, 9, &mut []).unwrap_err();
     assert_eq!(error.failure, MaskFailure::Consumption);
 
-    let error = set.read_row(&container, 0, 8, &mut row).unwrap_err();
+    let error = set.read_row(0, 8, &mut row).unwrap_err();
     assert_eq!(error.failure, MaskFailure::Consumption);
 }
 
@@ -517,19 +523,27 @@ fn the_six_pythia_masks_verify_when_the_pinned_artifact_is_present() {
     let ones = 2048_u64 * 2049 / 2;
     assert!(set.masks().iter().all(|mask| mask.ones == ones));
 
-    // A single row costs 2048 bytes, not 4 MiB.
+    // B2.4: the six masks are held as 24 MiB of immutable snapshot, and a row
+    // read costs no container read at all because the container is no longer
+    // part of the consumption path.
+    assert_eq!(set.snapshot_bytes(), 6 * 4 * 1024 * 1024);
     source.reset();
     let mut row = vec![0_u8; 2048];
-    set.read_row(&container, 5, 2047, &mut row).unwrap();
-    assert_eq!(source.bytes_read(), 2048);
+    set.read_row(5, 2047, &mut row).unwrap();
+    assert_eq!(source.bytes_read(), 0);
+    assert!(
+        row == &set.payload(5).unwrap()[2047 * 2048..],
+        "a row must be the snapshot slice the set owns"
+    );
     assert!(
         row.iter().all(|byte| *byte == 1),
         "the last row is diagonal-only"
     );
     let mut first = vec![0_u8; 2048];
-    set.read_row(&container, 5, 0, &mut first).unwrap();
+    set.read_row(5, 0, &mut first).unwrap();
     assert_eq!(first[0], 1);
     assert!(first[1..].iter().all(|byte| *byte == 0));
+    assert_eq!(source.bytes_read(), 0);
 }
 
 #[test]

@@ -220,7 +220,7 @@ fn main() -> Result<(), String> {
     for (index, mask) in set.masks().iter().enumerate() {
         for (start_row, rows) in windows(set.side()) {
             let mut buffer = vec![0_u8; (rows * set.side()) as usize];
-            set.read_window(&container, index, start_row, &mut buffer)
+            set.read_window(index, start_row, &mut buffer)
                 .map_err(|error| format!("window read failed: {error}"))?;
             reads.push(json!({
                 "mask": index,
@@ -242,6 +242,10 @@ fn main() -> Result<(), String> {
     record["masks"] = json!(masks);
     record["windows"] = json!(reads);
     record["mask_verify_payload_bytes_read"] = json!(verify_bytes);
+    record["snapshot_payload_bytes"] = json!(set.snapshot_bytes());
+    // B2.4: windows are served from the immutable snapshot the set owns, so a
+    // window costs zero container reads. The key keeps its meaning — payload
+    // bytes read from the source while serving the windows — and is now 0.
     record["window_payload_bytes_read"] = json!(window_bytes);
     record["file_backed"] = json!(file_backed);
     record["elapsed_ms_verify"] = json!(verify_ms);
