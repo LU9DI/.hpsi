@@ -2,6 +2,7 @@
 mod orient_tests;
 
 mod activation;
+pub mod attention_mask;
 mod model_import;
 mod model_import_writer;
 mod orientation;
@@ -13,6 +14,7 @@ mod vq;
 pub use activation::{
     ActivationCalibration, CalibrationError, WeightOrientation, WeightOrientationSource,
 };
+pub use attention_mask::{MaskError, MaskFailure, MaskIdentity, MaskSet};
 pub use model_import::{
     CalibratedModelImportPlan, CalibrationProvenance, ModelImportPlan, PlannedTensor,
     TensorDisposition, UnsupportedTensorPolicy,

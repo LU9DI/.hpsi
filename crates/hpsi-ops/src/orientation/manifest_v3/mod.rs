@@ -26,19 +26,19 @@ mod schema;
 
 pub use codes::{CODES, Plane, Severity};
 pub use container::{
-    BindingContext, BindingMode, ClassState, ContainerSource, Declaration, DeclarationState,
-    Identity, Provenance, check_binding,
+    Artifact, BindingContext, BindingMode, ClassState, ContainerSource, Declaration,
+    DeclarationState, Identity, Provenance, check_binding,
 };
 pub use planes::{Source, SourceTensor, TensorSource};
 pub use profile::{GPT_NEOX, Profile, Slot};
 pub use schema::{
-    Class, DType, Document, Failure, MAX_DOCUMENT_BYTES, VERSION, is_sha256, parse,
-    valid_fingerprint, valid_name,
+    Class, DType, Document, Entry, Failure, LayerRef, MAX_DOCUMENT_BYTES, Predicate, VERSION,
+    is_sha256, parse, valid_fingerprint, valid_name,
 };
 
 use codes::plane_of;
 use profile::CONSUMED_KEYS;
-use schema::{Entry, Fusion, LayerRef, Predicate};
+use schema::Fusion;
 
 /// One diagnostic line. `name` is the ordering key and is not printed twice: the
 /// detail already carries the tensor name in backticks (§9.3).
