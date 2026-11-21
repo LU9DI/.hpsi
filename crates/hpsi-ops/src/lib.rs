@@ -3,6 +3,7 @@ mod orient_tests;
 
 mod activation;
 pub mod attention_mask;
+pub mod loader;
 mod model_import;
 mod model_import_writer;
 mod orientation;
@@ -15,6 +16,10 @@ pub use activation::{
     ActivationCalibration, CalibrationError, WeightOrientation, WeightOrientationSource,
 };
 pub use attention_mask::{MaskError, MaskFailure, MaskIdentity, MaskSet};
+pub use loader::{
+    LoadError, LoadFailure, LoadPhases, LoadedModel, LoadedTensor, LoaderLimits,
+    MAX_RESIDENT_BYTES, QuantizedSource, SafeLoader, ShapeAnchor, document_dtype, loads_as_payload,
+};
 pub use model_import::{
     CalibratedModelImportPlan, CalibrationProvenance, ModelImportPlan, PlannedTensor,
     TensorDisposition, UnsupportedTensorPolicy,
