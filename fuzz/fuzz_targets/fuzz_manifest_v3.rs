@@ -106,6 +106,10 @@ fn check(data: &[u8], source: &Source) {
     // A document that fails the schema must stop there: the report carries one
     // schema line and no other plane, because nothing else can be meaningful.
     if first.lines.iter().any(|line| rank(line.code) == 0) {
-        assert_eq!(first.lines.len(), 1, "a schema failure must be the only line");
+        assert_eq!(
+            first.lines.len(),
+            1,
+            "a schema failure must be the only line"
+        );
     }
 }

@@ -26,9 +26,7 @@
 //! codes and ordering, not prose, and freezing prose here would fail on every
 //! improvement to a diagnostic.
 
-use hpsi_ops::manifest_v3::{
-    self, BindingMode, ContainerSource, Report, Severity,
-};
+use hpsi_ops::manifest_v3::{self, BindingMode, ContainerSource, Report, Severity};
 use libfuzzer_sys::fuzz_target;
 use std::path::PathBuf;
 
@@ -155,7 +153,11 @@ fn properties(report: &Report, mode: BindingMode) {
     }
     // A document that fails the schema must stop there.
     if report.lines.iter().any(|line| rank(line.code) == 0) {
-        assert_eq!(report.lines.len(), 1, "a schema failure must be the only line");
+        assert_eq!(
+            report.lines.len(),
+            1,
+            "a schema failure must be the only line"
+        );
     }
     // A violation in `binding` stops the run, so nothing may follow it (§9.2).
     if report
