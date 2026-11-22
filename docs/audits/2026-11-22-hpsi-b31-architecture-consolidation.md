@@ -1115,17 +1115,16 @@ seletores por linha), e não fecha G-1/G-3 — o par continua sem âncora de dig
 | `cargo test -q --workspace` | **563 passed**, 0 failed, 32 blocos (`561` antes + 2) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | **0 warnings** |
 | `cargo fmt --all --check` | limpo |
-| `python -m pytest tests/test_b26_integration_parity.py tests/test_embedding_layout_parity.py -q` | **15 passed** (222,59 s) |
+| `python -m pytest tests -q` | **759 passed**, 0 failed (939,00 s) |
+| `python -m pytest tests/test_b26_integration_parity.py tests/test_embedding_layout_parity.py -q` | **15 passed** (222,59 s; subconjunto rodado antes da suíte completa) |
 | `python tools/manifest_v3_suite.py --check` | **`casos: 74; falhas: 0`** |
 | Differential de seletores (scratch, 448 formas) | **0 discordâncias** contra o Python |
 | Mutação de `orientation` (scratch, 6 execuções) | resultado registrado na §5.1 |
 
 Não executados, e por quê:
 
-- `python -m pytest tests -q` completo: a suíte inteira levou 363 s na fase anterior e
-  o escopo desta fase toca só `hpsi-ops`; os dois arquivos de paridade relevantes e
-  os 74 dourados foram executados. Um revisor que exija o total deve rodá-lo; o
-  número esperado é 759.
+- Nada da suíte ficou de fora: `cargo test`, `pytest` completo, os 74 dourados,
+  clippy e fmt foram executados depois da correção.
 - Fuzz: exigiria nightly + `cargo-fuzz`, e instalar toolchain é proibido pela missão.
   É justamente o que F7 pede (e o motivo de F7 ser o próximo passo).
 - Benchmarks: a correção não altera caminho quente (nenhuma fixture tem contagem
@@ -1180,8 +1179,10 @@ apenas lido.
    `hpsi-ops` nem as 11 113 linhas de `tools/*.py`. Achar F1 e a divergência de seletores
    exigiu ler código específico; pode haver mais casos como esses fora do caminho
    que segui.
-2. **A suíte Python completa não foi reexecutada** (§12). Os dois arquivos de
-   paridade que importam e os 74 dourados foram.
+2. **A suíte Python foi reexecutada depois da correção** (759 passed), mas nenhuma
+   verificação Python foi escrita *para* a correção: a paridade dos seletores foi
+   medida em script de scratch, não virou teste permanente. Fechá-la como teste
+   permanente exige expor a predicao ao Python, o que é mudança de API.
 3. **A paridade Rust/Python é medida nos casos que existem**, não no espaço todo. A
    divergência de seletores é a prova: 448 formas revelaram 112 discordâncias que
    nenhuma fixture continha.
