@@ -88,6 +88,26 @@ jobs:
     timeout-minutes: 30
     env:
       RUSTUP_TOOLCHAIN: nightly-2026-11-05
+      # target:tracked-seeds:max-input-bytes, in one place.
+      #
+      # This list is the single source of truth on purpose. Until B3.2 the same
+      # five names were repeated in four steps while nine targets existed, which
+      # is how `fuzz_manifest_v3` (the dialect verifier) and
+      # `fuzz_manifest_v3_container` (the binding plane, with six tracked
+      # regression seeds) came to be built nowhere and run nowhere
+      # (docs/audits/2026-11-22-hpsi-b31-architecture-consolidation.md §5.7).
+      # A target that is added to fuzz/Cargo.toml and not to this list is now a
+      # visible omission in one place instead of four that can drift.
+      FUZZ_TARGETS: >-
+        fuzz_header:1:4096
+        fuzz_model_reader:1:1048576
+        fuzz_ops_audit:8:1048576
+        fuzz_ops_vq:4:1048576
+        fuzz_entry_layout:5:262144
+        fuzz_manifest_v2:15:1048576
+        fuzz_manifest_v3:1:1048576
+        fuzz_manifest_v3_container:6:1048576
+        fuzz_manifest_audit:15:1048576
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -106,45 +126,64 @@ jobs:
         run: cargo fmt -- --check
 
       # fuzz/corpus is ignored by Git; copy the tracked fixtures and assert each
-      # target's regression set is present before any fuzzing starts.
+      # target's regression set is present before any fuzzing starts. The roots
+      # are overridable only so this exact script can be rehearsed locally
+      # without touching a working corpus or an existing coverage tree.
       - name: Prepare corpus from tracked fixtures
         working-directory: fuzz
         run: |
           set -euo pipefail
-          for pair in fuzz_header:1 fuzz_model_reader:1 fuzz_ops_audit:8 fuzz_ops_vq:4 fuzz_entry_layout:5; do
-            target=${pair%%:*}
-            expected=${pair##*:}
-            mkdir -p "corpus/$target"
-            cp regressions/"$target"/* "corpus/$target/"
-            actual=$(find "corpus/$target" -maxdepth 1 -type f | wc -l)
+          CORPUS_ROOT="${CORPUS_ROOT:-corpus}"
+          for pair in $FUZZ_TARGETS; do
+            IFS=: read -r target expected max_len <<< "$pair"
+            mkdir -p "$CORPUS_ROOT/$target"
+            case "$target" in
+              # One manifest corpus, two targets: a copy per target would let
+              # the two drift apart (fuzz/README.md).
+              fuzz_manifest_v2|fuzz_manifest_audit)
+                cp regressions/manifests/* "$CORPUS_ROOT/$target/"
+                ;;
+              # A v3 verifier's input *is* a document. Its seed is the pinned
+              # document the target already reads at run time, copied here
+              # rather than tracked a second time.
+              fuzz_manifest_v3)
+                cp ../tests/fixtures/manifest_v3/real-pythia70m/manifest-v3.json \
+                  "$CORPUS_ROOT/$target/pythia70m-document.json"
+                ;;
+              *)
+                cp regressions/"$target"/* "$CORPUS_ROOT/$target/"
+                ;;
+            esac
+            actual=$(find "$CORPUS_ROOT/$target" -maxdepth 1 -type f | wc -l)
             test "$actual" -eq "$expected"
-            echo "$target: $actual seed files"
+            echo "$target: $actual seed file(s), max_len $max_len"
           done
 
       - name: Compile all fuzz targets
         working-directory: fuzz
         run: |
           set -euo pipefail
-          for target in fuzz_header fuzz_model_reader fuzz_ops_audit fuzz_ops_vq fuzz_entry_layout; do
-            cargo fuzz build "$target"
+          for pair in $FUZZ_TARGETS; do
+            cargo fuzz build "${pair%%:*}"
           done
 
+      # Smoke, not a campaign: 300 runs per target, fixed seed, no corpus
+      # reload. It proves every target builds, starts, consumes its seeds and
+      # reports coverage; it is not evidence of sustained fuzzing.
       - name: Smoke test with coverage
         working-directory: fuzz
         run: |
           set -euo pipefail
-          for target in fuzz_header fuzz_model_reader fuzz_ops_audit fuzz_ops_vq fuzz_entry_layout; do
-            case "$target" in
-              fuzz_header) max_len=4096 ;;
-              fuzz_entry_layout) max_len=262144 ;;
-              *) max_len=1048576 ;;
-            esac
-            mkdir -p "coverage/$target"
+          CORPUS_ROOT="${CORPUS_ROOT:-corpus}"
+          COVERAGE_ROOT="${COVERAGE_ROOT:-coverage}"
+          for pair in $FUZZ_TARGETS; do
+            IFS=: read -r target expected max_len <<< "$pair"
+            mkdir -p "$COVERAGE_ROOT/$target"
             cargo fuzz run "$target" -- \
               -runs=300 -seed=1 -reload=0 \
               -max_len="$max_len" -rss_limit_mb=2048 -timeout=25 \
               -print_coverage=1 -print_final_stats=1 \
-              "corpus/$target" 2>&1 | tee "coverage/$target/libfuzzer.log"
+              "$CORPUS_ROOT/$target" 2>&1 | tee "$COVERAGE_ROOT/$target/libfuzzer.log"
           done
 
       # A run that produced no coverage listing is treated as a failed
@@ -154,16 +193,11 @@ jobs:
         working-directory: fuzz
         run: |
           set -euo pipefail
-          printf 'target,seed_files,covered_functions,uncovered_functions,final_stats\n' > coverage/summary.csv
-          for target in fuzz_header fuzz_model_reader fuzz_ops_audit fuzz_ops_vq fuzz_entry_layout; do
-            case "$target" in
-              fuzz_header) expected=1 ;;
-              fuzz_model_reader) expected=1 ;;
-              fuzz_ops_audit) expected=8 ;;
-              fuzz_ops_vq) expected=4 ;;
-              fuzz_entry_layout) expected=5 ;;
-            esac
-            log="coverage/$target/libfuzzer.log"
+          COVERAGE_ROOT="${COVERAGE_ROOT:-coverage}"
+          printf 'target,seed_files,covered_functions,uncovered_functions,final_stats\n' > "$COVERAGE_ROOT/summary.csv"
+          for pair in $FUZZ_TARGETS; do
+            IFS=: read -r target expected max_len <<< "$pair"
+            log="$COVERAGE_ROOT/$target/libfuzzer.log"
             test -s "$log"
             grep -q '^COVERAGE:$' "$log"
             grep -q 'DONE' "$log"
@@ -173,13 +207,13 @@ jobs:
             uncovered=$(grep -c '^UNCOVERED_FUNC:' "$log" || true)
             test "$covered" -gt 0
             stats=$(grep 'DONE' "$log" | tail -n 1 | sed 's/.*DONE *//')
-            echo "$target,$seeds,$covered,$uncovered,\"$stats\"" >> coverage/summary.csv
+            echo "$target,$seeds,$covered,$uncovered,\"$stats\"" >> "$COVERAGE_ROOT/summary.csv"
           done
-          cat coverage/summary.csv
+          cat "$COVERAGE_ROOT/summary.csv"
           {
             echo '### Fuzz coverage summary'
             echo '```'
-            cat coverage/summary.csv
+            cat "$COVERAGE_ROOT/summary.csv"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
