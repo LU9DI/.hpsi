@@ -124,7 +124,11 @@ fn main() {
                 .unwrap_or_else(|| "pythia".to_owned()),
         ),
         "path" => path(),
-        "lookup" => lookup(),
+        "lookup" => lookup(
+            &std::env::args()
+                .nth(2)
+                .unwrap_or_else(|| "pythia".to_owned()),
+        ),
         "bench" => bench(),
         other => panic!("unknown mode `{other}`; use matrix, path, lookup or bench"),
     }
@@ -388,12 +392,17 @@ fn path() {
 // lookup — the vector file the Python parity test reads
 // --------------------------------------------------------------------------
 
-fn lookup() {
-    let target = target("pythia");
+fn lookup(which: &str) {
+    let target = target(which);
     let (integration, _) = open(&target);
-    // Deliberate coverage: first, last, a repeat, a block boundary region, and a
-    // spread across the vocabulary.
-    let ids: [u32; 12] = [0, 1, 7, 8, 42, 255, 256, 1023, 12_345, 50_303, 0, 50_303];
+    // Deliberate coverage: first, last, a repeat, and a spread. The Pythia ids are
+    // pinned so the report and the parity test describe the same batch; the fixture
+    // ids are the whole tiny table.
+    let ids: Vec<u32> = if integration.binding().rows >= 50_304 {
+        vec![0, 1, 7, 8, 42, 255, 256, 1_023, 12_345, 50_303, 0, 50_303]
+    } else {
+        (0..integration.binding().rows as u32).collect()
+    };
     let values = integration.lookup_embeddings(&ids).expect("lookup");
     let bits: Vec<u32> = values.iter().map(|value| value.to_bits()).collect();
     let mut out = std::io::stdout();

@@ -29,6 +29,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -38,6 +39,8 @@ import audit_hpsi_container as hpsi  # noqa: E402
 
 ARTIFACT = REPO / ".tmp-phase4/phaseV3R/pythia94.hpsi"
 DOCUMENT = REPO / "tests/fixtures/manifest_v3/real-pythia70m/manifest-v3.json"
+FIXTURE_DOCUMENT = REPO / "tests/fixtures/manifest_v3/container/documents/manifest-clean.json"
+FIXTURE_SOURCE = REPO / "tests/fixtures/manifest_v3/corpus/tiny-tied.safetensors"
 GROUP = 8
 CENTROIDS = 16
 
@@ -109,6 +112,32 @@ def evidence() -> dict:
 
 
 @pytest.fixture(scope="module")
+def fixture_evidence() -> dict:
+    """The integrated lookup over the committed tied fixture, which always exists."""
+    result = subprocess.run(
+        [
+            "cargo",
+            "run",
+            "--release",
+            "-q",
+            "-p",
+            "hpsi-ops",
+            "--example",
+            "integration_evidence",
+            "--",
+            "lookup",
+            "fixture",
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        pytest.skip(f"the fixture evidence could not be produced: {result.stderr[-400:]}")
+    return json.loads(result.stdout)
+
+
+@pytest.fixture(scope="module")
 def container() -> hpsi.Container:
     return hpsi.open_container(ARTIFACT)
 
@@ -153,6 +182,14 @@ def test_the_declared_source_digest_is_the_document_digest_and_not_the_pair(
     assert evidence["declared_source_sha256"] != evidence["indices_sha256"]
 
 
+def document_rows() -> int:
+    document = json.loads(DOCUMENT.read_text(encoding="utf-8"))
+    entry = next(
+        item for item in document["tensors"] if item["name"] == "gpt_neox.embed_in.weight"
+    )
+    return int(entry["shape"][0])
+
+
 def test_every_row_matches_the_python_reference_bit_for_bit(evidence: dict) -> None:
     container = hpsi.open_container(ARTIFACT)
     codebook_bytes = container.read_tensor_payload(
@@ -162,7 +199,7 @@ def test_every_row_matches_the_python_reference_bit_for_bit(evidence: dict) -> N
         tensor_by_id(container, evidence["indices_tensor_id"])
     )
     codebook = list(struct.unpack(f"<{len(codebook_bytes) // 4}f", codebook_bytes))
-    rows = 50_304
+    rows = document_rows()
     cols = evidence["cols"]
     bytes_per_row = (cols // GROUP) // 2
     assert len(indices) == rows * bytes_per_row
@@ -196,3 +233,45 @@ def test_the_evidence_is_not_vacuous(evidence: dict) -> None:
                 assert evidence["bits"][left * cols : (left + 1) * cols] == evidence[
                     "bits"
                 ][right * cols : (right + 1) * cols]
+
+
+def test_the_integrated_lookup_matches_the_original_dense_source_bit_for_bit(
+    fixture_evidence: dict,
+) -> None:
+    """The fixture's dense source is committed, so the lookup can be compared with
+    the *original* tensor, not only with the stored representation.
+
+    This is the one checkpoint in this phase for which that comparison is possible:
+    the Pythia artifact's dense source is not in the repository and this phase never
+    downloads one, so no fidelity claim is made for it here.
+    """
+    document = json.loads(FIXTURE_DOCUMENT.read_text(encoding="utf-8"))
+    declared = document["model"]["files"][0]
+    raw = FIXTURE_SOURCE.read_bytes()
+    assert declared["path"] == "tiny-tied.safetensors"
+    assert declared["bytes"] == len(raw)
+    assert declared["sha256"] == hashlib.sha256(raw).hexdigest(), (
+        "the dense source must be the file the document names"
+    )
+
+    source = hpsi.SafeTensorFile(FIXTURE_SOURCE)
+    info = source.tensors["gpt_neox.embed_in.weight"]
+    assert info.dtype == "F16"
+    assert info.shape == (16, 32)
+    # F16 to f32 is exact; `values_f64` in the shared reader only accepts F32/BF16,
+    # so the widening is done here, explicitly, and nothing is rounded.
+    original = (
+        np.frombuffer(source.raw_payload("gpt_neox.embed_in.weight"), dtype="<f2")
+        .reshape(info.shape)
+        .astype(np.float32)
+    )
+
+    cols = fixture_evidence["cols"]
+    ids = fixture_evidence["ids"]
+    decoded = np.array(bits_to_floats(fixture_evidence["bits"]), dtype=np.float32).reshape(
+        len(ids), cols
+    )
+    assert decoded.shape == original.shape
+    assert decoded.view(np.uint32).tolist() == original.view(np.uint32).tolist(), (
+        "the integrated lookup differs from the original dense embedding"
+    )

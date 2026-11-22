@@ -1097,3 +1097,55 @@ fn a_request_for_a_tensor_that_is_not_the_embedding_cannot_be_bound() {
             .is_none()
     );
 }
+
+#[test]
+fn the_integrated_lookup_reproduces_the_original_dense_embedding_bit_for_bit() {
+    // The tiny tied fixture is the one checkpoint here whose dense source is
+    // committed: the document names `tiny-tied.safetensors`, and its bytes hash to
+    // the digest the document declares. For this table the VQ representation is
+    // lossless, so the integrated lookup can be compared with the *original* dense
+    // tensor, not only with the stored pair.
+    let integration = open_fixture();
+    let source_path = repository().join("tests/fixtures/manifest_v3/corpus/tiny-tied.safetensors");
+    let raw = std::fs::read(&source_path).expect("the committed dense source");
+    let document: serde_json::Value =
+        serde_json::from_slice(&fixture_document()).expect("document JSON");
+    let declared = &document["model"]["files"][0];
+    assert_eq!(declared["path"].as_str(), Some("tiny-tied.safetensors"));
+    assert_eq!(declared["bytes"].as_u64(), Some(raw.len() as u64));
+    assert_eq!(
+        declared["sha256"].as_str(),
+        Some(hpsi_ops::sha256::digest_hex(&raw).as_str()),
+        "the dense source must be the file the document names"
+    );
+
+    let source = hpsi_ops::SafeTensorFile::open(
+        Arc::new(hpsi_format::MemorySource::new(raw)),
+        64 * 1024 * 1024,
+    )
+    .expect("the committed Safetensors file parses");
+    let info = source
+        .tensors()
+        .iter()
+        .find(|tensor| tensor.name == EMBED_IN)
+        .expect("the source carries the input embedding");
+    assert_eq!(info.shape, vec![16, 32]);
+    let total = 16 * 32;
+    let original = source
+        .read_f32_elements(EMBED_IN, 0, total)
+        .expect("the dense values decode");
+    assert_eq!(original.len(), total as usize);
+
+    let rows: Vec<u32> = (0..16).collect();
+    let decoded = integration.lookup_embeddings(&rows).expect("lookup");
+    assert_eq!(decoded.len(), original.len());
+    for (position, (expected, observed)) in original.iter().zip(decoded.iter()).enumerate() {
+        assert_eq!(
+            expected.to_bits(),
+            observed.to_bits(),
+            "value {position} (row {}, column {}) differs from the dense source: {expected} vs {observed}",
+            position / 32,
+            position % 32
+        );
+    }
+}
