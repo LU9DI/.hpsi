@@ -2006,7 +2006,15 @@ fn validate_calibration(
 }
 
 /// Expected index-payload size for a logical `[rows, cols]` VQ pair.
-fn index_payload_bytes(rows: u64, cols: u64, codebook_count: u64) -> Option<u64> {
+///
+/// This is the crate's single selector arithmetic: the layout matrix here, the
+/// lookup binding in [`crate::integration`] and the Python auditor
+/// (`selector_payload_bytes` in `tools/audit_hpsi_container.py`) all read the
+/// packing the same way. It is row-shaped on purpose — `bytes = rows ×
+/// (groups × codebooks) / 2` with the per-row selector count required to be even
+/// — because B2.1 addresses rows, and a whole-tensor rounding would accept a
+/// stream the kernel cannot index.
+pub(crate) fn index_payload_bytes(rows: u64, cols: u64, codebook_count: u64) -> Option<u64> {
     let groups = cols.checked_div(GROUP_SIZE as u64)?;
     if groups == 0 || cols % GROUP_SIZE as u64 != 0 {
         return None;

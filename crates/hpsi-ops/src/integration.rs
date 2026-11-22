@@ -446,8 +446,10 @@ fn count(object: &Value, key: &str) -> Option<u64> {
 ///    `source_shape` and the same logical shape (read through
 ///    `resolve_vq_layout`, which also validates the pair's physical consistency);
 /// 3. the **physical pair** has a codebook of `[k, 16, 8]` `f32` and an `Opaque`
-///    selector stream of exactly `rows × ceil(cols / 8) × k / 2` bytes — arithmetic
-///    that fixes both dimensions, so a transposed reading cannot survive it;
+///    selector stream of exactly the bytes the kernel row-addresses, computed by
+///    the crate's single selector arithmetic
+///    ([`crate::orientation::index_payload_bytes`]); a row whose selector count is
+///    odd has no byte-aligned start, so such a table is not representable at all;
 /// 4. **content identity**: the SHA-256 of both payloads, recomputed here over the
 ///    bytes the kernel will read, so the report can name what was consumed; the
 ///    document's own digest for the logical tensor is recorded beside it as the
@@ -552,13 +554,17 @@ impl EmbeddingBinding {
         // (3a) the selector arithmetic: `rows × cols` is what the packed stream
         //      fixes, and it is symmetric, so this refuses a shape the pair cannot
         //      encode but does not by itself distinguish a transposed reading.
+        //      The rule is the kernel's own, row-shaped one, not a second reading
+        //      of the packing: a table the kernel cannot row-address is refused
+        //      here instead of after 1.6 MB have been read for an executor that
+        //      refuses. `[rows, 8]` at one codebook is exactly that case.
         let expected_indices = selector_bytes(layout.rows, layout.cols, layout.codebook_count)
             .ok_or_else(|| {
                 IntegrationError::new(
                     IntegrationFailure::Binding,
                     name,
                     format!(
-                        "a {0}x{1} table with {2} codebook(s) has no representable selector stream",
+                        "a {0}x{1} table with {2} codebook(s) has no row-addressable selector stream, so the lookup kernel cannot index it",
                         layout.rows, layout.cols, layout.codebook_count
                     ),
                 )
@@ -853,14 +859,20 @@ fn class_token(class: Class) -> &'static str {
     }
 }
 
-/// `rows × ceil(cols / 8) × codebooks / 2`, as the selector stream is packed.
+/// Packed selector bytes a `rows × cols` table with `k` codebooks must store.
+///
+/// This is the *kernel's* representability predicate, not only the format's
+/// packing arithmetic: B2.1 addresses row `r` at `r * bytes_per_row`, so a row
+/// whose selector count is odd has no byte-aligned start and cannot be looked up.
+/// The arithmetic itself is the crate's single implementation
+/// ([`crate::orientation::index_payload_bytes`], which the layout matrix and the
+/// Python auditor also use); the `1..=4` codebook bound is the kernel's own and is
+/// kept here so this predicate refuses exactly what `HpsiVqExecutor::new` refuses.
 fn selector_bytes(rows: usize, cols: usize, codebook_count: usize) -> Option<u64> {
-    if cols == 0 || cols % GROUP_SIZE != 0 || !(1..=4).contains(&codebook_count) {
+    if !(1..=4).contains(&codebook_count) {
         return None;
     }
-    let groups = rows.checked_mul(cols / GROUP_SIZE)?;
-    let selectors = groups.checked_mul(codebook_count)?;
-    Some((selectors.checked_add(1)? / 2) as u64)
+    crate::orientation::index_payload_bytes(rows as u64, cols as u64, codebook_count as u64)
 }
 
 /// Read one tensor's payload, bounded by the loader profile before allocating.
@@ -1743,13 +1755,63 @@ mod tests {
         // transposed table apart. This is exactly why the binding also compares
         // each dimension with the configuration; see `EmbeddingBinding`.
         assert_eq!(selector_bytes(512, 50_304, 1), Some(1_609_728));
-        // 16 x 32: 16 * 4 groups = 64 selectors, one byte per two selectors.
+        // 16 x 32: 4 groups per row, one byte per two selectors, 16 rows.
         assert_eq!(selector_bytes(16, 32, 1), Some(32));
         assert_eq!(selector_bytes(0, 32, 1), Some(0));
         assert_eq!(selector_bytes(16, 33, 1), None);
         assert_eq!(selector_bytes(16, 32, 0), None);
         assert_eq!(selector_bytes(16, 32, 5), None);
         assert_eq!(selector_bytes(usize::MAX, 8, 4), None);
+    }
+
+    /// A table the kernel cannot row-address must be refused by the binding.
+    ///
+    /// `[4, 8]` at one codebook is one selector per row: the packed stream is
+    /// four selectors, two bytes, and no row starts on a byte boundary. A
+    /// whole-tensor rounding (`(selectors + 1) / 2`) accepted it as two bytes, so
+    /// the binding claimed a layout the executor refuses — the pair passed the
+    /// binding, 1.6 MB were read in the real case, and the failure surfaced later,
+    /// from the wrong layer. The predicate is now the kernel's.
+    #[test]
+    fn a_table_the_kernel_cannot_row_address_is_refused_by_the_binding() {
+        assert_eq!(selector_bytes(4, 8, 1), None, "one selector per row");
+        assert_eq!(selector_bytes(4, 8, 3), None, "three per row");
+        assert_eq!(selector_bytes(4, 24, 1), None, "three per row");
+        // The same odd counts become addressable once the row is a multiple of
+        // two selectors, and only then does the binding accept them.
+        assert_eq!(selector_bytes(2, 8, 2), Some(2), "two per row, one byte");
+        assert_eq!(
+            selector_bytes(4, 16, 3),
+            Some(12),
+            "six per row, three bytes"
+        );
+    }
+
+    /// The property behind both tests: every accepted shape has an even selector
+    /// count per row, which is exactly what `HpsiVqExecutor::new` requires.
+    #[test]
+    fn every_accepted_shape_has_a_byte_aligned_row() {
+        for codebooks in 1..=4_u64 {
+            for groups in 1..=16_u64 {
+                let cols = (groups * GROUP_SIZE as u64) as usize;
+                for rows in [0_usize, 1, 2, 3, 16, 50_304] {
+                    let Some(bytes) = selector_bytes(rows, cols, codebooks as usize) else {
+                        continue;
+                    };
+                    let selectors_per_row = groups * codebooks;
+                    assert_eq!(
+                        selectors_per_row % 2,
+                        0,
+                        "{rows}x{cols} with {codebooks} codebook(s) was accepted"
+                    );
+                    assert_eq!(
+                        bytes,
+                        (rows as u64) * (selectors_per_row / 2),
+                        "{rows}x{cols} with {codebooks} codebook(s)"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
