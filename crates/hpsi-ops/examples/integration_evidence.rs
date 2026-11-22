@@ -368,6 +368,12 @@ fn path() {
     writeln!(out, "    \"document_nanos\": {},", phases.document_nanos).unwrap();
     writeln!(out, "    \"identity_nanos\": {},", phases.identity_nanos).unwrap();
     writeln!(out, "    \"snapshot_nanos\": {},", phases.snapshot_nanos).unwrap();
+    writeln!(
+        out,
+        "    \"container_digest_nanos\": {},",
+        phases.container_digest_nanos
+    )
+    .unwrap();
     writeln!(out, "    \"load_nanos\": {},", phases.load_nanos).unwrap();
     writeln!(out, "    \"verify_nanos\": {},", phases.load.verify_nanos).unwrap();
     writeln!(out, "    \"mask_nanos\": {},", phases.load.mask_nanos).unwrap();
@@ -502,8 +508,12 @@ fn bench() {
     let (integration, _) = open(&target);
     let warm_nanos = warm.elapsed().as_nanos() as u64;
     let mut loads = Vec::new();
-    let mut stages: Vec<[u64; 6]> = Vec::new();
+    let mut stages: Vec<[u64; 9]> = Vec::new();
+    // The previously opened model is dropped *outside* the timed region: freeing
+    // 54 MiB is not part of a load, and measuring it as one would be an artifact.
+    let mut previous: Option<ExperimentalIntegration> = None;
     for _ in 0..11 {
+        drop(previous.take());
         let start = Instant::now();
         let (model, phases) = open(&target);
         loads.push(start.elapsed().as_nanos() as u64);
@@ -512,20 +522,28 @@ fn bench() {
             phases.document_nanos,
             phases.identity_nanos,
             phases.snapshot_nanos,
+            phases.container_digest_nanos,
             phases.load_nanos,
             phases.binding_nanos,
             phases.load.verify_nanos,
+            phases.load.mask_nanos,
+            phases.load.payload_nanos,
         ]);
+        previous = Some(model);
     }
+    drop(previous);
     let (median, min, max, p10, p90, n) = statistics(&mut loads);
     writeln!(out, "  \"load\": {{\"warmup_nanos\": {warm_nanos}, \"samples\": {n}, \"median_nanos\": {median}, \"min_nanos\": {min}, \"max_nanos\": {max}, \"p10_nanos\": {p10}, \"p90_nanos\": {p90}}},").unwrap();
     let names = [
         "document",
         "identity",
         "snapshot",
+        "container_digest",
         "load",
         "binding",
         "load_verify",
+        "load_mask",
+        "load_payload",
     ];
     writeln!(out, "  \"load_stages\": {{").unwrap();
     for (position, name) in names.iter().enumerate() {

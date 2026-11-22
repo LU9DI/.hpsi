@@ -953,6 +953,8 @@ pub struct IntegrationPhases {
     pub identity_nanos: u64,
     /// Materialising the container snapshot (path entry only).
     pub snapshot_nanos: u64,
+    /// SHA-256 of the snapshot: the name of the exact bytes every consumer reads.
+    pub container_digest_nanos: u64,
     /// B2.5's loader: open, plan, verify, masks, payloads.
     pub load_nanos: u64,
     /// Resolving and validating the embedding binding, including its digests and
@@ -1061,9 +1063,12 @@ impl ExperimentalIntegration {
                 ),
             ));
         }
+        let digest_start = Instant::now();
+        let sha256 = digest_hex(&bytes);
+        phases.container_digest_nanos = nanos(digest_start.elapsed());
         let snapshot = ContainerSnapshot::Owned {
             bytes: bytes.len() as u64,
-            sha256: digest_hex(&bytes),
+            sha256,
         };
         let source: Arc<dyn RandomAccessSource> = Arc::new(MemorySource::new(bytes));
         let mut integration = Self::open_source(
