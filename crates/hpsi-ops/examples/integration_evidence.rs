@@ -502,14 +502,43 @@ fn bench() {
     let (integration, _) = open(&target);
     let warm_nanos = warm.elapsed().as_nanos() as u64;
     let mut loads = Vec::new();
+    let mut stages: Vec<[u64; 6]> = Vec::new();
     for _ in 0..11 {
         let start = Instant::now();
         let (model, phases) = open(&target);
         loads.push(start.elapsed().as_nanos() as u64);
-        std::hint::black_box((model.model().resident_bytes(), phases.total_nanos));
+        std::hint::black_box(model.model().resident_bytes());
+        stages.push([
+            phases.document_nanos,
+            phases.identity_nanos,
+            phases.snapshot_nanos,
+            phases.load_nanos,
+            phases.binding_nanos,
+            phases.load.verify_nanos,
+        ]);
     }
     let (median, min, max, p10, p90, n) = statistics(&mut loads);
     writeln!(out, "  \"load\": {{\"warmup_nanos\": {warm_nanos}, \"samples\": {n}, \"median_nanos\": {median}, \"min_nanos\": {min}, \"max_nanos\": {max}, \"p10_nanos\": {p10}, \"p90_nanos\": {p90}}},").unwrap();
+    let names = [
+        "document",
+        "identity",
+        "snapshot",
+        "load",
+        "binding",
+        "load_verify",
+    ];
+    writeln!(out, "  \"load_stages\": {{").unwrap();
+    for (position, name) in names.iter().enumerate() {
+        let mut column: Vec<u64> = stages.iter().map(|sample| sample[position]).collect();
+        let (median, min, max, p10, p90, n) = statistics(&mut column);
+        let comma = if position + 1 == names.len() { "" } else { "," };
+        writeln!(
+            out,
+            "    \"{name}\": {{\"samples\": {n}, \"median_nanos\": {median}, \"min_nanos\": {min}, \"max_nanos\": {max}, \"p10_nanos\": {p10}, \"p90_nanos\": {p90}}}{comma}"
+        )
+        .unwrap();
+    }
+    writeln!(out, "  }},").unwrap();
 
     // --- identity only: parse the document, read and compare the identity ----
     let document = parse(&target.document).expect("document");
