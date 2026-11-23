@@ -350,18 +350,23 @@ fn the_pinned_pythia_checkpoint_integrates_end_to_end() {
     assert_eq!(integration.identity().vocab_size, Some(50_304));
     assert_eq!(integration.identity().hidden_size, Some(512));
 
-    // The container was read once and is owned.
+    // The container was read once and is owned. The digest is not computed by
+    // opening (G-9): it is requested here and names the exact bytes on disk.
     let bytes = match integration.snapshot() {
-        hpsi_ops::ContainerSnapshot::Owned { bytes, sha256 } => {
+        hpsi_ops::ContainerSnapshot::Owned { bytes } => {
             assert_eq!(*bytes, 29_844_284);
             assert_eq!(
-                sha256,
-                &hpsi_ops::sha256::digest_hex(&std::fs::read(pythia_container().unwrap()).unwrap())
+                integration.container_digest().expect("digest"),
+                hpsi_ops::sha256::digest_hex(&std::fs::read(pythia_container().unwrap()).unwrap())
             );
             *bytes
         }
         other => panic!("expected an owned snapshot, got {other:?}"),
     };
+    assert_eq!(
+        phases.container_digest_nanos, 0,
+        "opening must not hash the container"
+    );
     assert!(phases.snapshot_nanos > 0);
     assert!(phases.total_nanos >= phases.load_nanos);
     assert!(bytes > integration.model().resident_bytes());

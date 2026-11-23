@@ -70,6 +70,15 @@
 //! With the memory path, overwriting the file on disk after `open` cannot change
 //! what the loader validated or what the lookup decodes. That is a property of the
 //! bytes being owned, not of a second check.
+//!
+//! # The container digest (G-9)
+//!
+//! Opening a container does **not** hash it. [`ExperimentalIntegration::container_digest`]
+//! computes the SHA-256 of the owned buffer on request and caches it; nothing in
+//! the document, the container or any gate compares that value, so it is not an
+//! integrity guarantee and its absence is never evidence of validity. A
+//! caller-provided source has no digest at all, because this module cannot vouch
+//! for bytes it does not own.
 
 use crate::activation::WeightOrientation;
 use crate::attention_mask::{MaskError, MaskSet};
@@ -87,6 +96,7 @@ use serde_json::Value;
 use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::time::Instant;
 
 /// The input embedding table of a GPT-NeoX checkpoint. It is the one tensor this
@@ -947,12 +957,18 @@ fn read_payload(
 // --------------------------------------------------------------------------
 
 /// Where the container bytes this integration consumes came from.
+///
+/// A snapshot never carries a container digest. The digest is a separate,
+/// optional fact about the bytes ([`ExperimentalIntegration::container_digest`]),
+/// so a snapshot that was cloned or shared cannot carry a stale one and cannot
+/// be read as proof that the bytes were hashed at all.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContainerSnapshot {
     /// Read once by this module into an immutable `Arc<[u8]>`. Nothing on disk can
-    /// change afterwards.
-    Owned { bytes: u64, sha256: String },
-    /// Provided by the caller. Immutability is the caller's responsibility.
+    /// change afterwards, and the digest can be requested and cached safely.
+    Owned { bytes: u64 },
+    /// Provided by the caller. Immutability is the caller's responsibility, so
+    /// there is no digest to name.
     CallerProvided,
 }
 
@@ -965,7 +981,10 @@ pub struct IntegrationPhases {
     pub identity_nanos: u64,
     /// Materialising the container snapshot (path entry only).
     pub snapshot_nanos: u64,
-    /// SHA-256 of the snapshot: the name of the exact bytes every consumer reads.
+    /// Always zero since G-9: opening no longer hashes the container. The digest is
+    /// computed on request by [`ExperimentalIntegration::container_digest`], and its
+    /// cost must be measured at that call site. The field remains so a B2.6/B3.2
+    /// phase report can state explicitly that opening no longer pays for a hash.
     pub container_digest_nanos: u64,
     /// B2.5's loader: open, plan, verify, masks, payloads.
     pub load_nanos: u64,
@@ -978,11 +997,23 @@ pub struct IntegrationPhases {
     pub load: LoadPhases,
 }
 
+// Counts actual hash computations, so a unit test can prove the cache is used
+// instead of inferring it from timing. Integration tests link the crate without
+// `cfg(test)` and never see it.
+#[cfg(test)]
+static CONTAINER_DIGESTS_COMPUTED: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
 /// A checkpoint that passed identity, verification, loading, mask snapshot and
 /// embedding binding, all over the same bytes.
 pub struct ExperimentalIntegration {
     identity: CheckpointIdentity,
     snapshot: ContainerSnapshot,
+    /// The exact bytes an `Owned` snapshot names. `None` for a caller-provided
+    /// source, which owns no buffer this module can vouch for.
+    owned: Option<Arc<[u8]>>,
+    /// The digest, computed at most once and only when a caller asks for it.
+    container_digest: OnceLock<String>,
     model: LoadedModel,
     source: Arc<dyn RandomAccessSource>,
     reader: ModelReader,
@@ -996,6 +1027,7 @@ impl fmt::Debug for ExperimentalIntegration {
             .debug_struct("ExperimentalIntegration")
             .field("identity", &self.identity)
             .field("snapshot", &self.snapshot)
+            .field("container_digest", &self.container_digest.get())
             .field("model", &self.model)
             .field("binding", &self.binding)
             .field("limits", &self.limits)
@@ -1054,8 +1086,9 @@ impl ExperimentalIntegration {
         Ok((integration, phases))
     }
 
-    /// Open from bytes this module already owns: one digest, one immutable
-    /// `Arc<[u8]>`, and every consumer reads that one buffer.
+    /// Open from bytes this module already owns: one immutable `Arc<[u8]>`, and
+    /// every consumer reads that one buffer. The digest is **not** computed here;
+    /// ask for it with [`Self::container_digest`].
     pub fn open_owned(
         document_bytes: &[u8],
         config_bytes: &[u8],
@@ -1075,14 +1108,11 @@ impl ExperimentalIntegration {
                 ),
             ));
         }
-        let digest_start = Instant::now();
-        let sha256 = digest_hex(&bytes);
-        phases.container_digest_nanos = nanos(digest_start.elapsed());
+        let bytes: Arc<[u8]> = bytes.into();
         let snapshot = ContainerSnapshot::Owned {
             bytes: bytes.len() as u64,
-            sha256,
         };
-        let source: Arc<dyn RandomAccessSource> = Arc::new(MemorySource::new(bytes));
+        let source: Arc<dyn RandomAccessSource> = Arc::new(MemorySource::new(bytes.clone()));
         let mut integration = Self::open_source(
             document_bytes,
             config_bytes,
@@ -1092,6 +1122,7 @@ impl ExperimentalIntegration {
             phases,
         )?;
         integration.snapshot = snapshot;
+        integration.owned = Some(bytes);
         Ok(integration)
     }
 
@@ -1162,6 +1193,8 @@ impl ExperimentalIntegration {
         Ok(Self {
             identity,
             snapshot: ContainerSnapshot::CallerProvided,
+            owned: None,
+            container_digest: OnceLock::new(),
             model,
             source,
             reader,
@@ -1176,6 +1209,50 @@ impl ExperimentalIntegration {
 
     pub fn snapshot(&self) -> &ContainerSnapshot {
         &self.snapshot
+    }
+
+    /// SHA-256 of the exact container bytes this value opened, computed on
+    /// request.
+    ///
+    /// This is a *name* for the immutable buffer and nothing more. No document
+    /// field, no container field and no gate compares it with a reference, so it
+    /// neither replaces nor strengthens the payload, manifest, binding or mask
+    /// verifications B2.5 already performed. It exists so a report can cite the
+    /// bytes a run consumed, and so two opens in the same process can be compared.
+    ///
+    /// The first call hashes the snapshot; later calls return the cached string
+    /// without hashing again. The cache is safe because an `Owned` snapshot is an
+    /// immutable `Arc<[u8]>`: later operations cannot change the bytes the digest
+    /// names, and there is no path on disk left to follow. A value built from a
+    /// caller-provided source has no such guarantee, so it has no digest: this
+    /// method refuses with [`IntegrationFailure::Source`] instead of inventing one.
+    pub fn container_digest(&self) -> Result<String, IntegrationError> {
+        if let Some(cached) = self.container_digest.get() {
+            return Ok(cached.clone());
+        }
+        let Some(bytes) = self.owned.as_deref() else {
+            return Err(IntegrationError::new(
+                IntegrationFailure::Source,
+                "",
+                "the container bytes were supplied by the caller, so this value has no immutable buffer whose digest it could name",
+            ));
+        };
+        Ok(self
+            .container_digest
+            .get_or_init(|| {
+                #[cfg(test)]
+                CONTAINER_DIGESTS_COMPUTED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                digest_hex(bytes)
+            })
+            .clone())
+    }
+
+    /// The container digest if a caller already requested it, without computing it.
+    ///
+    /// `None` means "not computed yet", not "not computable": a caller-provided
+    /// source can never produce one. Ask with [`Self::container_digest`].
+    pub fn container_digest_if_computed(&self) -> Option<&str> {
+        self.container_digest.get().map(String::as_str)
     }
 
     pub fn model(&self) -> &LoadedModel {
@@ -1868,5 +1945,70 @@ mod tests {
             MAX_LOOKUP_OUTPUT_BYTES
         );
         assert_eq!(limits.max_container_bytes, limits.loader.max_file_bytes);
+    }
+
+    /// G-9: opening does not hash the container, and the first request hashes the
+    /// owned buffer exactly once, after which the cached value is reused. The
+    /// counter is test-only and makes "once" observable without timing.
+    #[test]
+    fn the_container_digest_is_computed_once_on_request() {
+        let base = repository().join("tests/fixtures/manifest_v3/container");
+        let document = std::fs::read(base.join("documents/manifest-clean.json")).expect("document");
+        let config = std::fs::read(base.join("documents/config.json")).expect("config");
+        let bytes = std::fs::read(base.join("containers/bound.hpsi")).expect("container");
+        let expectation = CheckpointExpectation::new(
+            "hpsi-fixture/gpt-neox-tiny-tied",
+            "0000000000000000000000000000000000000000",
+            "hpsi-fp/gpt_neox/1",
+            "GPTNeoXForCausalLM",
+            "gpt_neox",
+        );
+        let mut phases = IntegrationPhases::default();
+        let integration = ExperimentalIntegration::open_owned(
+            &document,
+            &config,
+            bytes.clone(),
+            &expectation,
+            IntegrationLimits::default(),
+            &mut phases,
+        )
+        .expect("the committed fixture integrates");
+
+        assert_eq!(
+            phases.container_digest_nanos, 0,
+            "opening must not hash the container"
+        );
+        assert!(
+            integration.container_digest_if_computed().is_none(),
+            "the digest exists only after a request"
+        );
+        assert_eq!(
+            integration.snapshot(),
+            &ContainerSnapshot::Owned {
+                bytes: bytes.len() as u64
+            }
+        );
+
+        let before = CONTAINER_DIGESTS_COMPUTED.load(std::sync::atomic::Ordering::SeqCst);
+        let first = integration.container_digest().expect("digest");
+        assert_eq!(
+            first,
+            digest_hex(&bytes),
+            "the digest names the exact bytes"
+        );
+        let after_first = CONTAINER_DIGESTS_COMPUTED.load(std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(after_first, before + 1, "the first request hashes once");
+        assert_eq!(
+            integration.container_digest_if_computed(),
+            Some(first.as_str())
+        );
+
+        let second = integration.container_digest().expect("digest");
+        assert_eq!(second, first);
+        assert_eq!(
+            CONTAINER_DIGESTS_COMPUTED.load(std::sync::atomic::Ordering::SeqCst),
+            after_first,
+            "the second request must reuse the cached digest"
+        );
     }
 }

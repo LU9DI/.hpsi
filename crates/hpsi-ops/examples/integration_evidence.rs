@@ -194,7 +194,7 @@ fn matrix(which: String) {
         response,
         "  \"snapshot\": \"{}\",",
         match integration.snapshot() {
-            hpsi_ops::ContainerSnapshot::Owned { bytes, .. } => format!("owned:{}bytes", bytes),
+            hpsi_ops::ContainerSnapshot::Owned { bytes } => format!("owned:{bytes}bytes"),
             hpsi_ops::ContainerSnapshot::CallerProvided => "caller-provided".to_owned(),
         }
     )
@@ -255,7 +255,7 @@ fn matrix(which: String) {
             .map(|tensor| tensor.len() as u64)
             .sum::<u64>(),
         match integration.snapshot() {
-            hpsi_ops::ContainerSnapshot::Owned { bytes, .. } => *bytes,
+            hpsi_ops::ContainerSnapshot::Owned { bytes } => *bytes,
             hpsi_ops::ContainerSnapshot::CallerProvided => 0,
         }
     )
@@ -353,6 +353,12 @@ fn path() {
     writeln!(out, "  \"mask_rows_read\": {mask_rows:?},").unwrap();
     writeln!(out, "  \"masks\": {},", masks.len()).unwrap();
     let evidence = integration.audit_boundaries().expect("boundaries");
+    // G-9: opening no longer hashes the container. Ask for the digest explicitly
+    // and measure what the request costs, separately from the open phases.
+    let digest_start = Instant::now();
+    let container_sha256 = integration.container_digest().expect("digest");
+    let digest_nanos = digest_start.elapsed().as_nanos() as u64;
+    writeln!(out, "  \"container_sha256\": \"{container_sha256}\",").unwrap();
     writeln!(
         out,
         "  \"boundaries\": {{\"masks_hashed\": {}, \"mask_bytes\": {}, \"tensors_hashed\": {}, \"tensor_bytes\": {}, \"document_sha256\": \"{}\", \"config_sha256\": \"{}\"}},",
@@ -374,6 +380,11 @@ fn path() {
         phases.container_digest_nanos
     )
     .unwrap();
+    writeln!(
+        out,
+        "    \"container_digest_request_nanos\": {digest_nanos},"
+    )
+    .unwrap();
     writeln!(out, "    \"load_nanos\": {},", phases.load_nanos).unwrap();
     writeln!(out, "    \"verify_nanos\": {},", phases.load.verify_nanos).unwrap();
     writeln!(out, "    \"mask_nanos\": {},", phases.load.mask_nanos).unwrap();
@@ -386,7 +397,7 @@ fn path() {
         "  \"resident\": {{\"model_bytes\": {}, \"container_bytes\": {}}}",
         integration.model().resident_bytes(),
         match integration.snapshot() {
-            hpsi_ops::ContainerSnapshot::Owned { bytes, .. } => *bytes,
+            hpsi_ops::ContainerSnapshot::Owned { bytes } => *bytes,
             hpsi_ops::ContainerSnapshot::CallerProvided => 0,
         }
     )
@@ -443,10 +454,9 @@ fn lookup(which: &str) {
     writeln!(
         out,
         "  \"container_sha256\": \"{}\",",
-        match integration.snapshot() {
-            hpsi_ops::ContainerSnapshot::Owned { sha256, .. } => sha256.clone(),
-            hpsi_ops::ContainerSnapshot::CallerProvided => String::new(),
-        }
+        integration
+            .container_digest()
+            .expect("the owned snapshot has a digest")
     )
     .unwrap();
     writeln!(
@@ -531,7 +541,6 @@ fn bench() {
         ]);
         previous = Some(model);
     }
-    drop(previous);
     let (median, min, max, p10, p90, n) = statistics(&mut loads);
     writeln!(out, "  \"load\": {{\"warmup_nanos\": {warm_nanos}, \"samples\": {n}, \"median_nanos\": {median}, \"min_nanos\": {min}, \"max_nanos\": {max}, \"p10_nanos\": {p10}, \"p90_nanos\": {p90}}},").unwrap();
     let names = [
@@ -558,7 +567,54 @@ fn bench() {
     }
     writeln!(out, "  }},").unwrap();
 
-    // --- identity only: parse the document, read and compare the identity ----
+    // --- digest on request (G-9): absent from the open and paid only here ----
+    // `open` no longer hashes the container, so the `container_digest` stage above
+    // is 0 ns by construction. These samples separate the one-off hash, the cache
+    // hit, and a load that requests the digest, which is the comparable number to
+    // B2.6's unconditional digest.
+    let bytes = match integration.snapshot() {
+        hpsi_ops::ContainerSnapshot::Owned { bytes } => *bytes,
+        hpsi_ops::ContainerSnapshot::CallerProvided => 0,
+    };
+    let mut digest_first = Vec::new();
+    let mut digest_cached = Vec::new();
+    let mut loads_with_digest = Vec::new();
+    for _ in 0..3 {
+        drop(previous.take());
+        let start = Instant::now();
+        let (model, _) = open(&target);
+        let open_nanos = start.elapsed().as_nanos() as u64;
+        let digest_start = Instant::now();
+        let digest = model.container_digest().expect("digest");
+        let digest_nanos = digest_start.elapsed().as_nanos() as u64;
+        loads_with_digest.push(open_nanos + digest_nanos);
+        digest_first.push(digest_nanos);
+        std::hint::black_box(digest.len());
+        previous = Some(model);
+    }
+    let model = previous.as_ref().expect("the last sample is still open");
+    for _ in 0..21 {
+        let start = Instant::now();
+        let digest = model.container_digest().expect("digest");
+        digest_cached.push(start.elapsed().as_nanos() as u64);
+        std::hint::black_box(digest.len());
+    }
+    drop(previous);
+    let (first_median, first_min, first_max, first_p10, first_p90, first_n) =
+        statistics(&mut digest_first);
+    let (cached_median, cached_min, cached_max, cached_p10, cached_p90, cached_n) =
+        statistics(&mut digest_cached);
+    let (
+        digest_load_median,
+        digest_load_min,
+        digest_load_max,
+        digest_load_p10,
+        digest_load_p90,
+        digest_load_n,
+    ) = statistics(&mut loads_with_digest);
+    writeln!(out, "  \"load_with_digest\": {{\"samples\": {digest_load_n}, \"median_nanos\": {digest_load_median}, \"min_nanos\": {digest_load_min}, \"max_nanos\": {digest_load_max}, \"p10_nanos\": {digest_load_p10}, \"p90_nanos\": {digest_load_p90}}},").unwrap();
+    writeln!(out, "  \"container_digest\": {{\"bytes\": {bytes}, \"first\": {{\"samples\": {first_n}, \"median_nanos\": {first_median}, \"min_nanos\": {first_min}, \"max_nanos\": {first_max}, \"p10_nanos\": {first_p10}, \"p90_nanos\": {first_p90}}}, \"cached\": {{\"samples\": {cached_n}, \"median_nanos\": {cached_median}, \"min_nanos\": {cached_min}, \"max_nanos\": {cached_max}, \"p10_nanos\": {cached_p10}, \"p90_nanos\": {cached_p90}}}}},").unwrap();
+
     let document = parse(&target.document).expect("document");
     let mut identities = Vec::new();
     for _ in 0..21 {
