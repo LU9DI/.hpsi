@@ -578,12 +578,12 @@ The Rust workspace on `feat/hpsi-core-container` now contains a first end-to-end
 - `hpsi-format` tests include actual read-range recording, truncation, top-level and payload overlap, payload/metadata checksum corruption, and writer failure-preservation cases.
 - Writer round-trip tests reopen the generated artifact with `ModelReader` and verify all generated integrity records.
 - `hpsi inspect <file>` and `hpsi verify <file>` CLI commands.
-- `fuzz/`: libFuzzer targets for header parsing and full reader opening, with a nightly compile smoke job and a manual sustained-fuzz workflow.
+- `fuzz/`: nine libFuzzer targets over the container, the v1/v2/v3 manifest planes and the `hpsi-ops` paths, with a nightly build-and-smoke job and a manual campaign workflow.
 - GitHub Actions matrix for Windows, Ubuntu, and macOS, plus nightly fuzz-target compilation.
 
 **Writer scope and limitations:** the low-level writer accepts an empty `Write + Seek` stream and currently emits RAW blocks only. The path-based API creates a unique sibling temporary file with `create_new`, writes and syncs it, reopens it with the reference reader, verifies all CRC32C records, and publishes it using a same-directory hard link. It never overwrites an existing destination; hard-link support is required on the destination filesystem. Directory synchronization is best-effort on Unix. The caller currently supplies block payload bytes in memory, and compressed codecs are not implemented.
 
-**Validation status:** the reader, RAW writer, verified path-publishing API, CLI, and direct VQ operator have passed the Windows, macOS, and Ubuntu CI matrix for formatting, Clippy with warnings denied, and workspace tests. The two libFuzzer targets also compile successfully in the nightly fuzz-smoke job.
+**Validation status:** the reader, RAW writer, verified path-publishing API, CLI, and direct VQ operator have passed the Windows, macOS, and Ubuntu CI matrix for formatting, Clippy with warnings denied, and workspace tests. The libFuzzer targets also compile successfully in the nightly fuzz-smoke job.
 
 **Still outstanding:** sustained fuzz runs, additional resource-limit/allocation edge cases, row-streamed execution, broader model-quality evaluation, and GPU kernels. The container writer is intentionally RAW-only; the VQ representation is a separate experimental compute layer and makes no production-quality claim.
 
@@ -606,7 +606,11 @@ The initial Rust foundation, expanded directory reader, RAW writer, verified pat
 
 ## Fuzzing targets
 
-An isolated `fuzz/` package contains libFuzzer targets for the header parser and complete `ModelReader::open` path (including CRC verification after a successful open). The targets compile in CI, and the repository provides a manual GitHub Actions workflow for sustained runs. No sustained fuzz run has been completed yet, so no fuzz-coverage claim is made. See [fuzz/README.md](fuzz/README.md).
+An isolated `fuzz/` package contains **nine** libFuzzer targets: the fixed-header parser, the complete `ModelReader::open` path (including CRC verification after a successful open), the `hpsi-ops` provenance/layout/VQ paths, the v2 and v3 manifest planes, the architectural layout matrix, role resolution, and the container binding plane.
+
+`ci.yml` builds and **smoke-tests** every one of the nine on the pinned `nightly-2026-11-05` toolchain: 300 runs per target with a fixed seed and no corpus reload, a 2048 MiB RSS limit, a 25 s per-input timeout, inside a 30-minute job. The smoke proves that each target compiles, starts, loads its tracked seeds and reports coverage; it is **not** sustained fuzzing, so no fuzz-coverage claim follows from it.
+
+Longer runs are the manual **Fuzz** workflow (`fuzz.yml`), which runs the same nine targets as a matrix with operator-supplied duration and limits and is never scheduled. No sustained campaign has been completed yet. [fuzz/README.md](fuzz/README.md) lists each target, its tracked seeds and its `-max_len`, and gives the local commands.
 
 
 ## Feature 002 — direct vector-quantized matvec (experimental)

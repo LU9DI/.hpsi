@@ -34,6 +34,8 @@ Each `hpsi-ops` target caps its input (1 MiB for containers, 256 KiB for JSON), 
 
 `fuzz_manifest_v3` has no directory of its own because its input *is* a document: CI seeds it with `tests/fixtures/manifest_v3/real-pythia70m/manifest-v3.json`, the same pinned document the target reads at run time, instead of tracking a second copy that could drift.
 
+The six tracked `fuzz_manifest_v3_container` seeds are `bound.bin`, `conflicting-classes.bin`, `duplicate-provenance.bin`, `legacy.bin`, `malformed-declaration.bin` and `quantized-without-digest.bin`. They were authored as `[u32 LE length][document][container]` triples, and their document segment is byte-identical to `tests/fixtures/manifest_v3/container/documents/manifest-clean.json`. The target reads that segment as XOR deltas over the pinned `real-pythia70m/manifest-v3.json` document, so as committed all six decode to a document that fails the `schema` plane and the run stops there. Every smoke loads them (`seed corpus: files: 6`) but they do not reach `binding` on their own; a prefix of zero deltas does reach that plane (with binding violations), and the in-process structural campaign in `crates/hpsi-ops/tests/manifest_v3_container_fuzz.rs` pairs these same containers with their own document fixture. See audit B3.2 §5.4.
+
 ## What CI runs, and what it does not
 
 `ci.yml` runs a **smoke test**, not a campaign: every target is built and executed for `-runs=300` with `-seed=1 -reload=0`, `-rss_limit_mb=2048` and `-timeout=25` per input, on the pinned `nightly-2026-11-05` toolchain, inside a 30-minute job. It proves that every target compiles, starts, loads its seeds and reports coverage; it is **not** evidence of sustained fuzzing and no coverage percentage is asserted.
