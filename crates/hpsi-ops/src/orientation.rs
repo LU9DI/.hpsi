@@ -2583,11 +2583,21 @@ pub fn resolve_vq_layout(
     // which is the explicit acceptance mechanism.
     let effective_roles = orientation.effective_roles();
     let has_projection = effective_roles.iter().any(|role| role.is_projection());
-    if let Some(blocking) = effective_roles.iter().find(|role| {
-        !has_projection && matches!(role, TensorRole::EmbeddingTable | TensorRole::Other)
-    }) {
+    // Admission to the VQ kernel is a positive policy, not an enumeration of the
+    // roles we happen to reject today: only the projection roles can be answered
+    // by a matvec. `Unknown` is deliberately exempt from this refusal — it is the
+    // absence of a claim, so it falls through to the assurance gate below, which
+    // is the explicit acceptance mechanism. Enumerating `EmbeddingTable | Other`
+    // would let any future non-projection role (for example a materialised output
+    // head) reach the kernel by default, which is the one failure this gate
+    // exists to prevent.
+    if let Some(blocking) = effective_roles
+        .iter()
+        .copied()
+        .find(|role| !has_projection && !role.is_projection() && *role != TensorRole::Unknown)
+    {
         return Err(OrientationError(format!(
-            "{name}: role {} is not a projection (resolved from {}) and the VQ matvec layout does not apply to it; no lookup kernel is implemented, so preserve it RAW or reconstruct it densely",
+            "{name}: role {} is not a projection (resolved from {}) and the VQ matvec layout does not apply to it; only linear_projection and conv1d_projection are admitted by the VQ kernel, so preserve it RAW or reconstruct it densely",
             blocking.as_str(),
             orientation.role_resolution.origin.as_str()
         )));
