@@ -21,7 +21,7 @@ Estes fatos foram verificados no código e são o alicerce do plano:
 5. **[F] Não há descompressão na v0.1.** Nenhum caminho chama biblioteca de compressão; `ZSTD_FRAME` e os codecs 3–6 são apenas identificadores (`docs/format-v0.1.md` §7).
 6. **[F] O container não transporta configuração por bloco.** O `BlockDescriptor` tem 64 bytes fixos e não existe campo de parâmetros de codec. Qualquer parâmetro precisa estar **dentro do payload** ou ser fixado pela especificação do codec.
 7. **[F] Existem referências auxiliares entre blocos**, validadas contra ciclos (`reader.rs:611-780`). Nenhum codec 3–6 tem semântica definida para essas referências.
-8. **[F] A representação VQ existente não é codec 3.** Ela é armazenada como **dois tensores RAW**: um codebook rank-3 F32 e um índice rank-1 `Opaque`, com `GROUP_SIZE = 8`, `CODEBOOK_SIZE = 16`, 1–4 codebooks aditivos e seletores empacotados em nibbles (`crates/hpsi-ops/src/vq.rs:87-102`, `HpsiVqExecutor`).
+8. **[F] A representação VQ existente não é codec 3.** Ela é armazenada como **dois tensores RAW**: um codebook rank-3 F32 e um índice rank-1 `Opaque`, com `GROUP_SIZE = 8`, `CODEBOOK_SIZE = 16`, 1–4 codebooks aditivos e seletores empacotados em nibbles (`crates/hpsi-ops/src/vq.rs:87-102`, `ProjectionExecutor`).
 9. **[F] Leitura é em fluxo por bloco.** `read_block` devolve os bytes exatos do bloco; `verify_all` usa buffers de 64 KiB (`reader.rs:205-264`).
 
 **Consequência central [R]:** habilitar decoders para os identificadores já reservados **não exige mudar a versão do container**. O container continua 0.1 e a v0.1 continua capaz de inspecionar e verificar um artefato v0.2 — ela apenas não o decodifica. O que muda é a **especificação do payload de cada codec**, não o enquadramento.
@@ -160,7 +160,7 @@ Se o codec 3 for definido como payload autocontido, ele precisará declarar, no 
 ### 4.3 Dependências
 
 - Apenas aritmética e leitura de bytes; nenhuma dependência externa.
-- Reaproveitamento do código de `HpsiVqExecutor` como referência, **sem** alterá-lo na v0.1.
+- Reaproveitamento do código de `ProjectionExecutor` como referência, **sem** alterá-lo na v0.1.
 
 ### 4.4 Estratégia de parsing
 
@@ -200,7 +200,7 @@ Se o codec 3 for definido como payload autocontido, ele precisará declarar, no 
 4. Codebook com `NaN`, com `Inf`, com tamanho errado.
 5. Nibble residual diferente de zero.
 6. Bytes extras no payload.
-7. Paridade bit a bit entre o decoder novo e o caminho `HpsiVqExecutor` sobre a representação RAW de dois tensores.
+7. Paridade bit a bit entre o decoder novo e o caminho `ProjectionExecutor` sobre a representação RAW de dois tensores.
 8. Teste de propriedade de erro (nunca pânico).
 
 ### 4.9 Compatibilidade com a v0.1

@@ -186,7 +186,7 @@ Severidade: **A** = disponibilidade/DoS relevante; **B** = cobertura insuficient
 | P1 | `fuzz_orientation_audit` | container + manifesto opcional | `audit_container` termina dentro do tempo e não amplifica memória |
 | P1 | `fuzz_calibration_json` | JSON de calibração | `ActivationCalibration::from_json` + `validate` |
 | P1 | `fuzz_architecture_manifest` | JSON de arquitetura | `ArchitectureFacts::from_json` |
-| P2 | `fuzz_vq_executor` | par codebook/índices + janela de linhas | `HpsiVqExecutor::new` + `matvec_rows` |
+| P2 | `fuzz_vq_executor` | par codebook/índices + janela de linhas | `ProjectionExecutor::new` + `matvec_rows` |
 | P2 | `fuzz_writer_roundtrip` | descritores gerados | artefato escrito é reaberto e verificado |
 
 ### 6.2 Corpus

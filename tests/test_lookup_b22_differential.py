@@ -2,7 +2,7 @@
 
 Three independent opinions are compared for every case:
 
-1. the Rust kernel (`HpsiVqExecutor::lookup_rows` and `VqMatrixView::decode_rows`),
+1. the Rust kernel (`LookupExecutor::lookup_rows` and `VqMatrixView::decode_rows`),
    driven through `examples/lookup_cases.rs`;
 2. the reference decoder below, written from the contract with numpy `float32`
    arithmetic, so every addition is rounded to f32 exactly as the hardware would;
