@@ -67,9 +67,10 @@ Three consequences that the tests pin down:
   would let a new producer hide missing evidence behind legacy semantics.
 * **An indexed table never enters the matvec path.** `resolve_vq_layout` refuses
   `embedding_table` and `other` outright, because multiplying by a lookup table
-  answers a different question than indexing it, and this contract ships no lookup
-  kernel. Producers keep such tensors on the existing RAW path instead of encoding
-  them as projections.
+  answers a different question than indexing it. Tables reach the row-decode
+  kernel through `LookupLayout` / `LookupExecutor` and the audited integration
+  binding, never through `ProjectionLayout`. Producers keep such tensors on the
+  existing RAW path instead of encoding them as projections.
 
 Activation statistics are not reused for tables. `diagonal_second_moment` is taken
 from a forward pre-hook on a module's *input*; an `nn.Embedding` receives token
