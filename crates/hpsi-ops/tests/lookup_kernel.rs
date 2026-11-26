@@ -10,7 +10,7 @@
 //! Cases marked with a number follow the mission's mandatory list.
 
 use hpsi_format::{MemorySource, ModelReader, ModelWriter, ReaderLimits};
-use hpsi_ops::{HpsiVqExecutor, HpsiVqLayout, VqConfig, VqMatrix, VqMatrixView, lookup_hpsi_rows};
+use hpsi_ops::{LookupExecutor, LookupLayout, VqConfig, VqMatrix, VqMatrixView, lookup_hpsi_rows};
 use std::io::Cursor;
 use std::sync::Arc;
 
@@ -135,7 +135,7 @@ fn synthetic_weights(rows: usize, cols: usize) -> Vec<f32> {
 
 struct Container {
     reader: ModelReader,
-    layout: HpsiVqLayout,
+    layout: LookupLayout,
 }
 
 impl Container {
@@ -163,13 +163,7 @@ impl Container {
         .unwrap();
         Self {
             reader,
-            layout: HpsiVqLayout {
-                codebook_tensor_id: 10,
-                indices_tensor_id: 11,
-                rows,
-                cols,
-                codebook_count,
-            },
+            layout: LookupLayout::new(10, 11, rows, cols, codebook_count),
         }
     }
 
@@ -177,13 +171,16 @@ impl Container {
     /// without going through the executor, so the reference sees the same bytes the
     /// kernel sees but derives its own answer from them.
     fn reference_material(&self) -> (Vec<f32>, Vec<u8>) {
-        let codebook_tensor = self.reader.tensor(self.layout.codebook_tensor_id).unwrap();
+        let codebook_tensor = self
+            .reader
+            .tensor(self.layout.codebook_tensor_id())
+            .unwrap();
         let mut codebook_bytes = Vec::new();
         for block in 0..codebook_tensor.block_count {
             codebook_bytes.extend_from_slice(
                 &self
                     .reader
-                    .read_block(self.layout.codebook_tensor_id, block)
+                    .read_block(self.layout.codebook_tensor_id(), block)
                     .unwrap()
                     .payload,
             );
@@ -192,13 +189,13 @@ impl Container {
             .chunks_exact(4)
             .map(|chunk| f32::from_le_bytes(chunk.try_into().unwrap()))
             .collect();
-        let indices_tensor = self.reader.tensor(self.layout.indices_tensor_id).unwrap();
+        let indices_tensor = self.reader.tensor(self.layout.indices_tensor_id()).unwrap();
         let mut selectors = Vec::new();
         for block in 0..indices_tensor.block_count {
             selectors.extend_from_slice(
                 &self
                     .reader
-                    .read_block(self.layout.indices_tensor_id, block)
+                    .read_block(self.layout.indices_tensor_id(), block)
                     .unwrap()
                     .payload,
             );
@@ -458,15 +455,9 @@ fn incompatible_shapes_are_refused() {
 fn overflow_in_derived_sizes_is_refused() {
     // A layout whose row count cannot be multiplied by the row width without
     // wrapping is refused before any allocation or read.
-    let layout = HpsiVqLayout {
-        codebook_tensor_id: 10,
-        indices_tensor_id: 11,
-        rows: usize::MAX,
-        cols: 512,
-        codebook_count: 1,
-    };
+    let layout = LookupLayout::new(10, 11, usize::MAX, 512, 1);
     let container = Container::new(8, 16, 1, 4);
-    let error = match HpsiVqExecutor::new(&container.reader, layout) {
+    let error = match LookupExecutor::new(&container.reader, layout) {
         Ok(_) => panic!("an overflowing layout must be refused"),
         Err(error) => error,
     };
@@ -477,7 +468,7 @@ fn overflow_in_derived_sizes_is_refused() {
 
     // The batch path guards `rows.len() * cols` before touching anything.
     let container = Container::new(8, 16, 1, 4);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let mut one = vec![0.0_f32; 16];
     assert!(executor.lookup_rows(&[0], &mut one).is_ok());
     // Declaring more rows than the output can hold is refused rather than sized.
@@ -507,12 +498,14 @@ fn truncated_streams_are_refused() {
 #[test]
 fn a_container_whose_index_tensor_is_missing_is_refused_before_decoding() {
     let container = Container::new(8, 16, 1, 4);
-    let layout = HpsiVqLayout {
-        codebook_tensor_id: 10,
-        indices_tensor_id: 99, // no such tensor
-        ..container.layout
-    };
-    assert!(HpsiVqExecutor::new(&container.reader, layout).is_err());
+    let layout = LookupLayout::new(
+        10,
+        99, // no such tensor
+        container.layout.rows(),
+        container.layout.cols(),
+        container.layout.codebook_count(),
+    );
+    assert!(LookupExecutor::new(&container.reader, layout).is_err());
     // The free function takes the same path.
     let mut output = vec![0.0_f32; 16];
     assert!(
@@ -530,7 +523,7 @@ fn lookup_is_deterministic_across_calls_and_request_orders() {
     let ids = [63_u32, 0, 31, 63, 7];
 
     let mut first = vec![0.0_f32; ids.len() * 32];
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     executor.lookup_rows(&ids, &mut first).unwrap();
 
     for _ in 0..3 {
@@ -563,7 +556,7 @@ fn lookup_reads_each_touched_index_block_exactly_once() {
     let bytes_per_row = cols / GROUP / 2;
     let block_bytes = (block_rows * bytes_per_row) as u64;
 
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     assert_eq!(
         container.reader.block(11, 0).unwrap().payload_length,
         block_bytes,
@@ -627,7 +620,7 @@ fn container_lookup_matches_the_reference_bit_for_bit() {
         ids.extend([0, rows as u32 - 1, rows as u32 / 2]);
 
         let mut decoded = vec![0.0_f32; ids.len() * cols];
-        let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+        let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
         executor.lookup_rows(&ids, &mut decoded).unwrap();
 
         for (position, id) in ids.iter().enumerate() {
@@ -813,7 +806,7 @@ fn malformed_selector_streams_never_panic() {
 #[test]
 fn a_batch_above_the_kernel_row_limit_is_refused_without_allocating_output() {
     let container = Container::new(8, 16, 1, 4);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let ids = vec![0_u32; (1 << 20) + 1];
     // The output buffer is deliberately tiny: the limit check must fire before any
     // size is derived from it, so the mismatch is reported, not allocated.

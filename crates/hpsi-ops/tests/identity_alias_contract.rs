@@ -13,8 +13,8 @@
 
 use hpsi_format::{MemorySource, ModelReader, ReaderLimits, TensorDescriptor};
 use hpsi_ops::{
-    ActivationCalibration, ArchitectureFacts, CalibratedModelImportPlan, HpsiVqExecutor,
-    HpsiVqLayout, ModelImportPlan, RoleAssurance, SafeTensorFile, TensorDisposition, TensorRole,
+    ActivationCalibration, ArchitectureFacts, CalibratedModelImportPlan, ModelImportPlan,
+    ProjectionExecutor, RoleAssurance, SafeTensorFile, TensorDisposition, TensorRole,
     UnsupportedTensorPolicy, VqConfig, WeightOrientation, audit_container, resolve_vq_layout,
     write_model_import_to_hpsi_calibrated,
 };
@@ -344,16 +344,14 @@ fn source_bytes(source: &SafeTensorFile, name: &str) -> Vec<u8> {
 }
 
 fn reconstruct(reader: &ModelReader, name: &str, rows: usize, cols: usize) -> Vec<f32> {
-    let codebook = descriptor(reader, &format!("{name}.hpsi_vq.codebook"));
-    let indices = descriptor(reader, &format!("{name}.hpsi_vq.indices"));
-    let layout = HpsiVqLayout {
-        codebook_tensor_id: codebook.tensor_id,
-        indices_tensor_id: indices.tensor_id,
-        rows,
-        cols,
-        codebook_count: usize::try_from(codebook.dimensions[0]).expect("codebook count fits"),
-    };
-    let executor = HpsiVqExecutor::new(reader, layout).expect("executor must prepare");
+    let resolved =
+        resolve_vq_layout(reader, name, None, true).expect("projection layout must resolve");
+    assert_eq!(
+        (resolved.layout.rows(), resolved.layout.cols()),
+        (rows, cols),
+        "{name}: the resolved logical shape must match the case"
+    );
+    let executor = ProjectionExecutor::new(reader, resolved.layout).expect("executor must prepare");
     let mut dense = vec![0.0_f32; rows * cols];
     let mut input = vec![0.0_f32; cols];
     let mut column = vec![0.0_f32; rows];

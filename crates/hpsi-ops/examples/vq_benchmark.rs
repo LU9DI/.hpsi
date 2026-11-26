@@ -1,8 +1,12 @@
-use hpsi_format::{FileSource, MemorySource, ModelReader, ModelWriter, ReaderLimits, WriterStats};
-use hpsi_ops::{HpsiVqExecutor, HpsiVqLayout, VqConfig, VqMatrix};
+use hpsi_format::{
+    FileSource, FormatError, MemorySource, ModelReader, ModelWriter, ReaderLimits,
+    StreamingTensorInput, TensorInput, WriterStats,
+};
+use hpsi_ops::{ProjectionExecutor, VqConfig, VqMatrix, resolve_vq_layout};
+use serde_json::json;
 use std::fs::{OpenOptions, remove_file};
 use std::hint::black_box;
-use std::io::Cursor;
+use std::io::{Cursor, Seek, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -224,6 +228,53 @@ fn activation_weighted_relative_error(
     (error_squared / reference_squared.max(f64::MIN_POSITIVE)).sqrt()
 }
 
+/// Write the benchmark pair with the provenance a projection layout is resolved from.
+///
+/// The synthetic tensors are renamed to the pair convention so the resolver can
+/// bind the provenance entry to the stored codebook and selector stream.
+fn write_benchmark_container<W: Write + Seek>(
+    out: &mut W,
+    tensors: &[TensorInput],
+    matrix: &VqMatrix,
+) -> WriterStats {
+    let inputs: Vec<StreamingTensorInput> = tensors
+        .iter()
+        .map(|tensor| StreamingTensorInput {
+            tensor_id: tensor.tensor_id,
+            name: tensor.name.clone(),
+            dtype: tensor.dtype,
+            dimensions: tensor.dimensions.clone(),
+            block_lengths: tensor
+                .blocks
+                .iter()
+                .map(|block| block.bytes.len() as u64)
+                .collect(),
+        })
+        .collect();
+    let metadata = json!({"user": {"source_tensors": [{
+        "name": "benchmark.weight",
+        "source_dtype": "F32",
+        "source_shape": [matrix.rows(), matrix.cols()],
+        "disposition": "quantize_vq",
+        "weight_orientation": "linear_out_in",
+        "orientation_source": "legacy_default",
+        "tensor_role": "linear_projection",
+        "logical_shape": [matrix.rows(), matrix.cols()],
+    }]}});
+    ModelWriter::write_streaming_with_metadata(
+        out,
+        &inputs,
+        Some(metadata),
+        |tensor_index, block_index, sink| {
+            let bytes = &tensors[tensor_index].blocks[block_index].bytes;
+            sink.write_all(bytes)
+                .map_err(|_| FormatError::InvalidBlock("benchmark write failed"))?;
+            Ok(bytes.len() as u64)
+        },
+    )
+    .expect("benchmark container must write")
+}
+
 fn make_hpsi_file_reader(
     matrix: &VqMatrix,
     block_rows: usize,
@@ -241,10 +292,12 @@ fn make_hpsi_file_reader(
         .create_new(true)
         .open(&path)
         .expect("create temporary HPSI artifact");
-    let tensors = matrix
+    let mut tensors = matrix
         .to_hpsi_tensors(10, 11, block_rows)
         .expect("valid file-backed tensor export");
-    let stats = ModelWriter::write(&mut file, &tensors).expect("write file-backed HPSI artifact");
+    tensors[0].name = "benchmark.weight.hpsi_vq.codebook".into();
+    tensors[1].name = "benchmark.weight.hpsi_vq.indices".into();
+    let stats = write_benchmark_container(&mut file, &tensors, matrix);
     file.sync_all().expect("flush file-backed HPSI artifact");
     drop(file);
 
@@ -257,11 +310,13 @@ fn make_hpsi_file_reader(
 }
 
 fn make_hpsi_reader(matrix: &VqMatrix, block_rows: usize) -> (ModelReader, WriterStats) {
-    let tensors = matrix
+    let mut tensors = matrix
         .to_hpsi_tensors(10, 11, block_rows)
         .expect("valid tensor export");
+    tensors[0].name = "benchmark.weight.hpsi_vq.codebook".into();
+    tensors[1].name = "benchmark.weight.hpsi_vq.indices".into();
     let mut artifact = Cursor::new(Vec::new());
-    let stats = ModelWriter::write(&mut artifact, &tensors).expect("valid HPSI export");
+    let stats = write_benchmark_container(&mut artifact, &tensors, matrix);
     let reader = ModelReader::open(
         Arc::new(MemorySource::new(artifact.into_inner())),
         &ReaderLimits::default(),
@@ -277,20 +332,16 @@ fn measure_hpsi_row_window(
 ) -> (f64, f64, u64, f64) {
     const FIRST_ROW: usize = 64;
     const WINDOW_ROWS: usize = 32;
-    let layout = HpsiVqLayout {
-        codebook_tensor_id: 10,
-        indices_tensor_id: 11,
-        rows: matrix.rows(),
-        cols: matrix.cols(),
-        codebook_count: matrix.codebook_count(),
-    };
+    let layout = resolve_vq_layout(reader, "benchmark.weight", None, true)
+        .expect("benchmark provenance must resolve")
+        .layout;
     let mut expected = vec![0.0_f32; matrix.rows()];
     matrix
         .view()
         .matvec(input, &mut expected)
         .expect("valid VQ view");
     let init_start = Instant::now();
-    let executor = HpsiVqExecutor::new(reader, layout).expect("valid prepared HPSI executor");
+    let executor = ProjectionExecutor::new(reader, layout).expect("valid prepared HPSI executor");
     let init_ms = init_start.elapsed().as_secs_f64() * 1_000.0;
     let mut output = vec![0.0_f32; WINDOW_ROWS];
     executor

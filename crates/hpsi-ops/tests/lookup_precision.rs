@@ -11,7 +11,7 @@
 use hpsi_format::{
     DType, MemorySource, ModelReader, ModelWriter, PayloadBlock, ReaderLimits, TensorInput,
 };
-use hpsi_ops::{HpsiVqExecutor, HpsiVqLayout, VqConfig, VqMatrix, VqMatrixView};
+use hpsi_ops::{LookupExecutor, LookupLayout, VqConfig, VqMatrix, VqMatrixView};
 use std::io::Cursor;
 use std::sync::Arc;
 
@@ -52,7 +52,7 @@ fn expected_row(value: f32, cols: usize) -> Vec<u32> {
 
 struct Fixture {
     reader: ModelReader,
-    layout: HpsiVqLayout,
+    layout: LookupLayout,
     artifact: Vec<u8>,
 }
 
@@ -88,13 +88,7 @@ fn fixture(rows: usize, cols: usize, codebooks: usize, block_rows: usize) -> Fix
     .unwrap();
     Fixture {
         reader,
-        layout: HpsiVqLayout {
-            codebook_tensor_id: 10,
-            indices_tensor_id: 11,
-            rows,
-            cols,
-            codebook_count: codebooks,
-        },
+        layout: LookupLayout::new(10, 11, rows, cols, codebooks),
         artifact,
     }
 }
@@ -272,16 +266,7 @@ fn non_finite_codebooks_are_refused_before_any_row_is_decoded() {
         // The format layer accepts it: every CRC is correct and every size agrees.
         assert_eq!(reader.verify_all().unwrap(), 3);
 
-        let error = match HpsiVqExecutor::new(
-            &reader,
-            HpsiVqLayout {
-                codebook_tensor_id: 10,
-                indices_tensor_id: 11,
-                rows: 2,
-                cols: 16,
-                codebook_count: 1,
-            },
-        ) {
+        let error = match LookupExecutor::new(&reader, LookupLayout::new(10, 11, 2, 16, 1)) {
             Ok(_) => panic!("a codebook holding {poison} must not prepare an executor"),
             Err(error) => error,
         };
@@ -308,7 +293,7 @@ fn powers_of_two_stay_exact_and_never_round() {
 fn repeated_and_reordered_calls_never_change_the_bits() {
     let container = fixture(64, 32, 2, 8);
     let ids = [63_u32, 0, 31, 63, 7, 32, 33];
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
 
     let mut baseline = vec![0.0_f32; ids.len() * 32];
     executor.lookup_rows(&ids, &mut baseline).unwrap();
@@ -345,7 +330,7 @@ fn repeated_and_reordered_calls_never_change_the_bits() {
 #[test]
 fn alternating_batch_sizes_leave_no_residue() {
     let container = fixture(64, 16, 1, 8);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let small = [3_u32];
     let large: Vec<u32> = (0..32).collect();
 
@@ -357,7 +342,7 @@ fn alternating_batch_sizes_leave_no_residue() {
     }
     // The small call is the one whose scratch and block buffer could have been
     // contaminated by the larger call that ran before it.
-    let mut fresh = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut fresh = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let mut expected = vec![0.0_f32; 16];
     fresh.lookup_rows(&small, &mut expected).unwrap();
     for (left, right) in small_out.iter().zip(&expected) {
@@ -377,7 +362,7 @@ fn alternating_batch_sizes_leave_no_residue() {
 #[test]
 fn a_refused_call_leaves_the_output_untouched_and_no_state_behind() {
     let container = fixture(32, 16, 1, 8);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let mut output = vec![f32::from_bits(0x7f7f_ffff); 2 * 16];
 
     // One valid id and one past the end: the batch must fail before writing anything.
@@ -392,7 +377,7 @@ fn a_refused_call_leaves_the_output_untouched_and_no_state_behind() {
 
     // The very next valid call must behave exactly like a fresh executor's.
     executor.lookup_rows(&[1, 2], &mut output).unwrap();
-    let mut fresh = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut fresh = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let mut expected = vec![0.0_f32; 2 * 16];
     fresh.lookup_rows(&[1, 2], &mut expected).unwrap();
     for (left, right) in output.iter().zip(&expected) {
@@ -403,7 +388,7 @@ fn a_refused_call_leaves_the_output_untouched_and_no_state_behind() {
 #[test]
 fn an_empty_batch_after_a_full_one_reads_nothing_and_changes_nothing() {
     let container = fixture(16, 16, 1, 4);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let mut full = vec![0.0_f32; 4 * 16];
     executor.lookup_rows(&[0, 4, 8, 12], &mut full).unwrap();
 
@@ -422,7 +407,7 @@ fn independent_executors_over_the_same_artifact_agree() {
     let container = fixture(64, 32, 2, 8);
     let ids: Vec<u32> = (0..64).rev().collect();
     let mut first = vec![0.0_f32; ids.len() * 32];
-    HpsiVqExecutor::new(&container.reader, container.layout)
+    LookupExecutor::new(&container.reader, container.layout)
         .unwrap()
         .lookup_rows(&ids, &mut first)
         .unwrap();
@@ -433,7 +418,7 @@ fn independent_executors_over_the_same_artifact_agree() {
             &ReaderLimits::default(),
         )
         .unwrap();
-        let mut executor = HpsiVqExecutor::new(&reader, container.layout).unwrap();
+        let mut executor = LookupExecutor::new(&reader, container.layout).unwrap();
         let mut other = vec![0.0_f32; ids.len() * 32];
         executor.lookup_rows(&ids, &mut other).unwrap();
         for (left, right) in other.iter().zip(&first) {
@@ -449,7 +434,7 @@ fn threads_with_their_own_executor_agree_with_the_serial_run() {
     let container = fixture(64, 32, 1, 8);
     let ids: Vec<u32> = (0..64).map(|value| (value * 29) % 64).collect();
     let mut serial = vec![0.0_f32; ids.len() * 32];
-    HpsiVqExecutor::new(&container.reader, container.layout)
+    LookupExecutor::new(&container.reader, container.layout)
         .unwrap()
         .lookup_rows(&ids, &mut serial)
         .unwrap();
@@ -466,7 +451,7 @@ fn threads_with_their_own_executor_agree_with_the_serial_run() {
                     &ReaderLimits::default(),
                 )
                 .unwrap();
-                let mut executor = HpsiVqExecutor::new(&reader, layout).unwrap();
+                let mut executor = LookupExecutor::new(&reader, layout).unwrap();
                 let mut output = vec![0.0_f32; ids.len() * 32];
                 executor.lookup_rows(&ids, &mut output).unwrap();
                 output
@@ -491,7 +476,7 @@ fn every_block_boundary_is_addressable_exactly_once() {
     // first row of the next one's neighbourhood.
     let rows = 12usize;
     let container = fixture(rows, 16, 1, 1);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let ids: Vec<u32> = (0..rows as u32).collect();
     let mut output = vec![0.0_f32; rows * 16];
     let before = container.reader.stats().read_operations;
@@ -508,7 +493,7 @@ fn every_block_boundary_is_addressable_exactly_once() {
     );
 
     // Ascending, descending and shuffled all agree.
-    let mut fresh = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut fresh = LookupExecutor::new(&container.reader, container.layout).unwrap();
     for order in [
         ids.clone(),
         ids.iter().rev().copied().collect::<Vec<u32>>(),
@@ -532,7 +517,7 @@ fn every_block_boundary_is_addressable_exactly_once() {
 fn the_last_valid_index_is_accepted_and_the_next_one_is_not() {
     let rows = 9usize;
     let container = fixture(rows, 16, 1, 4);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let mut one = vec![0.0_f32; 16];
     executor
         .lookup_rows(&[(rows - 1) as u32], &mut one)
@@ -543,7 +528,7 @@ fn the_last_valid_index_is_accepted_and_the_next_one_is_not() {
 #[test]
 fn an_output_buffer_that_is_too_small_or_too_large_is_refused() {
     let container = fixture(16, 16, 1, 4);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let ids = [0_u32, 1];
 
     for length in [0usize, 15, 16, 17, 31, 33, 64] {
@@ -560,7 +545,7 @@ fn an_output_buffer_that_is_too_small_or_too_large_is_refused() {
 #[test]
 fn a_batch_above_the_kernel_limit_is_refused_before_the_output_is_checked() {
     let container = fixture(8, 16, 1, 4);
-    let mut executor = HpsiVqExecutor::new(&container.reader, container.layout).unwrap();
+    let mut executor = LookupExecutor::new(&container.reader, container.layout).unwrap();
     let ids = vec![0_u32; (1 << 20) + 1];
     let mut output = vec![0.0_f32; 16];
     let error = executor
@@ -574,12 +559,14 @@ fn a_batch_above_the_kernel_limit_is_refused_before_the_output_is_checked() {
 #[test]
 fn a_layout_whose_sizes_overflow_is_refused() {
     let container = fixture(8, 16, 1, 4);
-    let layout = HpsiVqLayout {
-        rows: usize::MAX / 2,
-        cols: 512,
-        ..container.layout
-    };
-    assert!(HpsiVqExecutor::new(&container.reader, layout).is_err());
+    let layout = LookupLayout::new(
+        container.layout.codebook_tensor_id(),
+        container.layout.indices_tensor_id(),
+        usize::MAX / 2,
+        512,
+        container.layout.codebook_count(),
+    );
+    assert!(LookupExecutor::new(&container.reader, layout).is_err());
 }
 
 #[test]

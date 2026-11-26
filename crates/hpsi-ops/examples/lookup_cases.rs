@@ -19,7 +19,7 @@
 //! ```
 
 use hpsi_format::{MemorySource, ModelReader, ModelWriter, ReaderLimits};
-use hpsi_ops::{HpsiVqExecutor, HpsiVqLayout, VqConfig, VqMatrix, VqMatrixView};
+use hpsi_ops::{LookupExecutor, LookupLayout, VqConfig, VqMatrix, VqMatrixView};
 use serde_json::{Value, json};
 use std::io::Cursor;
 use std::sync::Arc;
@@ -254,15 +254,9 @@ fn run(view_case: &Case) -> Value {
             .map_err(|error| format!("open failed: {error}"))?;
             let codebook = read_tensor(&reader, 10)?;
             let selectors = read_tensor(&reader, 11)?;
-            let mut executor = HpsiVqExecutor::new(
+            let mut executor = LookupExecutor::new(
                 &reader,
-                HpsiVqLayout {
-                    codebook_tensor_id: 10,
-                    indices_tensor_id: 11,
-                    rows: view_case.rows,
-                    cols: view_case.cols,
-                    codebook_count: view_case.codebooks,
-                },
+                LookupLayout::new(10, 11, view_case.rows, view_case.cols, view_case.codebooks),
             )
             .map_err(|error| format!("executor rejected: {}", error.0))?;
             let mut output = vec![0.0_f32; view_case.ids.len() * view_case.cols];

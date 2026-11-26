@@ -3,15 +3,15 @@
 //!
 //! These are integration tests: they drive the public importer API exactly as an
 //! external consumer would, then reopen the artifact through `ModelReader` and
-//! decode it with the production `HpsiVqExecutor` path. The orientation oracle
+//! decode it with the production `ProjectionExecutor` path. The orientation oracle
 //! used for the expectations comes from the GPT-2 module definition (a
 //! `transformers.Conv1D` weight is stored `[in, out]`), never from the importer's
 //! own plan, so a wrong plan cannot validate itself.
 
 use hpsi_format::{MemorySource, ModelReader, ReaderLimits, TensorDescriptor};
 use hpsi_ops::{
-    ActivationCalibration, HpsiVqExecutor, HpsiVqLayout, ModelImportPlan, SafeTensorFile,
-    UnsupportedTensorPolicy, VqConfig, write_model_import_to_hpsi,
+    ActivationCalibration, ModelImportPlan, ProjectionExecutor, SafeTensorFile,
+    UnsupportedTensorPolicy, VqConfig, resolve_vq_layout, write_model_import_to_hpsi,
     write_model_import_to_hpsi_calibrated,
 };
 use std::io::Cursor;
@@ -154,17 +154,21 @@ fn reconstruct(
     rows: usize,
     cols: usize,
 ) -> Vec<f32> {
+    let source_name = codebook_name
+        .strip_suffix(".hpsi_vq.codebook")
+        .expect("codebook name must carry the pair suffix");
+    let resolved = resolve_vq_layout(reader, source_name, None, true)
+        .expect("the imported projection must resolve");
+    assert_eq!(
+        (resolved.layout.rows(), resolved.layout.cols()),
+        (rows, cols),
+        "{source_name}: the resolved logical shape must match the case"
+    );
     let codebook = tensor_by_name(reader, codebook_name).expect("codebook tensor must exist");
     let indices = tensor_by_name(reader, indices_name).expect("index tensor must exist");
-    let codebook_count = usize::try_from(codebook.dimensions[0]).expect("codebook count fits");
-    let layout = HpsiVqLayout {
-        codebook_tensor_id: codebook.tensor_id,
-        indices_tensor_id: indices.tensor_id,
-        rows,
-        cols,
-        codebook_count,
-    };
-    let executor = HpsiVqExecutor::new(reader, layout).expect("executor must build");
+    assert_eq!(codebook.tensor_id, resolved.layout.codebook_tensor_id());
+    assert_eq!(indices.tensor_id, resolved.layout.indices_tensor_id());
+    let executor = ProjectionExecutor::new(reader, resolved.layout).expect("executor must build");
     let mut dense = vec![0.0_f32; rows * cols];
     let mut input = vec![0.0_f32; cols];
     let mut column = vec![0.0_f32; rows];
@@ -308,21 +312,21 @@ fn conv1d_wide_source_transposes_into_logical_matrix() {
         Some("conv1d"),
         in_features,
     )];
-    let plan = ModelImportPlan::build(
+    let plan = ModelImportPlan::build_with_provenance(
         &fixture,
         &calibrations,
         UnsupportedTensorPolicy::AllowRawPreservation,
     )
-    .expect("plan must build");
+    .expect("calibrated plan must build");
     assert_eq!(
-        plan.tensors[0]
+        plan.plan.tensors[0]
             .weight_orientation
-            .logical_shape(&plan.tensors[0].source_shape)
+            .logical_shape(&plan.plan.tensors[0].source_shape)
             .expect("rank-2 tensor must have a logical shape"),
         [out_features as u64, in_features as u64]
     );
 
-    let reader = open_container(write_container(&fixture, &plan));
+    let reader = open_container(write_calibrated_container(&fixture, &plan));
     let decoded = reconstruct(
         &reader,
         "attn.c_attn.weight.hpsi_vq.codebook",
@@ -362,21 +366,21 @@ fn conv1d_tall_source_transposes_into_logical_matrix() {
         Some("conv1d"),
         in_features,
     )];
-    let plan = ModelImportPlan::build(
+    let plan = ModelImportPlan::build_with_provenance(
         &fixture,
         &calibrations,
         UnsupportedTensorPolicy::AllowRawPreservation,
     )
-    .expect("plan must build");
+    .expect("calibrated plan must build");
     assert_eq!(
-        plan.tensors[0]
+        plan.plan.tensors[0]
             .weight_orientation
-            .logical_shape(&plan.tensors[0].source_shape)
+            .logical_shape(&plan.plan.tensors[0].source_shape)
             .expect("rank-2 tensor must have a logical shape"),
         [out_features as u64, in_features as u64]
     );
 
-    let reader = open_container(write_container(&fixture, &plan));
+    let reader = open_container(write_calibrated_container(&fixture, &plan));
     let decoded = reconstruct(
         &reader,
         "mlp.c_proj.weight.hpsi_vq.codebook",
@@ -403,14 +407,14 @@ fn conv1d_square_matrix_orientation_is_detectable_numerically() {
         values: stored.clone(),
     }]);
     let calibrations = [calibration("attn.c_proj.weight", Some("conv1d"), dimension)];
-    let plan = ModelImportPlan::build(
+    let plan = ModelImportPlan::build_with_provenance(
         &fixture,
         &calibrations,
         UnsupportedTensorPolicy::AllowRawPreservation,
     )
-    .expect("plan must build");
+    .expect("calibrated plan must build");
 
-    let reader = open_container(write_container(&fixture, &plan));
+    let reader = open_container(write_calibrated_container(&fixture, &plan));
     let decoded = reconstruct(
         &reader,
         "attn.c_proj.weight.hpsi_vq.codebook",

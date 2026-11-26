@@ -20,8 +20,8 @@ use hpsi_format::{
     DType, FormatError, MemorySource, ModelReader, ModelWriter, ReaderLimits, StreamingTensorInput,
 };
 use hpsi_ops::{
-    ActivationCalibration, ArchitectureFacts, CODEBOOK_SIZE, GROUP_SIZE, HpsiVqExecutor,
-    HpsiVqLayout, ModelImportPlan, OrientationAssurance, RoleAssurance, SafeTensorFile, TensorRole,
+    ActivationCalibration, ArchitectureFacts, CODEBOOK_SIZE, GROUP_SIZE, ModelImportPlan,
+    OrientationAssurance, ProjectionExecutor, RoleAssurance, SafeTensorFile, TensorRole,
     UnsupportedTensorPolicy, VqConfig, WeightOrientation, audit_container, resolve_vq_layout,
     write_model_import_to_hpsi, write_model_import_to_hpsi_calibrated,
 };
@@ -172,37 +172,20 @@ fn manifest(entries: &[(&str, &str)]) -> ArchitectureFacts {
     .expect("manifest must parse")
 }
 
-fn descriptor_by_name(reader: &ModelReader, name: &str) -> hpsi_format::TensorDescriptor {
-    reader
-        .tensors()
-        .iter()
-        .find(|descriptor| {
-            reader
-                .metadata
-                .tensor_names
-                .get(descriptor.name_ref as usize)
-                .is_some_and(|candidate| candidate == name)
-        })
-        .unwrap_or_else(|| panic!("{name} must exist in the container"))
-        .clone()
-}
-
 /// Decode a stored VQ pair with the production executor and basis vectors.
 ///
 /// The companion names are the importer's documented naming convention; the
 /// audit resolves the same pair from metadata, and this helper reads it the way
 /// an external consumer would.
 fn decode_pair(reader: &ModelReader, source_name: &str, rows: usize, cols: usize) -> Vec<f32> {
-    let codebook = descriptor_by_name(reader, &format!("{source_name}.hpsi_vq.codebook"));
-    let indices = descriptor_by_name(reader, &format!("{source_name}.hpsi_vq.indices"));
-    let layout = HpsiVqLayout {
-        codebook_tensor_id: codebook.tensor_id,
-        indices_tensor_id: indices.tensor_id,
-        rows,
-        cols,
-        codebook_count: usize::try_from(codebook.dimensions[0]).expect("codebook count fits"),
-    };
-    let executor = HpsiVqExecutor::new(reader, layout).expect("executor must build");
+    let resolved = resolve_vq_layout(reader, source_name, None, true)
+        .expect("the audited pair must resolve to a projection layout");
+    assert_eq!(
+        (resolved.layout.rows(), resolved.layout.cols()),
+        (rows, cols),
+        "{source_name}: the resolved logical shape must match the case"
+    );
+    let executor = ProjectionExecutor::new(reader, resolved.layout).expect("executor must build");
     let mut dense = vec![0.0_f32; rows * cols];
     let mut input = vec![0.0_f32; cols];
     let mut column = vec![0.0_f32; rows];
@@ -465,8 +448,8 @@ fn linear_rectangular_orientation_is_confirmed_by_an_external_definition() {
     let decoded = decode_pair(
         &reader,
         "mlp.fc.weight",
-        resolved.layout.rows,
-        resolved.layout.cols,
+        resolved.layout.rows(),
+        resolved.layout.cols(),
     );
     assert!(
         relative_l2(&source, &decoded) < 0.2,
@@ -642,8 +625,8 @@ fn square_linear_declaration_is_confirmed_by_the_definition_and_by_the_matrix() 
     let decoded = decode_pair(
         &reader,
         "attn.q.weight",
-        resolved.layout.rows,
-        resolved.layout.cols,
+        resolved.layout.rows(),
+        resolved.layout.cols(),
     );
     assert!(relative_l2(&source, &decoded) < 0.2);
 }
@@ -736,8 +719,8 @@ fn conv1d_rectangular_transposition_is_confirmed_and_decoded_as_the_logical_matr
     let decoded = decode_pair(
         &reader,
         "attn.out.weight",
-        resolved.layout.rows,
-        resolved.layout.cols,
+        resolved.layout.rows(),
+        resolved.layout.cols(),
     );
     let logical = transpose(&source, 32, 24);
     assert!(

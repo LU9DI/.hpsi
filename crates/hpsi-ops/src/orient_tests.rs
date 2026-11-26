@@ -5,7 +5,7 @@
 //! GPT-2 guarda `Linear.weight` como `[out, in]` e `transformers.Conv1D.weight`
 //! como `[in, out]`. A orientação vêm da calibração (`module_type`), nunca de
 //! inferência por nome ou dimensão.
-use crate::vq::{GROUP_SIZE, HpsiVqExecutor, HpsiVqLayout, VqConfig, VqMatrix};
+use crate::vq::{GROUP_SIZE, ProjectionExecutor, ProjectionLayout, VqConfig, VqMatrix};
 use crate::{
     ActivationCalibration, ModelImportPlan, SafeTensorFile, UnsupportedTensorPolicy,
     WeightOrientation, WeightOrientationSource,
@@ -530,14 +530,14 @@ fn reconstructed_imports_match_vq_reference_exactly() {
     let mut expected = vec![0.0_f32; out_features];
     reference.view().matvec(&input, &mut expected).unwrap();
 
-    let layout = HpsiVqLayout {
-        codebook_tensor_id: codebook_tensor.tensor_id,
-        indices_tensor_id: indices_tensor.tensor_id,
-        rows: out_features,
-        cols: in_features,
-        codebook_count: TEST_CONFIG.codebook_count,
-    };
-    let executor = HpsiVqExecutor::new(&reader, layout).unwrap();
+    let layout = ProjectionLayout::new(
+        codebook_tensor.tensor_id,
+        indices_tensor.tensor_id,
+        out_features,
+        in_features,
+        TEST_CONFIG.codebook_count,
+    );
+    let executor = ProjectionExecutor::new(&reader, layout).unwrap();
     let mut actual = vec![0.0_f32; out_features];
     executor.matvec_rows(&input, 0, &mut actual).unwrap();
     // Tolerância de 1e-4 no máximo: a ordenação de soma pode diferir por 1 ulp

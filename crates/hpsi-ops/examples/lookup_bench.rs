@@ -22,7 +22,7 @@
 //! ```
 
 use hpsi_format::{MemorySource, ModelReader, ModelWriter, ReaderLimits};
-use hpsi_ops::{HpsiVqExecutor, HpsiVqLayout, VqConfig, VqMatrix, VqMatrixView};
+use hpsi_ops::{LookupExecutor, LookupLayout, VqConfig, VqMatrix, VqMatrixView};
 use serde_json::{Value, json};
 use std::io::Cursor;
 use std::sync::Arc;
@@ -69,14 +69,8 @@ fn open(bytes: Vec<u8>) -> ModelReader {
         .expect("open synthetic container")
 }
 
-fn layout(rows: usize, cols: usize, codebook_count: usize) -> HpsiVqLayout {
-    HpsiVqLayout {
-        codebook_tensor_id: 10,
-        indices_tensor_id: 11,
-        rows,
-        cols,
-        codebook_count,
-    }
+fn layout(rows: usize, cols: usize, codebook_count: usize) -> LookupLayout {
+    LookupLayout::new(10, 11, rows, cols, codebook_count)
 }
 
 /// Deterministic, non-monotonic row ids: repeats, a reversal and a stride.
@@ -126,7 +120,7 @@ fn dump(path: &str) -> Result<(), String> {
         }
 
         let ids = request_ids(rows, rows + 5);
-        let mut executor = HpsiVqExecutor::new(&reader, layout(rows, cols, codebook_count))
+        let mut executor = LookupExecutor::new(&reader, layout(rows, cols, codebook_count))
             .map_err(|error| error.to_string())?;
         let mut output = vec![0.0_f32; ids.len() * cols];
         executor
@@ -211,18 +205,18 @@ fn measure(iterations: usize, mut body: impl FnMut()) -> Summary {
 fn bench_one(
     label: &str,
     reader: &ModelReader,
-    layout: HpsiVqLayout,
+    layout: LookupLayout,
     ids: &[u32],
 ) -> Result<Value, String> {
-    let cols = layout.cols;
-    let bytes_per_row = cols / GROUP * layout.codebook_count / 2;
-    let mut executor = HpsiVqExecutor::new(reader, layout).map_err(|error| error.to_string())?;
+    let cols = layout.cols();
+    let bytes_per_row = cols / GROUP * layout.codebook_count() / 2;
+    let mut executor = LookupExecutor::new(reader, layout).map_err(|error| error.to_string())?;
     let mut output = vec![0.0_f32; ids.len() * cols];
 
     // Initialization is measured separately: it pays the codebook read and the whole
     // row-map validation, and a caller can amortise it across many batches.
     let construction = measure(20, || {
-        let executor = HpsiVqExecutor::new(reader, layout).unwrap();
+        let executor = LookupExecutor::new(reader, layout).unwrap();
         std::hint::black_box(executor);
     });
 
@@ -238,7 +232,7 @@ fn bench_one(
     let checksum: f32 = output.iter().step_by(cols.max(1)).sum();
 
     let block_bytes = reader
-        .block(layout.indices_tensor_id, 0)
+        .block(layout.indices_tensor_id(), 0)
         .map_err(|error| error.to_string())?
         .logical_length;
     let block_rows = (block_bytes as usize / bytes_per_row).max(1);
@@ -260,12 +254,17 @@ fn bench_one(
             let block = (*id as usize) / block_rows;
             let within = (*id as usize) % block_rows;
             let payload = reader
-                .read_block(layout.indices_tensor_id, block as u32)
+                .read_block(layout.indices_tensor_id(), block as u32)
                 .unwrap()
                 .payload;
-            let view =
-                VqMatrixView::new(block_rows, cols, layout.codebook_count, &codebook, &payload)
-                    .unwrap();
+            let view = VqMatrixView::new(
+                block_rows,
+                cols,
+                layout.codebook_count(),
+                &codebook,
+                &payload,
+            )
+            .unwrap();
             view.decode_row(within, &mut scratch).unwrap();
             accumulated += scratch[0];
         }
@@ -276,7 +275,7 @@ fn bench_one(
         "label": label,
         "rows_requested": ids.len(),
         "cols": cols,
-        "codebook_count": layout.codebook_count,
+        "codebook_count": layout.codebook_count(),
         "bytes_per_row": bytes_per_row,
         "blocks_touched": distinct_blocks.len(),
         "initialization": {
@@ -306,20 +305,20 @@ fn bench_one(
         },
         "speedup_vs_naive": naive.median.as_secs_f64() / median.as_secs_f64(),
         "kernel_resident_bytes": {
-            "codebook": 4 * 16 * GROUP * layout.codebook_count,
+            "codebook": 4 * 16 * GROUP * layout.codebook_count(),
             "index_block_buffer": block_bytes,
             "scratch": 12 * ids.len(),
         },
     }))
 }
 
-fn load_codebook(reader: &ModelReader, layout: HpsiVqLayout) -> Vec<f32> {
-    let tensor = reader.tensor(layout.codebook_tensor_id).unwrap();
+fn load_codebook(reader: &ModelReader, layout: LookupLayout) -> Vec<f32> {
+    let tensor = reader.tensor(layout.codebook_tensor_id()).unwrap();
     let mut bytes = Vec::new();
     for block in 0..tensor.block_count {
         bytes.extend_from_slice(
             &reader
-                .read_block(layout.codebook_tensor_id, block)
+                .read_block(layout.codebook_tensor_id(), block)
                 .unwrap()
                 .payload,
         );
@@ -330,7 +329,7 @@ fn load_codebook(reader: &ModelReader, layout: HpsiVqLayout) -> Vec<f32> {
         .collect()
 }
 
-fn bench(container: Option<&str>, ids: Option<HpsiVqLayout>) -> Result<(), String> {
+fn bench(container: Option<&str>, ids: Option<LookupLayout>) -> Result<(), String> {
     println!("host-dependent timings; median of repeated single-threaded calls\n");
     let mut results = Vec::new();
 
@@ -382,7 +381,7 @@ fn bench(container: Option<&str>, ids: Option<HpsiVqLayout>) -> Result<(), Strin
         )
         .map_err(|error| error.to_string())?;
         for count in [1usize, 64, 4096, 16384] {
-            let batch = request_ids(vq.rows, count);
+            let batch = request_ids(vq.rows(), count);
             results.push(bench_one(
                 &format!("container {path} batch={count}"),
                 &reader,
@@ -430,16 +429,16 @@ fn main() -> Result<(), String> {
             argument("--rows"),
             argument("--cols"),
         ) {
-            (Some(codebook), Some(indices), Some(rows), Some(cols)) => Some(HpsiVqLayout {
-                codebook_tensor_id: codebook.parse().map_err(|_| "bad --codebook-id")?,
-                indices_tensor_id: indices.parse().map_err(|_| "bad --indices-id")?,
-                rows: rows.parse().map_err(|_| "bad --rows")?,
-                cols: cols.parse().map_err(|_| "bad --cols")?,
-                codebook_count: argument("--codebooks")
+            (Some(codebook), Some(indices), Some(rows), Some(cols)) => Some(LookupLayout::new(
+                codebook.parse().map_err(|_| "bad --codebook-id")?,
+                indices.parse().map_err(|_| "bad --indices-id")?,
+                rows.parse().map_err(|_| "bad --rows")?,
+                cols.parse().map_err(|_| "bad --cols")?,
+                argument("--codebooks")
                     .unwrap_or_else(|| "1".to_owned())
                     .parse()
                     .map_err(|_| "bad --codebooks")?,
-            }),
+            )),
             _ => None,
         };
         bench(argument("--container").as_deref(), layout)?;

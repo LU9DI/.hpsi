@@ -1,5 +1,11 @@
-use hpsi_format::{MemorySource, ModelReader, ModelWriter, ReaderLimits};
-use hpsi_ops::{HpsiVqExecutor, HpsiVqLayout, VqConfig, VqMatrix, VqMatrixView, matvec_hpsi_rows};
+use hpsi_format::{
+    FormatError, MemorySource, ModelReader, ModelWriter, ReaderLimits, StreamingTensorInput,
+    TensorInput,
+};
+use hpsi_ops::{
+    ProjectionExecutor, VqConfig, VqMatrix, VqMatrixView, matvec_hpsi_rows, resolve_vq_layout,
+};
+use serde_json::json;
 use std::io::Cursor;
 use std::sync::Arc;
 
@@ -10,6 +16,57 @@ fn synthetic_weights(rows: usize, cols: usize) -> Vec<f32> {
             (value * 0.017).sin() * 0.6 + (value * 0.0031).cos() * 0.2
         })
         .collect()
+}
+
+/// Write the exported codebook/selector pair with projection provenance.
+///
+/// The resolver derives a projection layout from `user.source_tensors` and the
+/// stored selector stream, so the synthetic names must follow the pair convention
+/// `{name}.hpsi_vq.codebook` / `{name}.hpsi_vq.indices`.
+fn write_projection_container(
+    tensors: &[TensorInput],
+    name: &str,
+    rows: usize,
+    cols: usize,
+) -> Vec<u8> {
+    let inputs: Vec<StreamingTensorInput> = tensors
+        .iter()
+        .map(|tensor| StreamingTensorInput {
+            tensor_id: tensor.tensor_id,
+            name: tensor.name.clone(),
+            dtype: tensor.dtype,
+            dimensions: tensor.dimensions.clone(),
+            block_lengths: tensor
+                .blocks
+                .iter()
+                .map(|block| block.bytes.len() as u64)
+                .collect(),
+        })
+        .collect();
+    let metadata = json!({"user": {"source_tensors": [{
+        "name": name,
+        "source_dtype": "F32",
+        "source_shape": [rows, cols],
+        "disposition": "quantize_vq",
+        "weight_orientation": "linear_out_in",
+        "orientation_source": "legacy_default",
+        "tensor_role": "linear_projection",
+        "logical_shape": [rows, cols],
+    }]}});
+    let mut output = Cursor::new(Vec::new());
+    ModelWriter::write_streaming_with_metadata(
+        &mut output,
+        &inputs,
+        Some(metadata),
+        |tensor_index, block_index, sink| {
+            let bytes = &tensors[tensor_index].blocks[block_index].bytes;
+            sink.write_all(bytes)
+                .map_err(|_| FormatError::InvalidBlock("synthetic write failed"))?;
+            Ok(bytes.len() as u64)
+        },
+    )
+    .expect("synthetic container must write");
+    output.into_inner()
 }
 
 fn weight_relative_l2(weights: &[f32], matrix: &VqMatrix) -> f64 {
@@ -385,23 +442,19 @@ fn row_streamed_hpsi_matvec_reads_only_selected_index_blocks() {
         let mut expected = vec![0.0; rows];
         matrix.view().matvec(&input, &mut expected).unwrap();
 
-        let tensors = matrix.to_hpsi_tensors(20, 21, 8).unwrap();
-        let mut artifact = Cursor::new(Vec::new());
-        ModelWriter::write(&mut artifact, &tensors).unwrap();
-        let artifact_bytes = artifact.into_inner();
+        let mut tensors = matrix.to_hpsi_tensors(20, 21, 8).unwrap();
+        tensors[0].name = "synthetic.weight.hpsi_vq.codebook".into();
+        tensors[1].name = "synthetic.weight.hpsi_vq.indices".into();
+        let artifact_bytes = write_projection_container(&tensors, "synthetic.weight", rows, cols);
         let reader = ModelReader::open(
             Arc::new(MemorySource::new(artifact_bytes.clone())),
             &ReaderLimits::default(),
         )
         .unwrap();
 
-        let layout = HpsiVqLayout {
-            codebook_tensor_id: 20,
-            indices_tensor_id: 21,
-            rows,
-            cols,
-            codebook_count,
-        };
+        let layout = resolve_vq_layout(&reader, "synthetic.weight", None, true)
+            .unwrap()
+            .layout;
         let mut selected = vec![0.0; 8];
         matvec_hpsi_rows(&reader, layout, &input, first_row, &mut selected).unwrap();
 
@@ -418,7 +471,7 @@ fn row_streamed_hpsi_matvec_reads_only_selected_index_blocks() {
             &ReaderLimits::default(),
         )
         .unwrap();
-        let executor = HpsiVqExecutor::new(&prepared_reader, layout).unwrap();
+        let executor = ProjectionExecutor::new(&prepared_reader, layout).unwrap();
         assert_eq!(
             prepared_reader.stats().payload_bytes_read,
             codebook_bytes as u64,

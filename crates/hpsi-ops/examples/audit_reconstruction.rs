@@ -4,7 +4,7 @@
 //!
 //! 1. opens the source Safetensors file and the HPSI container;
 //! 2. reads the import provenance persisted by the writer (`user.source_tensors`);
-//! 3. reconstructs every VQ tensor with the production decode path (`HpsiVqExecutor`);
+//! 3. reconstructs every projection VQ tensor with the production decode path (`ProjectionExecutor`);
 //! 4. reads every RAW tensor from the container and compares it byte-for-byte;
 //! 5. compares the reconstruction against an *architecture oracle*: the
 //!    orientation a model-definition manifest (`--architecture`) requires for
@@ -27,8 +27,8 @@
 
 use hpsi_format::{DType, FileSource, ModelReader, ReaderLimits};
 use hpsi_ops::{
-    ArchitectureExpectation, ArchitectureFacts, HpsiVqExecutor, HpsiVqLayout, OrientationAssurance,
-    SafeTensorFile, TensorRole, WeightOrientation,
+    ArchitectureExpectation, ArchitectureFacts, OrientationAssurance, ProjectionExecutor,
+    SafeTensorFile, TensorRole, WeightOrientation, resolve_vq_layout,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -324,26 +324,27 @@ fn read_container_bytes(reader: &ModelReader, tensor: &ContainerTensor) -> Resul
 
 /// Reconstruct the dense logical matrix using the production VQ decode path.
 ///
-/// `HpsiVqExecutor::matvec_rows` computes selected output rows for a given input
+/// `ProjectionExecutor::matvec_rows` computes selected output rows for a given input
 /// vector. Probing with the canonical basis of the input space therefore yields
 /// the logical matrix one column at a time, without assuming any block layout.
 fn reconstruct_logical(
     reader: &ModelReader,
+    name: &str,
+    architecture: Option<&ArchitectureFacts>,
     codebook: &ContainerTensor,
     indices: &ContainerTensor,
     rows: usize,
     cols: usize,
 ) -> Result<Vec<f32>, String> {
-    let codebook_count = usize::try_from(codebook.shape[0])
-        .map_err(|_| format!("codebook tensor {} shape is invalid", codebook.name))?;
-    let layout = HpsiVqLayout {
-        codebook_tensor_id: codebook.tensor_id,
-        indices_tensor_id: indices.tensor_id,
-        rows,
-        cols,
-        codebook_count,
-    };
-    let executor = HpsiVqExecutor::new(reader, layout)
+    let resolved = resolve_vq_layout(reader, name, architecture, true)
+        .map_err(|error| format!("could not resolve a projection layout for {name}: {error}"))?;
+    debug_assert_eq!(codebook.tensor_id, resolved.layout.codebook_tensor_id());
+    debug_assert_eq!(indices.tensor_id, resolved.layout.indices_tensor_id());
+    debug_assert_eq!(
+        (resolved.layout.rows(), resolved.layout.cols()),
+        (rows, cols)
+    );
+    let executor = ProjectionExecutor::new(reader, resolved.layout)
         .map_err(|error| format!("could not prepare VQ executor: {error}"))?;
     let mut dense = vec![0.0_f32; rows * cols];
     let mut input = vec![0.0_f32; cols];
@@ -620,7 +621,15 @@ fn run() -> Result<(), String> {
             }));
         }
 
-        let reconstructed = reconstruct_logical(&reader, codebook, indices, rows, cols)?;
+        let reconstructed = reconstruct_logical(
+            &reader,
+            name,
+            architecture.as_ref(),
+            codebook,
+            indices,
+            rows,
+            cols,
+        )?;
         // The architectural reference exists only when the supplied manifest
         // names this tensor: nothing here substitutes a guess for it.
         let mut oracle_logical: Option<Vec<f32>> = None;

@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use hpsi_format::{MemorySource, ModelReader, ReaderLimits};
-use hpsi_ops::{HpsiVqExecutor, audit_container, resolve_vq_layout};
+use hpsi_ops::{ProjectionExecutor, audit_container, resolve_vq_layout};
 use libfuzzer_sys::fuzz_target;
 
 const MAX_INPUT: usize = 1024 * 1024;
@@ -42,21 +42,21 @@ fuzz_target!(|data: &[u8]| {
             continue;
         };
         let layout = resolved.layout;
-        if layout.rows > MAX_DIMENSION || layout.cols > MAX_DIMENSION {
+        if layout.rows() > MAX_DIMENSION || layout.cols() > MAX_DIMENSION {
             // Construction still validates the pair without allocating the
             // matvec buffers.
-            let _ = HpsiVqExecutor::new(&reader, layout);
+            let _ = ProjectionExecutor::new(&reader, layout);
             continue;
         }
-        if layout.rows.saturating_mul(layout.cols) > MAX_ELEMENTS {
-            let _ = HpsiVqExecutor::new(&reader, layout);
+        if layout.rows().saturating_mul(layout.cols()) > MAX_ELEMENTS {
+            let _ = ProjectionExecutor::new(&reader, layout);
             continue;
         }
-        let Ok(executor) = HpsiVqExecutor::new(&reader, layout) else {
+        let Ok(executor) = ProjectionExecutor::new(&reader, layout) else {
             continue;
         };
-        let input = vec![0.0_f32; layout.cols];
-        let mut rows = vec![0.0_f32; layout.rows.min(4)];
+        let input = vec![0.0_f32; layout.cols()];
+        let mut rows = vec![0.0_f32; layout.rows().min(4)];
         let _ = executor.matvec_rows(&input, 0, &mut rows);
     }
 });

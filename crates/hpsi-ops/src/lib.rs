@@ -54,6 +54,7 @@ pub use projection::{
 pub use safetensors::{SafeTensorError, SafeTensorFile, SafeTensorInfo, TransposedFloatReader};
 
 pub use vq::{
-    CODEBOOK_SIZE, GROUP_SIZE, HpsiVqExecutor, HpsiVqLayout, VqConfig, VqError,
-    VqHpsiExportOptions, VqMatrix, VqMatrixView, VqTensorNames, lookup_hpsi_rows, matvec_hpsi_rows,
+    CODEBOOK_SIZE, GROUP_SIZE, LookupExecutor, LookupLayout, ProjectionExecutor, ProjectionLayout,
+    VqConfig, VqError, VqHpsiExportOptions, VqMatrix, VqMatrixView, VqTensorNames,
+    lookup_hpsi_rows, matvec_hpsi_rows,
 };

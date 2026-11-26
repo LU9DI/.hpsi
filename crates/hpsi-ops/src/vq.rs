@@ -1292,18 +1292,257 @@ impl<'a> VqMatrixView<'a> {
     }
 }
 
-/// Compute a selected output-row range from an HPSI VQ tensor pair.
+/// Geometry shared by both prepared executors.
 ///
-/// The codebook is loaded once. Only index blocks intersecting the requested
-/// rows are read; each block is evaluated independently without reconstructing
-/// a dense weight matrix or loading the complete selector tensor.
+/// Private on purpose: it is the common storage of the two public executors,
+/// never a value a consumer can hold. The two layout types below each carry the
+/// same five numbers and differ in *what they authorize*.
 #[derive(Debug, Clone, Copy)]
-pub struct HpsiVqLayout {
-    pub codebook_tensor_id: u32,
-    pub indices_tensor_id: u32,
-    pub rows: usize,
-    pub cols: usize,
-    pub codebook_count: usize,
+struct VqGeometry {
+    codebook_tensor_id: u32,
+    indices_tensor_id: u32,
+    rows: usize,
+    cols: usize,
+    codebook_count: usize,
+}
+
+/// Layout of a VQ tensor pair admitted to **projection** (matvec).
+///
+/// The five fields are private and there is no public constructor. A value of
+/// this type is minted only after [`crate::resolve_vq_layout`] has validated the
+/// container provenance, the tensor role, the orientation and the physical
+/// selector stream; [`crate::ProjectionExecutor`] is the only kernel entry point
+/// that accepts it.
+///
+/// There is deliberately no `From`/`Into` conversion to or from
+/// [`LookupLayout`]: a lookup table is read by row, not multiplied, so a lookup
+/// layout cannot become a projection capability.
+///
+/// External construction by struct literal is rejected:
+///
+/// ```compile_fail
+/// use hpsi_ops::ProjectionLayout;
+///
+/// let forbidden = ProjectionLayout {
+///     codebook_tensor_id: 1,
+///     indices_tensor_id: 2,
+///     rows: 4,
+///     cols: 8,
+///     codebook_count: 1,
+/// };
+/// ```
+///
+/// and there is no public constructor or conversion:
+///
+/// ```compile_fail
+/// use hpsi_ops::{LookupLayout, ProjectionLayout};
+///
+/// let lookup = LookupLayout::new(1, 2, 4, 8, 1);
+/// let projection: ProjectionLayout = lookup.into();
+/// ```
+///
+/// A function that demands the projection capability cannot be satisfied with a
+/// lookup layout:
+///
+/// ```compile_fail
+/// use hpsi_ops::{LookupLayout, ProjectionLayout};
+///
+/// fn requires_projection(layout: ProjectionLayout) -> usize {
+///     layout.rows()
+/// }
+///
+/// let lookup = LookupLayout::new(1, 2, 4, 8, 1);
+/// let _ = requires_projection(lookup);
+/// ```
+///
+/// Nor can a raw view or a raw block be promoted into the capability:
+///
+/// ```compile_fail
+/// use hpsi_ops::{ProjectionLayout, VqMatrixView};
+/// fn promote(view: VqMatrixView<'_>) -> ProjectionLayout {
+///     view.into()
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use hpsi_ops::ProjectionLayout;
+///
+/// fn promote_block(block: Vec<u8>) -> ProjectionLayout {
+///     block.into()
+/// }
+/// ```
+///
+/// The old public layout type and executor are gone:
+///
+/// ```compile_fail
+/// use hpsi_ops::{HpsiVqExecutor, HpsiVqLayout};
+/// ```
+///
+/// and the audited binding no longer exposes a bare projection layout:
+///
+/// ```compile_fail
+/// use hpsi_ops::{EmbeddingBinding, ProjectionLayout};
+///
+/// fn layout_of(binding: &EmbeddingBinding) -> ProjectionLayout {
+///     binding.layout()
+/// }
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProjectionLayout {
+    codebook_tensor_id: u32,
+    indices_tensor_id: u32,
+    rows: usize,
+    cols: usize,
+    codebook_count: usize,
+}
+
+impl ProjectionLayout {
+    /// Mint a projection layout from values that have already been validated.
+    ///
+    /// Crate-private: the only caller is the resolver, after its checks. A public
+    /// constructor would restore the arbitrary-data-to-capability path that
+    /// D-15a-D-15d close.
+    pub(crate) fn new(
+        codebook_tensor_id: u32,
+        indices_tensor_id: u32,
+        rows: usize,
+        cols: usize,
+        codebook_count: usize,
+    ) -> Self {
+        Self {
+            codebook_tensor_id,
+            indices_tensor_id,
+            rows,
+            cols,
+            codebook_count,
+        }
+    }
+
+    /// Codebook tensor id of the admitted pair.
+    pub fn codebook_tensor_id(&self) -> u32 {
+        self.codebook_tensor_id
+    }
+
+    /// Selector tensor id of the admitted pair.
+    pub fn indices_tensor_id(&self) -> u32 {
+        self.indices_tensor_id
+    }
+
+    /// Logical row count, which is the matvec output dimension.
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+
+    /// Logical column count, which is the matvec input dimension.
+    pub fn cols(&self) -> usize {
+        self.cols
+    }
+
+    /// Number of additive codebooks in the pair.
+    pub fn codebook_count(&self) -> usize {
+        self.codebook_count
+    }
+
+    fn geometry(self) -> VqGeometry {
+        VqGeometry {
+            codebook_tensor_id: self.codebook_tensor_id,
+            indices_tensor_id: self.indices_tensor_id,
+            rows: self.rows,
+            cols: self.cols,
+            codebook_count: self.codebook_count,
+        }
+    }
+}
+
+/// Layout of a VQ tensor pair addressed by **lookup** (row decode).
+///
+/// Lookup is the unprivileged operation: decoding row `id` reveals that row and
+/// says nothing about multiplying a vector by the table. Consequently this type
+/// is a descriptor, not a capability: [`LookupLayout::new`] is public, performs
+/// no validation and authorizes nothing beyond a row read. Verified lookup
+/// layouts are minted by the integration binding after its own role, orientation
+/// and identity checks.
+///
+/// The fields are still private, so a lookup layout cannot be fabricated by
+/// struct literal, and no conversion reaches [`ProjectionLayout`]. The lookup
+/// executor has no matvec:
+///
+/// ```compile_fail
+/// use hpsi_ops::LookupExecutor;
+///
+/// fn cannot_matvec(executor: &LookupExecutor<'_>, input: &[f32], output: &mut [f32]) {
+///     executor.matvec_rows(input, 0, output).unwrap();
+/// }
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LookupLayout {
+    codebook_tensor_id: u32,
+    indices_tensor_id: u32,
+    rows: usize,
+    cols: usize,
+    codebook_count: usize,
+}
+
+impl LookupLayout {
+    /// Describe a pair to be read row by row.
+    ///
+    /// This constructor performs **no validation**: it does not read the
+    /// container, does not check the role or the orientation, and does not prove
+    /// that the selector stream is row-addressable. Those checks belong to the
+    /// caller, or to the integration binding when the pair comes from a verified
+    /// document. Constructing a lookup layout grants no projection capability:
+    /// the type is not accepted by [`ProjectionExecutor`] and has no conversion
+    /// to [`ProjectionLayout`].
+    pub fn new(
+        codebook_tensor_id: u32,
+        indices_tensor_id: u32,
+        rows: usize,
+        cols: usize,
+        codebook_count: usize,
+    ) -> Self {
+        Self {
+            codebook_tensor_id,
+            indices_tensor_id,
+            rows,
+            cols,
+            codebook_count,
+        }
+    }
+
+    /// Codebook tensor id of the described pair.
+    pub fn codebook_tensor_id(&self) -> u32 {
+        self.codebook_tensor_id
+    }
+
+    /// Selector tensor id of the described pair.
+    pub fn indices_tensor_id(&self) -> u32 {
+        self.indices_tensor_id
+    }
+
+    /// Logical row count, which is the domain of a lookup row id.
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+
+    /// Logical column count, which is the width of one decoded row.
+    pub fn cols(&self) -> usize {
+        self.cols
+    }
+
+    /// Number of additive codebooks in the pair.
+    pub fn codebook_count(&self) -> usize {
+        self.codebook_count
+    }
+
+    fn geometry(self) -> VqGeometry {
+        VqGeometry {
+            codebook_tensor_id: self.codebook_tensor_id,
+            indices_tensor_id: self.indices_tensor_id,
+            rows: self.rows,
+            cols: self.cols,
+            codebook_count: self.codebook_count,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1324,14 +1563,16 @@ struct LookupSlot {
     destination_row: u32,
 }
 
-/// Prepared executor for repeated row-window operations over an HPSI VQ tensor pair.
+/// Shared prepared state of the two public executors.
 ///
 /// The shared codebook and index-block row map are loaded/validated once. Each
 /// call reads only selector payload blocks intersecting the requested rows,
-/// then computes only the requested rows within those blocks.
-pub struct HpsiVqExecutor<'a> {
+/// then computes only the requested rows within those blocks. This type is
+/// private: consumers only ever hold [`ProjectionExecutor`] or
+/// [`LookupExecutor`], and only the former routes to `matvec_rows`.
+struct PreparedVq<'a> {
     reader: &'a ModelReader,
-    layout: HpsiVqLayout,
+    layout: VqGeometry,
     codebook: Vec<f32>,
     bytes_per_row: usize,
     index_blocks: Vec<HpsiIndexBlock>,
@@ -1341,9 +1582,9 @@ pub struct HpsiVqExecutor<'a> {
     block_buffer: Vec<u8>,
 }
 
-impl<'a> HpsiVqExecutor<'a> {
-    pub fn new(reader: &'a ModelReader, layout: HpsiVqLayout) -> Result<Self, VqError> {
-        let HpsiVqLayout {
+impl<'a> PreparedVq<'a> {
+    fn new(reader: &'a ModelReader, layout: VqGeometry) -> Result<Self, VqError> {
+        let VqGeometry {
             codebook_tensor_id,
             indices_tensor_id,
             rows,
@@ -1482,7 +1723,7 @@ impl<'a> HpsiVqExecutor<'a> {
     }
 
     /// Compute a contiguous output-row window without materializing dense weights.
-    pub fn matvec_rows(
+    fn matvec_rows(
         &self,
         input: &[f32],
         first_row: usize,
@@ -1560,7 +1801,7 @@ impl<'a> HpsiVqExecutor<'a> {
     /// index and the destination row, not by request order, and each row's stage
     /// sum has a fixed order, so two calls with the same inputs produce identical
     /// bits.
-    pub fn lookup_rows(&mut self, rows: &[u32], output: &mut [f32]) -> Result<(), VqError> {
+    fn lookup_rows(&mut self, rows: &[u32], output: &mut [f32]) -> Result<(), VqError> {
         let cols = self.layout.cols;
         let expected = rows
             .len()
@@ -1681,27 +1922,90 @@ impl<'a> HpsiVqExecutor<'a> {
     }
 }
 
-/// Convenience function for one-off row windows. For repeated calls, prepare
-/// an `HpsiVqExecutor` once so its codebook is not re-read for every window.
+/// Prepared executor over a pair admitted to **projection** (matvec).
+///
+/// Constructing one requires a [`ProjectionLayout`], and that type is minted
+/// only by [`crate::resolve_vq_layout`] after provenance, role, orientation and
+/// selector-stream validation. The codebook is loaded once; only index blocks
+/// intersecting the requested rows are read, each block is evaluated
+/// independently, and no dense weight matrix is reconstructed.
+///
+/// The executor exposes `matvec_rows` only. The lookup path is a different
+/// type ([`LookupExecutor`]), and there is no conversion between the two.
+pub struct ProjectionExecutor<'a> {
+    prepared: PreparedVq<'a>,
+}
+
+impl<'a> ProjectionExecutor<'a> {
+    /// Prepare the shared codebook and selector row map for one admitted pair.
+    pub fn new(reader: &'a ModelReader, layout: ProjectionLayout) -> Result<Self, VqError> {
+        Ok(Self {
+            prepared: PreparedVq::new(reader, layout.geometry())?,
+        })
+    }
+
+    /// Compute a contiguous output-row window without materializing dense weights.
+    pub fn matvec_rows(
+        &self,
+        input: &[f32],
+        first_row: usize,
+        output: &mut [f32],
+    ) -> Result<(), VqError> {
+        self.prepared.matvec_rows(input, first_row, output)
+    }
+}
+
+/// Prepared executor over a pair addressed by **lookup** (row decode).
+///
+/// Constructing one requires a [`LookupLayout`]. The codebook and row map are
+/// loaded once; each call reads only the index blocks that intersect the
+/// requested rows, reads each such block once, and never reconstructs a dense
+/// matrix. The executor exposes `lookup_rows` only: it has no `matvec_rows`, no
+/// conversion to [`ProjectionExecutor`], and no access to a projection layout.
+pub struct LookupExecutor<'a> {
+    prepared: PreparedVq<'a>,
+}
+
+impl<'a> LookupExecutor<'a> {
+    /// Prepare the shared codebook and selector row map for one lookup pair.
+    pub fn new(reader: &'a ModelReader, layout: LookupLayout) -> Result<Self, VqError> {
+        Ok(Self {
+            prepared: PreparedVq::new(reader, layout.geometry())?,
+        })
+    }
+
+    /// Decode `rows.len()` complete rows by absolute row id, in the given order.
+    ///
+    /// Repeated and out-of-order ids are supported; the output keeps the caller's
+    /// order. The visit order of blocks is determined by the resolved block index
+    /// and the destination row, not by request order, so two calls with the same
+    /// inputs produce identical bits.
+    pub fn lookup_rows(&mut self, rows: &[u32], output: &mut [f32]) -> Result<(), VqError> {
+        self.prepared.lookup_rows(rows, output)
+    }
+}
+
+/// Convenience function for one-off row windows. For repeated calls, prepare a
+/// [`ProjectionExecutor`] once so its codebook is not re-read for every window.
 pub fn matvec_hpsi_rows(
     reader: &ModelReader,
-    layout: HpsiVqLayout,
+    layout: ProjectionLayout,
     input: &[f32],
     first_row: usize,
     output: &mut [f32],
 ) -> Result<(), VqError> {
-    HpsiVqExecutor::new(reader, layout)?.matvec_rows(input, first_row, output)
+    ProjectionExecutor::new(reader, layout)?.matvec_rows(input, first_row, output)
 }
 
-/// Convenience function for one-off row lookups. For repeated calls, prepare an
-/// `HpsiVqExecutor` once so its codebook and row map survive across batches.
+/// Convenience function for one-off row lookups. For repeated calls, prepare a
+/// [`LookupExecutor`] once so its codebook and row map survive across batches.
 pub fn lookup_hpsi_rows(
     reader: &ModelReader,
-    layout: HpsiVqLayout,
+    layout: LookupLayout,
     rows: &[u32],
     output: &mut [f32],
 ) -> Result<(), VqError> {
-    HpsiVqExecutor::new(reader, layout)?.lookup_rows(rows, output)
+    LookupExecutor::new(reader, layout)?.lookup_rows(rows, output)
 }
 
 fn beam_search_additive(

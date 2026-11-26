@@ -21,7 +21,7 @@
 //! physical layout; nothing here infers orientation from tensor names or from
 //! matching dimensions.
 
-use crate::vq::{CODEBOOK_SIZE, GROUP_SIZE, HpsiVqLayout};
+use crate::vq::{CODEBOOK_SIZE, GROUP_SIZE, ProjectionLayout};
 use crate::{WeightOrientation, WeightOrientationSource};
 use hpsi_format::{DType, ModelReader, TensorDescriptor};
 use serde_json::Value;
@@ -2520,10 +2520,32 @@ pub fn audit_container(
     }
 }
 
+/// A resolved VQ pair, before either admission policy turns it into a capability.
+#[derive(Debug, Clone)]
+pub(crate) struct ResolvedVqPair {
+    pub(crate) codebook_tensor_id: u32,
+    pub(crate) indices_tensor_id: u32,
+    pub(crate) rows: usize,
+    pub(crate) cols: usize,
+    pub(crate) codebook_count: usize,
+    pub(crate) facts: TensorOrientationFacts,
+}
+
+/// Which admission policy a resolver call applies to the audited pair.
+#[derive(Debug, Clone, Copy)]
+enum VqAdmission {
+    /// Matvec: role must not be a known non-projection, and an unconfirmed
+    /// orientation needs explicit acceptance.
+    Projection { allow_unverified: bool },
+    /// Row lookup: the caller owns the role, axis and identity checks (the
+    /// integration binding does), so this path only audits the pair itself.
+    Lookup,
+}
+
 /// A VQ tensor pair whose layout was derived from validated metadata.
 #[derive(Debug, Clone)]
 pub struct ResolvedVqTensor {
-    pub layout: HpsiVqLayout,
+    pub layout: ProjectionLayout,
     pub facts: TensorOrientationFacts,
 }
 
@@ -2550,6 +2572,44 @@ pub fn resolve_vq_layout(
     facts: Option<&ArchitectureFacts>,
     allow_unverified: bool,
 ) -> Result<ResolvedVqTensor, OrientationError> {
+    let pair = resolve_vq_pair(
+        reader,
+        name,
+        facts,
+        VqAdmission::Projection { allow_unverified },
+    )?;
+    Ok(ResolvedVqTensor {
+        layout: ProjectionLayout::new(
+            pair.codebook_tensor_id,
+            pair.indices_tensor_id,
+            pair.rows,
+            pair.cols,
+            pair.codebook_count,
+        ),
+        facts: pair.facts,
+    })
+}
+
+/// Resolve a pair for row lookup without the projection role gate.
+///
+/// Crate-private on purpose: the public caller is the integration binding, which
+/// has already checked the document role, the index axis and the content
+/// identity. This is not a public lookup resolver (that contract is D-12 and is
+/// not implemented here); it exists so the binding does not borrow the matvec
+/// admission rule for a table it has independently verified.
+pub(crate) fn resolve_vq_lookup_pair(
+    reader: &ModelReader,
+    name: &str,
+) -> Result<ResolvedVqPair, OrientationError> {
+    resolve_vq_pair(reader, name, None, VqAdmission::Lookup)
+}
+
+fn resolve_vq_pair(
+    reader: &ModelReader,
+    name: &str,
+    facts: Option<&ArchitectureFacts>,
+    admission: VqAdmission,
+) -> Result<ResolvedVqPair, OrientationError> {
     let entries = provenance_entries(reader).ok_or_else(|| {
         OrientationError(format!(
             "{name}: container carries no user.source_tensors provenance; orientation is undeclared and a layout cannot be derived from metadata"
@@ -2572,52 +2632,56 @@ pub fn resolve_vq_layout(
             "{name}: tensor was preserved RAW and has no VQ layout to resolve"
         )));
     }
-    // A role that is positively known not to be a projection closes this path,
-    // and no acceptance flag can open it: an indexed table is looked up, not
-    // multiplied, so serving it through matvec would answer a different question
-    // than the model asks. The policy-resolved role is what a consumer must obey:
-    // a role the definition established for a container that only said `unknown`
-    // is as binding as one the container recorded itself. `unknown` with nothing
-    // resolved is deliberately not refused here — it means the role was never
-    // established, so it stays subject to the ordinary unverified gate below,
-    // which is the explicit acceptance mechanism.
-    let effective_roles = orientation.effective_roles();
-    let has_projection = effective_roles.iter().any(|role| role.is_projection());
-    // Admission to the VQ kernel is a positive policy, not an enumeration of the
-    // roles we happen to reject today: only the projection roles can be answered
-    // by a matvec. `Unknown` is deliberately exempt from this refusal — it is the
-    // absence of a claim, so it falls through to the assurance gate below, which
-    // is the explicit acceptance mechanism. Enumerating `EmbeddingTable | Other`
-    // would let any future non-projection role (for example a materialised output
-    // head) reach the kernel by default, which is the one failure this gate
-    // exists to prevent.
-    if let Some(blocking) = effective_roles
-        .iter()
-        .copied()
-        .find(|role| !has_projection && !role.is_projection() && *role != TensorRole::Unknown)
-    {
-        return Err(OrientationError(format!(
-            "{name}: role {} is not a projection (resolved from {}) and the VQ matvec layout does not apply to it; only linear_projection and conv1d_projection are admitted by the VQ kernel, so preserve it RAW or reconstruct it densely",
-            blocking.as_str(),
-            orientation.role_resolution.origin.as_str()
-        )));
+    if let VqAdmission::Projection { .. } = admission {
+        // A role that is positively known not to be a projection closes this path,
+        // and no acceptance flag can open it: an indexed table is looked up, not
+        // multiplied, so serving it through matvec would answer a different question
+        // than the model asks. The policy-resolved role is what a consumer must obey:
+        // a role the definition established for a container that only said `unknown`
+        // is as binding as one the container recorded itself. `unknown` with nothing
+        // resolved is deliberately not refused here - it means the role was never
+        // established, so it stays subject to the ordinary unverified gate below,
+        // which is the explicit acceptance mechanism.
+        let effective_roles = orientation.effective_roles();
+        let has_projection = effective_roles.iter().any(|role| role.is_projection());
+        // Admission to the VQ kernel is a positive policy, not an enumeration of the
+        // roles we happen to reject today: only the projection roles can be answered
+        // by a matvec. `Unknown` is deliberately exempt from this refusal - it is the
+        // absence of a claim, so it falls through to the assurance gate below, which
+        // is the explicit acceptance mechanism. Enumerating `EmbeddingTable | Other`
+        // would let any future non-projection role (for example a materialised output
+        // head) reach the kernel by default, which is the one failure this gate
+        // exists to prevent.
+        if let Some(blocking) = effective_roles
+            .iter()
+            .copied()
+            .find(|role| !has_projection && !role.is_projection() && *role != TensorRole::Unknown)
+        {
+            return Err(OrientationError(format!(
+                "{name}: role {} is not a projection (resolved from {}) and the VQ matvec layout does not apply to it; only linear_projection and conv1d_projection are admitted by the VQ kernel, so preserve it RAW or reconstruct it densely",
+                blocking.as_str(),
+                orientation.role_resolution.origin.as_str()
+            )));
+        }
     }
     let Some([rows, cols]) = orientation.logical_shape else {
         return Err(OrientationError(format!(
             "{name}: no logical shape was declared"
         )));
     };
-    if !orientation.assurance.is_confirmed() && !allow_unverified {
-        return Err(OrientationError(format!(
-            "{name}: orientation {} is {} ({}); refusing to reconstruct without architectural confirmation. Supply --architecture <manifest.json>, or --allow-unverified to accept the declared orientation",
-            orientation.orientation_token(),
-            orientation.assurance.as_str(),
-            if orientation.square {
-                "square matrix: both orientations give the same layout"
-            } else {
-                "no architectural information supplied"
-            }
-        )));
+    if let VqAdmission::Projection { allow_unverified } = admission {
+        if !orientation.assurance.is_confirmed() && !allow_unverified {
+            return Err(OrientationError(format!(
+                "{name}: orientation {} is {} ({}); refusing to reconstruct without architectural confirmation. Supply --architecture <manifest.json>, or --allow-unverified to accept the declared orientation",
+                orientation.orientation_token(),
+                orientation.assurance.as_str(),
+                if orientation.square {
+                    "square matrix: both orientations give the same layout"
+                } else {
+                    "no architectural information supplied"
+                }
+            )));
+        }
     }
     let (codebook, _) = index
         .get(&format!("{name}{VQ_CODEBOOK_SUFFIX}"))
@@ -2631,14 +2695,12 @@ pub fn resolve_vq_layout(
         .map_err(|_| OrientationError(format!("{name}: row count exceeds address space")))?;
     let cols = usize::try_from(cols)
         .map_err(|_| OrientationError(format!("{name}: column count exceeds address space")))?;
-    Ok(ResolvedVqTensor {
-        layout: HpsiVqLayout {
-            codebook_tensor_id: codebook.tensor_id,
-            indices_tensor_id: indices.tensor_id,
-            rows,
-            cols,
-            codebook_count,
-        },
+    Ok(ResolvedVqPair {
+        codebook_tensor_id: codebook.tensor_id,
+        indices_tensor_id: indices.tensor_id,
+        rows,
+        cols,
+        codebook_count,
         facts: orientation,
     })
 }

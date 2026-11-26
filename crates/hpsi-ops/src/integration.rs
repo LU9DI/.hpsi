@@ -28,7 +28,7 @@
 //!    required binding, one read per payload, one digest, one owner, and B2.4's
 //!    immutable mask snapshot.
 //! 6. **The embedding binding is resolved and validated** against the same
-//!    immutable bytes (see [`EmbeddingBinding`]), and a [`HpsiVqExecutor`] is
+//!    immutable bytes (see [`EmbeddingBinding`]), and a [`LookupExecutor`] is
 //!    constructed once to prove the pair is actually consumable. A pair that the
 //!    executor would refuse is refused here, so no `ExperimentalIntegration` value
 //!    exists for a container whose embedding cannot be read.
@@ -44,7 +44,7 @@
 //! | `SafeLoader` (B2.5) | one call, profile-bounded | this module |
 //! | `LoadedModel` payloads | owned, digest-matched, read only through the model | [`Self::model`] |
 //! | `MaskSet` (B2.3/B2.4) | snapshot owned by the loader, consumed by row windows | [`Self::mask_row`] |
-//! | B2.1 lookup kernel | `HpsiVqExecutor::lookup_rows` over the embedding pair | [`Self::lookup_embeddings`] |
+//! | B2.1 lookup kernel | `LookupExecutor::lookup_rows` over the embedding pair | [`Self::lookup_embeddings`] |
 //!
 //! # What is deliberately not integrated
 //!
@@ -87,10 +87,10 @@ use crate::loader::{
 };
 use crate::manifest_v3::{Class, DType as DocumentDType, Document, Entry, parse};
 use crate::orientation::{
-    OrientationAssurance, OrientationError, TensorOrientationFacts, resolve_vq_layout,
+    OrientationAssurance, OrientationError, TensorOrientationFacts, resolve_vq_lookup_pair,
 };
 use crate::sha256::digest_hex;
-use crate::vq::{GROUP_SIZE, HpsiVqExecutor, HpsiVqLayout, VqError};
+use crate::vq::{GROUP_SIZE, LookupExecutor, LookupLayout, VqError};
 use hpsi_format::{DType as ContainerDType, MemorySource, ModelReader, RandomAccessSource};
 use serde_json::Value;
 use std::fmt;
@@ -454,7 +454,7 @@ fn count(object: &Value, key: &str) -> Option<u64> {
 ///    0 (see [`Entry`]);
 /// 2. the **container provenance** says the tensor is `quantize_vq` with the same
 ///    `source_shape` and the same logical shape (read through
-///    `resolve_vq_layout`, which also validates the pair's physical consistency);
+///    the audited pair resolver, which also validates the pair's physical consistency);
 /// 3. the **physical pair** has a codebook of `[k, 16, 8]` `f32` and an `Opaque`
 ///    selector stream of exactly the bytes the kernel row-addresses, computed by
 ///    the crate's single selector arithmetic
@@ -500,14 +500,18 @@ pub struct EmbeddingBinding {
 }
 
 impl EmbeddingBinding {
-    pub fn layout(&self) -> HpsiVqLayout {
-        HpsiVqLayout {
-            codebook_tensor_id: self.codebook_tensor_id,
-            indices_tensor_id: self.indices_tensor_id,
-            rows: self.rows,
-            cols: self.cols,
-            codebook_count: self.codebook_count,
-        }
+    /// Rebuild the lookup descriptor for this verified pair.
+    ///
+    /// Crate-private: the public lookup path is [`ExperimentalIntegration::lookup_embeddings`];
+    /// no method hands a layout, of either capability, to a consumer.
+    pub(crate) fn lookup_layout(&self) -> LookupLayout {
+        LookupLayout::new(
+            self.codebook_tensor_id,
+            self.indices_tensor_id,
+            self.rows,
+            self.cols,
+            self.codebook_count,
+        )
     }
 
     /// Bytes one decoded row occupies in an `f32` output buffer.
@@ -531,11 +535,12 @@ impl EmbeddingBinding {
         })?;
         require_table_entry(name, entry)?;
 
-        // (2) provenance + physical consistency, from the audited resolver. The
-        // architectural confirmation is supplied by the document below, which is
-        // why the caller accepts an unverified orientation here; the resolver has
-        // no v3 bridge and its role gate is written for `matvec` (audit §7, G-2).
-        let resolved = resolve_vq_layout(reader, name, None, true).map_err(|error: OrientationError| {
+        // (2) provenance + physical consistency, from the audited pair resolver.
+        // The architectural confirmation is supplied by the document below, which
+        // is why the pair resolver does not require it here; the resolver has no v3
+        // bridge, and its projection role gate does not apply to a table this
+        // binding has already identified as an embedding table (audit §7, G-2).
+        let pair = resolve_vq_lookup_pair(reader, name).map_err(|error: OrientationError| {
             IntegrationError::new(
                 IntegrationFailure::Binding,
                 name,
@@ -544,12 +549,12 @@ impl EmbeddingBinding {
                 ),
             )
         })?;
-        let facts = &resolved.facts;
+        let facts = &pair.facts;
         require_quantized(name, facts)?;
         require_shapes_agree(name, entry, facts)?;
         require_lookup_orientation(name, facts)?;
 
-        let layout = resolved.layout;
+        let layout = &pair;
         if layout.rows as u64 != entry.shape[0] || layout.cols as u64 != entry.shape[1] {
             return Err(IntegrationError::new(
                 IntegrationFailure::Binding,
@@ -877,7 +882,7 @@ fn class_token(class: Class) -> &'static str {
 /// The arithmetic itself is the crate's single implementation
 /// ([`crate::orientation::index_payload_bytes`], which the layout matrix and the
 /// Python auditor also use); the `1..=4` codebook bound is the kernel's own and is
-/// kept here so this predicate refuses exactly what `HpsiVqExecutor::new` refuses.
+/// kept here so this predicate refuses exactly what `LookupExecutor::new` refuses.
 fn selector_bytes(rows: usize, cols: usize, codebook_count: usize) -> Option<u64> {
     if !(1..=4).contains(&codebook_count) {
         return None;
@@ -989,7 +994,7 @@ pub struct IntegrationPhases {
     /// B2.5's loader: open, plan, verify, masks, payloads.
     pub load_nanos: u64,
     /// Resolving and validating the embedding binding, including its digests and
-    /// one throwaway `HpsiVqExecutor` construction.
+    /// one throwaway `LookupExecutor` construction.
     pub binding_nanos: u64,
     /// The whole call.
     pub total_nanos: u64,
@@ -1181,7 +1186,7 @@ impl ExperimentalIntegration {
             .map_err(|error| IntegrationError::at(IntegrationFailure::Container, "", error))?;
         let binding =
             EmbeddingBinding::verify(&reader, &document, &identity, EMBEDDING_TABLE, &limits)?;
-        HpsiVqExecutor::new(&reader, binding.layout()).map_err(|error| {
+        LookupExecutor::new(&reader, binding.lookup_layout()).map_err(|error| {
             IntegrationError::new(
                 IntegrationFailure::Binding,
                 EMBEDDING_TABLE,
@@ -1283,8 +1288,8 @@ impl ExperimentalIntegration {
     /// integration and it cannot be built from a different container. Building one
     /// per batch costs the codebook decode and the block-partition walk (B2.1
     /// measured 0.04 ms); hold one and reuse it when several batches are read.
-    pub fn embedding_executor(&self) -> Result<HpsiVqExecutor<'_>, IntegrationError> {
-        HpsiVqExecutor::new(&self.reader, self.binding.layout()).map_err(|error: VqError| {
+    pub fn embedding_executor(&self) -> Result<LookupExecutor<'_>, IntegrationError> {
+        LookupExecutor::new(&self.reader, self.binding.lookup_layout()).map_err(|error: VqError| {
             IntegrationError::new(
                 IntegrationFailure::Binding,
                 EMBEDDING_TABLE,
@@ -1865,7 +1870,7 @@ mod tests {
     }
 
     /// The property behind both tests: every accepted shape has an even selector
-    /// count per row, which is exactly what `HpsiVqExecutor::new` requires.
+    /// count per row, which is exactly what `LookupExecutor::new` requires.
     #[test]
     fn every_accepted_shape_has_a_byte_aligned_row() {
         for codebooks in 1..=4_u64 {
