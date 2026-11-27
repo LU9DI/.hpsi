@@ -65,12 +65,48 @@ Three consequences that the tests pin down:
   whose role was never established (`unknown`), a tensor known to serve some other
   function (`other`), and a role the definition confirms. Collapsing the first two
   would let a new producer hide missing evidence behind legacy semantics.
-* **An indexed table never enters the matvec path.** `resolve_vq_layout` refuses
-  `embedding_table` and `other` outright, because multiplying by a lookup table
-  answers a different question than indexing it. Tables reach the row-decode
-  kernel through `LookupLayout` / `LookupExecutor` and the audited integration
-  binding, never through `ProjectionLayout`. Producers keep such tensors on the
-  existing RAW path instead of encoding them as projections.
+* **An indexed table cannot obtain the projection capability.**
+  `resolve_vq_layout` refuses `embedding_table` and `other` outright, because
+  multiplying by a lookup table answers a different question than indexing it.
+  Tables have a separate row path through `LookupLayout` / `LookupExecutor`;
+  `LookupLayout` describes rows and is not a projection capability. Producers
+  keep such tensors on the existing RAW path instead of encoding them as
+  projections. This is a statement about the validated capability, not about
+  every arithmetic primitive in the crate: see §3.1.
+
+### 3.1 The projection capability is reader-bound, and raw primitives are not capabilities
+
+A `ProjectionLayout` is minted by `resolve_vq_layout` only after the container
+role, orientation and selector stream validate. It also carries the opaque
+process-local `ReaderIdentity` of the `ModelReader` that was validated.
+`ProjectionExecutor::new` compares that identity with the reader it is given and
+rejects a mismatch **before** reading a codebook or selector block.
+
+The contract is deliberately about an opened reader instance, not about a path,
+a content hash or a tensor directory:
+
+* Cloning a `ModelReader` preserves its identity and its payload view; a layout
+  resolved from either handle is accepted by the clone, and `ReaderStats` is
+  shared with that clone because both observe the same source.
+* Opening the same bytes, the same path or the same `RandomAccessSource` again
+  produces a new identity. A layout from the first open is rejected by the
+  second and must be resolved again against that reader.
+* The identity is not a document fingerprint. It says nothing about whether two
+  containers have the same content, and it is not D-15f content binding. The
+  binding prevents moving a capability between reader instances; it does not
+  establish that a container is the document the caller expected.
+
+**F-1d: low-level primitives remain available.** `VqMatrixView::new` and
+`VqMatrixView::matvec` are public and accept caller-supplied codebook and
+selector bytes; `ModelReader::read_block` / `read_block_into` are public and
+return payload bytes. A safe caller can therefore read the two tensors, build a
+view and multiply without ever obtaining a `ProjectionLayout`. That is an
+accepted residual risk for D-18, not a second validated path: the primitive does
+not check provenance, role, orientation or reader identity, and the crate must
+not describe it as if it did. The guarantee is narrow and precise: the
+role-checked, orientation-checked, reader-bound capability is enforced on the
+`ProjectionLayout` / `ProjectionExecutor` path, while arbitrary raw arithmetic
+remains a lower-level public operation.
 
 Activation statistics are not reused for tables. `diagonal_second_moment` is taken
 from a forward pre-hook on a module's *input*; an `nn.Embedding` receives token
@@ -179,6 +215,13 @@ maps each captured layer's `module_type` (`linear` → `linear_out_in`, `conv1d`
 - No gather/row kernel ships yet, so an indexed table that a runtime must index
   has to be reconstructed densely or preserved RAW. Preserving it RAW costs the
   compression the table would otherwise gain.
+- A `ProjectionLayout` is bound to an opened reader instance, not to file
+  content. Reopening the same bytes is deliberately a different instance and
+  requires resolving again; this is not a substitute for D-15f content binding.
+- F-1d remains an accepted residual risk: public `VqMatrixView` and
+  `ModelReader::read_block` expose raw payload arithmetic without the layout
+  checks. The validated path is not a sandbox around every public primitive
+  (§3.1).
 
 ## 7. Reason codes and the shared case table
 
