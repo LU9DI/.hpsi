@@ -1,5 +1,6 @@
 use hpsi_format::{
-    DType, ModelReader, ModelWriter, PayloadBlock, StreamingTensorInput, TensorInput, WriterStats,
+    DType, ModelReader, ModelWriter, PayloadBlock, ReaderIdentity, StreamingTensorInput,
+    TensorInput, WriterStats,
 };
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -1112,6 +1113,16 @@ impl VqMatrix {
 }
 
 /// Borrowed view over packed selectors and shared codebooks.
+///
+/// This is a deliberately low-level arithmetic primitive, not a projection
+/// capability. It knows only shapes and bytes: it cannot see provenance, a
+/// tensor role, an orientation declaration or a reader identity. Any safe
+/// caller that can supply a codebook and a selector stream can therefore run
+/// [`VqMatrixView::matvec`] without going through [`crate::resolve_vq_layout`].
+/// D-15J records that residual boundary as F-1d; the validated path
+/// ([`crate::ProjectionLayout`] + [`crate::ProjectionExecutor`]) is enforced
+/// separately and is the only path that refuses a table role or a layout from
+/// another reader.
 #[derive(Debug, Clone, Copy)]
 pub struct VqMatrixView<'a> {
     rows: usize,
@@ -1308,11 +1319,13 @@ struct VqGeometry {
 
 /// Layout of a VQ tensor pair admitted to **projection** (matvec).
 ///
-/// The five fields are private and there is no public constructor. A value of
+/// The six fields are private and there is no public constructor. A value of
 /// this type is minted only after [`crate::resolve_vq_layout`] has validated the
 /// container provenance, the tensor role, the orientation and the physical
-/// selector stream; [`crate::ProjectionExecutor`] is the only kernel entry point
-/// that accepts it.
+/// selector stream. The value also carries the opaque identity of the
+/// [`ModelReader`] that was validated, so it cannot be transplanted to a
+/// different reader instance; [`crate::ProjectionExecutor`] is the only kernel
+/// entry point that accepts it and rechecks that binding before reading payload.
 ///
 /// There is deliberately no `From`/`Into` conversion to or from
 /// [`LookupLayout`]: a lookup table is read by row, not multiplied, so a lookup
@@ -1324,6 +1337,7 @@ struct VqGeometry {
 /// use hpsi_ops::ProjectionLayout;
 ///
 /// let forbidden = ProjectionLayout {
+///     reader_identity: unreachable!(),
 ///     codebook_tensor_id: 1,
 ///     indices_tensor_id: 2,
 ///     rows: 4,
@@ -1389,6 +1403,7 @@ struct VqGeometry {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProjectionLayout {
+    reader_identity: ReaderIdentity,
     codebook_tensor_id: u32,
     indices_tensor_id: u32,
     rows: usize,
@@ -1401,8 +1416,10 @@ impl ProjectionLayout {
     ///
     /// Crate-private: the only caller is the resolver, after its checks. A public
     /// constructor would restore the arbitrary-data-to-capability path that
-    /// D-15a-D-15d close.
+    /// D-15a-D-15d close. The reader identity is captured here so the capability
+    /// cannot be replayed against another opened container.
     pub(crate) fn new(
+        reader_identity: ReaderIdentity,
         codebook_tensor_id: u32,
         indices_tensor_id: u32,
         rows: usize,
@@ -1410,12 +1427,17 @@ impl ProjectionLayout {
         codebook_count: usize,
     ) -> Self {
         Self {
+            reader_identity,
             codebook_tensor_id,
             indices_tensor_id,
             rows,
             cols,
             codebook_count,
         }
+    }
+
+    fn reader_identity(self) -> ReaderIdentity {
+        self.reader_identity
     }
 
     /// Codebook tensor id of the admitted pair.
@@ -1926,7 +1948,9 @@ impl<'a> PreparedVq<'a> {
 ///
 /// Constructing one requires a [`ProjectionLayout`], and that type is minted
 /// only by [`crate::resolve_vq_layout`] after provenance, role, orientation and
-/// selector-stream validation. The codebook is loaded once; only index blocks
+/// selector-stream validation. The layout is bound to the reader instance that
+/// was validated; construction rejects a layout from a different reader before
+/// any payload is read. The codebook is loaded once; only index blocks
 /// intersecting the requested rows are read, each block is evaluated
 /// independently, and no dense weight matrix is reconstructed.
 ///
@@ -1938,7 +1962,17 @@ pub struct ProjectionExecutor<'a> {
 
 impl<'a> ProjectionExecutor<'a> {
     /// Prepare the shared codebook and selector row map for one admitted pair.
+    ///
+    /// The layout must have been minted from this exact reader instance. A
+    /// reader reopened from the same bytes, path or source is a different
+    /// instance and is rejected; a clone of this reader is accepted because it
+    /// shares the same identity and payload view.
     pub fn new(reader: &'a ModelReader, layout: ProjectionLayout) -> Result<Self, VqError> {
+        if layout.reader_identity() != reader.identity() {
+            return Err(VqError(
+                "projection layout was minted from a different reader instance; resolve it again against this reader",
+            ));
+        }
         Ok(Self {
             prepared: PreparedVq::new(reader, layout.geometry())?,
         })

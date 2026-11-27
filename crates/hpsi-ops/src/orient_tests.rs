@@ -531,6 +531,7 @@ fn reconstructed_imports_match_vq_reference_exactly() {
     reference.view().matvec(&input, &mut expected).unwrap();
 
     let layout = ProjectionLayout::new(
+        reader.identity(),
         codebook_tensor.tensor_id,
         indices_tensor.tensor_id,
         out_features,

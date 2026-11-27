@@ -46,6 +46,31 @@ impl AtomicStats {
     }
 }
 
+/// Opaque, process-local identity of one opened [`ModelReader`] instance.
+///
+/// The value is minted by [`ModelReader::open`] and is intentionally not a
+/// content hash, a path, dimensions or a memory address. Two readers opened
+/// from the same bytes or the same source are distinct instances; cloning a
+/// reader preserves its identity. The only public operation is copying or
+/// comparing the token: there is no public constructor, so safe code cannot
+/// mint an identity that belongs to another reader.
+///
+/// ```compile_fail
+/// use hpsi_format::ReaderIdentity;
+///
+/// let forged = ReaderIdentity(1);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ReaderIdentity(u64);
+
+impl ReaderIdentity {
+    fn next() -> Self {
+        static NEXT_READER_IDENTITY: AtomicU64 = AtomicU64::new(1);
+        Self(NEXT_READER_IDENTITY.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+#[derive(Clone)]
 pub struct ModelReader {
     source: Arc<dyn RandomAccessSource>,
     pub header: Header,
@@ -54,7 +79,8 @@ pub struct ModelReader {
     blocks: Vec<BlockDescriptor>,
     integrity: Vec<IntegrityRecord>,
     tensor_lookup: HashMap<u32, usize>,
-    stats: AtomicStats,
+    stats: Arc<AtomicStats>,
+    identity: ReaderIdentity,
 }
 
 impl ModelReader {
@@ -129,7 +155,7 @@ impl ModelReader {
         let tensor_lookup =
             validate_directories(&header, &metadata, &tensors, &blocks, &integrity, limits)?;
 
-        let stats = AtomicStats::default();
+        let stats = Arc::new(AtomicStats::default());
         stats
             .header_bytes_read
             .store(HEADER_SIZE as u64, Ordering::Relaxed);
@@ -152,6 +178,7 @@ impl ModelReader {
             integrity,
             tensor_lookup,
             stats,
+            identity: ReaderIdentity::next(),
         })
     }
 
@@ -284,6 +311,16 @@ impl ModelReader {
 
     pub fn stats(&self) -> ReaderStats {
         self.stats.snapshot()
+    }
+
+    /// Process-local identity of this opened reader instance.
+    ///
+    /// Two readers opened from the same bytes or the same source are different
+    /// instances and therefore receive different identities. Cloning a reader
+    /// preserves this identity, so a layout resolved from either handle binds
+    /// to the same opened source instance.
+    pub fn identity(&self) -> ReaderIdentity {
+        self.identity
     }
 
     /// Return tensor descriptors in their validated directory order.

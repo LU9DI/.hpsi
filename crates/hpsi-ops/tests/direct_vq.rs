@@ -471,7 +471,10 @@ fn row_streamed_hpsi_matvec_reads_only_selected_index_blocks() {
             &ReaderLimits::default(),
         )
         .unwrap();
-        let executor = ProjectionExecutor::new(&prepared_reader, layout).unwrap();
+        let prepared_layout = resolve_vq_layout(&prepared_reader, "synthetic.weight", None, true)
+            .unwrap()
+            .layout;
+        let executor = ProjectionExecutor::new(&prepared_reader, prepared_layout).unwrap();
         assert_eq!(
             prepared_reader.stats().payload_bytes_read,
             codebook_bytes as u64,

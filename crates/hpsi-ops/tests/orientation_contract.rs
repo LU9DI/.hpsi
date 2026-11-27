@@ -412,6 +412,20 @@ fn quantized_audit(entries: Vec<Value>) -> hpsi_ops::OrientationAudit {
     audit_container(&reader, None)
 }
 
+/// A quantized `[16, 32]` container with an explicit role.
+fn projection_container(role: &str, index_axis: Option<u32>) -> Vec<u8> {
+    let pair = vq_pair("dense.weight", [16, 32]);
+    let tensors: Vec<(&str, DType, Vec<u64>)> = pair
+        .iter()
+        .map(|(name, dtype, dims)| (name.as_str(), *dtype, dims.clone()))
+        .collect();
+    let mut entry = quantized_entry(json!({"tensor_role": role}));
+    if let Some(axis) = index_axis {
+        entry["index_axis"] = json!(axis);
+    }
+    handcrafted_with(&tensors, vec![entry])
+}
+
 // ------------------------------------------------------- Linear, rectangular
 
 #[test]
@@ -1806,4 +1820,164 @@ fn a_manifest_cannot_turn_a_calibrated_projection_into_a_bare_table() {
         .apply_architecture_roles(&facts)
         .expect_err("the definition contradicts the capture");
     assert!(error.contains("must keep the projection role"), "{error}");
+}
+
+// ------------------------------------- Projection capability / reader binding
+//
+// A ProjectionLayout is a capability over one opened reader. The token is
+// minted by ModelReader::open, copied by ModelReader::clone, and never exposed
+// with a public constructor. These tests exercise the public API; they do not
+// inspect or forge the token.
+
+#[test]
+fn projection_layout_is_accepted_by_the_reader_that_minted_it() {
+    let reader = open(projection_container("linear_projection", None));
+    let layout = resolve_vq_layout(&reader, "dense.weight", None, true)
+        .expect("projection metadata must resolve")
+        .layout;
+    let executor = ProjectionExecutor::new(&reader, layout).expect("same reader must be accepted");
+    let mut output = vec![0.0_f32; 16];
+    executor
+        .matvec_rows(&[0.25_f32; 32], 0, &mut output)
+        .expect("admitted projection must execute");
+}
+
+#[test]
+fn projection_layout_is_accepted_by_a_clone_of_its_reader() {
+    let reader = open(projection_container("linear_projection", None));
+    let layout = resolve_vq_layout(&reader, "dense.weight", None, true)
+        .expect("projection metadata must resolve")
+        .layout;
+    let cloned = reader.clone();
+    assert_eq!(reader.identity(), cloned.identity());
+    ProjectionExecutor::new(&cloned, layout).expect("a clone shares the reader identity");
+}
+
+#[test]
+fn projection_layout_is_rejected_by_a_reopened_reader_with_the_same_bytes() {
+    let bytes = projection_container("linear_projection", None);
+    let first = open(bytes.clone());
+    let layout = resolve_vq_layout(&first, "dense.weight", None, true)
+        .expect("projection metadata must resolve")
+        .layout;
+    let reopened = open(bytes);
+    assert_ne!(first.identity(), reopened.identity());
+    let error = match ProjectionExecutor::new(&reopened, layout) {
+        Ok(_) => panic!("a reopened reader must not accept a layout from another instance"),
+        Err(error) => error,
+    };
+    assert!(
+        error.to_string().contains("different reader instance"),
+        "{error}"
+    );
+    assert_eq!(
+        reopened.stats().payload_bytes_read,
+        0,
+        "identity must be checked before any payload read"
+    );
+}
+
+#[test]
+fn projection_layout_is_rejected_by_a_second_reader_over_the_same_source_object() {
+    let bytes = projection_container("linear_projection", None);
+    let source = Arc::new(MemorySource::new(bytes));
+    let first = ModelReader::open(source.clone(), &ReaderLimits::default()).unwrap();
+    let layout = resolve_vq_layout(&first, "dense.weight", None, true)
+        .expect("projection metadata must resolve")
+        .layout;
+    let second = ModelReader::open(source, &ReaderLimits::default()).unwrap();
+    assert_ne!(first.identity(), second.identity());
+    let error = match ProjectionExecutor::new(&second, layout) {
+        Ok(_) => panic!("a separately opened reader is a different instance"),
+        Err(error) => error,
+    };
+    assert!(
+        error.to_string().contains("different reader instance"),
+        "{error}"
+    );
+    assert_eq!(second.stats().payload_bytes_read, 0);
+}
+
+#[test]
+fn projection_layout_cannot_be_transplanted_onto_an_embedding_table_reader() {
+    // The original D-15J-01 substitution: a valid projection layout from A is
+    // presented together with reader B, whose same-shaped pair is a table. The
+    // table role must be refused by the resolver, and the layout must also fail
+    // the reader binding before B's payload is read.
+    let projection_reader = open(projection_container("linear_projection", None));
+    let layout = resolve_vq_layout(&projection_reader, "dense.weight", None, true)
+        .expect("projection metadata must resolve")
+        .layout;
+    let table_bytes = projection_container("embedding_table", Some(0));
+    let table_reader = open(table_bytes.clone());
+    let role_error = resolve_vq_layout(&table_reader, "dense.weight", None, true)
+        .expect_err("embedding_table must not resolve to a projection layout");
+    assert!(
+        role_error.to_string().contains("is not a projection"),
+        "{role_error}"
+    );
+    let error = match ProjectionExecutor::new(&table_reader, layout) {
+        Ok(_) => panic!("the pre-fix substitution must now be rejected"),
+        Err(error) => error,
+    };
+    assert!(
+        error.to_string().contains("different reader instance"),
+        "{error}"
+    );
+    assert_eq!(
+        table_reader.stats().payload_bytes_read,
+        0,
+        "the rejected table reader must not read a codebook or selector block"
+    );
+}
+
+#[test]
+fn duplicate_provenance_is_rejected_for_the_requested_name() {
+    let entry = quantized_entry(json!({"tensor_role": "linear_projection"}));
+    let pair = vq_pair("dense.weight", [16, 32]);
+    let tensors: Vec<(&str, DType, Vec<u64>)> = pair
+        .iter()
+        .map(|(name, dtype, dimensions)| (name.as_str(), *dtype, dimensions.clone()))
+        .collect();
+    let reader = open(handcrafted_with(&tensors, vec![entry.clone(), entry]));
+    let error = resolve_vq_layout(&reader, "dense.weight", None, true)
+        .expect_err("duplicate provenance must not be resolved by first occurrence");
+    assert!(
+        error
+            .to_string()
+            .contains("declares the same tensor more than once"),
+        "{error}"
+    );
+}
+
+#[test]
+fn duplicate_provenance_is_rejected_regardless_of_entry_order() {
+    let projection = quantized_entry(json!({"tensor_role": "linear_projection"}));
+    let table = quantized_entry(json!({"tensor_role": "embedding_table", "index_axis": 0}));
+    let pair = vq_pair("dense.weight", [16, 32]);
+    let tensors: Vec<(&str, DType, Vec<u64>)> = pair
+        .iter()
+        .map(|(name, dtype, dimensions)| (name.as_str(), *dtype, dimensions.clone()))
+        .collect();
+    for entries in [
+        vec![projection.clone(), table.clone()],
+        vec![table, projection],
+    ] {
+        let reader = open(handcrafted_with(&tensors, entries));
+        let error = resolve_vq_layout(&reader, "dense.weight", None, true)
+            .expect_err("contradictory duplicate provenance must be rejected");
+        assert!(
+            error
+                .to_string()
+                .contains("declares the same tensor more than once"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn a_unique_provenance_entry_still_resolves() {
+    let reader = open(projection_container("linear_projection", None));
+    resolve_vq_layout(&reader, "dense.weight", None, true)
+        .expect("a single projection entry must keep resolving");
 }

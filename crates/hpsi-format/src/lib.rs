@@ -21,7 +21,7 @@ pub use header::{HEADER_SIZE, Header};
 pub use integrity::{IntegrityRecord, IntegrityTarget};
 pub use limits::ReaderLimits;
 pub use metadata::Metadata;
-pub use reader::{BlockData, ModelReader, ReaderStats};
+pub use reader::{BlockData, ModelReader, ReaderIdentity, ReaderStats};
 pub use region::{Region, validate_regions};
 pub use source::{FileSource, MemorySource, RandomAccessSource};
 pub use tensor::{DType, TensorDescriptor};

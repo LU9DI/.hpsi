@@ -25,7 +25,7 @@ use crate::vq::{CODEBOOK_SIZE, GROUP_SIZE, ProjectionLayout};
 use crate::{WeightOrientation, WeightOrientationSource};
 use hpsi_format::{DType, ModelReader, TensorDescriptor};
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 mod manifest_v2;
 pub mod manifest_v3;
@@ -2580,6 +2580,7 @@ pub fn resolve_vq_layout(
     )?;
     Ok(ResolvedVqTensor {
         layout: ProjectionLayout::new(
+            reader.identity(),
             pair.codebook_tensor_id,
             pair.indices_tensor_id,
             pair.rows,
@@ -2604,6 +2605,33 @@ pub(crate) fn resolve_vq_lookup_pair(
     resolve_vq_pair(reader, name, None, VqAdmission::Lookup)
 }
 
+/// Reject ambiguous provenance before looking up any one name.
+///
+/// `audit_container` already reports a repeated name; the resolver must not be
+/// more permissive than the audit by silently taking the first occurrence. The
+/// duplicate set is sorted so the error does not depend on entry order.
+fn ensure_unique_provenance(entries: &[Value]) -> Result<(), OrientationError> {
+    let mut seen = HashSet::new();
+    let mut duplicates = BTreeSet::new();
+    for entry in entries {
+        let Some(name) = entry.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        if name.trim().is_empty() {
+            continue;
+        }
+        if !seen.insert(name) {
+            duplicates.insert(name.to_owned());
+        }
+    }
+    if let Some(name) = duplicates.into_iter().next() {
+        return Err(OrientationError(format!(
+            "{name}: user.source_tensors declares the same tensor more than once"
+        )));
+    }
+    Ok(())
+}
+
 fn resolve_vq_pair(
     reader: &ModelReader,
     name: &str,
@@ -2615,6 +2643,7 @@ fn resolve_vq_pair(
             "{name}: container carries no user.source_tensors provenance; orientation is undeclared and a layout cannot be derived from metadata"
         ))
     })?;
+    ensure_unique_provenance(entries)?;
     let entry = entries
         .iter()
         .find(|entry| entry.get("name").and_then(Value::as_str) == Some(name))
