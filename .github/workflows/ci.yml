@@ -64,6 +64,9 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --all-targets
 
+      - name: Run doctests
+        run: cargo test --workspace --doc
+
   vq-benchmark:
     name: Direct VQ CPU benchmark
     runs-on: ubuntu-latest
