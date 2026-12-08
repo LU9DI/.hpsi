@@ -1,0 +1,63 @@
+name: HPSI G0 source integrity (verified output)
+
+on:
+  push:
+    branches:
+      - audit/d15av-mobile-g0-cloud
+    paths:
+      - .github/workflows/hpsi-g0-source-integrity-verified.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hpsi-g0-source-integrity
+  cancel-in-progress: false
+
+jobs:
+  verify-source:
+    name: Download and verify pinned Pythia-70m artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download immutable source artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_revision="a39f36b100fe8a5377810d56c3f4789b9c53ac42"
+          url="https://huggingface.co/EleutherAI/pythia-70m/resolve/${source_revision}/model.safetensors"
+          file="$RUNNER_TEMP/model.safetensors"
+          expected_size="166029852"
+          expected_sha256="ebfa4e2f18696ebd83716a0d39fe2c025f2ff8483f72a83ca59c475692fc9d15"
+
+          curl --fail --location --retry 3 --retry-delay 2 --output "$file" "$url"
+
+          actual_size="$(stat -c '%s' "$file")"
+          actual_sha256="$(sha256sum "$file" | awk '{print $1}')"
+
+          printf '%s\n' \
+            "## HPSI G0 source integrity" \
+            "" \
+            "- Source revision: $source_revision" \
+            "- Expected size: $expected_size bytes" \
+            "- Actual size: $actual_size bytes" \
+            "- Expected SHA-256: $expected_sha256" \
+            "- Actual SHA-256: $actual_sha256" \
+            >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$actual_size" != "$expected_size" ]]; then
+            echo "SIZE_MISMATCH" >&2
+            exit 1
+          fi
+          if [[ "$actual_sha256" != "$expected_sha256" ]]; then
+            echo "SHA256_MISMATCH" >&2
+            exit 1
+          fi
+
+          echo "REMOTE_SOURCE_INTEGRITY_MATCH_CONFIRMED"
+
+      - name: Remove downloaded model
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/model.safetensors"
