@@ -55,6 +55,7 @@ jobs:
             exit 1
           fi
 
+          printf "ACTUAL_SIZE=%s\\nACTUAL_SHA256=%s\\n" "$actual_size" "$actual_sha256"
           echo "REMOTE_SOURCE_INTEGRITY_MATCH_CONFIRMED"
 
       - name: Remove downloaded model
