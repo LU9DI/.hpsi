@@ -25,7 +25,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          url="https://huggingface.co/EleutherAI/pythia-70m/resolve/a39f36b100fe8a5377810d56c3f4789b9c53ac42/model.safetensors"
+          source_revision="a39f36b100fe8a5377810d56c3f4789b9c53ac42"
+          url="https://huggingface.co/EleutherAI/pythia-70m/resolve/${source_revision}/model.safetensors"
           file="$RUNNER_TEMP/model.safetensors"
           expected_size="166029852"
           expected_sha256="ebfa4e2f18696ebd83716a0d39fe2c025f2ff8483f72a83ca59c475692fc9d15"
@@ -35,18 +36,24 @@ jobs:
           actual_size="$(stat -c '%s' "$file")"
           actual_sha256="$(sha256sum "$file" | awk '{print $1}')"
 
-          {
-            echo "## HPSI G0 source integrity"
-            echo
-            echo "- Source revision: `a39f36b100fe8a5377810d56c3f4789b9c53ac42`"
-            echo "- Expected size: `$expected_size` bytes"
-            echo "- Actual size: `$actual_size` bytes"
-            echo "- Expected SHA-256: `$expected_sha256`"
-            echo "- Actual SHA-256: `$actual_sha256`"
-          } >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' \
+            "## HPSI G0 source integrity" \
+            "" \
+            "- Source revision: $source_revision" \
+            "- Expected size: $expected_size bytes" \
+            "- Actual size: $actual_size bytes" \
+            "- Expected SHA-256: $expected_sha256" \
+            "- Actual SHA-256: $actual_sha256" \
+            >> "$GITHUB_STEP_SUMMARY"
 
-          test "$actual_size" = "$expected_size"
-          test "$actual_sha256" = "$expected_sha256"
+          if [[ "$actual_size" != "$expected_size" ]]; then
+            echo "SIZE_MISMATCH" >&2
+            exit 1
+          fi
+          if [[ "$actual_sha256" != "$expected_sha256" ]]; then
+            echo "SHA256_MISMATCH" >&2
+            exit 1
+          fi
 
           echo "REMOTE_SOURCE_INTEGRITY_MATCH_CONFIRMED"
 
