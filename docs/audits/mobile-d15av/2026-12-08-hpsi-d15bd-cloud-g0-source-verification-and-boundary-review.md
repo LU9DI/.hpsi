@@ -31,14 +31,15 @@ This proves that the selected remote source artifact is retrievable and matches 
 | SHA-256 comparison | passed |
 | Cleanup | completed; temporary model removed |
 
-The workflow fails if either size or digest differs. The successful run therefore establishes equality with both pinned values.
+The workflow fails if either size or digest differs. The successful run therefore establishes equality with both pinned values. A later log-explicit run printed the observed values directly: `ACTUAL_SIZE=166029852` and `ACTUAL_SHA256=ebfa4e2f18696ebd83716a0d39fe2c025f2ff8483f72a83ca59c475692fc9d15`.
 
 ## 3. GitHub Actions evidence
 
-Workflow: `.github/workflows/hpsi-g0-source-integrity.yml`
+Workflow: `.github/workflows/hpsi-g0-source-integrity.yml` (the final branch retains only this single workflow; temporary duplicate workflow files were removed).
 
 - Initial run: [48170862767](https://github.com/LU9DI/.hpsi/actions/runs/48170862767), success. Its first revision had a shell-formatting defect in the Markdown step summary; the integrity comparisons still ran and passed.
 - Corrected run: [48170963250](https://github.com/LU9DI/.hpsi/actions/runs/48170963250), success. The step summary now uses `printf` and the job completed download, both comparisons, and cleanup.
+- Log-explicit run: [48171711610](https://github.com/LU9DI/.hpsi/actions/runs/48171711610), success. Its raw job log records the exact actual size and SHA-256 shown above, followed by `REMOTE_SOURCE_INTEGRITY_MATCH_CONFIRMED`; cleanup also completed.
 - Runner: GitHub-hosted Ubuntu 24.04.
 - Token permissions: `contents: read`.
 - The model was not uploaded as a workflow artifact and was not committed to Git.
