@@ -1,0 +1,6 @@
+target,seed_files,covered_functions,uncovered_functions,final_stats
+fuzz_header,1,6,32,"cov: 47 ft: 47 corp: 6/641b lim: 128 exec/s: 0 rss: 73Mb"
+fuzz_model_reader,1,84,76,"cov: 970 ft: 1878 corp: 37/631Kb lim: 17634 exec/s: 150 rss: 104Mb"
+fuzz_ops_audit,8,118,109,"cov: 1281 ft: 2639 corp: 32/120Kb lim: 33372 exec/s: 300 rss: 85Mb"
+fuzz_ops_vq,4,131,115,"cov: 1372 ft: 2374 corp: 30/37Kb lim: 2040 exec/s: 0 rss: 80Mb"
+fuzz_entry_layout,5,70,125,"cov: 771 ft: 1523 corp: 42/3257b lim: 170 exec/s: 0 rss: 77Mb"

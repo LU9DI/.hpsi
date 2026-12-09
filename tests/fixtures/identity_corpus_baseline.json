@@ -1,0 +1,333 @@
+{
+  "format": "hpsi-identity-corpus-baseline",
+  "version": 1,
+  "source": {
+    "report": "docs/audits/2026-12-04-hpsi-d15ab-d6b-local-manifest-reconciliation.md",
+    "report_sha256": "3A71C78ED77247C12A4B170B58F69C91B57331C35C2089D274A394E96C9167B2",
+    "annex": "A"
+  },
+  "expected": {
+    "case_count": 21,
+    "accepted": 8,
+    "rejected": 13,
+    "embedded": 19,
+    "standalone": 2
+  },
+  "cases": [
+    {
+      "index": 1,
+      "id": "tied_both_roles_with_pairing",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "tied_both_roles_with_pairing",
+      "path": null,
+      "bytes": 864,
+      "sha256": "3B4DBFD9E33E6AC70406A5001EB06028B9EE8EB98C45CCE6780A5B73FA0E4794",
+      "verdict": "accept",
+      "messages": {
+        "rust": null,
+        "python": null
+      }
+    },
+    {
+      "index": 2,
+      "id": "positional_table_without_orientation",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "positional_table_without_orientation",
+      "path": null,
+      "bytes": 484,
+      "sha256": "94D682B98FDA47AD8471829FF174A680870D4159C7AA901832A60084E69B3D0C",
+      "verdict": "accept",
+      "messages": {
+        "rust": null,
+        "python": null
+      }
+    },
+    {
+      "index": 3,
+      "id": "untied_equal_values_stay_two_entries",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "untied_equal_values_stay_two_entries",
+      "path": null,
+      "bytes": 999,
+      "sha256": "1315742446ED137343565156729C25789D2CF550A210EC26C2E67B55F8EB99AC",
+      "verdict": "accept",
+      "messages": {
+        "rust": null,
+        "python": null
+      }
+    },
+    {
+      "index": 4,
+      "id": "conv1d_pairing",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "conv1d_pairing",
+      "path": null,
+      "bytes": 565,
+      "sha256": "9A304D659A813C32F39A969C9D2B7D99314E4B1DFEF9D017AEC46548E68A77A7",
+      "verdict": "accept",
+      "messages": {
+        "rust": null,
+        "python": null
+      }
+    },
+    {
+      "index": 5,
+      "id": "pairing_fills_in_missing_aliases",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "pairing_fills_in_missing_aliases",
+      "path": null,
+      "bytes": 484,
+      "sha256": "266A8E95101841EE8E6FEC5D5D5CF82BF960362BE65338614373B30BFA88DFDC",
+      "verdict": "accept",
+      "messages": {
+        "rust": null,
+        "python": null
+      }
+    },
+    {
+      "index": 6,
+      "id": "legacy_entry_without_new_keys",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "legacy_entry_without_new_keys",
+      "path": null,
+      "bytes": 273,
+      "sha256": "F1FA422F51EAD168257F246AB665F4B3D699D93294368A7FF7782DBC5A70D042",
+      "verdict": "accept",
+      "messages": {
+        "rust": null,
+        "python": null
+      }
+    },
+    {
+      "index": 7,
+      "id": "role_missing_from_tensor_role",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "role_missing_from_tensor_role",
+      "path": null,
+      "bytes": 727,
+      "sha256": "DE4D45D88A06DD7A6D17603A2CDCD18911DF73E80CB95024B51B839BC2D72F90",
+      "verdict": "reject",
+      "messages": {
+        "rust": "transformer.wte.weight: role_evidence names embedding_table for alias \"transformer.wte.weight\", which `tensor_role` does not declare",
+        "python": "transformer.wte.weight: role_evidence names embedding_table for alias 'transformer.wte.weight', which `tensor_role` does not declare"
+      }
+    },
+    {
+      "index": 8,
+      "id": "declared_role_without_evidence",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "declared_role_without_evidence",
+      "path": null,
+      "bytes": 563,
+      "sha256": "713BF0069B03A8E0477BEA2FF7E0D6C940B8E01151A1044A18D710D3EBC1F00B",
+      "verdict": "reject",
+      "messages": {
+        "rust": "transformer.wte.weight: `tensor_role` names embedding_table with no role_evidence naming the module that evidences it",
+        "python": "transformer.wte.weight: `tensor_role` names embedding_table with no role_evidence naming the module that evidences it"
+      }
+    },
+    {
+      "index": 9,
+      "id": "evidence_alias_not_declared",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "evidence_alias_not_declared",
+      "path": null,
+      "bytes": 529,
+      "sha256": "3BA7CADEED058DF42BB2A360AEA72BD7FFC09F9780F086C771F7EDC4689DC49B",
+      "verdict": "reject",
+      "messages": {
+        "rust": "transformer.wte.weight: role_evidence alias \"lm_head.weight\" is not among `aliases`",
+        "python": "transformer.wte.weight: role_evidence alias 'lm_head.weight' is not among `aliases`"
+      }
+    },
+    {
+      "index": 10,
+      "id": "duplicate_evidence_alias",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "duplicate_evidence_alias",
+      "path": null,
+      "bytes": 698,
+      "sha256": "9DA2860436523E9AC9AD08D40CACD7D7E8064DBBD483E6677F903B9D6DAC3499",
+      "verdict": "reject",
+      "messages": {
+        "rust": "transformer.wte.weight: alias \"transformer.wte.weight\" appears twice in `role_evidence`",
+        "python": "transformer.wte.weight: alias 'transformer.wte.weight' appears twice in `role_evidence`"
+      }
+    },
+    {
+      "index": 11,
+      "id": "shared_alias_across_identities",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "shared_alias_across_identities",
+      "path": null,
+      "bytes": 972,
+      "sha256": "E2570A3D4280400A8B891BABEABD6872347F93B6F770C145552074C7BBE7780A",
+      "verdict": "reject",
+      "messages": {
+        "rust": "lm_head.weight: alias \"lm_head.weight\" is declared twice, by \"lm_head.weight\" and \"transformer.wte.weight\"; one name belongs to one parameter",
+        "python": "lm_head.weight: alias 'lm_head.weight' is declared twice, by 'lm_head.weight' and 'transformer.wte.weight'; one name belongs to one parameter"
+      }
+    },
+    {
+      "index": 12,
+      "id": "embedding_without_index_axis",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "embedding_without_index_axis",
+      "path": null,
+      "bytes": 457,
+      "sha256": "FBC2B36163977148C1D5DE6D52C69237CAFE2102CCFD73C0AFDB009B50FC76FB",
+      "verdict": "reject",
+      "messages": {
+        "rust": "transformer.wte.weight: role_evidence for alias \"transformer.wte.weight\" names embedding_table without an index_axis",
+        "python": "transformer.wte.weight: role_evidence for alias 'transformer.wte.weight' names embedding_table without an index_axis"
+      }
+    },
+    {
+      "index": 13,
+      "id": "evidence_axis_disagrees_with_entry",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "evidence_axis_disagrees_with_entry",
+      "path": null,
+      "bytes": 484,
+      "sha256": "FFB0FFE3711A78C0EB6E92764314E86A734D3E677E1F406CBEAA7B0B8F7E44ED",
+      "verdict": "reject",
+      "messages": {
+        "rust": "transformer.wte.weight: role_evidence for alias \"transformer.wte.weight\" claims index_axis Some(1) while the entry declares Some(0)",
+        "python": "transformer.wte.weight: role_evidence for alias 'transformer.wte.weight' claims index_axis 1 while the entry declares 0"
+      }
+    },
+    {
+      "index": 14,
+      "id": "linear_role_with_conv1d_layout",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "linear_role_with_conv1d_layout",
+      "path": null,
+      "bytes": 496,
+      "sha256": "03D7B1B7E57EB55D43E3FD9DE791FB8471C8ECF090CD9644B9648747C68E7D40",
+      "verdict": "reject",
+      "messages": {
+        "rust": "proj.weight: role_evidence for alias \"proj.weight\" pairs role linear_projection with orientation \"conv1d_in_out\", which that role does not imply",
+        "python": "proj.weight: role_evidence for alias 'proj.weight' pairs role linear_projection with orientation 'conv1d_in_out', which that role does not imply"
+      }
+    },
+    {
+      "index": 15,
+      "id": "projection_row_claims_an_axis",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "projection_row_claims_an_axis",
+      "path": null,
+      "bytes": 523,
+      "sha256": "AE9639FE8FA9ECD5F9052140DFB72081570CF66E0AF7F1BB62C6141AFBE41434",
+      "verdict": "reject",
+      "messages": {
+        "rust": "proj.weight: role_evidence `index_axis` is only meaningful for embedding_table, not linear_projection",
+        "python": "proj.weight: role_evidence `index_axis` is only meaningful for embedding_table, not linear_projection"
+      }
+    },
+    {
+      "index": 16,
+      "id": "blank_alias_in_evidence",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "blank_alias_in_evidence",
+      "path": null,
+      "bytes": 487,
+      "sha256": "40BAB8822496546FCFE7263BAEF955491292CA57CB5E8A628F116889EB8B91C1",
+      "verdict": "reject",
+      "messages": {
+        "rust": "proj.weight: manifest role_evidence lacks a non-empty `alias`",
+        "python": "proj.weight: manifest role_evidence lacks a non-empty `alias`"
+      }
+    },
+    {
+      "index": 17,
+      "id": "evidence_row_without_a_role",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "evidence_row_without_a_role",
+      "path": null,
+      "bytes": 401,
+      "sha256": "A798793AD5D453284962D575A02468CB7659AF2AF26DE80BAABA82A8CBC21497",
+      "verdict": "reject",
+      "messages": {
+        "rust": "proj.weight: manifest role_evidence lacks a non-empty `tensor_role`",
+        "python": "proj.weight: manifest role_evidence lacks a non-empty `tensor_role`"
+      }
+    },
+    {
+      "index": 18,
+      "id": "unknown_role_token_in_evidence",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "unknown_role_token_in_evidence",
+      "path": null,
+      "bytes": 239,
+      "sha256": "B2F9F973BCE4580AA27281DD0E8E64AB6750BFAF87012007696B16C2E563581B",
+      "verdict": "reject",
+      "messages": {
+        "rust": "proj.weight: role_token_unknown: unknown tensor_role \"linear\"",
+        "python": "proj.weight: role_token_unknown: unknown tensor_role 'linear'"
+      }
+    },
+    {
+      "index": 19,
+      "id": "axis_one_table_pairing",
+      "source": "embedded",
+      "source_path": "tests/fixtures/identity_alias_cases.json",
+      "source_case": "axis_one_table_pairing",
+      "path": null,
+      "bytes": 484,
+      "sha256": "89787F4A442C9E170D8A1F4330DE4F284493CD2317E7FD6DD05C2F05448414BC",
+      "verdict": "reject",
+      "messages": {
+        "rust": "transformer.wte.weight: axis_one_unsupported: an embedding table indexed on axis 1 groups its features along the source rows, which v0.1 can only record as conv1d_in_out with calibration provenance; and an indexed table must not carry calibration. No producer path can write this combination, so it is rejected rather than guessed",
+        "python": "transformer.wte.weight: axis_one_unsupported: an embedding table indexed on axis 1 groups its features along the source rows, which v0.1 can only record as conv1d_in_out with calibration provenance; and an indexed table must not carry calibration. No producer path can write this combination, so it is rejected rather than guessed"
+      }
+    },
+    {
+      "index": 20,
+      "id": "seed_v1_legacy",
+      "source": "standalone",
+      "source_path": "fuzz/regressions/manifests/seed_v1_legacy.json",
+      "source_case": null,
+      "path": "fuzz/regressions/manifests/seed_v1_legacy.json",
+      "bytes": 432,
+      "sha256": "A9C6858D2765000B438A785EE6023412EAB4C8A2B57BD247F477FB469029796A",
+      "verdict": "accept",
+      "messages": {
+        "rust": null,
+        "python": null
+      }
+    },
+    {
+      "index": 21,
+      "id": "seed_manifest_valid",
+      "source": "standalone",
+      "source_path": "fuzz/regressions/fuzz_entry_layout/seed_manifest_valid.json",
+      "source_case": null,
+      "path": "fuzz/regressions/fuzz_entry_layout/seed_manifest_valid.json",
+      "bytes": 147,
+      "sha256": "E004B3382597D41127E1B74AAF2AC373576F2DBAF20641E2EADFCE92C6EC3953",
+      "verdict": "accept",
+      "messages": {
+        "rust": null,
+        "python": null
+      }
+    }
+  ]
+}

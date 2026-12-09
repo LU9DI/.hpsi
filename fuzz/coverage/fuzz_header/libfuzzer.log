@@ -1,0 +1,419 @@
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1
+INFO: Loaded 1 modules   (1047 inline 8-bit counters): 1047 [00007FF685830F08, 00007FF68583131F), 
+INFO: Loaded 1 PC tables (1047 PCs): 1047 [00007FF6857EBDB0,00007FF6857EFF20), 
+INFO:        1 files found in C:/Users/lucas/AppData/Local/Temp/hpsi-p03-corpus-run2/fuzz_header
+INFO: seed corpus: files: 1 min: 128b max: 128b total: 128b rss: 71Mb
+#2	INITED cov: 38 ft: 38 corp: 1/128b exec/s: 0 rss: 72Mb
+#7	NEW    cov: 40 ft: 40 corp: 2/256b lim: 128 exec/s: 0 rss: 72Mb L: 128/128 MS: 5 ShuffleBytes-ChangeByte-ChangeByte-ChangeASCIIInt-CopyPart-
+#10	NEW    cov: 41 ft: 41 corp: 3/317b lim: 128 exec/s: 0 rss: 72Mb L: 61/128 MS: 3 CrossOver-ShuffleBytes-CrossOver-
+#26	REDUCE cov: 41 ft: 41 corp: 3/303b lim: 128 exec/s: 0 rss: 72Mb L: 47/128 MS: 1 EraseBytes-
+#27	REDUCE cov: 41 ft: 41 corp: 3/293b lim: 128 exec/s: 0 rss: 72Mb L: 37/128 MS: 1 EraseBytes-
+#54	NEW    cov: 42 ft: 42 corp: 4/421b lim: 128 exec/s: 0 rss: 72Mb L: 128/128 MS: 2 ChangeBinInt-CrossOver-
+#71	NEW    cov: 46 ft: 46 corp: 5/549b lim: 128 exec/s: 0 rss: 72Mb L: 128/128 MS: 2 CopyPart-CrossOver-
+#147	REDUCE cov: 46 ft: 46 corp: 5/547b lim: 128 exec/s: 0 rss: 72Mb L: 35/128 MS: 1 EraseBytes-
+#158	REDUCE cov: 46 ft: 46 corp: 5/538b lim: 128 exec/s: 0 rss: 73Mb L: 26/128 MS: 1 EraseBytes-
+#166	REDUCE cov: 46 ft: 46 corp: 5/533b lim: 128 exec/s: 0 rss: 73Mb L: 21/128 MS: 3 ChangeBinInt-ChangeByte-EraseBytes-
+#169	REDUCE cov: 47 ft: 47 corp: 6/661b lim: 128 exec/s: 0 rss: 73Mb L: 128/128 MS: 3 CMP-ChangeBinInt-InsertRepeatedBytes- DE: "\377\377\377\377"-
+#190	REDUCE cov: 47 ft: 47 corp: 6/643b lim: 128 exec/s: 0 rss: 73Mb L: 3/128 MS: 1 CrossOver-
+#223	REDUCE cov: 47 ft: 47 corp: 6/642b lim: 128 exec/s: 0 rss: 73Mb L: 2/128 MS: 3 ChangeBit-CrossOver-EraseBytes-
+#264	REDUCE cov: 47 ft: 47 corp: 6/641b lim: 128 exec/s: 0 rss: 73Mb L: 1/128 MS: 1 EraseBytes-
+#300	DONE   cov: 47 ft: 47 corp: 6/641b lim: 128 exec/s: 0 rss: 73Mb
+###### Recommended dictionary. ######
+"\377\377\377\377" # Uses: 9
+###### End of recommended dictionary. ######
+Done 300 runs in 0 second(s)
+COVERAGE:
+UNCOVERED_FUNC: hits: 0 edges: 0/3 LLVMFuzzerInitialize C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:252
+UNCOVERED_FUNC: hits: 0 edges: 0/15 core::ptr::drop_glue<core::io::write::default_write_fmt::Adapter<std::fs::File> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+UNCOVERED_FUNC: hits: 0 edges: 0/14 core::ptr::drop_glue<core::io::error::Error> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+UNCOVERED_FUNC: hits: 0 edges: 0/13 core::result::unwrap_failed<core::io::error::Error> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1868
+COVERED_FUNC: hits: 6 edges: 5/15 fuzz_header::_::__libfuzzer_sys_run C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:293
+  UNCOVERED_PC: C:\Users\lucas\HPSI\fuzz\fuzz_targets\fuzz_header.rs:8
+  UNCOVERED_PC: C:\Users\lucas\HPSI\fuzz\fuzz_targets\fuzz_header.rs:8
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/alloc\src\raw_vec\mod.rs:655
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/alloc\src\raw_vec\mod.rs:655
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/alloc\src\raw_vec\mod.rs:655
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/alloc\src\raw_vec\mod.rs:655
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/alloc\src\raw_vec\mod.rs:655
+  UNCOVERED_PC: C:\Users\lucas\HPSI\fuzz\fuzz_targets\fuzz_header.rs:8
+UNCOVERED_FUNC: hits: 0 edges: 0/22 core::io::write::default_write_fmt::impl$0::write_str<std::fs::File> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\io\write.rs:390
+UNCOVERED_FUNC: hits: 0 edges: 0/12 core::fmt::impl$80::fmt<slice2$<u8> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\fmt\mod.rs:2806
+UNCOVERED_FUNC: hits: 0 edges: 0/8 core::fmt::impl$80::fmt<u8> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\fmt\mod.rs:2806
+UNCOVERED_FUNC: hits: 0 edges: 0/11 core::fmt::Write::write_char<core::io::write::default_write_fmt::Adapter<std::fs::File> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\fmt\mod.rs:185
+UNCOVERED_FUNC: hits: 0 edges: 0/1 core::fmt::Write::write_fmt<core::io::write::default_write_fmt::Adapter<std::fs::File> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\fmt\mod.rs:214
+UNCOVERED_FUNC: hits: 0 edges: 0/35 core::io::write::Write::write_all<std::fs::File> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\io\write.rs:214
+COVERED_FUNC: hits: 6 edges: 6/34 rust_fuzzer_test_input C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:261
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:261
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:261
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:261
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:267
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\convert\mod.rs:720
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\convert\mod.rs:720
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\convert\mod.rs:720
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:276
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:276
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1184
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\io\write.rs:401
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:261
+  UNCOVERED_PC: <null>:0
+  UNCOVERED_PC: <null>:0
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\io\error\repr_bitpacked.rs:252
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\io\error\repr_bitpacked.rs:252
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\option.rs:1065
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ub_checks.rs:73
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ub_checks.rs:78
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\io\error\repr_bitpacked.rs:280
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\io\write.rs:411
+  UNCOVERED_PC: <null>:0
+  UNCOVERED_PC: <null>:0
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\io\write.rs:417
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:274
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:278
+COVERED_FUNC: hits: 6 edges: 2/4 LLVMFuzzerTestOneInput C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:59
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\panicking.rs:529
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\panicking.rs:598
+UNCOVERED_FUNC: hits: 0 edges: 0/11 std::sync::once_lock::OnceLock::initialize<enum2$<core::option::Option<alloc::string::String> >,std::sync::once_lock::impl$0::get_or_init::closure_env$0<enum2$<core::option::Option<alloc::string::String> >,libfuzzer_sys::rust_libfuzzer_debug_path::closure_env$0>,never$> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\sync\once_lock.rs:562
+UNCOVERED_FUNC: hits: 0 edges: 0/13 core::ptr::drop_glue<libfuzzer_sys::initialize::closure_env$0> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+COVERED_FUNC: hits: 6 edges: 5/16 std::panicking::catch_unwind::do_call<libfuzzer_sys::test_input_wrap::closure_env$0,i32> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\panicking.rs:569
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:61
+  UNCOVERED_PC: C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:61
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:1754
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:1754
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\panicking.rs:573
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\panicking.rs:573
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\raw.rs:136
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\raw.rs:137
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\panicking.rs:573
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\panicking.rs:573
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\panicking.rs:575
+UNCOVERED_FUNC: hits: 0 edges: 0/14 std::sync::once::impl$2::call_once_force::closure$0<std::sync::once_lock::impl$0::initialize::closure_env$0<enum2$<core::option::Option<alloc::string::String> >,std::sync::once_lock::impl$0::get_or_init::closure_env$0<enum2$<core::option::Option<alloc::string::String> >,libfuzzer_sys::rust_libfuzzer_debug_path::closure_env$0>,never$> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\sync\once.rs:227
+UNCOVERED_FUNC: hits: 0 edges: 0/5 libfuzzer_sys::initialize::closure$0 C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:92
+UNCOVERED_FUNC: hits: 0 edges: 0/14 core::ops::function::FnOnce::call_once<std::sync::once::impl$2::call_once_force::closure_env$0<std::sync::once_lock::impl$0::initialize::closure_env$0<enum2$<core::option::Option<alloc::string::String> >,std::sync::once_lock::impl$0::get_or_init::closure_env$0<enum2$<core::option::Option<alloc::string::String> >,libfuzzer_sys::rust_libfuzzer_debug_path::closure_env$0>,never$> >,tuple$<ref$<std::sync::once::OnceState> > > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ops\function.rs:250
+UNCOVERED_FUNC: hits: 0 edges: 0/15 core::ops::function::FnOnce::call_once<libfuzzer_sys::initialize::closure_env$0,tuple$<ref$<std::panic::PanicHookInfo> > > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ops\function.rs:250
+UNCOVERED_FUNC: hits: 0 edges: 0/5 libfuzzer_sys::initialize C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:82
+COVERED_FUNC: hits: 6 edges: 2/3 libfuzzer_sys::rust_libfuzzer_debug_path C:\Users\lucas\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libfuzzer-sys-0.4.13\src\lib.rs:76
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/std\src\sync\once_lock.rs:439
+UNCOVERED_FUNC: hits: 0 edges: 0/7 alloc::boxed::impl$19::drop<dyn$<core::ops::function::Fn<tuple$<ref$<std::panic::PanicHookInfo> >,assoc$<Output,tuple$<> > >,core::marker::Send,core::marker::Sync>,alloc::alloc::Global> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/alloc\src\boxed.rs:2128
+UNCOVERED_FUNC: hits: 0 edges: 0/15 core::ptr::drop_glue<alloc::vec::Vec<hpsi_format::region::Region,alloc::alloc::Global> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+UNCOVERED_FUNC: hits: 0 edges: 0/14 core::ptr::drop_glue<core::slice::sort::shared::smallsort::CopyOnDrop<hpsi_format::region::Region> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+UNCOVERED_FUNC: hits: 0 edges: 0/32 core::ptr::drop_glue<enum2$<hpsi_format::error::FormatError> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ptr\mod.rs:844
+UNCOVERED_FUNC: hits: 0 edges: 0/26 core::slice::sort::unstable::ipnsort::<hpsi_format::region::Region, <[hpsi_format::region::Region]>::sort_unstable_by_key<u64, hpsi_format::region::validate_regions::{closure#1}>::{closure#0}> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\sort\unstable\mod.rs:114
+UNCOVERED_FUNC: hits: 0 edges: 0/7 core::slice::sort::shared::pivot::median3_rec<hpsi_format::region::Region,core::slice::impl$0::sort_unstable_by_key::closure_env$0<hpsi_format::region::Region,u64,hpsi_format::region::validate_regions::closure_env$1> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\sort\shared\pivot.rs:55
+UNCOVERED_FUNC: hits: 0 edges: 0/21 core::slice::sort::shared::smallsort::sort4_stable<hpsi_format::region::Region,core::slice::impl$0::sort_unstable_by_key::closure_env$0<hpsi_format::region::Region,u64,hpsi_format::region::validate_regions::closure_env$1> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\sort\shared\smallsort.rs:606
+UNCOVERED_FUNC: hits: 0 edges: 0/90 core::slice::sort::shared::smallsort::small_sort_general<hpsi_format::region::Region,core::slice::impl$0::sort_unstable_by_key::closure_env$0<hpsi_format::region::Region,u64,hpsi_format::region::validate_regions::closure_env$1> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\sort\shared\smallsort.rs:205
+UNCOVERED_FUNC: hits: 0 edges: 0/13 core::slice::sort::shared::smallsort::insertion_sort_shift_left<hpsi_format::region::Region,core::slice::impl$0::sort_unstable_by_key::closure_env$0<hpsi_format::region::Region,u64,hpsi_format::region::validate_regions::closure_env$1> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\sort\shared\smallsort.rs:574
+UNCOVERED_FUNC: hits: 0 edges: 0/23 core::slice::sort::unstable::heapsort::heapsort::<hpsi_format::region::Region, <[hpsi_format::region::Region]>::sort_unstable_by_key<u64, hpsi_format::region::validate_regions::{closure#1}>::{closure#0}> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\sort\unstable\heapsort.rs:10
+UNCOVERED_FUNC: hits: 0 edges: 0/53 core::slice::sort::unstable::quicksort::quicksort<hpsi_format::region::Region,core::slice::impl$0::sort_unstable_by_key::closure_env$0<hpsi_format::region::Region,u64,hpsi_format::region::validate_regions::closure_env$1> > /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\sort\unstable\quicksort.rs:21
+UNCOVERED_FUNC: hits: 0 edges: 0/8 alloc::raw_vec::impl$7::reserve::do_reserve_and_handle<alloc::alloc::Global> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/alloc\src\raw_vec\mod.rs:683
+COVERED_FUNC: hits: 6 edges: 26/324 <hpsi_format::header::Header>::parse C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:27
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:27
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:27
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:29
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:29
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:29
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:29
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\array\equality.rs:157
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\array\equality.rs:157
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\array\equality.rs:157
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\array\equality.rs:157
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:201
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:201
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:201
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:201
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:201
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:201
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:201
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:201
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:42
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:37
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:37
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:43
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:43
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:43
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:43
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:43
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:43
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:46
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:46
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:46
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:46
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:51
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:51
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:51
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:51
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:60
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:56
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:56
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:56
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:56
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:61
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:61
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:61
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:61
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:61
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:1716
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:92
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:92
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:92
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:93
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:93
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:93
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:93
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:93
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:103
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:103
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:103
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:99
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:106
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:106
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:106
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:104
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:104
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:104
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:104
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:104
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:109
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:107
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:107
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:107
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:107
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:107
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:113
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:110
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:110
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:110
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:110
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:110
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:113
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:118
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\slice\iter\macros.rs:327
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:118
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:119
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:119
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:119
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:119
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:119
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:129
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:124
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:124
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:124
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:124
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:124
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:130
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:130
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:130
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:130
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:130
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:129
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:134
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:135
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:135
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:135
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:135
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:135
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:134
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\intrinsics\mod.rs:723
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\intrinsics\mod.rs:723
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:145
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:146
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:146
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:146
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:146
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:146
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\ub_checks.rs:73
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:163
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:178
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/core\src\result.rs:2196
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:114
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:114
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:114
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:114
+  UNCOVERED_PC: C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:114
+UNCOVERED_FUNC: hits: 0 edges: 0/29 alloc::raw_vec::RawVecInner::finish_grow<alloc::alloc::Global> /rustc/249c1e4e31111b54ad2483cfd4cea06c7020c653/library/alloc\src\raw_vec\mod.rs:565
+UNCOVERED_FUNC: hits: 0 edges: 0/17 hpsi_format::header::checked_table_len C:\Users\lucas\HPSI\crates\hpsi-format\src\header.rs:181
+UNCOVERED_FUNC: hits: 0 edges: 0/84 hpsi_format::region::validate_regions C:\Users\lucas\HPSI\crates\hpsi-format\src\region.rs:23
+stat::number_of_executed_units: 300
+stat::average_exec_per_sec:     0
+stat::new_units_added:          13
+stat::slowest_unit_time_sec:    0
+stat::peak_rss_mb:              75

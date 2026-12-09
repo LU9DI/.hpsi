@@ -1,0 +1,81 @@
+{
+  "format": "hpsi-identity-message-encoding-cases",
+  "version": 1,
+  "note": [
+    "D-15AD G1 fixture. These are target D4 messages only; G1 does not run them against production.",
+    "The expected strings are the whole message, with no alias_entry prefix. They are Unicode text with the quoted fields escaped as JSON."
+  ],
+  "case_count": 10,
+  "cases": [
+    {
+      "id": "G15-quote",
+      "alias": "a\"b",
+      "alias_entry": "e\"x",
+      "canonical_entry": "c\"d",
+      "expected_message": "alias \"a\\\"b\" of \"e\\\"x\" names the canonical tensor \"c\\\"d\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-backslash",
+      "alias": "a\\b",
+      "alias_entry": "e\\x",
+      "canonical_entry": "c\\d",
+      "expected_message": "alias \"a\\\\b\" of \"e\\\\x\" names the canonical tensor \"c\\\\d\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-newline",
+      "alias": "a\nb",
+      "alias_entry": "e\nx",
+      "canonical_entry": "c\nd",
+      "expected_message": "alias \"a\\nb\" of \"e\\nx\" names the canonical tensor \"c\\nd\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-tab",
+      "alias": "a\tb",
+      "alias_entry": "e\tx",
+      "canonical_entry": "c\td",
+      "expected_message": "alias \"a\\tb\" of \"e\\tx\" names the canonical tensor \"c\\td\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-nul",
+      "alias": "a\u0000b",
+      "alias_entry": "e\u0000x",
+      "canonical_entry": "c\u0000d",
+      "expected_message": "alias \"a\\u0000b\" of \"e\\u0000x\" names the canonical tensor \"c\\u0000d\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-del",
+      "alias": "ab",
+      "alias_entry": "ex",
+      "canonical_entry": "cd",
+      "expected_message": "alias \"ab\" of \"ex\" names the canonical tensor \"cd\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-c1_control",
+      "alias": "ab",
+      "alias_entry": "ex",
+      "canonical_entry": "cd",
+      "expected_message": "alias \"ab\" of \"ex\" names the canonical tensor \"cd\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-unicode",
+      "alias": "ação.权重",
+      "alias_entry": "entrada.权重",
+      "canonical_entry": "canônico.权重",
+      "expected_message": "alias \"ação.权重\" of \"entrada.权重\" names the canonical tensor \"canônico.权重\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-line_separator",
+      "alias": "a b",
+      "alias_entry": "e x",
+      "canonical_entry": "c d",
+      "expected_message": "alias \"a b\" of \"e x\" names the canonical tensor \"c d\"; one name belongs to one parameter"
+    },
+    {
+      "id": "G15-combining",
+      "alias": "áb",
+      "alias_entry": "éx",
+      "canonical_entry": "ćd",
+      "expected_message": "alias \"áb\" of \"éx\" names the canonical tensor \"ćd\"; one name belongs to one parameter"
+    }
+  ]
+}
