@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   verify-source:
-    name: Download and verify pinned Pythia-70m artifact
+    name: Download and verify pinned Pythia-70m-deduped artifact
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -25,20 +25,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source_revision="a39f36b100fe8a5377810d56c3f4789b9c53ac42"
-          url="https://huggingface.co/EleutherAI/pythia-70m/resolve/${source_revision}/model.safetensors"
+          source_revision="e93a9faa9c77e5d09219f6c868bfc7a1bd65593c"
+          url="https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/${source_revision}/model.safetensors"
           file="$RUNNER_TEMP/model.safetensors"
           expected_size="166029852"
-          expected_sha256="ebfa4e2f18696ebd83716a0d39fe2c025f2ff8483f72a83ca59c475692fc9d15"
+          expected_sha256="3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
 
           curl --fail --location --retry 3 --retry-delay 2 --output "$file" "$url"
 
           actual_size="$(stat -c '%s' "$file")"
           actual_sha256="$(sha256sum "$file" | awk '{print $1}')"
 
-          printf '%s\n' \
+          printf '%s\\n' \
             "## HPSI G0 source integrity" \
             "" \
+            "- Source repository: EleutherAI/pythia-70m-deduped" \
             "- Source revision: $source_revision" \
             "- Expected size: $expected_size bytes" \
             "- Actual size: $actual_size bytes" \
