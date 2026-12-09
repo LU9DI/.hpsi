@@ -416,3 +416,30 @@ auditoria mobile/cloud) continuam separadas e preservadas.
 **A retomada das implementações continua NÃO AUTORIZADA.** O próximo passo é a
 decisão do proprietário sobre R2/R2A/R2B/R2C e sobre o fornecimento do fixture
 externo que desbloqueia G0.
+
+---
+
+## 13. Adendo pós-publicação — cadeia de SHAs
+
+A §7 registra a verificação imediatamente após o primeiro push, quando o branch
+remoto estava em `c32da01`. O commit deste próprio relatório avançou o branch.
+A cadeia completa, conferida por `git ls-remote` após cada push:
+
+| Ordem | SHA | Conteúdo | Resultado do push |
+|---|---|---|---|
+| 1 | `c32da01d9cb695a563eb605c5ace703b8c81292a` | todo o trabalho acumulado (768 commits à frente de `main`) | `* [new branch]` — branch criada |
+| 2 | `f7c596ba08f43fe9a0814191202c31549bad5503` | este relatório (418 linhas) | `c32da01..f7c596b` — fast-forward |
+| 3 | *(este adendo)* | correção do próprio relatório | push seguinte; SHA em `git log -1` |
+
+**Estado remoto conferido em cada passo** (inalterado nos três):
+
+```
+51c95b7d6243f1ab8fea2ffc52b219735d0460a7  refs/heads/main
+80913dd72ce3f1681804266edc3cae073426f6ab  refs/heads/feat/hpsi-core-container
+532eedc830360cc9ec26d28365a24791f7ab269b  refs/heads/audit/d15av-mobile
+e2fe594f8dcf6541ac501573dd52cfc91fdcde50  refs/heads/audit/d15av-mobile-g0-cloud
+```
+
+Nenhum force push em nenhum dos passos; todos foram fast-forward ou criação de
+branch. A auto-referência do SHA final é impossível dentro do próprio arquivo —
+o valor corrente está em `git rev-parse origin/feat/hpsi-v0.2-p0-4-smollm2-t0`.
