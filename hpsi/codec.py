@@ -1649,6 +1649,7 @@ def refine_additive_pairs(
     passes: int = 1,
     shortlist: int = 16,
     moments: np.ndarray | None = None,
+    adaptive: bool = False,
 ) -> AdditiveRepresentation:
     """Pairwise (2-opt) code refinement over fixed centers (Feature 013).
 
@@ -1672,6 +1673,17 @@ def refine_additive_pairs(
     bytes) and kernels consume it without change. A single-stage
     representation has no pair and is returned unchanged.
 
+    With ``adaptive=True`` (Feature 018) *shortlist* is a mean
+    candidate budget instead of a fixed width, mirroring Feature
+    017's triple tiers: per pair visit the quartile of subvectors
+    with the largest current residual distortion gets a wider
+    shortlist and the rest a narrower one, sized so the mean
+    candidate count per subvector never exceeds the fixed
+    ``(shortlist + 1) ** 2`` (incumbent included). The guard, rate
+    and determinism are unchanged; whether the reallocation buys
+    distortion at equal budget is a measured question
+    (benchmarks/feature018.py), not assumed.
+
     Encoder-side only. Cost per pass and pair is
     ``O((m*n/dim) * (K*dim + shortlist**2))`` plus dense fp32
     subvector/approximation copies of ``w`` (the 008/012 encoder
@@ -1694,6 +1706,8 @@ def refine_additive_pairs(
         raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
     if moments is not None:
         _check_moments(moments, n)
+    if not isinstance(adaptive, bool):
+        raise TypeError("adaptive must be a bool")
     if rep.stages < 2:
         return rep
 
@@ -1711,12 +1725,27 @@ def refine_additive_pairs(
         weights = np.tile(col_weights, (m, 1))
     sub = np.ascontiguousarray(w.reshape(-1, dim), dtype=np.float32)
     centers = [rep.codebooks[s].astype(np.float32) for s in range(stages)]
-    # Bound the (chunk, K) and (chunk, take+1, take+1) score buffers
-    # to ~4M fp32 elements (16 MiB) whatever shortlist/K validated.
-    chunk_size = max(1, min(8192, (1 << 22) // max(k, (take + 1) ** 2)))
+    if adaptive:
+        # Feature 018 tiers: top residual quartile wide, rest narrow,
+        # mean candidates <= fixed (take + 1) ** 2. take=16 -> 24/12
+        # (mean 283 <= 289); take=12 -> 18/9 (mean 165 <= 169);
+        # take=1 degenerates to fixed.
+        take_lo = max(1, take - max(2, take // 4))
+        take_hi = take
+        while (0.25 * (take_hi + 2) ** 2
+               + 0.75 * (take_lo + 1) ** 2) <= (take + 1) ** 2:
+            take_hi += 1
+        take_hi = min(take_hi, k)
+        take_lo = min(take_lo, k)
+    else:
+        take_hi = take_lo = take
+    # Bound the (chunk, K) and (chunk, take_hi+1, take_hi+1) score
+    # buffers to ~4M fp32 elements (16 MiB) whatever shortlist/K.
+    chunk_size = max(1, min(8192, (1 << 22) // max(k, (take_hi + 1) ** 2)))
 
     def shortlist_idx(target: np.ndarray, a: np.ndarray | None,
-                      cent: np.ndarray, current: np.ndarray) -> np.ndarray:
+                      cent: np.ndarray, current: np.ndarray,
+                      width: int) -> np.ndarray:
         """Lowest-distortion centers per row, incumbent appended last."""
         if a is None:
             dist = ((target ** 2).sum(axis=1)[:, None]
@@ -1725,7 +1754,7 @@ def refine_additive_pairs(
             dist = ((a * target ** 2).sum(axis=1)[:, None]
                     - 2.0 * (a * target) @ cent.T
                     + a @ (cent ** 2).T)
-        idx = np.argpartition(dist, take - 1, axis=1)[:, :take]
+        idx = np.argpartition(dist, width - 1, axis=1)[:, :width]
         idx = np.sort(idx, axis=1)
         return np.concatenate([idx, current[:, None]], axis=1)
 
@@ -1738,16 +1767,32 @@ def refine_additive_pairs(
             approx += centers[s][codes[s]]
         for s in range(stages):
             for t in range(s + 1, stages):
-                for start in range(0, sub.shape[0], chunk_size):
-                    rows = slice(start, start + chunk_size)
+                if adaptive and take_hi > take_lo:
+                    resid_all = sub - approx
+                    if weights is None:
+                        row_dist = (resid_all ** 2).sum(axis=1)
+                    else:
+                        row_dist = (weights * resid_all ** 2).sum(axis=1)
+                    n_hi = -(-sub.shape[0] // 4)
+                    order = np.argpartition(
+                        row_dist, sub.shape[0] - n_hi)
+                    tiers = ((np.sort(order[-n_hi:]), take_hi),
+                             (np.sort(order[:-n_hi]), take_lo))
+                else:
+                    tiers = ((np.arange(sub.shape[0]), take),)
+                for tier_rows, width_take in tiers:
+                 for start in range(0, len(tier_rows), chunk_size):
+                    rows = tier_rows[start:start + chunk_size]
                     target = (sub[rows] - (approx[rows]
                                             - centers[s][codes[s, rows]]
                                             - centers[t][codes[t, rows]]))
                     a = None if weights is None else weights[rows]
                     idx_s = shortlist_idx(target, a, centers[s],
-                                          codes[s, rows].astype(np.int64))
+                                          codes[s, rows].astype(np.int64),
+                                          width_take)
                     idx_t = shortlist_idx(target, a, centers[t],
-                                          codes[t, rows].astype(np.int64))
+                                          codes[t, rows].astype(np.int64),
+                                          width_take)
                     cand_s = centers[s][idx_s]      # (chunk, take+1, dim)
                     cand_t = centers[t][idx_t]
                     resid = target[:, None, :] - cand_s
