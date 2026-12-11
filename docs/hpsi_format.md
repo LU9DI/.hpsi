@@ -1,0 +1,67 @@
+# HPSI container format — v0.1
+
+Language-neutral binary contract implemented by the Python reference in
+`hpsi/` (Feature 001). A future Rust implementation must produce and accept
+identical bytes for identical inputs. All integers are little-endian.
+
+## Header (64 bytes, offset 0)
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | Magic `HPSI` |
+| 4 | 2 | Major version (0) |
+| 6 | 2 | Minor version (1) |
+| 8 | 4 | Flags (must be 0 in v0; unknown bits rejected) |
+| 12 | 4 | Header size (64) |
+| 16 | 8 | Tensor directory offset |
+| 24 | 8 | Tensor directory length |
+| 32 | 8 | Block directory offset |
+| 40 | 8 | Block directory length |
+| 48 | 8 | Total file length |
+| 56 | 4 | Header CRC-32 (computed with this field zeroed) |
+| 60 | 4 | Reserved (must be 0) |
+
+## Tensor directory
+
+`u32 count`, then per tensor: `u32 id`, `u16 name_len`, `u8 rank`,
+`u8 dtype`, `u16 codec`, name bytes (ASCII `[A-Za-z0-9_.\-]{1,128}`),
+`rank × u64 shape`, `u64 logical_bytes`, `u32 first_block`,
+`u32 block_count`. No trailing bytes allowed.
+
+Dtypes: 1=u8, 2=i8, 3=f16, 4=f32, 5=i32, 6=i64. Codecs: 0=raw stored
+bytes (only codec in v0; stored length must equal logical length).
+
+## Block directory
+
+`u32 count`, then fixed 56-byte records: `u32 block_id`, `u32 tensor_id`,
+`u32 block_index`, `u32 reserved=0`, `u64 logical_offset`,
+`u64 payload_offset`, `u64 stored_length`, `u64 logical_length`,
+`u32 payload_crc32`, `u16 codec`, `u16 flags=0`.
+
+## Invariants enforced by the reader
+
+- Declared file length equals actual length; directories lie inside the
+  file and overlap neither the header nor each other.
+- Tensor ids/names and block ids are unique; block tensor references exist;
+  block codec equals tensor codec.
+- Shape product (checked arithmetic) × dtype size equals logical bytes.
+- Per tensor, block indices are 0..n-1, logical ranges are contiguous and
+  cover exactly the logical bytes.
+- Payload ranges lie inside the file and overlap neither header,
+  directories, nor each other.
+- Configurable limits cap file size, counts, directory bytes, block bytes,
+  tensor bytes, rank, dimension and name length before allocation.
+- Opening reads header + directories only. Block reads seek to the payload
+  and verify CRC-32 before returning bytes.
+
+## Writer determinism
+
+Tensors sorted by name, sequential ids, 8-byte-aligned payloads, zero
+padding, no timestamps: identical inputs produce identical bytes. Writes
+are atomic (temp file, fsync, rename).
+
+## Versioning
+
+Major bump: old readers cannot safely interpret the layout. Minor bump:
+optional additions old readers may skip. Unknown major versions, flag bits
+and codecs are rejected with `UnsupportedVersionError`.
