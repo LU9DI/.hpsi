@@ -7,6 +7,41 @@ o caminho técnico **sem implementar integração prematura** e
 respeitando o bloqueio D-15 G0. Nenhum número aqui é claim novo:
 medições citadas são as dos artifacts em `benchmarks/results/`.
 
+## Norte consolidado dos quatro projetos
+
+Visão consolidada do dono (2026-12-11): **HPSI = dados, Zion = rede,
+AEGIS = privacidade, Aurix = inteligência.** O HPSI é o runtime
+verificável que executa operações diretamente sobre dados compactados
+e estruturados, com localização hierárquica em blocos, importador
+Safetensors e validação incorporada; aplicações possíveis incluem
+tensores, modelos de IA, inferência com acesso seletivo e menos
+memória. O desafio declarado do HPSI é **demonstrar vantagem prática
+e correção** — não presumir nenhuma das duas.
+
+Princípios comuns aos quatro projetos, que valem como norte aqui:
+
+1. Verificação em vez de confiança cega.
+2. Integridade e proveniência.
+3. Independência entre execução e validação.
+4. Resistência a falhas e a comportamentos incorretos.
+
+E a distinção obrigatória de maturidade: **ideia concebida,
+arquitetura documentada, protótipo implementado e capacidade
+comprovada são níveis diferentes**; hipótese não é tecnologia pronta.
+A semelhança conceitual entre os projetos **não** deve virar
+arquitetura unificada prematuramente: cada projeto comprova as
+próprias hipóteses, com testes e critérios específicos. Para o HPSI
+hoje, honestamente:
+
+| Componente | Nível atual |
+|---|---|
+| Container com blocos endereçáveis e integridade (main, Feature 001) | Protótipo implementado e testado |
+| Kernels direct-compute/lookup sem reconstrução densa (Features 002–006) | Protótipo implementado, medido em sintético |
+| Rate–distortion competitivo a ≈2 bits/peso | Capacidade comprovada **só** em pesos gaussianos sintéticos vs INT2 |
+| Localização hierárquica em blocos, importador Safetensors, validação incorporada ampla | Arquitetura/protótipo na linhagem Rust das branches, não mergeada na main |
+| Vantagem prática em modelo real local (qualidade, ms/token, memória) | Ideia/hipótese — não demonstrada |
+| Integração com o Aurix | Ideia condicionada ("se o Aurix der certo") — nenhuma integração implementada
+
 ## O que um agente local CPU-only precisa de um formato de pesos
 
 Um agente local (o Aurix, se der certo) rodando um modelo de
