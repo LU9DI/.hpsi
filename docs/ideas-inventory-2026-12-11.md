@@ -1,0 +1,76 @@
+# HPSI — Inventário de ideias mineradas e avaliação (2026-12-11)
+
+Registro da mineração pedida pelo dono do projeto: todos os
+repositórios têm ideias no GitHub, não só o Aurix. Fontes consultadas
+em 2026-12-11 para `LU9DI/.hpsi`: issues, PRs (abertos, draft e
+fechados), branches remotas e documentos de pesquisa/spec nas
+branches e na `main`. Avaliação contra README, constituição Spec Kit
+(`.specify/memory/constitution.md`) e o bloqueio D-15 G0 (fixture
+canônico externo de 166.029.852 bytes indisponível; nada de fixture
+sintético, nada que se aproxime do bloqueio sem especificação clara).
+
+## O que a mineração encontrou
+
+- **Issues:** nenhuma (abertas ou fechadas).
+- **PRs abertos/draft:** nenhum. Fechados/mergeados: #1–#4
+  (Features 001–005 e separação de pastas).
+- **Branches remotas:** além das já mergeadas (004, 005, layout,
+  001–003, CI), existem duas linhagens grandes **não mergeadas na
+  main** e duas branches de auditoria documental:
+  - `feat/hpsi-core-container` (650 commits à frente da main,
+    último em 2026-11-10): implementação Rust anterior — crates
+    `hpsi-format`/`hpsi-ops`, CLI, fuzzing, container RAW, VQ
+    experimental, auditorias de readiness/licença/segurança.
+  - `feat/hpsi-v0.2-p0-4-smollm2-t0` (771 commits à frente, último
+    em 2026-12-09): evolução da linhagem Rust — roadmap v0.2,
+    importador Safetensors (streaming), calibração por ativações,
+    manifest v2/v3, kernel CPU de lookup por linhas (B2.1), safe
+    loader, lazy digest, validação SmolLM2/GPT-NeoX e a longa trilha
+    de auditorias D-15.
+  - `audit/d15av-mobile` e `audit/d15av-mobile-g0-cloud`:
+    recuperação documental D-15 com restrições. **Fora do escopo de
+    implementação** enquanto o G0 não resolver; documentos
+    reconstruídos não são fonte verificada.
+- **Follow-ups nomeados nos converge da main:** lookup aditivo
+  (feito, 005), escalas por grupo no VQ dim 4, rate–distortion em
+  tensor real, quantização aditiva treinada conjuntamente.
+
+Ou seja: as ideias do HPSI não estão em issues — estão nas branches
+da linhagem Rust e nos converge reports da main (Python de
+referência). Qualquer ideia portada da linhagem Rust precisa de
+decisão do dono sobre a relação entre as duas linhagens (portar,
+substituir ou manter a main como referência medida); não é decisão
+que uma rodada de implementação deva tomar sozinha, e nada das
+branches deve ser deletado ou mergeado em massa sem essa decisão.
+
+## Avaliação das ideias
+
+| Ideia | Origem | Viabilidade agora | Veredito |
+|---|---|---|---|
+| Escalas por grupo no VQ dim 4 | Converge 003/004/005 | Alta: sintético, testável, sem fixture, protocolo existente | **Implementada nesta rodada (Feature 006)** |
+| Rate–distortion em tensor real | Converge 003/004/005; docs da linhagem Rust (real-checkpoint-evaluation) | Baixa agora: aproxima-se do bloqueio D-15 G0 sem especificação clara do tensor/fonte | Adiada até G0 ou especificação explícita do dono |
+| Quantização aditiva treinada conjuntamente | Converge 003 | Média: sintético e testável, mas encode já custa 85–93 s e o ganho sobre INT4 é incerto | Próxima candidata após a 006 |
+| Calibração ciente de ativações (momentos diagonais) | Branch v0.2 (`docs/activation-calibration.md`) | Média: na main dá para testar com ativações sintéticas correlacionadas; valor real exige ativações reais | Candidata futura; exige spec própria e cuidado para não virar claim real |
+| Lookup por linhas (embedding) com leitura só dos blocos intersectados | Branch v0.2 (B2.1, medido em tabela real) | Média: portável para a main com dados sintéticos; relevante para agente local (embedding) | Candidata futura, depois de decisão sobre linhagens |
+| Importador Safetensors / modelo real ponta a ponta | Branch v0.2 (roadmap v0.2, SmolLM2 T0) | Baixa agora: tensor real + decisão de linhagem | Adiada (ver `docs/vision-local-aurix.md`) |
+| Codecs do formato (ZSTD_FRAME, HPSI_CODEBOOK_V1), manifest v3 | Branch v0.2 (roadmap/format-decoder-plan) | Baixa: mudança de formato exige versionamento/migração e decisão de linhagem | Adiada |
+| Safe loader, lazy digest, fuzzing de parsers | Branch v0.2 (B2.5, B3.3, security plan) | Média: ideias de endurecimento portáveis ao container Python da main | Candidata futura de robustez, com spec |
+| Layout de códigos transposto no artefato (evitar transpose por chamada) | Converge 004/005 (custo do transpose divulgado) | Alta: sintético, mesmo tamanho de artefato | Candidata futura de kernel |
+| Escalas quantizadas (uint8 log) / grupo 512 como padrão | Derivada da Feature 006 | Alta, mas ganho medido das escalas foi pequeno | Só se tensor real justificar escalas |
+| GPU, MoE, low-rank, outliers/resíduos seletivos | README (roadmap/direção) | Baixa agora: marcos posteriores do roadmap | Adiada conforme roadmap |
+
+## Decisão desta rodada
+
+A melhor próxima ideia implementável sem violar o G0, sem duplicar
+trabalho mergeado e sem decidir sozinho o destino da linhagem Rust
+era **escalas por grupo no VQ dim 4** — nomeada em três converge
+reports, testável no protocolo existente e com veredito honesto
+possível nos dois sentidos. Implementada como Feature 006
+(`specs/006-group-scales-vq/`): erro cai pouco (−0,46% post-hoc,
+−1,30% normalizado) por +6,25% de taxa em pesos sintéticos i.i.d. —
+não paga a taxa aqui; valor em tensor real segue não medido.
+
+Próximos passos recomendados, em ordem: (1) decisão do dono sobre a
+relação main × linhagem Rust das branches; (2) quantização aditiva
+conjunta ou layout transposto, ambos sintéticos; (3) tensor real só
+com G0 resolvido ou especificação explícita.
