@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 import tracemalloc
 import unittest
 from pathlib import Path
@@ -86,7 +87,12 @@ class Feature003Tests(unittest.TestCase):
         self.assertLess(stats.peak_incremental_bytes, dense_fp16 // 4)
 
     def test_benchmark_smoke(self):
-        out = ROOT / "benchmarks" / "results"
+        # Smoke output goes to a temp dir outside the repo: recorded
+        # artifacts under benchmarks/results/ are evidence and must
+        # never be rewritten by running the test suite (audit M-03).
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name)
         proc = subprocess.run(
             [sys.executable, str(ROOT / "benchmarks" / "feature003.py"),
              "--size", "256", "--batch", "8", "--trials", "2",

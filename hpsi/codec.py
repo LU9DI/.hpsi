@@ -47,9 +47,50 @@ CODEBOOK_K = 256
 MAX_CODEBOOK_K = 256
 
 
+def _require_int(value: object, name: str) -> int:
+    """Deterministic int check: bool/float/str are not silently coerced."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise TypeError(f"{name} must be an int, got {type(value).__name__}")
+    return int(value)
+
+
+def _require_array(value: object, name: str) -> np.ndarray:
+    if not isinstance(value, np.ndarray):
+        raise TypeError(f"{name} must be a numpy array, got {type(value).__name__}")
+    return value
+
+
+def _check_finite(arr: np.ndarray, name: str) -> None:
+    """Reject NaN/Inf. Chunked so the boolean mask stays bounded even
+    when a kernel validates a large input batch."""
+    flat = arr.reshape(-1)
+    for start in range(0, flat.size, 65536):
+        if not np.isfinite(flat[start:start + 65536]).all():
+            raise ValueError(f"{name} must contain only finite values")
+
+
+def _check_fp16(arr: np.ndarray, name: str) -> None:
+    _require_array(arr, name)
+    if arr.dtype != np.float16:
+        raise ValueError(f"{name} must be float16, got {arr.dtype}")
+    _check_finite(arr, name)
+
+
+def _freeze(arr: np.ndarray) -> np.ndarray:
+    """Own a read-only copy: later mutation of the caller's array (or of
+    the representation's array) cannot change a validated representation
+    into an invalid one behind the kernels' backs (audit M-05)."""
+    owned = np.array(arr, copy=True)
+    owned.flags.writeable = False
+    return owned
+
+
 def _check_codebook(centers: np.ndarray, dim: int) -> int:
+    dim = _require_int(dim, "dim")
+    _require_array(centers, "codebook")
     if centers.ndim != 2 or centers.shape[1] != dim:
         raise ValueError(f"codebook must have shape (K, {dim})")
+    _check_fp16(centers, "codebook")
     k = int(centers.shape[0])
     if not 1 <= k <= MAX_CODEBOOK_K:
         raise ValueError(f"codebook K={k} outside 1..{MAX_CODEBOOK_K} (uint8 codes)")
@@ -57,6 +98,7 @@ def _check_codebook(centers: np.ndarray, dim: int) -> int:
 
 
 def _check_codes(codes: np.ndarray, k: int) -> None:
+    _require_array(codes, "codes")
     if codes.dtype != np.uint8:
         raise ValueError("codes must be uint8")
     if codes.size and int(codes.max()) >= k:
@@ -64,21 +106,55 @@ def _check_codes(codes: np.ndarray, k: int) -> None:
 
 
 def _check_rep_shape(shape: tuple[int, int], dim: int) -> tuple[int, int]:
-    m, n = shape
+    dim = _require_int(dim, "dim")
+    if not isinstance(shape, (tuple, list)) or len(shape) != 2:
+        raise ValueError("shape must be a (m, n) pair")
+    m = _require_int(shape[0], "shape[0]")
+    n = _require_int(shape[1], "shape[1]")
     if m < 1 or n < 1 or dim < 1 or n % dim:
         raise ValueError("shape (m, n) must be positive with n divisible by dim")
     return m, n
 
 
+def _check_input(x: np.ndarray, n: int) -> None:
+    """Kernel input contract: float32, finite, shape exactly (batch, n).
+
+    A wider x used to be silently truncated to the first n columns by
+    every kernel (audit M-05); an integration error must fail loudly.
+    """
+    _require_array(x, "x")
+    if x.ndim != 2 or x.shape[1] != n:
+        raise ValueError(f"x must have shape (batch, {n}), got {x.shape}")
+    if x.dtype != np.float32:
+        raise ValueError(f"x must be float32, got {x.dtype}")
+    _check_finite(x, "x")
+
+
+def _check_weight_matrix(w: np.ndarray, name: str = "w") -> tuple[int, int]:
+    _require_array(w, name)
+    if w.ndim != 2 or w.shape[0] < 1 or w.shape[1] < 1:
+        raise ValueError(f"{name} must be a non-empty 2-D matrix, got {w.shape}")
+    if w.dtype != np.float32:
+        raise ValueError(f"{name} must be float32, got {w.dtype}")
+    _check_finite(w, name)
+    return int(w.shape[0]), int(w.shape[1])
+
+
 # -- deterministic data ---------------------------------------------------
 
 def generate_matrix(m: int, n: int, seed: int = SEED_MATRIX) -> np.ndarray:
-    rng = np.random.default_rng(seed)
+    m, n = _require_int(m, "m"), _require_int(n, "n")
+    if m < 1 or n < 1:
+        raise ValueError("m and n must be >= 1")
+    rng = np.random.default_rng(_require_int(seed, "seed"))
     return (rng.standard_normal((m, n), dtype=np.float32) / np.sqrt(n)).astype(np.float32)
 
 
 def generate_inputs(batch: int, n: int, seed: int) -> np.ndarray:
-    rng = np.random.default_rng(seed)
+    batch, n = _require_int(batch, "batch"), _require_int(n, "n")
+    if batch < 1 or n < 1:
+        raise ValueError("batch and n must be >= 1")
+    rng = np.random.default_rng(_require_int(seed, "seed"))
     return rng.standard_normal((batch, n), dtype=np.float32)
 
 
@@ -93,12 +169,17 @@ def input_splits(batch: int, n: int) -> dict[str, np.ndarray]:
 # -- FP16 reference --------------------------------------------------------
 
 def fp16_kernel(x: np.ndarray, w16: np.ndarray) -> np.ndarray:
+    _require_array(w16, "w16")
+    if w16.ndim != 2 or w16.shape[0] < 1 or w16.shape[1] < 1:
+        raise ValueError(f"w16 must be a non-empty 2-D matrix, got {w16.shape}")
+    _check_fp16(w16, "w16")
+    _check_input(x, int(w16.shape[1]))
     return x @ w16.astype(np.float32).T
 
 
 # -- INT4 / INT2 baselines -------------------------------------------------
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class IntRepresentation:
     bits: int
     packed: np.ndarray          # uint8, (m, n * bits / 8)
@@ -107,22 +188,40 @@ class IntRepresentation:
     group: int = INT_GROUP
 
     def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "bits", _require_int(self.bits, "bits"))
+        object.__setattr__(self, "group", _require_int(self.group, "group"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, 1))
+        object.__setattr__(self, "packed", _freeze(self.packed))
+        object.__setattr__(self, "scales", _freeze(self.scales))
+
+    def _validate(self) -> None:
+        """Re-checked by kernels: a representation mutated through
+        object.__setattr__ must still fail deterministically."""
         m, n = _check_rep_shape(self.shape, 1)
-        if self.bits not in (2, 4):
+        bits = _require_int(self.bits, "bits")
+        group = _require_int(self.group, "group")
+        if bits not in (2, 4):
             raise ValueError("bits must be 2 or 4")
-        if self.group < 1 or n % self.group or (n * self.bits) % 8:
+        if group < 1 or n % group or (n * bits) % 8:
             raise ValueError("group must divide n and n*bits must pack evenly")
-        if self.packed.shape != (m, n * self.bits // 8):
+        _require_array(self.packed, "packed")
+        if self.packed.dtype != np.uint8:
+            raise ValueError(f"packed must be uint8, got {self.packed.dtype}")
+        if self.packed.shape != (m, n * bits // 8):
             raise ValueError("packed shape must be (m, n * bits / 8)")
-        if self.scales.shape != (m, n // self.group):
+        _check_fp16(self.scales, "scales")
+        if self.scales.shape != (m, n // group):
             raise ValueError("scales shape must be (m, n / group)")
 
 
 def quantize_int(w: np.ndarray, bits: int, group: int = INT_GROUP) -> IntRepresentation:
+    bits = _require_int(bits, "bits")
+    group = _require_int(group, "group")
     if bits not in (2, 4):
         raise ValueError("bits must be 2 or 4")
-    m, n = w.shape
-    if n % group or (n * bits) % 8:
+    m, n = _check_weight_matrix(w)
+    if group < 1 or n % group or (n * bits) % 8:
         raise ValueError("n must be divisible by group and pack evenly")
     qmax = 2 ** (bits - 1) - 1
     grouped = w.reshape(m, n // group, group)
@@ -166,7 +265,12 @@ def _unpack_int(rep: IntRepresentation, row_slice: slice) -> np.ndarray:
 
 
 def int_kernel(x: np.ndarray, rep: IntRepresentation, row_chunk: int = 256) -> np.ndarray:
-    m, _ = rep.shape
+    rep._validate()
+    row_chunk = _require_int(row_chunk, "row_chunk")
+    if row_chunk < 1:
+        raise ValueError("row_chunk must be >= 1")
+    m, n = rep.shape
+    _check_input(x, n)
     y = np.empty((x.shape[0], m), dtype=np.float32)
     for start in range(0, m, row_chunk):
         slab = _unpack_int(rep, slice(start, min(start + row_chunk, m)))
@@ -176,7 +280,7 @@ def int_kernel(x: np.ndarray, rep: IntRepresentation, row_chunk: int = 256) -> n
 
 # -- Codebook representation + direct-compute kernel -----------------------
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class CodebookRepresentation:
     codes: np.ndarray           # uint8, (m, n / dim)
     codebook: np.ndarray        # float16, (K, dim)
@@ -184,8 +288,16 @@ class CodebookRepresentation:
     dim: int = CODEBOOK_DIM
 
     def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
+        object.__setattr__(self, "codes", _freeze(self.codes))
+        object.__setattr__(self, "codebook", _freeze(self.codebook))
+
+    def _validate(self) -> None:
         m, n = _check_rep_shape(self.shape, self.dim)
         k = _check_codebook(self.codebook, self.dim)
+        _require_array(self.codes, "codes")
         if self.codes.shape != (m, n // self.dim):
             raise ValueError("codes shape must be (m, n / dim)")
         _check_codes(self.codes, k)
@@ -200,9 +312,16 @@ def train_codebook(
     seed: int = SEED_CODEBOOK,
 ) -> np.ndarray:
     """Deterministic seeded Lloyd k-means on weight subvectors."""
+    k = _require_int(k, "k")
+    dim = _require_int(dim, "dim")
+    sample_size = _require_int(sample_size, "sample_size")
+    iterations = _require_int(iterations, "iterations")
+    seed = _require_int(seed, "seed")
     if not 1 <= k <= MAX_CODEBOOK_K:
         raise ValueError(f"k={k} outside 1..{MAX_CODEBOOK_K} (uint8 codes)")
-    m, n = w.shape
+    if dim < 1 or sample_size < 1 or iterations < 0:
+        raise ValueError("dim/sample_size must be >= 1 and iterations >= 0")
+    m, n = _check_weight_matrix(w)
     if n % dim:
         raise ValueError("n must be divisible by subvector dim")
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
@@ -238,8 +357,11 @@ def train_codebook(
 
 def encode_codebook(w: np.ndarray, codebook16: np.ndarray,
                     dim: int = CODEBOOK_DIM) -> CodebookRepresentation:
+    dim = _require_int(dim, "dim")
     _check_codebook(codebook16, dim)
-    m, n = w.shape
+    m, n = _check_weight_matrix(w)
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
     centers = codebook16.astype(np.float32)
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
     codes = np.empty(sub.shape[0], dtype=np.uint8)
@@ -267,7 +389,9 @@ def codebook_kernel(x: np.ndarray, rep: CodebookRepresentation,
     Never allocates an m x n array. ``stats`` records the largest decoded
     slab and tracemalloc peak incremental allocation during the kernel.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
     dim = rep.dim
     centers = rep.codebook.astype(np.float32)  # K x dim, small
     y = np.zeros((x.shape[0], m), dtype=np.float32)
@@ -306,7 +430,9 @@ def codebook_lookup_kernel(x: np.ndarray, rep: CodebookRepresentation,
     latency. ``stats`` records the largest lookup table and tracemalloc
     peak incremental allocation during the kernel.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
     dim = rep.dim
     tracing = tracemalloc.is_tracing()
     if tracing:
@@ -331,6 +457,7 @@ def codebook_lookup_kernel(x: np.ndarray, rep: CodebookRepresentation,
 
 def decode_codebook_reference(rep: CodebookRepresentation) -> np.ndarray:
     """Test-only full decode. Never used on the HPSI kernel path."""
+    rep._validate()
     m, n = rep.shape
     centers = rep.codebook.astype(np.float32)
     return centers[rep.codes].reshape(m, n)
@@ -341,7 +468,7 @@ def decode_codebook_reference(rep: CodebookRepresentation) -> np.ndarray:
 SCALE_GROUP = 128
 
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class ScaledCodebookRepresentation:
     codes: np.ndarray           # uint8, (m, n / dim)
     codebook: np.ndarray        # float16, (K, dim)
@@ -351,18 +478,31 @@ class ScaledCodebookRepresentation:
     group: int = SCALE_GROUP
 
     def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
+        object.__setattr__(self, "group", _require_int(self.group, "group"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
+        object.__setattr__(self, "codes", _freeze(self.codes))
+        object.__setattr__(self, "codebook", _freeze(self.codebook))
+        object.__setattr__(self, "scales", _freeze(self.scales))
+
+    def _validate(self) -> None:
         m, n = _check_rep_shape(self.shape, self.dim)
         _check_scale_group(n, self.dim, self.group)
         k = _check_codebook(self.codebook, self.dim)
+        _require_array(self.codes, "codes")
         if self.codes.shape != (m, n // self.dim):
             raise ValueError("codes shape must be (m, n / dim)")
+        _check_fp16(self.scales, "scales")
         if self.scales.shape != (m, n // self.group):
             raise ValueError("scales shape must be (m, n / group)")
         _check_codes(self.codes, k)
 
 
 def _check_scale_group(n: int, dim: int, group: int) -> None:
-    if group < dim or group % dim or n % group:
+    dim = _require_int(dim, "dim")
+    group = _require_int(group, "group")
+    if dim < 1 or group < dim or group % dim or n % group:
         raise ValueError("group must be a multiple of dim and divide n")
 
 
@@ -373,9 +513,10 @@ def normalize_groups(w: np.ndarray, group: int = SCALE_GROUP) -> np.ndarray:
     codebook trained on it specializes on subvector shape rather than
     magnitude; magnitudes are restored by fitted scales (FR-002/003).
     """
-    m, n = w.shape
-    if n % group:
-        raise ValueError("n must be divisible by group")
+    group = _require_int(group, "group")
+    m, n = _check_weight_matrix(w)
+    if group < 1 or n % group:
+        raise ValueError("group must be >= 1 and divide n")
     grouped = w.reshape(m, n // group, group)
     rms = np.sqrt((grouped.astype(np.float64) ** 2).mean(axis=2))
     safe = np.where(rms > 0, rms, 1.0)
@@ -392,7 +533,10 @@ def fit_group_scales(w: np.ndarray, rep: CodebookRepresentation,
     all zero) yields the neutral scale 1.0. Decodes in row chunks, so
     no dense ``m x n`` decode exists even encoder-side.
     """
+    rep._validate()
+    group = _require_int(group, "group")
     m, n = rep.shape
+    _check_weight_matrix(w)
     if w.shape != (m, n):
         raise ValueError("w shape must match representation shape")
     _check_scale_group(n, rep.dim, group)
@@ -425,11 +569,10 @@ def scaled_codebook_lookup_kernel(
     never decodes a weight slab; the codes transpose is built inside
     the kernel so its cost is part of the measured latency.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
     dim, group = rep.dim, rep.group
-    _check_scale_group(n, dim, group)
-    if rep.scales.shape != (m, n // group):
-        raise ValueError("scales shape must be (m, n / group)")
     tracing = tracemalloc.is_tracing()
     if tracing:
         tracemalloc.clear_traces()
@@ -458,6 +601,7 @@ def scaled_codebook_lookup_kernel(
 
 def decode_scaled_reference(rep: ScaledCodebookRepresentation) -> np.ndarray:
     """Test-only full decode. Never used on the HPSI kernel path."""
+    rep._validate()
     m, n = rep.shape
     centers = rep.codebook.astype(np.float32)
     decoded = centers[rep.codes].reshape(m, n // rep.group, rep.group)
@@ -471,7 +615,7 @@ ADDITIVE_DIM = 8
 ADDITIVE_REFINEMENT_PASSES = 2
 
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class AdditiveRepresentation:
     codes: np.ndarray           # uint8, (stages, m, n / dim)
     codebooks: np.ndarray       # float16, (stages, K, dim)
@@ -479,15 +623,25 @@ class AdditiveRepresentation:
     dim: int = ADDITIVE_DIM
 
     def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
+        object.__setattr__(self, "codes", _freeze(self.codes))
+        object.__setattr__(self, "codebooks", _freeze(self.codebooks))
+
+    def _validate(self) -> None:
         m, n = _check_rep_shape(self.shape, self.dim)
+        _require_array(self.codebooks, "codebooks")
         if self.codebooks.ndim != 3 or self.codebooks.shape[2] != self.dim:
             raise ValueError("codebooks must have shape (stages, K, dim)")
         stages = int(self.codebooks.shape[0])
         if stages < 1:
             raise ValueError("stages must be >= 1")
+        _check_fp16(self.codebooks, "codebooks")
         k = _check_codebook(self.codebooks[0], self.dim)
         if any(int(cb.shape[0]) != k for cb in self.codebooks):
             raise ValueError("all stages must share the same K")
+        _require_array(self.codes, "codes")
         if self.codes.shape != (stages, m, n // self.dim):
             raise ValueError("codes shape must be (stages, m, n / dim)")
         _check_codes(self.codes, k)
@@ -499,7 +653,16 @@ class AdditiveRepresentation:
 
 def _nearest_codes(sub: np.ndarray, centers: np.ndarray) -> np.ndarray:
     """Nearest-center index per row of ``sub`` (fp32), chunked."""
-    _check_codebook(centers, centers.shape[1] if centers.ndim == 2 else -1)
+    _require_array(sub, "sub")
+    _require_array(centers, "centers")
+    if centers.ndim != 2 or not 1 <= centers.shape[0] <= MAX_CODEBOOK_K:
+        raise ValueError(f"centers must have shape (K, dim) with K <= {MAX_CODEBOOK_K}")
+    if sub.ndim != 2 or sub.shape[1] != centers.shape[1]:
+        raise ValueError("sub must have shape (rows, dim) matching centers")
+    if sub.dtype != np.float32 or centers.dtype != np.float32:
+        raise ValueError("sub and centers must be float32")
+    _check_finite(sub, "sub")
+    _check_finite(centers, "centers")
     codes = np.empty(sub.shape[0], dtype=np.uint8)
     center_sq = (centers ** 2).sum(axis=1)
     for s in range(0, sub.shape[0], 131072):
@@ -523,9 +686,13 @@ def train_additive_codebooks(
     Encoder-side only; holds one dense fp32 residual copy. Returns fp16
     codebooks of shape (stages, K, dim). Stage seeds are ``seed + stage``.
     """
+    stages = _require_int(stages, "stages")
+    dim = _require_int(dim, "dim")
     if stages < 1:
         raise ValueError("stages must be >= 1")
-    m, n = w.shape
+    if dim < 1:
+        raise ValueError("dim must be >= 1")
+    m, n = _check_weight_matrix(w)
     if n % dim:
         raise ValueError("n must be divisible by subvector dim")
     residual = w.astype(np.float32, copy=True)
@@ -555,11 +722,20 @@ def encode_additive(
     center to the residual left by the other stages, which never increases
     per-subvector squared error. Encoder-side only; chunked over subvectors.
     """
+    refinement_passes = _require_int(refinement_passes, "refinement_passes")
+    dim = _require_int(dim, "dim")
     if refinement_passes < 0:
         raise ValueError("refinement_passes must be >= 0")
-    m, n = w.shape
+    if dim < 1:
+        raise ValueError("dim must be >= 1")
+    m, n = _check_weight_matrix(w)
     if n % dim:
         raise ValueError("n must be divisible by subvector dim")
+    _require_array(codebooks16, "codebooks")
+    if codebooks16.ndim != 3 or codebooks16.shape[0] < 1 or codebooks16.shape[2] != dim:
+        raise ValueError("codebooks must have shape (stages, K, dim)")
+    _check_fp16(codebooks16, "codebooks")
+    _check_codebook(codebooks16[0], dim)
     stages = int(codebooks16.shape[0])
     centers = [codebooks16[s].astype(np.float32) for s in range(stages)]
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
@@ -587,7 +763,9 @@ def additive_kernel(x: np.ndarray, rep: AdditiveRepresentation,
 
     Never allocates an m x n array; the largest decoded slab is m x dim.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
     dim = rep.dim
     centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
     y = np.zeros((x.shape[0], m), dtype=np.float32)
@@ -633,7 +811,9 @@ def additive_lookup_kernel(x: np.ndarray, rep: AdditiveRepresentation,
     kernel; ``groups_processed`` counts input groups, as in
     ``additive_kernel``.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
     dim = rep.dim
     tracing = tracemalloc.is_tracing()
     if tracing:
@@ -661,6 +841,7 @@ def additive_lookup_kernel(x: np.ndarray, rep: AdditiveRepresentation,
 
 def decode_additive_reference(rep: AdditiveRepresentation) -> np.ndarray:
     """Test-only full decode. Never used on the HPSI kernel path."""
+    rep._validate()
     m, n = rep.shape
     out = np.zeros((m, n // rep.dim, rep.dim), dtype=np.float32)
     for s in range(rep.stages):
@@ -671,13 +852,31 @@ def decode_additive_reference(rep: AdditiveRepresentation) -> np.ndarray:
 # -- metrics ----------------------------------------------------------------
 
 def error_metrics(y: np.ndarray, y_ref: np.ndarray) -> dict[str, float]:
-    diff = (y - y_ref).astype(np.float64)
+    """Held-out error metrics. Non-finite or mismatched inputs are an
+    error, never a metric: NaN used to report cosine 1.0 (audit B-03),
+    i.e. a perfect-looking score for a broken output."""
+    _require_array(y, "y")
+    _require_array(y_ref, "y_ref")
+    if y.shape != y_ref.shape:
+        raise ValueError(f"y shape {y.shape} != y_ref shape {y_ref.shape}")
+    if y.size == 0:
+        raise ValueError("y and y_ref must be non-empty")
+    for name, arr in (("y", y), ("y_ref", y_ref)):
+        if arr.dtype not in (np.float16, np.float32, np.float64):
+            raise ValueError(f"{name} must be a float array, got {arr.dtype}")
+        _check_finite(arr, name)
+    y64 = y.astype(np.float64)
     ref = y_ref.astype(np.float64)
-    denom = np.linalg.norm(ref)
-    cos = float((y.astype(np.float64) * ref).sum() /
-                (np.linalg.norm(y) * denom)) if denom else 1.0
+    diff = y64 - ref
+    denom = float(np.linalg.norm(ref))
+    y_norm = float(np.linalg.norm(y64))
+    if denom == 0.0:
+        if y_norm != 0.0:
+            raise ValueError("relative error is undefined for a zero reference")
+        return {"relative_l2": 0.0, "cosine": 1.0, "max_abs": 0.0}
+    cos = float((y64 * ref).sum() / (y_norm * denom)) if y_norm else 0.0
     return {
-        "relative_l2": float(np.linalg.norm(diff) / denom) if denom else 0.0,
+        "relative_l2": float(np.linalg.norm(diff) / denom),
         "cosine": max(-1.0, min(1.0, cos)),
         "max_abs": float(np.abs(diff).max()),
     }

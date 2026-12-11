@@ -18,6 +18,7 @@ from .format import (
     DEFAULT_LIMITS,
     DTYPE_SIZES,
     FORMAT_MAJOR,
+    FORMAT_MINOR,
     HEADER_CRC_OFFSET,
     HEADER_SIZE,
     HEADER_STRUCT,
@@ -41,6 +42,7 @@ from .format import (
 )
 
 _READ_CHUNK = 1024 * 1024
+_ALIGNMENT = 8  # payload alignment; gaps below this are padding
 
 
 def _check_range(offset: int, length: int, file_length: int, what: str) -> None:
@@ -59,6 +61,7 @@ class HpsiReader:
     def __init__(self, handle: BinaryIO, limits: Limits = DEFAULT_LIMITS):
         self._handle = handle
         self._limits = limits
+        self._padding_ranges: list[tuple[int, int]] = []
         self.header, self.tensors, self.blocks = self._parse()
         self._tensor_by_name = {t.name: t for t in self.tensors}
         self._block_by_id = {b.block_id: b for b in self.blocks}
@@ -299,6 +302,39 @@ class HpsiReader:
             if b_start < a_end:
                 raise CorruptFileError(f"blocks {a_id} and {b_id} payloads overlap")
 
+        # Unreferenced bytes (audit B-01): in a format minor this reader
+        # fully knows (<= FORMAT_MINOR) every byte must belong to the
+        # header, a directory or a payload, apart from <8-byte alignment
+        # padding. A larger gap is hidden/unaccounted data. For a newer
+        # minor, unreferenced regions may be optional additions an old
+        # reader skips (constitution principle 7; unknown *mandatory*
+        # features are already rejected via flags/codecs), so gaps are
+        # tolerated there -- rejecting unknown minors outright would
+        # break the documented minor-compatibility rule (audit B-02).
+        if header.minor <= FORMAT_MINOR:
+            referenced = sorted(
+                [(start, stop) for start, stop, _ in protected]
+                + [(start, stop) for start, stop, _ in payload_ranges]
+            )
+            cursor = 0
+            for start, stop in referenced:
+                if start - cursor >= _ALIGNMENT:
+                    raise CorruptFileError(
+                        f"{start - cursor} unreferenced bytes at offset {cursor} "
+                        f"in format {header.major}.{header.minor}"
+                    )
+                if start > cursor:
+                    self._padding_ranges.append((cursor, start))
+                cursor = max(cursor, stop)
+            if header.file_length - cursor >= _ALIGNMENT:
+                raise CorruptFileError(
+                    f"{header.file_length - cursor} unreferenced trailing "
+                    f"bytes at offset {cursor} in format "
+                    f"{header.major}.{header.minor}"
+                )
+            if header.file_length > cursor:
+                self._padding_ranges.append((cursor, header.file_length))
+
         blocks_by_tensor: dict[int, list[BlockDescriptor]] = {}
         for block in blocks:
             blocks_by_tensor.setdefault(block.tensor_id, []).append(block)
@@ -378,6 +414,15 @@ class HpsiReader:
                 remaining -= len(chunk)
             if crc & 0xFFFFFFFF != block.crc32:
                 raise ChecksumError(f"block {block.block_id} CRC-32 mismatch")
+        # Alignment padding must be zero (writer determinism contract);
+        # non-zero padding is hidden data in a known-minor file. Checked
+        # here, not at open, so opening still reads header+directories
+        # only (FR-007).
+        for start, stop in self._padding_ranges:
+            if any(self._read_exact_at(start, stop - start, "padding")):
+                raise CorruptFileError(
+                    f"non-zero alignment padding at offset {start}"
+                )
         return len(self.blocks)
 
     def metadata(self) -> dict:

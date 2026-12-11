@@ -12,10 +12,25 @@
 4. Representations built from untrusted payloads with codes outside
    the codebook crashed kernels with IndexError instead of a
    deterministic ValueError at construction.
+5. Kernels silently truncated an input wider than n, accepted
+   row_chunk <= 0 (returning uninitialized output for -1), and trusted
+   mutable representations that could be invalidated after construction
+   (audit M-05, 2026-12-11).
+6. Codebooks/scales/packed accepted wrong dtypes and NaN/Inf, and
+   error_metrics reported cosine 1.0 for NaN output (audit B-03).
+7. Encoder/kernel integer arguments (dim/group/row_chunk/...) leaked
+   ZeroDivisionError/TypeError or were silently coerced (audit B-04).
+8. Writer leaked TypeError/struct.error for bytes names, float/bool
+   shapes and str data (audit B-04); the reader accepted arbitrarily
+   many unreferenced/hidden bytes in a known-minor file (audit B-01).
+   Unknown minors stay accepted per the minor-compatibility rule
+   (audit B-02 decision: mandatory features are gated by flags/codecs).
 """
 
+import dataclasses
 import io
 import struct
+import zlib
 import unittest
 
 import numpy as np
@@ -103,6 +118,268 @@ class CodebookIntegrityTests(unittest.TestCase):
             codec.IntRepresentation(
                 3, np.zeros((1, 4), dtype=np.uint8),
                 np.ones((1, 1), dtype=np.float16), (1, 128), 128)
+
+
+def _small_codebook_rep():
+    # K=16 so code 200 is out of range; m=4, n=16, dim=8.
+    return codec.CodebookRepresentation(
+        np.zeros((4, 2), dtype=np.uint8),
+        np.zeros((16, 8), dtype=np.float16), (4, 16), 8)
+
+
+class KernelInputTests(unittest.TestCase):
+    def setUp(self):
+        self.x = codec.generate_inputs(2, 16, seed=3)
+        self.rep = _small_codebook_rep()
+
+    def test_wider_or_narrower_input_rejected_not_truncated(self):
+        wide = np.hstack([self.x, np.full((2, 100), 999, dtype=np.float32)])
+        for kernel in (codec.codebook_kernel, codec.codebook_lookup_kernel):
+            with self.assertRaises(ValueError):
+                kernel(wide, self.rep)
+            with self.assertRaises(ValueError):
+                kernel(self.x[:, :8], self.rep)
+            with self.assertRaises(ValueError):
+                kernel(self.x[0], self.rep)  # 1-D
+
+    def test_input_dtype_and_finitude_checked(self):
+        with self.assertRaises(ValueError):
+            codec.codebook_kernel(self.x.astype(np.float64), self.rep)
+        bad = self.x.copy(); bad[0, 0] = np.nan
+        with self.assertRaises(ValueError):
+            codec.codebook_lookup_kernel(bad, self.rep)
+        bad[0, 0] = np.inf
+        with self.assertRaises(ValueError):
+            codec.codebook_kernel(bad, self.rep)
+        with self.assertRaises(TypeError):
+            codec.codebook_kernel([[0.0] * 16], self.rep)
+
+    def test_int_kernel_row_chunk_and_input(self):
+        w = codec.generate_matrix(4, 128, seed=1)
+        rep = codec.quantize_int(w, 4)
+        x = codec.generate_inputs(2, 128, seed=2)
+        for row_chunk in (-1, 0):
+            with self.assertRaises(ValueError):
+                codec.int_kernel(x, rep, row_chunk=row_chunk)
+        with self.assertRaises(TypeError):
+            codec.int_kernel(x, rep, row_chunk=1.5)
+        with self.assertRaises(ValueError):
+            codec.int_kernel(np.hstack([x, x]), rep)
+
+    def test_additive_and_scaled_kernels_check_input(self):
+        additive = codec.AdditiveRepresentation(
+            np.zeros((2, 4, 2), dtype=np.uint8),
+            np.zeros((2, 16, 8), dtype=np.float16), (4, 16), 8)
+        scaled = codec.ScaledCodebookRepresentation(
+            np.zeros((4, 4), dtype=np.uint8),
+            np.zeros((16, 4), dtype=np.float16),
+            np.ones((4, 1), dtype=np.float16), (4, 16), 4, 16)
+        wide = np.hstack([self.x, self.x])
+        for kernel, rep in ((codec.additive_kernel, additive),
+                            (codec.additive_lookup_kernel, additive),
+                            (codec.scaled_codebook_lookup_kernel, scaled)):
+            with self.assertRaises(ValueError):
+                kernel(wide, rep)
+            # Correct shape still computes.
+            self.assertEqual(kernel(self.x, rep).shape, (2, 4))
+
+
+class RepresentationImmutabilityTests(unittest.TestCase):
+    def test_representation_is_frozen_and_arrays_read_only(self):
+        rep = _small_codebook_rep()
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            rep.dim = 4
+        with self.assertRaises(ValueError):
+            rep.codes[0, 0] = 200
+        with self.assertRaises(ValueError):
+            rep.codebook[0, 0] = np.nan
+
+    def test_caller_array_mutation_does_not_leak_into_rep(self):
+        codes = np.zeros((4, 2), dtype=np.uint8)
+        codebook = np.zeros((16, 8), dtype=np.float16)
+        rep = codec.CodebookRepresentation(codes, codebook, (4, 16), 8)
+        codes[0, 0] = 200
+        codebook[0, 0] = np.nan
+        self.assertEqual(int(rep.codes[0, 0]), 0)
+        self.assertTrue(np.isfinite(rep.codebook).all())
+
+    def test_kernel_revalidates_even_if_frozen_bypassed(self):
+        rep = _small_codebook_rep()
+        object.__setattr__(
+            rep, "codes", np.full((4, 2), 200, dtype=np.uint8))
+        x = codec.generate_inputs(2, 16, seed=3)
+        with self.assertRaises(ValueError):  # not IndexError
+            codec.codebook_lookup_kernel(x, rep)
+
+    def test_wrong_dtypes_and_nonfinite_rejected_at_construction(self):
+        cases = [
+            # codebook int64 / NaN / Inf
+            lambda: codec.CodebookRepresentation(
+                np.zeros((1, 1), np.uint8), np.zeros((16, 8), np.int64),
+                (1, 8), 8),
+            lambda: codec.CodebookRepresentation(
+                np.zeros((1, 1), np.uint8),
+                np.full((16, 8), np.nan, np.float16), (1, 8), 8),
+            lambda: codec.CodebookRepresentation(
+                np.zeros((1, 1), np.uint8),
+                np.full((16, 8), np.inf, np.float16), (1, 8), 8),
+            # packed float, scales object / NaN
+            lambda: codec.IntRepresentation(
+                4, np.zeros((1, 64), np.float32),
+                np.ones((1, 1), np.float16), (1, 128), 128),
+            lambda: codec.IntRepresentation(
+                4, np.zeros((1, 64), np.uint8),
+                np.full((1, 1), np.nan, np.float16), (1, 128), 128),
+            lambda: codec.ScaledCodebookRepresentation(
+                np.zeros((1, 2), np.uint8), np.zeros((16, 4), np.float16),
+                np.ones((1, 1), object), (1, 8), 4, 8),
+            lambda: codec.AdditiveRepresentation(
+                np.zeros((1, 1, 1), np.uint8),
+                np.full((1, 16, 8), np.nan, np.float16), (1, 8), 8),
+            # non-array payloads and bool/float shape entries
+            lambda: codec.CodebookRepresentation(
+                [[0]], np.zeros((16, 8), np.float16), (1, 8), 8),
+            lambda: codec.CodebookRepresentation(
+                np.zeros((1, 1), np.uint8), np.zeros((16, 8), np.float16),
+                (True, 8), 8),
+            lambda: codec.CodebookRepresentation(
+                np.zeros((1, 1), np.uint8), np.zeros((16, 8), np.float16),
+                (1.0, 8), 8),
+        ]
+        for make in cases:
+            with self.assertRaises((ValueError, TypeError)):
+                make()
+
+
+class ErrorMetricsTests(unittest.TestCase):
+    def test_nan_never_reports_perfect_cosine(self):
+        with self.assertRaises(ValueError):
+            codec.error_metrics(
+                np.array([[np.nan]], dtype=np.float32),
+                np.array([[1.0]], dtype=np.float32))
+        with self.assertRaises(ValueError):
+            codec.error_metrics(
+                np.array([[1.0]], dtype=np.float32),
+                np.array([[np.inf]], dtype=np.float32))
+
+    def test_shape_dtype_and_zero_reference(self):
+        with self.assertRaises(ValueError):
+            codec.error_metrics(np.zeros((2, 2), np.float32),
+                                np.zeros((2, 3), np.float32))
+        with self.assertRaises(ValueError):
+            codec.error_metrics(np.zeros((0,), np.float32),
+                                np.zeros((0,), np.float32))
+        with self.assertRaises(ValueError):  # undefined relative error
+            codec.error_metrics(np.ones((2, 2), np.float32),
+                                np.zeros((2, 2), np.float32))
+        both_zero = codec.error_metrics(np.zeros((2, 2), np.float32),
+                                        np.zeros((2, 2), np.float32))
+        self.assertEqual(both_zero["cosine"], 1.0)
+        y_zero = codec.error_metrics(np.zeros((2, 2), np.float32),
+                                     np.ones((2, 2), np.float32))
+        self.assertEqual(y_zero["cosine"], 0.0)
+        self.assertEqual(y_zero["relative_l2"], 1.0)
+
+
+class EncoderArgumentTests(unittest.TestCase):
+    def setUp(self):
+        self.w = codec.generate_matrix(16, 128, seed=1)
+
+    def test_zero_or_negative_dim_group_are_value_errors(self):
+        for make in (
+                lambda: codec.quantize_int(self.w, 4, group=0),
+                lambda: codec.train_codebook(self.w, dim=0),
+                lambda: codec.normalize_groups(self.w, group=0),
+                lambda: codec.encode_codebook(
+                    self.w, np.zeros((16, 8), np.float16), dim=0),
+                lambda: codec.train_additive_codebooks(self.w, stages=0),
+                lambda: codec.generate_matrix(0, 8),
+                lambda: codec.generate_inputs(2, 0, seed=1)):
+            with self.assertRaises(ValueError):
+                make()
+
+    def test_nonfinite_or_wrong_dtype_weights_rejected(self):
+        bad = self.w.copy(); bad[0, 0] = np.nan
+        for make in (lambda: codec.quantize_int(bad, 4),
+                     lambda: codec.train_codebook(bad, sample_size=64,
+                                                  iterations=1),
+                     lambda: codec.normalize_groups(bad)):
+            with self.assertRaises(ValueError):
+                make()
+        with self.assertRaises(ValueError):
+            codec.quantize_int(self.w.astype(np.float64), 4)
+
+
+def _with_trailing(data: bytes, extra: bytes, minor: int | None = None) -> bytes:
+    out = bytearray(data)
+    out += extra
+    if minor is not None:
+        struct.pack_into("<H", out, 6, minor)
+    struct.pack_into("<Q", out, 48, len(out))
+    struct.pack_into("<I", out, 56, 0)
+    struct.pack_into("<I", out, 56, zlib.crc32(bytes(out[:64])) & 0xFFFFFFFF)
+    return bytes(out)
+
+
+class WriterInputTypeTests(unittest.TestCase):
+    def test_wrong_types_raise_writer_input_error(self):
+        cases = [
+            lambda: build_container([TensorInput(b"aa", (1,), "u8", b"x")]),
+            lambda: build_container([TensorInput("aa", (1.0,), "u8", b"x")]),
+            lambda: build_container([TensorInput("aa", (True,), "u8", b"x")]),
+            lambda: build_container([TensorInput("aa", (1,), "u8", "x")]),
+            lambda: build_container([TensorInput("aa", (1,), 7, b"x")]),
+            lambda: build_container(
+                [TensorInput("aa", (1,), "u8", b"x")], block_size=True),
+            lambda: build_container(
+                [TensorInput("aa", (1,), "u8", b"x")], block_size=1.5),
+            lambda: build_container("not-a-list"),
+            lambda: build_container([("aa", (1,), "u8", b"x")]),
+        ]
+        for make in cases:
+            with self.assertRaises(WriterInputError):
+                make()
+
+    def test_bytes_like_data_and_list_shape_still_accepted(self):
+        data = build_container([TensorInput("aa", [2], "u8", bytearray(b"xy"))])
+        with HpsiReader(io.BytesIO(data)) as reader:
+            self.assertEqual(reader.verify(), 1)
+            self.assertEqual(reader.read_tensor_block("aa", 0), b"xy")
+
+
+class UnreferencedBytesTests(unittest.TestCase):
+    def setUp(self):
+        self.data = build_container(
+            [TensorInput("aa", (1,), "u8", b"x")], block_size=32)
+
+    def test_hidden_trailing_bytes_rejected_in_known_minor(self):
+        crafted = _with_trailing(self.data, b"HIDDEN-DATA-HERE!!")  # 18 bytes
+        with self.assertRaises(CorruptFileError):
+            HpsiReader(io.BytesIO(crafted))
+
+    def test_nonzero_padding_rejected_by_verify_not_open(self):
+        # <8 trailing bytes are indistinguishable from alignment
+        # padding by size; verify() requires padding to be zero.
+        crafted = _with_trailing(self.data, b"XYZ")
+        with HpsiReader(io.BytesIO(crafted)) as reader:  # open: dirs only
+            with self.assertRaises(CorruptFileError):
+                reader.verify()
+
+    def test_zero_padding_and_writer_output_verify_clean(self):
+        crafted = _with_trailing(self.data, b"\x00\x00\x00")
+        with HpsiReader(io.BytesIO(crafted)) as reader:
+            self.assertEqual(reader.verify(), 1)
+        with HpsiReader(io.BytesIO(self.data)) as reader:
+            self.assertEqual(reader.verify(), 1)
+
+    def test_unknown_minor_tolerated_but_mandatory_flags_rejected(self):
+        # B-02 decision: minor = optional additions old readers skip;
+        # unreferenced regions in a newer minor may be such additions.
+        crafted = _with_trailing(self.data, b"OPTIONAL-SECTION-BYTES",
+                                 minor=999)
+        with HpsiReader(io.BytesIO(crafted)) as reader:
+            self.assertEqual(reader.metadata()["format"], "0.999")
+            self.assertEqual(reader.verify(), 1)
 
 
 if __name__ == "__main__":

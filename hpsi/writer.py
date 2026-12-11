@@ -55,29 +55,45 @@ def build_container(
     Tensors are sorted by name; ids are assigned sequentially. Identical
     inputs always produce identical bytes.
     """
+    if isinstance(block_size, bool) or not isinstance(block_size, int):
+        raise WriterInputError("block_size must be an int")
     if not (1 <= block_size <= MAX_BLOCK_SIZE):
         raise WriterInputError(f"block_size {block_size} outside 1..{MAX_BLOCK_SIZE}")
+    if not isinstance(limits, Limits):
+        raise WriterInputError("limits must be a Limits instance")
+    if not isinstance(tensors, (list, tuple)):
+        raise WriterInputError("tensors must be a list/tuple of TensorInput")
     if len(tensors) > limits.max_tensors:
         raise WriterInputError("tensor count exceeds limit")
-    names = [t.name for t in tensors]
-    if len(set(names)) != len(names):
-        raise WriterInputError("duplicate tensor name")
+    normalized: list[TensorInput] = []
     for tensor in tensors:
+        if not isinstance(tensor, TensorInput):
+            raise WriterInputError("each tensor must be a TensorInput")
         if not is_valid_tensor_name(tensor.name):
             raise WriterInputError(f"invalid tensor name {tensor.name!r}")
-        if tensor.dtype not in DTYPE_IDS:
+        if not isinstance(tensor.dtype, str) or tensor.dtype not in DTYPE_IDS:
             raise WriterInputError(f"unknown dtype {tensor.dtype!r}")
+        if not isinstance(tensor.data, (bytes, bytearray, memoryview)):
+            raise WriterInputError(
+                f"tensor {tensor.name!r}: data must be bytes-like, "
+                f"got {type(tensor.data).__name__}")
+        data = bytes(tensor.data)
         try:
-            expected = shape_logical_bytes(tuple(tensor.shape), tensor.dtype, limits)
+            expected = shape_logical_bytes(tensor.shape, tensor.dtype, limits)
         except Exception as exc:  # normalize to writer input error
             raise WriterInputError(str(exc)) from exc
-        if len(tensor.data) != expected:
+        if len(data) != expected:
             raise WriterInputError(
-                f"tensor {tensor.name!r}: data length {len(tensor.data)} "
+                f"tensor {tensor.name!r}: data length {len(data)} "
                 f"!= logical bytes {expected} for shape {tensor.shape} {tensor.dtype}"
             )
+        normalized.append(TensorInput(
+            tensor.name, tuple(tensor.shape), tensor.dtype, data))
+    names = [t.name for t in normalized]
+    if len(set(names)) != len(names):
+        raise WriterInputError("duplicate tensor name")
 
-    ordered = sorted(tensors, key=lambda t: t.name)
+    ordered = sorted(normalized, key=lambda t: t.name)
 
     # Check block count and total size arithmetically BEFORE slicing
     # any chunk: planning first would copy every chunk (e.g. a 4 MiB

@@ -24,6 +24,8 @@
   trials are interleaved (alternating order per round) per variant.
   Both variants are encoded in the same run; encode time is reported,
   not hidden.
-- Tests: `tests/test_feature005.py`; benchmark smoke writes to
-  `benchmarks/results/smoke005/`, full run to `benchmarks/results/`.
+- Tests: `tests/test_feature005.py`; benchmark smoke writes to a
+  `tempfile.TemporaryDirectory` outside the repo (audit M-03;
+  recorded artifacts are never rewritten by tests), full run to
+  `benchmarks/results/`.
 - No format, container or artifact change; no D-15 fixture involvement.

@@ -49,6 +49,12 @@ bytes (only codec in v0; stored length must equal logical length).
   cover exactly the logical bytes.
 - Payload ranges lie inside the file and overlap neither header,
   directories, nor each other.
+- In a minor version the reader fully knows (<= 1), every byte belongs
+  to the header, a directory or a payload, apart from alignment
+  padding of fewer than 8 bytes; larger unreferenced gaps are rejected
+  at open and non-zero padding is rejected by `verify()`. In a newer
+  minor, unreferenced regions may be optional additions and are
+  skipped (see Versioning).
 - Configurable limits cap file size, counts, directory bytes, block bytes,
   tensor bytes, rank, dimension and name length before allocation.
 - Opening reads header + directories only. Block reads seek to the payload
@@ -64,4 +70,7 @@ are atomic (temp file, fsync, rename).
 
 Major bump: old readers cannot safely interpret the layout. Minor bump:
 optional additions old readers may skip. Unknown major versions, flag bits
-and codecs are rejected with `UnsupportedVersionError`.
+and codecs are rejected with `UnsupportedVersionError`. An unknown minor
+above the reader's is therefore accepted (its additions are optional by
+definition; anything mandatory must use a flag/codec/major bump), while a
+known minor is held to full byte accounting (see Invariants).

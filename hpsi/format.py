@@ -56,7 +56,8 @@ def is_valid_tensor_name(name: str) -> bool:
     tensor name can never act as a path-traversal component if a
     consumer maps names onto filesystem paths.
     """
-    return name not in (".", "..") and NAME_RE.match(name) is not None
+    return (isinstance(name, str) and name not in (".", "..")
+            and NAME_RE.match(name) is not None)
 U32_MAX = 0xFFFFFFFF
 U64_MAX = 0xFFFFFFFFFFFFFFFF
 
@@ -164,10 +165,14 @@ def checked_mul(a: int, b: int, what: str) -> int:
 
 def shape_logical_bytes(shape: tuple[int, ...], dtype: str, limits: Limits) -> int:
     """Validate a shape and return its logical byte length (checked)."""
+    if not isinstance(shape, (tuple, list)):
+        raise CorruptFileError("shape must be a tuple/list of dimensions")
     if not (1 <= len(shape) <= limits.max_rank):
         raise CorruptFileError(f"rank {len(shape)} outside 1..{limits.max_rank}")
     elements = 1
     for dim in shape:
+        if isinstance(dim, bool) or not isinstance(dim, int):
+            raise CorruptFileError(f"dimension {dim!r} is not an int")
         if not (1 <= dim <= limits.max_dimension):
             raise CorruptFileError(
                 f"dimension {dim} outside 1..{limits.max_dimension}"
