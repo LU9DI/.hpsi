@@ -131,3 +131,19 @@ tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
   `benchmarks/results/feature012.md`; detalhes e ressalvas em
   `specs/012-beam-joint-additive/converge.md`. Valor em tensor real e
   custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Feature 013)
+
+- **Refinamento por pares / 2-opt (Feature 013):** lacuna das
+  Features 003/008/011/012 (nenhuma reotimizava dois estágios ao
+  mesmo tempo com centros fixos), implementado sem fixture G0, sem
+  decisão de linhagem e sem mudança de formato/taxa. Sintético
+  512x512, mesma taxa: MSE -0,14%/-0,71% sobre o beam e
+  -0,18%/-0,48% sobre o beam-joint (2/4 estágios, shortlist 16),
+  pelo passo mais barato da escada de encode; ponderado (009)
+  -0,78%/-1,94%. Protótipos medidos e não escolhidos: beam no treino
+  guloso por resíduo (pior em 512/4 estágios) e multi-restart de
+  treino (ganho ~0,5-1% a 4x o treino, adiado). Benchmark em
+  `benchmarks/feature013.py` + `benchmarks/results/feature013.md`;
+  detalhes e ressalvas em `specs/013-pair-refinement/converge.md`.
+  Valor em tensor real e custo em 4096 seguem não medidos (G0).
