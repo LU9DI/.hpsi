@@ -448,6 +448,55 @@ class CodebookRepresentation:
         _check_codes(self.codes, k)
 
 
+def _check_init(init: str) -> str:
+    if init not in ("forgy", "kmeans++"):
+        raise ValueError(f'init must be "forgy" or "kmeans++", got {init!r}')
+    return init
+
+
+def _initial_centers(sample: np.ndarray, k: int, rng: np.random.Generator,
+                     init: str,
+                     weights: np.ndarray | None = None) -> np.ndarray:
+    """Initial Lloyd centers from the training sample (Feature 019).
+
+    ``forgy`` is the historical behaviour: k sample points uniformly
+    without replacement (same RNG calls, so default training is
+    bit-identical). ``kmeans++`` (Arthur & Vassilvitskii, 2007)
+    picks the first center uniformly and each next one with
+    probability proportional to its squared distortion to the
+    nearest center already chosen -- moment-weighted when *weights*
+    are given (Feature 009) -- spreading the initialisation so Lloyd
+    is less likely to settle in a poor local optimum. A degenerate
+    sample (zero total distortion) falls back to uniform picks.
+    Encoder-side only; cost O(k * sample * dim), sequential in k.
+    """
+    if k > sample.shape[0]:
+        raise ValueError(
+            f"k={k} exceeds training sample of {sample.shape[0]}")
+    if init == "forgy":
+        init_idx = rng.choice(sample.shape[0], size=k, replace=False)
+        return sample[init_idx].copy()
+    centers = np.empty((k, sample.shape[1]), dtype=np.float32)
+    centers[0] = sample[rng.integers(sample.shape[0])]
+
+    def distortion(center: np.ndarray) -> np.ndarray:
+        diff = sample - center
+        if weights is None:
+            return (diff ** 2).sum(axis=1)
+        return (weights * diff ** 2).sum(axis=1)
+
+    nearest = distortion(centers[0])
+    for j in range(1, k):
+        total = float(nearest.sum())
+        if total > 0.0:
+            pick = rng.choice(sample.shape[0], p=nearest / total)
+        else:
+            pick = rng.integers(sample.shape[0])
+        centers[j] = sample[pick]
+        nearest = np.minimum(nearest, distortion(centers[j]))
+    return centers
+
+
 def train_codebook(
     w: np.ndarray,
     k: int = CODEBOOK_K,
@@ -455,8 +504,16 @@ def train_codebook(
     sample_size: int = 65536,
     iterations: int = 25,
     seed: int = SEED_CODEBOOK,
+    init: str = "forgy",
 ) -> np.ndarray:
-    """Deterministic seeded Lloyd k-means on weight subvectors."""
+    """Deterministic seeded Lloyd k-means on weight subvectors.
+
+    ``init="kmeans++"`` (Feature 019) spreads the initial centers
+    by D^2 sampling instead of Forgy uniform picks; the default
+    reproduces the historical training exactly. Whether it buys
+    distortion at equal iterations is measured
+    (benchmarks/feature019.py), not assumed -- it can lose.
+    """
     k = _require_int(k, "k")
     dim = _require_int(dim, "dim")
     sample_size = _require_int(sample_size, "sample_size")
@@ -474,8 +531,7 @@ def train_codebook(
     sample_idx = rng.choice(sub.shape[0], size=min(sample_size, sub.shape[0]),
                              replace=False)
     sample = sub[sample_idx]
-    init_idx = rng.choice(sample.shape[0], size=k, replace=False)
-    centers = sample[init_idx].copy()
+    centers = _initial_centers(sample, k, rng, _check_init(init))
     for _ in range(iterations):
         # assign in chunks: ||a-b||^2 via matmul
         labels = np.empty(sample.shape[0], dtype=np.int32)
@@ -595,6 +651,7 @@ def train_codebook_weighted(
     sample_size: int = 65536,
     iterations: int = 25,
     seed: int = SEED_CODEBOOK,
+    init: str = "forgy",
 ) -> np.ndarray:
     """Activation-weighted Lloyd k-means on weight subvectors (009).
 
@@ -624,8 +681,8 @@ def train_codebook_weighted(
     sample_idx = rng.choice(sub.shape[0], size=min(sample_size, sub.shape[0]),
                              replace=False)
     sample, sample_a = sub[sample_idx], weights[sample_idx]
-    init_idx = rng.choice(sample.shape[0], size=k, replace=False)
-    centers = sample[init_idx].copy()
+    centers = _initial_centers(sample, k, rng, _check_init(init),
+                               weights=sample_a)
     for _ in range(iterations):
         labels = _weighted_labels(sample, sample_a, centers)
         # Vectorised weighted center update, as in train_codebook.
@@ -1022,11 +1079,14 @@ def train_additive_codebooks(
     sample_size: int = 65536,
     iterations: int = 25,
     seed: int = SEED_CODEBOOK,
+    init: str = "forgy",
 ) -> np.ndarray:
     """Greedy residual training: stage s fits the residual of stages < s.
 
     Encoder-side only; holds one dense fp32 residual copy. Returns fp16
     codebooks of shape (stages, K, dim). Stage seeds are ``seed + stage``.
+    ``init`` is forwarded to every stage's :func:`train_codebook`
+    (Feature 019); the default reproduces historical training.
     """
     stages = _require_int(stages, "stages")
     dim = _require_int(dim, "dim")
@@ -1042,7 +1102,8 @@ def train_additive_codebooks(
     for stage in range(stages):
         codebook16 = train_codebook(residual, k=k, dim=dim,
                                     sample_size=sample_size,
-                                    iterations=iterations, seed=seed + stage)
+                                    iterations=iterations, seed=seed + stage,
+                                    init=_check_init(init))
         codebooks.append(codebook16)
         if stage + 1 < stages:
             rep = encode_codebook(residual, codebook16, dim=dim)
@@ -1106,6 +1167,7 @@ def train_additive_codebooks_weighted(
     sample_size: int = 65536,
     iterations: int = 25,
     seed: int = SEED_CODEBOOK,
+    init: str = "forgy",
 ) -> np.ndarray:
     """Greedy residual additive training, moment-weighted (009 follow-up).
 
@@ -1128,7 +1190,8 @@ def train_additive_codebooks_weighted(
     for stage in range(stages):
         codebook16 = train_codebook_weighted(
             residual, moments, k=k, dim=dim, sample_size=sample_size,
-            iterations=iterations, seed=seed + stage)
+            iterations=iterations, seed=seed + stage,
+            init=_check_init(init))
         codebooks.append(codebook16)
         if stage + 1 < stages:
             rep = encode_codebook_weighted(
