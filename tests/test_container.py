@@ -90,3 +90,27 @@ def fix_header_crc(data: bytearray) -> bytes:
     struct.pack_into("<I", data, 56, 0)
     struct.pack_into("<I", data, 56, zlib.crc32(bytes(data[:64])) & 0xFFFFFFFF)
     return bytes(data)
+
+
+class ReadTensorTests(unittest.TestCase):
+    def test_read_tensor_and_iter_blocks(self):
+        import tempfile
+        from pathlib import Path
+
+        from hpsi import HpsiReader, write_container
+
+        tensors = sample_tensors()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", tensors,
+                                   block_size=16)
+            with HpsiReader.open(path) as reader:
+                for tensor in tensors:
+                    self.assertEqual(reader.read_tensor(tensor.name),
+                                     tensor.data)
+                    self.assertEqual(
+                        b"".join(reader.iter_tensor_blocks(tensor.name)),
+                        tensor.data)
+                with self.assertRaises(KeyError):
+                    reader.read_tensor("nope")
+                with self.assertRaises(KeyError):
+                    list(reader.iter_tensor_blocks("nope"))

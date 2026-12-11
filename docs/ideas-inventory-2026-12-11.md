@@ -74,3 +74,35 @@ Próximos passos recomendados, em ordem: (1) decisão do dono sobre a
 relação main × linhagem Rust das branches; (2) quantização aditiva
 conjunta ou layout transposto, ambos sintéticos; (3) tensor real só
 com G0 resolvido ou especificação explícita.
+
+## Atualização 2026-12-11 (continuação, branch do PR #7)
+
+Implementadas a partir deste inventário, sem fixture G0, sem
+decisão de linhagem e sem mudança de formato:
+
+- **Layout de códigos transposto (metade em memória):** representação
+  guarda buffer transposto contíguo; kernels lookup sem cópia por
+  chamada, bytes do artefato idênticos. Layout *no artefato* segue
+  decisão de formato/descritor (spec 007).
+- **Quantização aditiva treinada conjuntamente (Feature 008):**
+  descida por blocos centros+códigos com guarda de MSE; sintético
+  512x512, MSE -3,03% (2 estágios) / -5,15% (4 estágios), mesma taxa.
+- **Calibração ciente de ativações (Feature 009):** momentos
+  diagonais, treino/encode VQ e aditivo ponderados, joint ponderado.
+  Sintético com escalas heterogêneas: rel. L2 held-out cai muito na
+  mesma taxa, MSE de pesos piora (troca reportada). Valor real segue
+  exigindo ativações reais.
+- **Fuzzing de parsers:** mutações estruturadas com CRC reparado +
+  todas as truncagens como rede de regressão.
+- **Safe loader (parte portável):** reader exige arquivo regular sem
+  bloquear (FIFO/device rejeitados), `follow_symlinks=False`
+  atômico, perfil `STRICT_LIMITS`, tetos opt-in de kernel
+  (`KernelLimits`, Feature 010), writer com fsync de diretório,
+  modos sãos e escrita em streaming. Lazy digest segue atrás de
+  D1-D5 (spec 007).
+
+Segue bloqueado/adiado, sem mudança: decisão main x linhagem Rust
+(lookup por linhas, Safetensors, codecs/manifest do formato),
+tensor real/rate-distortion real (G0), integridade/descritor
+(D1-D5), CI/Workflows (permissão), escalas quantizadas (só se
+tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).

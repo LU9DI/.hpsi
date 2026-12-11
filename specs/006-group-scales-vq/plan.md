@@ -29,7 +29,9 @@
   identical, fewer scale multiplies). Encode times reported per
   variant; post-hoc fit time reported separately and included in its
   total.
-- Tests: `tests/test_feature006.py`; benchmark smoke writes to
-  `benchmarks/results/smoke006/`, full run to `benchmarks/results/`.
+- Tests: `tests/test_feature006.py`; benchmark smoke writes to a
+  `tempfile.TemporaryDirectory` outside the repo (audit M-03;
+  recorded artifacts are never rewritten by tests), full run to
+  `benchmarks/results/`.
 - No container/format change (scales are one more raw tensor in the
   existing container); no D-15 fixture involvement.

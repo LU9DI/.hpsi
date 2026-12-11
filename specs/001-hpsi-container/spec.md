@@ -76,3 +76,9 @@ conversion, compression claims.
 - Block size: writer parameter, default 256 KiB, range 1 byte–64 MiB.
 - Alignment: payloads start at 8-byte-aligned offsets; reader does not
   require alignment (forward compatibility).
+- Unreferenced bytes (2026-12-11 audit B-01/B-02): in a minor the reader
+  fully knows (<= 1) gaps of >= 8 bytes between header/directories/
+  payloads (or trailing) are rejected at open and non-zero alignment
+  padding is rejected by verify; a newer minor is accepted and its
+  unreferenced regions treated as skippable optional additions, with
+  mandatory features gated by flags/codecs/major as before.

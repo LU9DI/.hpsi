@@ -6,12 +6,11 @@ kernel (after) run on the identical VQ dim 4 representation, interleaved
 with alternating order per round so machine drift hits both. Secondary:
 batch sensitivity at batch 1/8/64 (3 trials each, interleaved).
 Writes benchmarks/results/feature004.json and .md with measured numbers.
-Usage: python3 benchmarks/feature004.py [--size 4096] [--batch 64] [--trials 7]
+Usage: python3 benchmarks/feature004.py [--size 4096] [--batch 64] [--trials 7] [--out-dir DIR] [--force-overwrite]
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import platform
@@ -27,7 +26,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 
-from feature002 import store_and_reload
+from feature002 import (
+    parse_benchmark_args,
+    prepare_out_dir,
+    write_report_file,
+    store_and_reload,
+)
 from hpsi import codec
 from hpsi.writer import TensorInput
 
@@ -72,12 +76,8 @@ def kernel_stats(kernel, x):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--size", type=int, default=4096)
-    parser.add_argument("--batch", type=int, default=64)
-    parser.add_argument("--trials", type=int, default=7)
-    parser.add_argument("--out-dir", default=str(Path(__file__).parent / "results"))
-    args = parser.parse_args()
+    args = parse_benchmark_args(size_multiple=4)
+    out = prepare_out_dir(args, ("feature004.json", "feature004.md"))
     m = n = args.size
 
     w = codec.generate_matrix(m, n)
@@ -164,15 +164,16 @@ def main() -> int:
             "Identical VQ dim 4 artifact as Feature 003; only the kernel "
             "changes. Artifact bytes are the actual .hpsi container size.",
             "Lookup table is K x batch partial products rebuilt per group "
-            "from runtime inputs; codes transpose cost is inside the "
-            "measured kernel.",
+            "from runtime inputs; codes are stored in transposed layout "
+            "by the representation (transpose paid once at "
+            "construction, outside the measured kernel; artifact "
+            "bytes unchanged).",
             "Latency warm-cache, same process, interleaved; compare "
             "within this run only.",
         ],
     }
-    out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "feature004.json").write_text(json.dumps(report, indent=2) + "\n")
+    write_report_file(out, "feature004.json",
+                      json.dumps(report, indent=2) + "\n")
 
     lines = [
         "# Feature 004 benchmark results", "",
@@ -216,7 +217,7 @@ def main() -> int:
             f"{e['lookup']['median_ms']:.2f} | {e['speedup_median']:.2f}x |")
     lines += ["", "Synthetic weights only; no speedup/compression claim "
               "beyond these measured numbers."]
-    (out / "feature004.md").write_text("\n".join(lines) + "\n")
+    write_report_file(out, "feature004.md", "\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0
 

@@ -15,6 +15,8 @@
   Feature 002's `timed`/`store_and_reload` helpers and Feature 003's
   matrix/seeds/splits. Before/after trials are interleaved (alternating
   order per round) to cancel machine drift between the two kernels.
-- Tests: `tests/test_feature004.py`; benchmark smoke writes to
-  `benchmarks/results/smoke004/`, full run to `benchmarks/results/`.
+- Tests: `tests/test_feature004.py`; benchmark smoke writes to a
+  `tempfile.TemporaryDirectory` outside the repo (audit M-03;
+  recorded artifacts are never rewritten by tests), full run to
+  `benchmarks/results/`.
 - No format, container or artifact change; no D-15 fixture involvement.

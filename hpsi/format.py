@@ -56,7 +56,8 @@ def is_valid_tensor_name(name: str) -> bool:
     tensor name can never act as a path-traversal component if a
     consumer maps names onto filesystem paths.
     """
-    return name not in (".", "..") and NAME_RE.match(name) is not None
+    return (isinstance(name, str) and name not in (".", "..")
+            and NAME_RE.match(name) is not None)
 U32_MAX = 0xFFFFFFFF
 U64_MAX = 0xFFFFFFFFFFFFFFFF
 
@@ -109,6 +110,20 @@ class Limits:
 
 
 DEFAULT_LIMITS = Limits()
+
+# Opt-in tighter profile for loaders/services that accept containers from
+# untrusted sources (audit M-06). DEFAULT_LIMITS is unchanged, so existing
+# callers keep accepting exactly what they accepted before; pass
+# limits=STRICT_LIMITS to HpsiReader.open()/HpsiReader() to cap the
+# directory/descriptor materialisation a hostile-but-valid file can force.
+STRICT_LIMITS = Limits(
+    max_file_bytes=256 * 1024**2,
+    max_tensors=4_096,
+    max_blocks=65_536,
+    max_directory_bytes=4 * 1024**2,
+    max_block_bytes=16 * 1024**2,
+    max_tensor_bytes=256 * 1024**2,
+)
 
 
 @dataclass(frozen=True)
@@ -164,10 +179,14 @@ def checked_mul(a: int, b: int, what: str) -> int:
 
 def shape_logical_bytes(shape: tuple[int, ...], dtype: str, limits: Limits) -> int:
     """Validate a shape and return its logical byte length (checked)."""
+    if not isinstance(shape, (tuple, list)):
+        raise CorruptFileError("shape must be a tuple/list of dimensions")
     if not (1 <= len(shape) <= limits.max_rank):
         raise CorruptFileError(f"rank {len(shape)} outside 1..{limits.max_rank}")
     elements = 1
     for dim in shape:
+        if isinstance(dim, bool) or not isinstance(dim, int):
+            raise CorruptFileError(f"dimension {dim!r} is not an int")
         if not (1 <= dim <= limits.max_dimension):
             raise CorruptFileError(
                 f"dimension {dim} outside 1..{limits.max_dimension}"

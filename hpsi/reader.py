@@ -7,6 +7,8 @@ before bytes are returned. Model files are treated as untrusted input.
 
 from __future__ import annotations
 
+import os
+import stat
 import struct
 import zlib
 from pathlib import Path
@@ -18,6 +20,7 @@ from .format import (
     DEFAULT_LIMITS,
     DTYPE_SIZES,
     FORMAT_MAJOR,
+    FORMAT_MINOR,
     HEADER_CRC_OFFSET,
     HEADER_SIZE,
     HEADER_STRUCT,
@@ -41,6 +44,7 @@ from .format import (
 )
 
 _READ_CHUNK = 1024 * 1024
+_ALIGNMENT = 8  # payload alignment; gaps below this are padding
 
 
 def _check_range(offset: int, length: int, file_length: int, what: str) -> None:
@@ -59,13 +63,58 @@ class HpsiReader:
     def __init__(self, handle: BinaryIO, limits: Limits = DEFAULT_LIMITS):
         self._handle = handle
         self._limits = limits
+        self._padding_ranges: list[tuple[int, int]] = []
         self.header, self.tensors, self.blocks = self._parse()
         self._tensor_by_name = {t.name: t for t in self.tensors}
         self._block_by_id = {b.block_id: b for b in self.blocks}
+        # (tensor_id, block_index) -> block, so read_tensor_block() is O(1)
+        # instead of a linear scan per block (audit M-06: reading a whole
+        # tensor block-by-block was O(blocks^2)). Cross-validation has
+        # already proven indices are exactly 0..block_count-1 per tensor,
+        # so keys cannot collide.
+        self._block_by_position = {
+            (b.tensor_id, b.block_index): b for b in self.blocks
+        }
 
     @classmethod
-    def open(cls, path: str | Path, limits: Limits = DEFAULT_LIMITS) -> "HpsiReader":
-        handle = open(path, "rb")  # noqa: SIM115 - ownership passes to reader
+    def open(
+        cls,
+        path: str | Path,
+        limits: Limits = DEFAULT_LIMITS,
+        *,
+        follow_symlinks: bool = True,
+    ) -> "HpsiReader":
+        """Open *path*, which must be a regular file.
+
+        Non-regular files (FIFO, device, directory, socket) are rejected
+        without blocking: the descriptor is opened ``O_NONBLOCK`` and
+        checked with ``fstat`` before any read, so a FIFO path supplied
+        by a third party cannot hang the loader (audit B-07). Symlinks
+        are followed by default (normal local use); pass
+        ``follow_symlinks=False`` when the path itself is untrusted and
+        a symlink must be refused atomically (``O_NOFOLLOW``).
+        """
+        if not isinstance(follow_symlinks, bool):
+            raise TypeError("follow_symlinks must be a bool")
+        flags = os.O_RDONLY
+        flags |= getattr(os, "O_NONBLOCK", 0)
+        flags |= getattr(os, "O_CLOEXEC", 0)
+        flags |= getattr(os, "O_BINARY", 0)
+        if not follow_symlinks:
+            nofollow = getattr(os, "O_NOFOLLOW", None)
+            if nofollow is None:
+                raise OSError(
+                    "follow_symlinks=False is not supported on this platform"
+                )
+            flags |= nofollow
+        fd = os.open(path, flags)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise CorruptFileError(f"not a regular file: {path}")
+            handle = os.fdopen(fd, "rb")  # ownership passes to reader
+        except BaseException:
+            os.close(fd)
+            raise
         try:
             return cls(handle, limits=limits)
         except BaseException:
@@ -299,6 +348,39 @@ class HpsiReader:
             if b_start < a_end:
                 raise CorruptFileError(f"blocks {a_id} and {b_id} payloads overlap")
 
+        # Unreferenced bytes (audit B-01): in a format minor this reader
+        # fully knows (<= FORMAT_MINOR) every byte must belong to the
+        # header, a directory or a payload, apart from <8-byte alignment
+        # padding. A larger gap is hidden/unaccounted data. For a newer
+        # minor, unreferenced regions may be optional additions an old
+        # reader skips (constitution principle 7; unknown *mandatory*
+        # features are already rejected via flags/codecs), so gaps are
+        # tolerated there -- rejecting unknown minors outright would
+        # break the documented minor-compatibility rule (audit B-02).
+        if header.minor <= FORMAT_MINOR:
+            referenced = sorted(
+                [(start, stop) for start, stop, _ in protected]
+                + [(start, stop) for start, stop, _ in payload_ranges]
+            )
+            cursor = 0
+            for start, stop in referenced:
+                if start - cursor >= _ALIGNMENT:
+                    raise CorruptFileError(
+                        f"{start - cursor} unreferenced bytes at offset {cursor} "
+                        f"in format {header.major}.{header.minor}"
+                    )
+                if start > cursor:
+                    self._padding_ranges.append((cursor, start))
+                cursor = max(cursor, stop)
+            if header.file_length - cursor >= _ALIGNMENT:
+                raise CorruptFileError(
+                    f"{header.file_length - cursor} unreferenced trailing "
+                    f"bytes at offset {cursor} in format "
+                    f"{header.major}.{header.minor}"
+                )
+            if header.file_length > cursor:
+                self._padding_ranges.append((cursor, header.file_length))
+
         blocks_by_tensor: dict[int, list[BlockDescriptor]] = {}
         for block in blocks:
             blocks_by_tensor.setdefault(block.tensor_id, []).append(block)
@@ -357,10 +439,33 @@ class HpsiReader:
 
     def read_tensor_block(self, tensor_name: str, block_index: int) -> bytes:
         tensor = self.tensor(tensor_name)
-        for block in self.blocks:
-            if block.tensor_id == tensor.tensor_id and block.block_index == block_index:
-                return self.read_block(block.block_id)
-        raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")
+        if isinstance(block_index, bool) or not isinstance(block_index, int):
+            raise KeyError(f"tensor {tensor_name!r} has no block {block_index!r}")
+        block = self._block_by_position.get((tensor.tensor_id, block_index))
+        if block is None:
+            raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")
+        return self.read_block(block.block_id)
+
+    def iter_tensor_blocks(self, tensor_name: str):
+        """Yield a tensor's blocks in logical order, CRC-verified.
+
+        Streaming counterpart of :meth:`read_tensor`: one block in
+        memory at a time, each seeked to directly (FR-008). Unknown
+        names raise ``KeyError`` before any payload read.
+        """
+        tensor = self.tensor(tensor_name)
+        for index in range(tensor.block_count):
+            yield self.read_tensor_block(tensor_name, index)
+
+    def read_tensor(self, tensor_name: str) -> bytes:
+        """Return a tensor's full logical bytes, CRC-verified per block.
+
+        Materialises the whole tensor (bounded by the reader limits'
+        ``max_tensor_bytes``); prefer :meth:`iter_tensor_blocks` for
+        large tensors. This is the join every consumer otherwise
+        hand-rolls over :meth:`read_tensor_block`.
+        """
+        return b"".join(self.iter_tensor_blocks(tensor_name))
 
     def verify(self) -> int:
         """Stream-verify every block checksum; return number of blocks."""
@@ -378,6 +483,15 @@ class HpsiReader:
                 remaining -= len(chunk)
             if crc & 0xFFFFFFFF != block.crc32:
                 raise ChecksumError(f"block {block.block_id} CRC-32 mismatch")
+        # Alignment padding must be zero (writer determinism contract);
+        # non-zero padding is hidden data in a known-minor file. Checked
+        # here, not at open, so opening still reads header+directories
+        # only (FR-007).
+        for start, stop in self._padding_ranges:
+            if any(self._read_exact_at(start, stop - start, "padding")):
+                raise CorruptFileError(
+                    f"non-zero alignment padding at offset {start}"
+                )
         return len(self.blocks)
 
     def metadata(self) -> dict:

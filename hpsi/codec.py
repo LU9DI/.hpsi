@@ -18,9 +18,16 @@ Representations for Y = X W^T:
   128-column group), fitted by least squares (post-hoc) or with the
   codebook trained on RMS-normalized groups; lookup kernel applies
   each scale once per scale group via grouped accumulation.
+- Jointly trained additive quantization (Feature 008): block
+  coordinate descent over centers and codes, MSE-guarded.
+- Activation-aware calibration (Feature 009): diagonal moments from
+  a calibration split weight VQ/additive training and encoding.
+- Opt-in kernel allocation limits (Feature 010) and transposed
+  codes layout in memory (artifact bytes unchanged).
 
-NumPy is an optional dependency (``bench`` extra); the container core in
-format/writer/reader remains stdlib-only.
+NumPy is an optional dependency (``bench``/``codec`` extras in
+pyproject.toml); the container core in format/writer/reader remains
+stdlib-only and importable without NumPy.
 """
 
 from __future__ import annotations
@@ -28,7 +35,15 @@ from __future__ import annotations
 import tracemalloc
 from dataclasses import dataclass, field
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError as exc:  # NumPy is an optional extra, not core
+    raise ImportError(
+        "hpsi.codec requires NumPy, which is an optional dependency: "
+        "install it with `pip install 'hpsi[bench]'` (or 'hpsi[codec]'). "
+        "The container core (hpsi.format/reader/writer/cli) is "
+        "stdlib-only and works without NumPy."
+    ) from exc
 
 SEED_MATRIX = 20261208
 SEED_CALIBRATION = 101
@@ -47,9 +62,76 @@ CODEBOOK_K = 256
 MAX_CODEBOOK_K = 256
 
 
+def _require_int(value: object, name: str) -> int:
+    """Deterministic int check: bool/float/str are not silently coerced."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise TypeError(f"{name} must be an int, got {type(value).__name__}")
+    return int(value)
+
+
+def _require_array(value: object, name: str) -> np.ndarray:
+    if not isinstance(value, np.ndarray):
+        raise TypeError(f"{name} must be a numpy array, got {type(value).__name__}")
+    return value
+
+
+def _check_finite(arr: np.ndarray, name: str) -> None:
+    """Reject NaN/Inf. Chunked so the boolean mask stays bounded even
+    when a kernel validates a large input batch."""
+    flat = arr.reshape(-1)
+    for start in range(0, flat.size, 65536):
+        if not np.isfinite(flat[start:start + 65536]).all():
+            raise ValueError(f"{name} must contain only finite values")
+
+
+def _check_fp16(arr: np.ndarray, name: str) -> None:
+    _require_array(arr, name)
+    if arr.dtype != np.float16:
+        raise ValueError(f"{name} must be float16, got {arr.dtype}")
+    _check_finite(arr, name)
+
+
+def _freeze(arr: np.ndarray) -> np.ndarray:
+    """Own a read-only copy: later mutation of the caller's array (or of
+    the representation's array) cannot change a validated representation
+    into an invalid one behind the kernels' backs (audit M-05)."""
+    owned = np.array(arr, copy=True)
+    owned.flags.writeable = False
+    return owned
+
+
+def _freeze_codes_transposed(codes: np.ndarray,
+                             axes: tuple[int, ...]) -> np.ndarray:
+    """Own the codes in transposed layout, returned as a logical view.
+
+    Origin: converge reports 004/005 disclose a codes transpose rebuilt
+    (and paid) inside every lookup-kernel call; the ideas inventory
+    (``docs/ideas-inventory-2026-12-11.md``) lists a transposed codes
+    layout as the high-viability kernel follow-up. This is the in-memory
+    half of that idea only: the single owned buffer is the contiguous
+    transpose (``(n/dim, m)``, or ``(stages, n/dim, m)`` additive), and
+    ``codes`` is its read-only transposed view, so shape, values,
+    ``nbytes`` and ``tobytes()`` (logical C order) are exactly what they
+    were — artifact bytes and format are unchanged, and resident codes
+    memory stays one copy. Lookup kernels then gather from the
+    contiguous buffer with no per-call transpose copy; the transpose is
+    paid once, at representation construction (load/encode time), and
+    benchmark disclosures must say so. Storing the transposed layout
+    *in the artifact* would change payload byte order and remains a
+    format/descriptor decision (spec 007), not done here.
+    """
+    buffer = np.ascontiguousarray(np.transpose(codes, axes))
+    buffer.flags.writeable = False
+    inverse = tuple(int(a) for a in np.argsort(axes))
+    return np.transpose(buffer, inverse)
+
+
 def _check_codebook(centers: np.ndarray, dim: int) -> int:
+    dim = _require_int(dim, "dim")
+    _require_array(centers, "codebook")
     if centers.ndim != 2 or centers.shape[1] != dim:
         raise ValueError(f"codebook must have shape (K, {dim})")
+    _check_fp16(centers, "codebook")
     k = int(centers.shape[0])
     if not 1 <= k <= MAX_CODEBOOK_K:
         raise ValueError(f"codebook K={k} outside 1..{MAX_CODEBOOK_K} (uint8 codes)")
@@ -57,6 +139,7 @@ def _check_codebook(centers: np.ndarray, dim: int) -> int:
 
 
 def _check_codes(codes: np.ndarray, k: int) -> None:
+    _require_array(codes, "codes")
     if codes.dtype != np.uint8:
         raise ValueError("codes must be uint8")
     if codes.size and int(codes.max()) >= k:
@@ -64,21 +147,115 @@ def _check_codes(codes: np.ndarray, k: int) -> None:
 
 
 def _check_rep_shape(shape: tuple[int, int], dim: int) -> tuple[int, int]:
-    m, n = shape
+    dim = _require_int(dim, "dim")
+    if not isinstance(shape, (tuple, list)) or len(shape) != 2:
+        raise ValueError("shape must be a (m, n) pair")
+    m = _require_int(shape[0], "shape[0]")
+    n = _require_int(shape[1], "shape[1]")
     if m < 1 or n < 1 or dim < 1 or n % dim:
         raise ValueError("shape (m, n) must be positive with n divisible by dim")
     return m, n
 
 
+def _check_input(x: np.ndarray, n: int) -> None:
+    """Kernel input contract: float32, finite, shape exactly (batch, n).
+
+    A wider x used to be silently truncated to the first n columns by
+    every kernel (audit M-05); an integration error must fail loudly.
+    """
+    _require_array(x, "x")
+    if x.ndim != 2 or x.shape[1] != n:
+        raise ValueError(f"x must have shape (batch, {n}), got {x.shape}")
+    if x.dtype != np.float32:
+        raise ValueError(f"x must be float32, got {x.dtype}")
+    _check_finite(x, "x")
+
+
+@dataclass(frozen=True)
+class KernelLimits:
+    """Opt-in allocation caps for kernels (audit M-06, remainder).
+
+    Kernels allocate an ``m x batch`` fp32 accumulator (plus slabs /
+    lookup tables), so a loader/service accepting untrusted shapes
+    needs caps on ``m``, ``n``, ``batch`` and additive ``stages``
+    before that allocation. Passing ``limits=None`` (the default)
+    keeps the historical uncapped behaviour exactly; pass
+    :data:`STRICT_KERNEL_LIMITS` or a custom profile to enforce.
+    """
+
+    max_m: int
+    max_n: int
+    max_batch: int
+    max_stages: int
+    max_accumulator_bytes: int
+
+    def __post_init__(self) -> None:
+        for name in ("max_m", "max_n", "max_batch", "max_stages",
+                     "max_accumulator_bytes"):
+            value = _require_int(getattr(self, name), name)
+            if value < 1:
+                raise ValueError(f"{name} must be >= 1")
+            object.__setattr__(self, name, value)
+
+
+# Sized to admit every recorded benchmark (4096x4096, batch 64,
+# 4 stages, 1 MiB accumulator) with headroom, while refusing shapes
+# whose accumulator alone would be a memory DoS.
+STRICT_KERNEL_LIMITS = KernelLimits(
+    max_m=16384,
+    max_n=16384,
+    max_batch=1024,
+    max_stages=8,
+    max_accumulator_bytes=64 * 1024**2,
+)
+
+
+def _check_kernel_limits(limits: KernelLimits | None, m: int, n: int,
+                         batch: int, stages: int = 1) -> None:
+    if limits is None:
+        return
+    if not isinstance(limits, KernelLimits):
+        raise TypeError("limits must be a KernelLimits or None")
+    for name, value, cap in (
+        ("m", m, limits.max_m),
+        ("n", n, limits.max_n),
+        ("batch", batch, limits.max_batch),
+        ("stages", stages, limits.max_stages),
+    ):
+        if value > cap:
+            raise ValueError(f"kernel {name}={value} exceeds limit {cap}")
+    accumulator = m * batch * 4  # fp32 m x batch
+    if accumulator > limits.max_accumulator_bytes:
+        raise ValueError(
+            f"kernel accumulator {accumulator} bytes exceeds limit "
+            f"{limits.max_accumulator_bytes}")
+
+
+def _check_weight_matrix(w: np.ndarray, name: str = "w") -> tuple[int, int]:
+    _require_array(w, name)
+    if w.ndim != 2 or w.shape[0] < 1 or w.shape[1] < 1:
+        raise ValueError(f"{name} must be a non-empty 2-D matrix, got {w.shape}")
+    if w.dtype != np.float32:
+        raise ValueError(f"{name} must be float32, got {w.dtype}")
+    _check_finite(w, name)
+    return int(w.shape[0]), int(w.shape[1])
+
+
 # -- deterministic data ---------------------------------------------------
 
 def generate_matrix(m: int, n: int, seed: int = SEED_MATRIX) -> np.ndarray:
-    rng = np.random.default_rng(seed)
+    m, n = _require_int(m, "m"), _require_int(n, "n")
+    if m < 1 or n < 1:
+        raise ValueError("m and n must be >= 1")
+    rng = np.random.default_rng(_require_int(seed, "seed"))
     return (rng.standard_normal((m, n), dtype=np.float32) / np.sqrt(n)).astype(np.float32)
 
 
 def generate_inputs(batch: int, n: int, seed: int) -> np.ndarray:
-    rng = np.random.default_rng(seed)
+    batch, n = _require_int(batch, "batch"), _require_int(n, "n")
+    if batch < 1 or n < 1:
+        raise ValueError("batch and n must be >= 1")
+    rng = np.random.default_rng(_require_int(seed, "seed"))
     return rng.standard_normal((batch, n), dtype=np.float32)
 
 
@@ -92,13 +269,21 @@ def input_splits(batch: int, n: int) -> dict[str, np.ndarray]:
 
 # -- FP16 reference --------------------------------------------------------
 
-def fp16_kernel(x: np.ndarray, w16: np.ndarray) -> np.ndarray:
+def fp16_kernel(x: np.ndarray, w16: np.ndarray, *,
+                limits: KernelLimits | None = None) -> np.ndarray:
+    _require_array(w16, "w16")
+    if w16.ndim != 2 or w16.shape[0] < 1 or w16.shape[1] < 1:
+        raise ValueError(f"w16 must be a non-empty 2-D matrix, got {w16.shape}")
+    _check_fp16(w16, "w16")
+    _check_input(x, int(w16.shape[1]))
+    _check_kernel_limits(limits, int(w16.shape[0]), int(w16.shape[1]),
+                         int(x.shape[0]))
     return x @ w16.astype(np.float32).T
 
 
 # -- INT4 / INT2 baselines -------------------------------------------------
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class IntRepresentation:
     bits: int
     packed: np.ndarray          # uint8, (m, n * bits / 8)
@@ -107,28 +292,52 @@ class IntRepresentation:
     group: int = INT_GROUP
 
     def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "bits", _require_int(self.bits, "bits"))
+        object.__setattr__(self, "group", _require_int(self.group, "group"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, 1))
+        object.__setattr__(self, "packed", _freeze(self.packed))
+        object.__setattr__(self, "scales", _freeze(self.scales))
+
+    def _validate(self) -> None:
+        """Re-checked by kernels: a representation mutated through
+        object.__setattr__ must still fail deterministically."""
         m, n = _check_rep_shape(self.shape, 1)
-        if self.bits not in (2, 4):
+        bits = _require_int(self.bits, "bits")
+        group = _require_int(self.group, "group")
+        if bits not in (2, 4):
             raise ValueError("bits must be 2 or 4")
-        if self.group < 1 or n % self.group or (n * self.bits) % 8:
+        if group < 1 or n % group or (n * bits) % 8:
             raise ValueError("group must divide n and n*bits must pack evenly")
-        if self.packed.shape != (m, n * self.bits // 8):
+        _require_array(self.packed, "packed")
+        if self.packed.dtype != np.uint8:
+            raise ValueError(f"packed must be uint8, got {self.packed.dtype}")
+        if self.packed.shape != (m, n * bits // 8):
             raise ValueError("packed shape must be (m, n * bits / 8)")
-        if self.scales.shape != (m, n // self.group):
+        _check_fp16(self.scales, "scales")
+        if self.scales.shape != (m, n // group):
             raise ValueError("scales shape must be (m, n / group)")
 
 
-def quantize_int(w: np.ndarray, bits: int, group: int = INT_GROUP) -> IntRepresentation:
+def _quantize_int_impl(w: np.ndarray, bits: int, group: int,
+                       col_weights: np.ndarray | None) -> IntRepresentation:
+    bits = _require_int(bits, "bits")
+    group = _require_int(group, "group")
     if bits not in (2, 4):
         raise ValueError("bits must be 2 or 4")
-    m, n = w.shape
-    if n % group or (n * bits) % 8:
+    m, n = _check_weight_matrix(w)
+    if group < 1 or n % group or (n * bits) % 8:
         raise ValueError("n must be divisible by group and pack evenly")
+    weights = None
+    if col_weights is not None:
+        weights = _check_moments(col_weights, n).reshape(n // group, group)
     qmax = 2 ** (bits - 1) - 1
     grouped = w.reshape(m, n // group, group)
     maxabs = np.abs(grouped).max(axis=2)
     # MSE-optimal scale per group: search alpha * maxabs/qmax. A naive
     # maxabs scale is especially poor at INT2 (step = group max).
+    # With activation moments (Feature 009) the search minimises
+    # moment-weighted MSE instead of plain MSE.
     alphas = np.linspace(0.2, 1.0, 41, dtype=np.float32)
     base = np.where(maxabs > 0, maxabs / qmax, 1.0).astype(np.float32)
     scales = base.copy()
@@ -137,7 +346,12 @@ def quantize_int(w: np.ndarray, bits: int, group: int = INT_GROUP) -> IntReprese
         cand = base[s:s + 64][:, :, None] * alphas               # r,g,a
         q = np.clip(np.rint(chunk[:, :, None, :] / cand[:, :, :, None]),
                     -qmax - 1, qmax)
-        mse = ((q * cand[:, :, :, None] - chunk[:, :, None, :]) ** 2).mean(axis=3)
+        err = (q * cand[:, :, :, None] - chunk[:, :, None, :]) ** 2
+        if weights is None:
+            mse = err.mean(axis=3)
+        else:
+            mse = ((err * weights[None, :, None, :]).sum(axis=3)
+                   / np.maximum(weights.sum(axis=1), 1e-30)[None, :, None])
         best = np.argmin(mse, axis=2)
         scales[s:s + 64] = np.take_along_axis(
             cand, best[:, :, None], axis=2)[:, :, 0]
@@ -150,6 +364,22 @@ def quantize_int(w: np.ndarray, bits: int, group: int = INT_GROUP) -> IntReprese
     for i in range(per_byte):
         packed |= (u[:, i::per_byte] & ((1 << bits) - 1)) << (i * bits)
     return IntRepresentation(bits, packed, scales.astype(np.float16), (m, n), group)
+
+
+def quantize_int(w: np.ndarray, bits: int, group: int = INT_GROUP) -> IntRepresentation:
+    """Groupwise symmetric INT2/INT4 with MSE-optimal group scales."""
+    return _quantize_int_impl(w, bits, group, None)
+
+
+def quantize_int_weighted(w: np.ndarray, bits: int, moments: np.ndarray,
+                          group: int = INT_GROUP) -> IntRepresentation:
+    """INT2/INT4 with group scales chosen by moment-weighted MSE (009).
+
+    Same representation/rate as :func:`quantize_int`; only the scale
+    search objective changes, concentrating accuracy on columns the
+    calibration activations amplify.
+    """
+    return _quantize_int_impl(w, bits, group, moments)
 
 
 def _unpack_int(rep: IntRepresentation, row_slice: slice) -> np.ndarray:
@@ -165,8 +395,15 @@ def _unpack_int(rep: IntRepresentation, row_slice: slice) -> np.ndarray:
     return q * scales
 
 
-def int_kernel(x: np.ndarray, rep: IntRepresentation, row_chunk: int = 256) -> np.ndarray:
-    m, _ = rep.shape
+def int_kernel(x: np.ndarray, rep: IntRepresentation, row_chunk: int = 256,
+               *, limits: KernelLimits | None = None) -> np.ndarray:
+    rep._validate()
+    row_chunk = _require_int(row_chunk, "row_chunk")
+    if row_chunk < 1:
+        raise ValueError("row_chunk must be >= 1")
+    m, n = rep.shape
+    _check_input(x, n)
+    _check_kernel_limits(limits, m, n, int(x.shape[0]))
     y = np.empty((x.shape[0], m), dtype=np.float32)
     for start in range(0, m, row_chunk):
         slab = _unpack_int(rep, slice(start, min(start + row_chunk, m)))
@@ -176,7 +413,7 @@ def int_kernel(x: np.ndarray, rep: IntRepresentation, row_chunk: int = 256) -> n
 
 # -- Codebook representation + direct-compute kernel -----------------------
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class CodebookRepresentation:
     codes: np.ndarray           # uint8, (m, n / dim)
     codebook: np.ndarray        # float16, (K, dim)
@@ -184,8 +421,17 @@ class CodebookRepresentation:
     dim: int = CODEBOOK_DIM
 
     def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
+        object.__setattr__(self, "codes",
+                           _freeze_codes_transposed(self.codes, (1, 0)))
+        object.__setattr__(self, "codebook", _freeze(self.codebook))
+
+    def _validate(self) -> None:
         m, n = _check_rep_shape(self.shape, self.dim)
         k = _check_codebook(self.codebook, self.dim)
+        _require_array(self.codes, "codes")
         if self.codes.shape != (m, n // self.dim):
             raise ValueError("codes shape must be (m, n / dim)")
         _check_codes(self.codes, k)
@@ -200,9 +446,16 @@ def train_codebook(
     seed: int = SEED_CODEBOOK,
 ) -> np.ndarray:
     """Deterministic seeded Lloyd k-means on weight subvectors."""
+    k = _require_int(k, "k")
+    dim = _require_int(dim, "dim")
+    sample_size = _require_int(sample_size, "sample_size")
+    iterations = _require_int(iterations, "iterations")
+    seed = _require_int(seed, "seed")
     if not 1 <= k <= MAX_CODEBOOK_K:
         raise ValueError(f"k={k} outside 1..{MAX_CODEBOOK_K} (uint8 codes)")
-    m, n = w.shape
+    if dim < 1 or sample_size < 1 or iterations < 0:
+        raise ValueError("dim/sample_size must be >= 1 and iterations >= 0")
+    m, n = _check_weight_matrix(w)
     if n % dim:
         raise ValueError("n must be divisible by subvector dim")
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
@@ -220,15 +473,21 @@ def train_codebook(
             chunk = sample[s:s + 16384]
             dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
             labels[s:s + 16384] = np.argmin(dist, axis=1)
-        new = centers.copy()
-        for j in range(k):
-            members = sample[labels == j]
-            if len(members):
-                new[j] = members.mean(axis=0)
-            else:
-                # deterministic reseed: sample point farthest from its center
-                d = ((sample - centers[labels]) ** 2).sum(axis=1)
-                new[j] = sample[int(np.argmax(d))]
+        # Vectorised center update (was a Python loop over k with a
+        # boolean mask per center: ~13x slower per iteration at
+        # k=256/sample=65536). Summation order differs from
+        # members.mean(), so centers can differ by ~1e-9 fp32 from
+        # the loop version; deterministic within this implementation.
+        sums = np.zeros_like(centers)
+        counts = np.zeros(k, dtype=np.int64)
+        np.add.at(sums, labels, sample)
+        np.add.at(counts, labels, 1)
+        new = np.where(counts[:, None] > 0,
+                       sums / np.maximum(counts, 1)[:, None], centers)
+        for j in np.flatnonzero(counts == 0):
+            # deterministic reseed: sample point farthest from its center
+            d = ((sample - centers[labels]) ** 2).sum(axis=1)
+            new[j] = sample[int(np.argmax(d))]
         if np.array_equal(new, centers):
             centers = new
             break
@@ -238,16 +497,160 @@ def train_codebook(
 
 def encode_codebook(w: np.ndarray, codebook16: np.ndarray,
                     dim: int = CODEBOOK_DIM) -> CodebookRepresentation:
+    dim = _require_int(dim, "dim")
     _check_codebook(codebook16, dim)
-    m, n = w.shape
+    m, n = _check_weight_matrix(w)
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
     centers = codebook16.astype(np.float32)
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
     codes = np.empty(sub.shape[0], dtype=np.uint8)
     center_sq = (centers ** 2).sum(axis=1)
-    for s in range(0, sub.shape[0], 131072):
-        chunk = sub[s:s + 131072]
+    # 16384-row chunks: the distance block is 16384 x K fp32 (16 MiB
+    # at K=256); 131072 rows peaked at ~385 MiB traced for a 4 MiB
+    # matrix. Per-row argmin is chunk-size independent up to matmul
+    # reduction-order ties.
+    for s in range(0, sub.shape[0], 16384):
+        chunk = sub[s:s + 16384]
         dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
-        codes[s:s + 131072] = np.argmin(dist, axis=1).astype(np.uint8)
+        codes[s:s + 16384] = np.argmin(dist, axis=1).astype(np.uint8)
+    return CodebookRepresentation(codes.reshape(m, n // dim), codebook16, (m, n), dim)
+
+def diagonal_moments(x_cal: np.ndarray) -> np.ndarray:
+    """Diagonal second moments ``E[x_j^2]`` from calibration inputs.
+
+    Returned float64, normalised to mean 1 so a global activation
+    scale does not change weighted training/encoding (Feature 009).
+    Estimate these on a calibration split only; report error on a
+    disjoint held-out split.
+    """
+    _require_array(x_cal, "x_cal")
+    if x_cal.ndim != 2 or x_cal.shape[0] < 1 or x_cal.shape[1] < 1:
+        raise ValueError("x_cal must be a non-empty 2-D array")
+    if x_cal.dtype not in (np.float16, np.float32, np.float64):
+        raise ValueError(f"x_cal must be a float array, got {x_cal.dtype}")
+    _check_finite(x_cal, "x_cal")
+    # Chunked accumulation: no float64 copy of the whole calibration
+    # set (it can be far larger than the weight matrix).
+    total = np.zeros(x_cal.shape[1], dtype=np.float64)
+    for start in range(0, x_cal.shape[0], 1024):
+        chunk = x_cal[start:start + 1024].astype(np.float64)
+        total += (chunk ** 2).sum(axis=0)
+    moments = total / x_cal.shape[0]
+    mean = float(moments.mean())
+    if mean == 0.0:
+        raise ValueError("calibration inputs are all zero; moments undefined")
+    return moments / mean
+
+
+def _check_moments(moments: np.ndarray, n: int) -> np.ndarray:
+    """Validate diagonal moments for a width-*n* matrix; return float32."""
+    _require_array(moments, "moments")
+    if moments.ndim != 1 or moments.shape[0] != n:
+        raise ValueError(f"moments must have shape ({n},)")
+    if moments.dtype not in (np.float16, np.float32, np.float64):
+        raise ValueError(f"moments must be a float array, got {moments.dtype}")
+    _check_finite(moments, "moments")
+    if bool((moments < 0).any()):
+        raise ValueError("moments must be >= 0")
+    if not bool((moments > 0).any()):
+        raise ValueError("moments must not be all zero")
+    return moments.astype(np.float32)
+
+
+def _weighted_labels(sub: np.ndarray, weights: np.ndarray,
+                     centers: np.ndarray) -> np.ndarray:
+    """Nearest center per subvector under per-coordinate weights.
+
+    Distortion ``sum_j a_ij (x_ij - c_kj)^2`` expanded as
+    ``sum a x^2 - 2 (a x) C^T + a (C^2)^T``, chunked over rows.
+    """
+    labels = np.empty(sub.shape[0], dtype=np.int32)
+    centers_sq_t = (centers ** 2).T
+    for s in range(0, sub.shape[0], 16384):
+        chunk, a = sub[s:s + 16384], weights[s:s + 16384]
+        dist = ((a * chunk ** 2).sum(axis=1)[:, None]
+                - 2.0 * (a * chunk) @ centers.T
+                + a @ centers_sq_t)
+        labels[s:s + 16384] = np.argmin(dist, axis=1)
+    return labels
+
+
+def train_codebook_weighted(
+    w: np.ndarray,
+    moments: np.ndarray,
+    k: int = CODEBOOK_K,
+    dim: int = CODEBOOK_DIM,
+    sample_size: int = 65536,
+    iterations: int = 25,
+    seed: int = SEED_CODEBOOK,
+) -> np.ndarray:
+    """Activation-weighted Lloyd k-means on weight subvectors (009).
+
+    Same sampling/seeding as :func:`train_codebook`; assignment and
+    center updates minimise the moment-weighted distortion
+    ``sum_j E[x_j^2] (w_j - ŵ_j)^2`` instead of plain weight MSE, so
+    rate concentrates on columns calibration activations amplify.
+    Weight MSE may get worse -- that is the trade, report both.
+    Encoder-side only; representation/rate unchanged.
+    """
+    k = _require_int(k, "k")
+    dim = _require_int(dim, "dim")
+    sample_size = _require_int(sample_size, "sample_size")
+    iterations = _require_int(iterations, "iterations")
+    seed = _require_int(seed, "seed")
+    if not 1 <= k <= MAX_CODEBOOK_K:
+        raise ValueError(f"k={k} outside 1..{MAX_CODEBOOK_K} (uint8 codes)")
+    if dim < 1 or sample_size < 1 or iterations < 0:
+        raise ValueError("dim/sample_size must be >= 1 and iterations >= 0")
+    m, n = _check_weight_matrix(w)
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    col_weights = _check_moments(moments, n).reshape(n // dim, dim)
+    sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
+    weights = np.tile(col_weights, (m, 1))
+    rng = np.random.default_rng(seed)
+    sample_idx = rng.choice(sub.shape[0], size=min(sample_size, sub.shape[0]),
+                             replace=False)
+    sample, sample_a = sub[sample_idx], weights[sample_idx]
+    init_idx = rng.choice(sample.shape[0], size=k, replace=False)
+    centers = sample[init_idx].copy()
+    for _ in range(iterations):
+        labels = _weighted_labels(sample, sample_a, centers)
+        # Vectorised weighted center update, as in train_codebook.
+        # A coordinate with zero total weight keeps its center:
+        # calibration never activates it, so it earns no rate.
+        sums = np.zeros_like(centers)
+        denom = np.zeros_like(centers)
+        np.add.at(sums, labels, sample_a * sample)
+        np.add.at(denom, labels, sample_a)
+        new = np.where(denom > 0, sums / np.maximum(denom, 1e-30), centers)
+        counts = np.bincount(labels, minlength=k)
+        for j in np.flatnonzero(counts == 0):
+            # deterministic reseed: largest weighted distortion
+            d = (sample_a * (sample - centers[labels]) ** 2).sum(axis=1)
+            new[j] = sample[int(np.argmax(d))]
+        if np.array_equal(new, centers):
+            centers = new
+            break
+        centers = new
+    return centers.astype(np.float16)
+
+
+def encode_codebook_weighted(w: np.ndarray, codebook16: np.ndarray,
+                             moments: np.ndarray,
+                             dim: int = CODEBOOK_DIM) -> CodebookRepresentation:
+    """Encode subvectors by moment-weighted nearest center (009)."""
+    dim = _require_int(dim, "dim")
+    _check_codebook(codebook16, dim)
+    m, n = _check_weight_matrix(w)
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    col_weights = _check_moments(moments, n).reshape(n // dim, dim)
+    centers = codebook16.astype(np.float32)
+    sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
+    weights = np.tile(col_weights, (m, 1))
+    codes = _weighted_labels(sub, weights, centers).astype(np.uint8)
     return CodebookRepresentation(codes.reshape(m, n // dim), codebook16, (m, n), dim)
 
 
@@ -256,38 +659,67 @@ class KernelStats:
     dense_weight_bytes_materialized: int = 0
     max_decoded_slab_bytes: int = 0
     groups_processed: int = 0
+    # Net growth of tracemalloc-traced memory during the kernel
+    # (reset_peak + baseline; caller traces are preserved, audit
+    # I-04). 0 when stats were not requested or tracing was off.
+    # Historical benchmark artifacts used clear_traces() accounting;
+    # values are comparable in magnitude, not bit-identical.
     peak_incremental_bytes: int = 0
     max_lookup_table_bytes: int = 0
 
 
+def _start_peak(stats: KernelStats | None) -> int | None:
+    """Begin peak-incremental accounting without erasing caller traces.
+
+    The kernels used to call ``tracemalloc.clear_traces()`` (audit
+    I-04), which destroyed the caller's tracing state even when no
+    stats were requested. Now accounting only runs when *stats* is
+    given and tracing is on: ``reset_peak`` plus a baseline snapshot
+    leaves every existing trace intact, and the reported peak is the
+    net growth of traced memory during the kernel.
+    """
+    if stats is None or not tracemalloc.is_tracing():
+        return None
+    baseline, _ = tracemalloc.get_traced_memory()
+    tracemalloc.reset_peak()
+    return baseline
+
+
+def _finish_peak(stats: KernelStats | None, baseline: int | None) -> None:
+    if stats is not None and baseline is not None:
+        _, peak = tracemalloc.get_traced_memory()
+        stats.peak_incremental_bytes = max(0, peak - baseline)
+
+
 def codebook_kernel(x: np.ndarray, rep: CodebookRepresentation,
-                    stats: KernelStats | None = None) -> np.ndarray:
+                    stats: KernelStats | None = None,
+                    *, limits: KernelLimits | None = None) -> np.ndarray:
     """Direct compute: decode one m x dim slab per input group, accumulate.
 
     Never allocates an m x n array. ``stats`` records the largest decoded
     slab and tracemalloc peak incremental allocation during the kernel.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
+    _check_kernel_limits(limits, m, n, int(x.shape[0]))
     dim = rep.dim
     centers = rep.codebook.astype(np.float32)  # K x dim, small
     y = np.zeros((x.shape[0], m), dtype=np.float32)
-    tracing = tracemalloc.is_tracing()
-    if tracing:
-        tracemalloc.clear_traces()  # resets peak; pre-existing allocs untraced
+    _peak_baseline = _start_peak(stats)
     for g in range(n // dim):
         slab = centers[rep.codes[:, g]]              # m x dim decoded slab
         if stats is not None:
             stats.max_decoded_slab_bytes = max(stats.max_decoded_slab_bytes, slab.nbytes)
             stats.groups_processed += 1
         y += x[:, g * dim:(g + 1) * dim] @ slab.T
-    if stats is not None and tracing:
-        _, peak = tracemalloc.get_traced_memory()
-        stats.peak_incremental_bytes = peak
+    _finish_peak(stats, _peak_baseline)
     return y
 
 
 def codebook_lookup_kernel(x: np.ndarray, rep: CodebookRepresentation,
-                           stats: KernelStats | None = None) -> np.ndarray:
+                           stats: KernelStats | None = None,
+                    *, limits: KernelLimits | None = None) -> np.ndarray:
     """Lookup-accelerated direct compute (Feature 004).
 
     For each input group ``g`` the only arithmetic over the codebook is the
@@ -299,22 +731,23 @@ def codebook_lookup_kernel(x: np.ndarray, rep: CodebookRepresentation,
     (``m x batch``); the result is returned as ``batch x m``.
 
     Never allocates an ``m x n`` array and never decodes a weight slab:
-    the largest per-group structure is the ``K x batch`` table, plus a
-    transposed copy of the codes (``n/dim x m`` uint8, same bytes as the
-    codes themselves) so each group's codes are contiguous. The transpose
-    is built inside the kernel, so its cost is part of the measured
-    latency. ``stats`` records the largest lookup table and tracemalloc
-    peak incremental allocation during the kernel.
+    the largest per-group structure is the ``K x batch`` table. Codes are
+    stored in transposed layout by the representation (see
+    ``_freeze_codes_transposed``), so each group's codes are already
+    contiguous and no transpose copy is built per call; that cost is
+    paid once at representation construction and benchmark disclosures
+    must state it is outside the kernel timing. ``stats`` records the
+    largest lookup table and tracemalloc peak incremental allocation
+    during the kernel (which therefore excludes the codes transpose).
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
+    _check_kernel_limits(limits, m, n, int(x.shape[0]))
     dim = rep.dim
-    tracing = tracemalloc.is_tracing()
-    if tracing:
-        # Reset before allocating codes_t/yt so the reported peak includes
-        # them; pre-existing allocations stay untraced.
-        tracemalloc.clear_traces()
+    _peak_baseline = _start_peak(stats)
     centers = rep.codebook.astype(np.float32)  # K x dim, small
-    codes_t = np.ascontiguousarray(rep.codes.T)  # (n/dim) x m, uint8
+    codes_t = np.ascontiguousarray(rep.codes.T)  # stored layout: no copy
     yt = np.zeros((m, x.shape[0]), dtype=np.float32)
     for g in range(n // dim):
         table = centers @ x[:, g * dim:(g + 1) * dim].T  # K x batch
@@ -323,14 +756,13 @@ def codebook_lookup_kernel(x: np.ndarray, rep: CodebookRepresentation,
                 stats.max_lookup_table_bytes, table.nbytes)
             stats.groups_processed += 1
         yt += table[codes_t[g]]
-    if stats is not None and tracing:
-        _, peak = tracemalloc.get_traced_memory()
-        stats.peak_incremental_bytes = peak
+    _finish_peak(stats, _peak_baseline)
     return np.ascontiguousarray(yt.T)
 
 
 def decode_codebook_reference(rep: CodebookRepresentation) -> np.ndarray:
     """Test-only full decode. Never used on the HPSI kernel path."""
+    rep._validate()
     m, n = rep.shape
     centers = rep.codebook.astype(np.float32)
     return centers[rep.codes].reshape(m, n)
@@ -341,7 +773,7 @@ def decode_codebook_reference(rep: CodebookRepresentation) -> np.ndarray:
 SCALE_GROUP = 128
 
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class ScaledCodebookRepresentation:
     codes: np.ndarray           # uint8, (m, n / dim)
     codebook: np.ndarray        # float16, (K, dim)
@@ -351,51 +783,89 @@ class ScaledCodebookRepresentation:
     group: int = SCALE_GROUP
 
     def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
+        object.__setattr__(self, "group", _require_int(self.group, "group"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
+        object.__setattr__(self, "codes",
+                           _freeze_codes_transposed(self.codes, (1, 0)))
+        object.__setattr__(self, "codebook", _freeze(self.codebook))
+        object.__setattr__(self, "scales", _freeze(self.scales))
+
+    def _validate(self) -> None:
         m, n = _check_rep_shape(self.shape, self.dim)
         _check_scale_group(n, self.dim, self.group)
         k = _check_codebook(self.codebook, self.dim)
+        _require_array(self.codes, "codes")
         if self.codes.shape != (m, n // self.dim):
             raise ValueError("codes shape must be (m, n / dim)")
+        _check_fp16(self.scales, "scales")
         if self.scales.shape != (m, n // self.group):
             raise ValueError("scales shape must be (m, n / group)")
         _check_codes(self.codes, k)
 
 
 def _check_scale_group(n: int, dim: int, group: int) -> None:
-    if group < dim or group % dim or n % group:
+    dim = _require_int(dim, "dim")
+    group = _require_int(group, "group")
+    if dim < 1 or group < dim or group % dim or n % group:
         raise ValueError("group must be a multiple of dim and divide n")
 
 
-def normalize_groups(w: np.ndarray, group: int = SCALE_GROUP) -> np.ndarray:
+def normalize_groups(w: np.ndarray, group: int = SCALE_GROUP,
+                     moments: np.ndarray | None = None) -> np.ndarray:
     """Divide each (row, group) of ``w`` by its RMS; zero groups stay zero.
 
     Encoder-side only. The normalized matrix has per-group RMS 1, so a
     codebook trained on it specializes on subvector shape rather than
     magnitude; magnitudes are restored by fitted scales (FR-002/003).
+    With *moments* (Feature 009) the RMS is moment-weighted, so
+    groups are normalised by the magnitude activations actually see;
+    ``moments=None`` is the original path, bit-identical.
     """
-    m, n = w.shape
-    if n % group:
-        raise ValueError("n must be divisible by group")
+    group = _require_int(group, "group")
+    m, n = _check_weight_matrix(w)
+    if group < 1 or n % group:
+        raise ValueError("group must be >= 1 and divide n")
     grouped = w.reshape(m, n // group, group)
-    rms = np.sqrt((grouped.astype(np.float64) ** 2).mean(axis=2))
+    if moments is None:
+        rms = np.sqrt((grouped.astype(np.float64) ** 2).mean(axis=2))
+    else:
+        col = _check_moments(moments, n).reshape(
+            n // group, group).astype(np.float64)
+        rms = np.sqrt(
+            (col * grouped.astype(np.float64) ** 2).sum(axis=2)
+            / np.maximum(col.sum(axis=1), 1e-30))
     safe = np.where(rms > 0, rms, 1.0)
     return (grouped / safe[:, :, None].astype(np.float32)).reshape(m, n)
 
 
 def fit_group_scales(w: np.ndarray, rep: CodebookRepresentation,
-                     group: int = SCALE_GROUP) -> ScaledCodebookRepresentation:
+                     group: int = SCALE_GROUP,
+                     moments: np.ndarray | None = None,
+                     ) -> ScaledCodebookRepresentation:
     """Least-squares optimal per-(row, group) scale for a codebook rep.
 
     ``s = <w, ŵ> / <ŵ, ŵ>`` per group over the unscaled decode ŵ, so
     fitted scales never increase per-group weight MSE before fp16
     storage rounding (s=1 is feasible); a zero denominator (ŵ group
     all zero) yields the neutral scale 1.0. Decodes in row chunks, so
-    no dense ``m x n`` decode exists even encoder-side.
+    no dense ``m x n`` decode exists even encoder-side. With
+    *moments* (Feature 009) both inner products are moment-weighted,
+    ``s = <a w, ŵ> / <a ŵ, ŵ>``, minimising weighted distortion;
+    ``moments=None`` is the original path, bit-identical.
     """
+    rep._validate()
+    group = _require_int(group, "group")
     m, n = rep.shape
+    _check_weight_matrix(w)
     if w.shape != (m, n):
         raise ValueError("w shape must match representation shape")
     _check_scale_group(n, rep.dim, group)
+    col_weights = None
+    if moments is not None:
+        col_weights = _check_moments(moments, n).reshape(
+            n // group, group).astype(np.float64)
     centers = rep.codebook.astype(np.float32)
     scales = np.ones((m, n // group), dtype=np.float32)
     for start in range(0, m, 256):
@@ -403,8 +873,12 @@ def fit_group_scales(w: np.ndarray, rep: CodebookRepresentation,
         decoded = centers[rep.codes[rows]].reshape(-1, n)
         wg = w[rows].reshape(-1, n // group, group).astype(np.float64)
         dg = decoded.reshape(-1, n // group, group).astype(np.float64)
-        denom = (dg * dg).sum(axis=2)
-        numer = (wg * dg).sum(axis=2)
+        if col_weights is None:
+            denom = (dg * dg).sum(axis=2)
+            numer = (wg * dg).sum(axis=2)
+        else:
+            denom = (col_weights * dg * dg).sum(axis=2)
+            numer = (col_weights * wg * dg).sum(axis=2)
         scales[rows] = np.where(denom > 0, numer / np.where(denom > 0, denom, 1.0),
                                 1.0).astype(np.float32)
     return ScaledCodebookRepresentation(
@@ -414,7 +888,8 @@ def fit_group_scales(w: np.ndarray, rep: CodebookRepresentation,
 
 def scaled_codebook_lookup_kernel(
         x: np.ndarray, rep: ScaledCodebookRepresentation,
-        stats: KernelStats | None = None) -> np.ndarray:
+        stats: KernelStats | None = None,
+                    *, limits: KernelLimits | None = None) -> np.ndarray:
     """Lookup direct compute with per-group scales (Feature 006).
 
     Like ``codebook_lookup_kernel``, but the ``group/dim`` subvector
@@ -422,20 +897,20 @@ def scaled_codebook_lookup_kernel(
     fp32 buffer first and the per-row scale is applied once per scale
     group (``yt += buffer * scale[:, None]``) instead of multiplying
     every subvector gather. Never allocates an ``m x n`` array and
-    never decodes a weight slab; the codes transpose is built inside
-    the kernel so its cost is part of the measured latency.
+    never decodes a weight slab. Codes are stored in transposed layout
+    by the representation (see ``_freeze_codes_transposed``): no
+    transpose copy per call, its cost paid once at construction and
+    disclosed as outside kernel timing.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
+    _check_kernel_limits(limits, m, n, int(x.shape[0]))
     dim, group = rep.dim, rep.group
-    _check_scale_group(n, dim, group)
-    if rep.scales.shape != (m, n // group):
-        raise ValueError("scales shape must be (m, n / group)")
-    tracing = tracemalloc.is_tracing()
-    if tracing:
-        tracemalloc.clear_traces()
+    _peak_baseline = _start_peak(stats)
     centers = rep.codebook.astype(np.float32)  # K x dim, small
     scales = rep.scales.astype(np.float32)     # m x n/group
-    codes_t = np.ascontiguousarray(rep.codes.T)  # (n/dim) x m, uint8
+    codes_t = np.ascontiguousarray(rep.codes.T)  # stored layout: no copy
     yt = np.zeros((m, x.shape[0]), dtype=np.float32)
     buffer = np.zeros((m, x.shape[0]), dtype=np.float32)
     per_group = group // dim
@@ -450,14 +925,13 @@ def scaled_codebook_lookup_kernel(
                 stats.groups_processed += 1
             buffer += table[codes_t[g]]
         yt += buffer * scales[:, sg][:, None]
-    if stats is not None and tracing:
-        _, peak = tracemalloc.get_traced_memory()
-        stats.peak_incremental_bytes = peak
+    _finish_peak(stats, _peak_baseline)
     return np.ascontiguousarray(yt.T)
 
 
 def decode_scaled_reference(rep: ScaledCodebookRepresentation) -> np.ndarray:
     """Test-only full decode. Never used on the HPSI kernel path."""
+    rep._validate()
     m, n = rep.shape
     centers = rep.codebook.astype(np.float32)
     decoded = centers[rep.codes].reshape(m, n // rep.group, rep.group)
@@ -471,7 +945,7 @@ ADDITIVE_DIM = 8
 ADDITIVE_REFINEMENT_PASSES = 2
 
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class AdditiveRepresentation:
     codes: np.ndarray           # uint8, (stages, m, n / dim)
     codebooks: np.ndarray       # float16, (stages, K, dim)
@@ -479,15 +953,26 @@ class AdditiveRepresentation:
     dim: int = ADDITIVE_DIM
 
     def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
+        object.__setattr__(self, "codes",
+                           _freeze_codes_transposed(self.codes, (0, 2, 1)))
+        object.__setattr__(self, "codebooks", _freeze(self.codebooks))
+
+    def _validate(self) -> None:
         m, n = _check_rep_shape(self.shape, self.dim)
+        _require_array(self.codebooks, "codebooks")
         if self.codebooks.ndim != 3 or self.codebooks.shape[2] != self.dim:
             raise ValueError("codebooks must have shape (stages, K, dim)")
         stages = int(self.codebooks.shape[0])
         if stages < 1:
             raise ValueError("stages must be >= 1")
+        _check_fp16(self.codebooks, "codebooks")
         k = _check_codebook(self.codebooks[0], self.dim)
         if any(int(cb.shape[0]) != k for cb in self.codebooks):
             raise ValueError("all stages must share the same K")
+        _require_array(self.codes, "codes")
         if self.codes.shape != (stages, m, n // self.dim):
             raise ValueError("codes shape must be (stages, m, n / dim)")
         _check_codes(self.codes, k)
@@ -499,13 +984,22 @@ class AdditiveRepresentation:
 
 def _nearest_codes(sub: np.ndarray, centers: np.ndarray) -> np.ndarray:
     """Nearest-center index per row of ``sub`` (fp32), chunked."""
-    _check_codebook(centers, centers.shape[1] if centers.ndim == 2 else -1)
+    _require_array(sub, "sub")
+    _require_array(centers, "centers")
+    if centers.ndim != 2 or not 1 <= centers.shape[0] <= MAX_CODEBOOK_K:
+        raise ValueError(f"centers must have shape (K, dim) with K <= {MAX_CODEBOOK_K}")
+    if sub.ndim != 2 or sub.shape[1] != centers.shape[1]:
+        raise ValueError("sub must have shape (rows, dim) matching centers")
+    if sub.dtype != np.float32 or centers.dtype != np.float32:
+        raise ValueError("sub and centers must be float32")
+    _check_finite(sub, "sub")
+    _check_finite(centers, "centers")
     codes = np.empty(sub.shape[0], dtype=np.uint8)
     center_sq = (centers ** 2).sum(axis=1)
-    for s in range(0, sub.shape[0], 131072):
-        chunk = sub[s:s + 131072]
+    for s in range(0, sub.shape[0], 16384):  # bounded distance block
+        chunk = sub[s:s + 16384]
         dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
-        codes[s:s + 131072] = np.argmin(dist, axis=1).astype(np.uint8)
+        codes[s:s + 16384] = np.argmin(dist, axis=1).astype(np.uint8)
     return codes
 
 
@@ -523,9 +1017,13 @@ def train_additive_codebooks(
     Encoder-side only; holds one dense fp32 residual copy. Returns fp16
     codebooks of shape (stages, K, dim). Stage seeds are ``seed + stage``.
     """
+    stages = _require_int(stages, "stages")
+    dim = _require_int(dim, "dim")
     if stages < 1:
         raise ValueError("stages must be >= 1")
-    m, n = w.shape
+    if dim < 1:
+        raise ValueError("dim must be >= 1")
+    m, n = _check_weight_matrix(w)
     if n % dim:
         raise ValueError("n must be divisible by subvector dim")
     residual = w.astype(np.float32, copy=True)
@@ -555,11 +1053,20 @@ def encode_additive(
     center to the residual left by the other stages, which never increases
     per-subvector squared error. Encoder-side only; chunked over subvectors.
     """
+    refinement_passes = _require_int(refinement_passes, "refinement_passes")
+    dim = _require_int(dim, "dim")
     if refinement_passes < 0:
         raise ValueError("refinement_passes must be >= 0")
-    m, n = w.shape
+    if dim < 1:
+        raise ValueError("dim must be >= 1")
+    m, n = _check_weight_matrix(w)
     if n % dim:
         raise ValueError("n must be divisible by subvector dim")
+    _require_array(codebooks16, "codebooks")
+    if codebooks16.ndim != 3 or codebooks16.shape[0] < 1 or codebooks16.shape[2] != dim:
+        raise ValueError("codebooks must have shape (stages, K, dim)")
+    _check_fp16(codebooks16, "codebooks")
+    _check_codebook(codebooks16[0], dim)
     stages = int(codebooks16.shape[0])
     centers = [codebooks16[s].astype(np.float32) for s in range(stages)]
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
@@ -579,21 +1086,265 @@ def encode_additive(
         codes[:, start:start + chunk.shape[0]] = chunk_codes
     return AdditiveRepresentation(
         codes.reshape(stages, m, n // dim), codebooks16, (m, n), dim)
+def train_additive_codebooks_weighted(
+    w: np.ndarray,
+    moments: np.ndarray,
+    stages: int,
+    dim: int = ADDITIVE_DIM,
+    k: int = CODEBOOK_K,
+    sample_size: int = 65536,
+    iterations: int = 25,
+    seed: int = SEED_CODEBOOK,
+) -> np.ndarray:
+    """Greedy residual additive training, moment-weighted (009 follow-up).
+
+    Each stage is :func:`train_codebook_weighted` on the residual of
+    the previous stages (encoded with the same weighted criterion).
+    Same rate/representation as :func:`train_additive_codebooks`.
+    """
+    stages = _require_int(stages, "stages")
+    dim = _require_int(dim, "dim")
+    if stages < 1:
+        raise ValueError("stages must be >= 1")
+    if dim < 1:
+        raise ValueError("dim must be >= 1")
+    m, n = _check_weight_matrix(w)
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    _check_moments(moments, n)
+    residual = w.astype(np.float32, copy=True)
+    codebooks = []
+    for stage in range(stages):
+        codebook16 = train_codebook_weighted(
+            residual, moments, k=k, dim=dim, sample_size=sample_size,
+            iterations=iterations, seed=seed + stage)
+        codebooks.append(codebook16)
+        if stage + 1 < stages:
+            rep = encode_codebook_weighted(
+                residual, codebook16, moments, dim=dim)
+            centers = codebook16.astype(np.float32)
+            for g in range(n // dim):
+                residual[:, g * dim:(g + 1) * dim] -= centers[rep.codes[:, g]]
+    return np.stack(codebooks)
+
+
+def encode_additive_weighted(
+    w: np.ndarray,
+    codebooks16: np.ndarray,
+    moments: np.ndarray,
+    dim: int = ADDITIVE_DIM,
+    refinement_passes: int = ADDITIVE_REFINEMENT_PASSES,
+) -> AdditiveRepresentation:
+    """Additive encode + coordinate refinement, moment-weighted (009).
+
+    Identical structure to :func:`encode_additive`; every nearest-
+    center choice minimises moment-weighted distortion instead of
+    plain squared error. Refinement never increases weighted
+    distortion. Encoder-side only, chunked over subvectors.
+    """
+    refinement_passes = _require_int(refinement_passes, "refinement_passes")
+    dim = _require_int(dim, "dim")
+    if refinement_passes < 0:
+        raise ValueError("refinement_passes must be >= 0")
+    if dim < 1:
+        raise ValueError("dim must be >= 1")
+    m, n = _check_weight_matrix(w)
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    _require_array(codebooks16, "codebooks")
+    if codebooks16.ndim != 3 or codebooks16.shape[0] < 1 or codebooks16.shape[2] != dim:
+        raise ValueError("codebooks must have shape (stages, K, dim)")
+    _check_fp16(codebooks16, "codebooks")
+    _check_codebook(codebooks16[0], dim)
+    col_weights = _check_moments(moments, n).reshape(n // dim, dim)
+    stages = int(codebooks16.shape[0])
+    centers = [codebooks16[s].astype(np.float32) for s in range(stages)]
+    sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
+    weights = np.tile(col_weights, (m, 1))
+    codes = np.empty((stages, sub.shape[0]), dtype=np.uint8)
+    for start in range(0, sub.shape[0], 262144):
+        chunk = sub[start:start + 262144]
+        chunk_a = weights[start:start + 262144]
+        approx = np.zeros_like(chunk)
+        chunk_codes = np.empty((stages, chunk.shape[0]), dtype=np.uint8)
+        for s in range(stages):
+            chunk_codes[s] = _weighted_labels(
+                chunk - approx, chunk_a, centers[s]).astype(np.uint8)
+            approx += centers[s][chunk_codes[s]]
+        for _ in range(refinement_passes):
+            for s in range(stages):
+                approx -= centers[s][chunk_codes[s]]
+                chunk_codes[s] = _weighted_labels(
+                    chunk - approx, chunk_a, centers[s]).astype(np.uint8)
+                approx += centers[s][chunk_codes[s]]
+        codes[:, start:start + chunk.shape[0]] = chunk_codes
+    return AdditiveRepresentation(
+        codes.reshape(stages, m, n // dim), codebooks16, (m, n), dim)
+
+
+def _additive_mse(w: np.ndarray, rep: AdditiveRepresentation) -> float:
+    """Weight MSE of *rep* vs *w*, chunked over rows (encoder-side)."""
+    total = 0.0
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
+    for start in range(0, rep.shape[0], 512):
+        rows = slice(start, start + 512)
+        approx = np.zeros(
+            (len(range(*rows.indices(rep.shape[0]))), rep.shape[1] // rep.dim,
+             rep.dim), dtype=np.float32)
+        for s in range(rep.stages):
+            approx += centers[s][rep.codes[s, rows]]
+        diff = approx.reshape(-1, rep.shape[1]) - w[rows]
+        total += float((diff.astype(np.float64) ** 2).sum())
+    return total / float(rep.shape[0] * rep.shape[1])
+
+
+def _additive_weighted_distortion(w: np.ndarray, rep: AdditiveRepresentation,
+                                  moments: np.ndarray) -> float:
+    """Mean moment-weighted squared error (009 objective), chunked."""
+    col = _check_moments(moments, rep.shape[1]).astype(np.float64)
+    total = 0.0
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
+    for start in range(0, rep.shape[0], 512):
+        rows = slice(start, start + 512)
+        approx = np.zeros(
+            (len(range(*rows.indices(rep.shape[0]))), rep.shape[1] // rep.dim,
+             rep.dim), dtype=np.float32)
+        for s in range(rep.stages):
+            approx += centers[s][rep.codes[s, rows]]
+        diff = approx.reshape(-1, rep.shape[1]).astype(np.float64) - w[rows]
+        total += float((col * diff ** 2).sum())
+    return total / float(rep.shape[0] * rep.shape[1])
+
+
+def refine_additive_joint(
+    w: np.ndarray,
+    rep: AdditiveRepresentation,
+    passes: int = 3,
+    moments: np.ndarray | None = None,
+) -> AdditiveRepresentation:
+    """Jointly refine codebooks *and* codes by block coordinate descent.
+
+    Greedy training (Feature 003) fits each stage to the residual of
+    the previous stages and then freezes the codebooks; only codes are
+    refined at encode time. Here every pass re-fits each stage's
+    centers as the mean of ``subvector - other stages' contribution``
+    over its assigned subvectors (empty clusters keep their center),
+    then reassigns that stage's codes to the nearest new center. Each
+    half-step is optimal for the other block, so weight MSE never
+    increases in fp32; the fp16-rounded result is re-encoded and only
+    returned if its measured MSE is no worse than the input
+    representation's, so the guarantee holds for the returned object
+    too. Deterministic (no RNG). Encoder-side only: holds dense fp32
+    subvector/target copies of ``w``; cost is
+    ``O(passes * stages * (m*n/dim) * K * dim)`` nearest-center work,
+    the same shape as one ``encode_additive`` per pass. Rate is
+    unchanged: same stages/K/dim, same codes/codebooks byte counts.
+
+    With *moments* (Feature 009 diagonal activation moments) every
+    half-step minimises moment-weighted distortion instead: centers
+    are weighted means and reassignment uses the weighted criterion;
+    the fp16 guard then compares weighted distortion. ``moments=None``
+    is the original plain-MSE path, bit-identical to before.
+    """
+    passes = _require_int(passes, "passes")
+    if passes < 1:
+        raise ValueError("passes must be >= 1")
+    m, n = _check_weight_matrix(w)
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    dim, stages = rep.dim, rep.stages
+    weights = None
+    if moments is not None:
+        col_weights = _check_moments(moments, n).reshape(n // dim, dim)
+        weights = np.tile(col_weights, (m, 1))
+    sub = np.ascontiguousarray(w.reshape(-1, dim), dtype=np.float32)
+    codes = np.ascontiguousarray(rep.codes.reshape(stages, -1))
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(stages)]
+    approx = np.zeros_like(sub)
+    for s in range(stages):
+        approx += centers[s][codes[s]]
+    for _ in range(passes):
+        for s in range(stages):
+            # What stage s alone must explain given the other stages.
+            target = sub - (approx - centers[s][codes[s]])
+            new = centers[s].copy()
+            sums = np.zeros_like(new)
+            if weights is None:
+                counts = np.zeros(len(new), dtype=np.int64)
+                np.add.at(sums, codes[s], target)
+                np.add.at(counts, codes[s], 1)
+                nonempty = counts > 0
+                new[nonempty] = sums[nonempty] / counts[nonempty, None]
+            else:
+                denom = np.zeros_like(new)
+                np.add.at(sums, codes[s], weights * target)
+                np.add.at(denom, codes[s], weights)
+                # Zero total weight on a coordinate keeps its center.
+                new = np.where(
+                    denom > 0, sums / np.maximum(denom, 1e-30), new)
+            centers[s] = new
+            if weights is None:
+                codes[s] = _nearest_codes(target, new)
+            else:
+                codes[s] = _weighted_labels(
+                    target, weights, new).astype(np.uint8)
+            approx = sub - target + new[codes[s]]
+    codebooks16 = np.stack(centers).astype(np.float16)
+    if moments is None:
+        candidate = encode_additive(w, codebooks16, dim=dim)
+        # fp16 rounding of the jointly fitted centers can in principle
+        # give back the gain; never return a worse representation.
+        if _additive_mse(w, candidate) <= _additive_mse(w, rep):
+            return candidate
+        return rep
+    candidate = encode_additive_weighted(w, codebooks16, moments, dim=dim)
+    if (_additive_weighted_distortion(w, candidate, moments)
+            <= _additive_weighted_distortion(w, rep, moments)):
+        return candidate
+    return rep
+
+
+def train_additive_joint(
+    w: np.ndarray,
+    stages: int,
+    dim: int = ADDITIVE_DIM,
+    k: int = CODEBOOK_K,
+    sample_size: int = 65536,
+    iterations: int = 25,
+    seed: int = SEED_CODEBOOK,
+    joint_passes: int = 3,
+) -> AdditiveRepresentation:
+    """Greedy residual training + encode + joint refinement (Feature 008).
+
+    Same rate and representation as ``train_additive_codebooks`` +
+    ``encode_additive``; the extra encoder-side cost is
+    ``joint_passes`` block-coordinate-descent passes (see
+    :func:`refine_additive_joint`). Weight MSE is guaranteed no worse
+    than the greedy representation it starts from.
+    """
+    codebooks16 = train_additive_codebooks(
+        w, stages=stages, dim=dim, k=k, sample_size=sample_size,
+        iterations=iterations, seed=seed)
+    rep = encode_additive(w, codebooks16, dim=dim)
+    return refine_additive_joint(w, rep, passes=joint_passes)
 
 
 def additive_kernel(x: np.ndarray, rep: AdditiveRepresentation,
-                    stats: KernelStats | None = None) -> np.ndarray:
+                    stats: KernelStats | None = None,
+                    *, limits: KernelLimits | None = None) -> np.ndarray:
     """Direct compute: sum stage slabs per input group, accumulate.
 
     Never allocates an m x n array; the largest decoded slab is m x dim.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
+    _check_kernel_limits(limits, m, n, int(x.shape[0]), stages=rep.stages)
     dim = rep.dim
     centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
     y = np.zeros((x.shape[0], m), dtype=np.float32)
-    tracing = tracemalloc.is_tracing()
-    if tracing:
-        tracemalloc.clear_traces()  # resets peak; pre-existing allocs untraced
+    _peak_baseline = _start_peak(stats)
     for g in range(n // dim):
         slab = centers[0][rep.codes[0, :, g]].copy()   # m x dim decoded slab
         for s in range(1, rep.stages):
@@ -602,14 +1353,13 @@ def additive_kernel(x: np.ndarray, rep: AdditiveRepresentation,
             stats.max_decoded_slab_bytes = max(stats.max_decoded_slab_bytes, slab.nbytes)
             stats.groups_processed += 1
         y += x[:, g * dim:(g + 1) * dim] @ slab.T
-    if stats is not None and tracing:
-        _, peak = tracemalloc.get_traced_memory()
-        stats.peak_incremental_bytes = peak
+    _finish_peak(stats, _peak_baseline)
     return y
 
 
 def additive_lookup_kernel(x: np.ndarray, rep: AdditiveRepresentation,
-                           stats: KernelStats | None = None) -> np.ndarray:
+                           stats: KernelStats | None = None,
+                    *, limits: KernelLimits | None = None) -> np.ndarray:
     """Lookup-accelerated direct compute for additive codes (Feature 005).
 
     For each input group ``g`` and stage ``s`` the only arithmetic over
@@ -624,24 +1374,24 @@ def additive_lookup_kernel(x: np.ndarray, rep: AdditiveRepresentation,
     is returned as ``batch x m``.
 
     Never allocates an ``m x n`` array and never decodes a weight slab:
-    the largest per-group structure is the ``K x batch`` table, plus a
-    transposed copy of the codes (``stages x n/dim x m`` uint8, same
-    bytes as the codes themselves) so each stage/group code row is
-    contiguous. The transpose is built inside the kernel, so its cost
-    is part of the measured latency. ``stats`` records the largest
-    lookup table and tracemalloc peak incremental allocation during the
-    kernel; ``groups_processed`` counts input groups, as in
-    ``additive_kernel``.
+    the largest per-group structure is the ``K x batch`` table. Codes are
+    stored in transposed layout by the representation (see
+    ``_freeze_codes_transposed``), so each stage/group code row is
+    already contiguous and no transpose copy is built per call; that
+    cost is paid once at representation construction and benchmark
+    disclosures must state it is outside the kernel timing. ``stats``
+    records the largest lookup table and tracemalloc peak incremental
+    allocation during the kernel (excluding the codes transpose);
+    ``groups_processed`` counts input groups, as in ``additive_kernel``.
     """
+    rep._validate()
     m, n = rep.shape
+    _check_input(x, n)
+    _check_kernel_limits(limits, m, n, int(x.shape[0]), stages=rep.stages)
     dim = rep.dim
-    tracing = tracemalloc.is_tracing()
-    if tracing:
-        # Reset before allocating codes_t/yt so the reported peak includes
-        # them; pre-existing allocations stay untraced.
-        tracemalloc.clear_traces()
+    _peak_baseline = _start_peak(stats)
     centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
-    codes_t = np.ascontiguousarray(rep.codes.transpose(0, 2, 1))
+    codes_t = np.ascontiguousarray(rep.codes.transpose(0, 2, 1))  # no copy
     yt = np.zeros((m, x.shape[0]), dtype=np.float32)
     for g in range(n // dim):
         x_g_t = x[:, g * dim:(g + 1) * dim].T  # dim x batch
@@ -653,14 +1403,13 @@ def additive_lookup_kernel(x: np.ndarray, rep: AdditiveRepresentation,
             yt += table[codes_t[s, g]]
         if stats is not None:
             stats.groups_processed += 1
-    if stats is not None and tracing:
-        _, peak = tracemalloc.get_traced_memory()
-        stats.peak_incremental_bytes = peak
+    _finish_peak(stats, _peak_baseline)
     return np.ascontiguousarray(yt.T)
 
 
 def decode_additive_reference(rep: AdditiveRepresentation) -> np.ndarray:
     """Test-only full decode. Never used on the HPSI kernel path."""
+    rep._validate()
     m, n = rep.shape
     out = np.zeros((m, n // rep.dim, rep.dim), dtype=np.float32)
     for s in range(rep.stages):
@@ -671,13 +1420,31 @@ def decode_additive_reference(rep: AdditiveRepresentation) -> np.ndarray:
 # -- metrics ----------------------------------------------------------------
 
 def error_metrics(y: np.ndarray, y_ref: np.ndarray) -> dict[str, float]:
-    diff = (y - y_ref).astype(np.float64)
+    """Held-out error metrics. Non-finite or mismatched inputs are an
+    error, never a metric: NaN used to report cosine 1.0 (audit B-03),
+    i.e. a perfect-looking score for a broken output."""
+    _require_array(y, "y")
+    _require_array(y_ref, "y_ref")
+    if y.shape != y_ref.shape:
+        raise ValueError(f"y shape {y.shape} != y_ref shape {y_ref.shape}")
+    if y.size == 0:
+        raise ValueError("y and y_ref must be non-empty")
+    for name, arr in (("y", y), ("y_ref", y_ref)):
+        if arr.dtype not in (np.float16, np.float32, np.float64):
+            raise ValueError(f"{name} must be a float array, got {arr.dtype}")
+        _check_finite(arr, name)
+    y64 = y.astype(np.float64)
     ref = y_ref.astype(np.float64)
-    denom = np.linalg.norm(ref)
-    cos = float((y.astype(np.float64) * ref).sum() /
-                (np.linalg.norm(y) * denom)) if denom else 1.0
+    diff = y64 - ref
+    denom = float(np.linalg.norm(ref))
+    y_norm = float(np.linalg.norm(y64))
+    if denom == 0.0:
+        if y_norm != 0.0:
+            raise ValueError("relative error is undefined for a zero reference")
+        return {"relative_l2": 0.0, "cosine": 1.0, "max_abs": 0.0}
+    cos = float((y64 * ref).sum() / (y_norm * denom)) if y_norm else 0.0
     return {
-        "relative_l2": float(np.linalg.norm(diff) / denom) if denom else 0.0,
+        "relative_l2": float(np.linalg.norm(diff) / denom),
         "cosine": max(-1.0, min(1.0, cos)),
         "max_abs": float(np.abs(diff).max()),
     }

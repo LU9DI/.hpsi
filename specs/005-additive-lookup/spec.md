@@ -57,6 +57,12 @@ fixture (G0 untouched).
 - FR-002: The codes transpose (`stages × n/dim × m` uint8, same byte
   count as the codes) is built inside the kernel so its cost is inside
   the measured latency; no precomputation is hidden outside the timing.
+  *Amended 2026-12-11 (transposed-layout follow-up; origin: converge
+  004/005 disclosure + `docs/ideas-inventory-2026-12-11.md`):* as in
+  Feature 004 FR-002 amended — transpose paid once at representation
+  construction, outside kernel timing/peak, disclosed in benchmark
+  notes; artifact bytes/format unchanged; in-artifact transposed
+  layout remains a format/descriptor decision (spec 007).
 - FR-003: Output matches the slab kernel and the test-only decoded
   reference within fp32 tolerance; held-out error vs the FP16
   reference is therefore the Feature 003 additive error, re-measured
@@ -81,7 +87,9 @@ fixture (G0 untouched).
 - AC-003: No dense materialization; max lookup table is `K × batch`
   fp32; allocation peak below the dense FP16 tensor size, with the
   codes-transpose contribution (stages × codes bytes) disclosed in the
-  measured peak rather than hidden.
+  measured peak rather than hidden. *(Amended 2026-12-11: with the
+  transposed in-memory layout the peak excludes the transpose, paid at
+  construction; see FR-002 amendment.)*
 - AC-004: Existing tests keep passing; new tests cover lookup vs slab
   / decoded reference (2 and 4 stages, batch 1), allocation ceiling
   and benchmark smoke.

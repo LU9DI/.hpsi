@@ -1,0 +1,176 @@
+"""Feature 009: activation-aware calibration (diagonal moments).
+
+Origem: inventário de ideias (calibração ciente de ativações, spec
+própria). Tudo sintético: escalas por coluna heterogêneas, momentos
+só do split de calibração, erro no held-out disjunto.
+"""
+
+from __future__ import annotations
+
+import unittest
+
+try:
+    import numpy as np
+    from hpsi import codec
+except ImportError:  # NumPy is an optional bench dependency
+    np = None
+
+
+@unittest.skipIf(np is None, "numpy not installed")
+class ActivationCalibrationTests(unittest.TestCase):
+    def setUp(self):
+        self.m = self.n = 256
+        self.w = codec.generate_matrix(self.m, self.n, seed=7)
+        rng = np.random.default_rng(1)
+        # Escalas de ativação heterogêneas por coluna (sintético).
+        self.scales = np.exp(
+            rng.standard_normal(self.n) * 1.0).astype(np.float32)
+        self.x_cal = (rng.standard_normal((256, self.n), dtype=np.float32)
+                      * self.scales)
+        self.x_held = (rng.standard_normal((256, self.n), dtype=np.float32)
+                       * self.scales)
+
+    def _rel_l2(self, rep) -> float:
+        y = codec.codebook_lookup_kernel(self.x_held, rep)
+        y_ref = self.x_held @ self.w.T
+        return float(np.linalg.norm(y - y_ref) / np.linalg.norm(y_ref))
+
+    def test_weighted_beats_plain_held_out_same_rate(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        cb_w = codec.train_codebook_weighted(
+            self.w, moments, dim=4, sample_size=16384, iterations=15)
+        rep_w = codec.encode_codebook_weighted(self.w, cb_w, moments, dim=4)
+        cb = codec.train_codebook(
+            self.w, dim=4, sample_size=16384, iterations=15)
+        rep = codec.encode_codebook(self.w, cb, dim=4)
+        self.assertEqual(rep_w.codes.nbytes, rep.codes.nbytes)
+        self.assertEqual(rep_w.codebook.nbytes, rep.codebook.nbytes)
+        self.assertLess(self._rel_l2(rep_w), self._rel_l2(rep))
+
+    def test_moments_normalised_and_scale_invariant(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        self.assertAlmostEqual(float(moments.mean()), 1.0, places=12)
+        scaled = codec.diagonal_moments(self.x_cal * 10.0)
+        np.testing.assert_allclose(moments, scaled, rtol=1e-6)
+
+    def test_uniform_moments_approx_plain(self):
+        ones = np.ones(self.n, dtype=np.float64)
+        cb_w = codec.train_codebook_weighted(
+            self.w, ones, dim=4, sample_size=16384, iterations=15)
+        rep_w = codec.encode_codebook_weighted(self.w, cb_w, ones, dim=4)
+        cb = codec.train_codebook(
+            self.w, dim=4, sample_size=16384, iterations=15)
+        rep = codec.encode_codebook(self.w, cb, dim=4)
+        mse = lambda r: float(
+            ((codec.decode_codebook_reference(r) - self.w) ** 2).mean())
+        self.assertAlmostEqual(mse(rep_w), mse(rep), delta=mse(rep) * 0.05)
+
+    def test_deterministic(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        a = codec.train_codebook_weighted(
+            self.w, moments, dim=4, sample_size=4096, iterations=5)
+        b = codec.train_codebook_weighted(
+            self.w, moments, dim=4, sample_size=4096, iterations=5)
+        self.assertTrue(np.array_equal(a, b))
+
+    def test_zero_moment_column_allowed(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        moments[:8] = 0.0
+        cb = codec.train_codebook_weighted(
+            self.w, moments, dim=4, sample_size=4096, iterations=3)
+        rep = codec.encode_codebook_weighted(self.w, cb, moments, dim=4)
+        self.assertEqual(rep.codes.shape, (self.m, self.n // 4))
+
+    def test_weighted_additive_beats_plain_held_out(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        cb_w = codec.train_additive_codebooks_weighted(
+            self.w, moments, stages=2, sample_size=8192, iterations=8)
+        rep_w = codec.encode_additive_weighted(self.w, cb_w, moments)
+        cb = codec.train_additive_codebooks(
+            self.w, stages=2, sample_size=8192, iterations=8)
+        rep = codec.encode_additive(self.w, cb)
+        self.assertEqual(rep_w.codes.nbytes, rep.codes.nbytes)
+        y_ref = self.x_held @ self.w.T
+        rel = lambda r: float(
+            np.linalg.norm(
+                codec.additive_lookup_kernel(self.x_held, r) - y_ref)
+            / np.linalg.norm(y_ref))
+        self.assertLess(rel(rep_w), rel(rep))
+
+    def test_weighted_joint_never_worse_weighted_distortion(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        cb_w = codec.train_additive_codebooks_weighted(
+            self.w, moments, stages=2, sample_size=8192, iterations=8)
+        greedy = codec.encode_additive_weighted(self.w, cb_w, moments)
+        joint = codec.refine_additive_joint(
+            self.w, greedy, passes=3, moments=moments)
+        dist = lambda r: codec._additive_weighted_distortion(
+            self.w, r, moments)
+        self.assertLessEqual(dist(joint), dist(greedy))
+        self.assertEqual(joint.codes.nbytes, greedy.codes.nbytes)
+        y_ref = self.x_held @ self.w.T
+        rel = lambda r: float(
+            np.linalg.norm(
+                codec.additive_lookup_kernel(self.x_held, r) - y_ref)
+            / np.linalg.norm(y_ref))
+        self.assertLessEqual(rel(joint), rel(greedy) * 1.02)
+
+    def test_weighted_int_beats_plain_held_out(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        y_ref = self.x_held @ self.w.T
+        rel = lambda r: float(
+            np.linalg.norm(codec.int_kernel(self.x_held, r) - y_ref)
+            / np.linalg.norm(y_ref))
+        for bits in (2, 4):
+            plain = codec.quantize_int(self.w, bits)
+            weighted = codec.quantize_int_weighted(self.w, bits, moments)
+            self.assertEqual(weighted.packed.nbytes, plain.packed.nbytes)
+            self.assertEqual(weighted.scales.nbytes, plain.scales.nbytes)
+            self.assertLess(rel(weighted), rel(plain))
+
+    def test_weighted_group_scales(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        cb = codec.train_codebook_weighted(
+            self.w, moments, dim=4, sample_size=8192, iterations=8)
+        rep = codec.encode_codebook_weighted(self.w, cb, moments, dim=4)
+        plain = codec.fit_group_scales(self.w, rep, group=128)
+        weighted = codec.fit_group_scales(
+            self.w, rep, group=128, moments=moments)
+        self.assertEqual(weighted.scales.nbytes, plain.scales.nbytes)
+        col = moments.astype(np.float64)
+        dist = lambda r: float(
+            (col * (codec.decode_scaled_reference(r) - self.w) ** 2).mean())
+        self.assertLessEqual(dist(weighted), dist(plain) * 1.001)
+
+    def test_weighted_normalize_groups(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        plain = codec.normalize_groups(self.w, group=128)
+        weighted = codec.normalize_groups(
+            self.w, group=128, moments=moments)
+        self.assertEqual(weighted.shape, plain.shape)
+        self.assertTrue(np.isfinite(weighted).all())
+        # RMS ponderado por grupo da saída = 1 (grupos não-zero)
+        col = moments.astype(np.float64).reshape(-1, 128)
+        grouped = weighted.reshape(self.m, -1, 128).astype(np.float64)
+        wrms = np.sqrt((col * grouped ** 2).sum(axis=2)
+                       / col.sum(axis=1))
+        np.testing.assert_allclose(wrms, 1.0, rtol=1e-5)
+
+    def test_validation(self):
+        with self.assertRaises(ValueError):
+            codec.diagonal_moments(np.zeros((4, self.n), dtype=np.float32))
+        with self.assertRaises(ValueError):
+            codec.diagonal_moments(np.full((4, self.n), np.nan, dtype=np.float32))
+        good = codec.diagonal_moments(self.x_cal)
+        for bad in (np.ones(self.n + 1), -good, np.zeros(self.n),
+                    np.full(self.n, np.inf)):
+            with self.assertRaises(ValueError):
+                codec.train_codebook_weighted(self.w, bad, dim=4)
+            cb = codec.train_codebook(self.w, dim=4, sample_size=1024,
+                                      iterations=1)
+            with self.assertRaises(ValueError):
+                codec.encode_codebook_weighted(self.w, cb, bad, dim=4)
+
+
+if __name__ == "__main__":
+    unittest.main()

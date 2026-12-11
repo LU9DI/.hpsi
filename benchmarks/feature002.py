@@ -1,7 +1,7 @@
 """Feature 002 benchmark: FP16 vs INT4 vs INT2 vs codebook direct compute.
 
 Writes benchmarks/results/feature002.json and .md with measured numbers only.
-Usage: python3 benchmarks/feature002.py [--size 4096] [--batch 64] [--trials 7]
+Usage: python3 benchmarks/feature002.py [--size 4096] [--batch 64] [--trials 7] [--out-dir DIR] [--force-overwrite]
 """
 
 from __future__ import annotations
@@ -24,6 +24,91 @@ import numpy as np
 from hpsi import codec
 from hpsi.reader import HpsiReader
 from hpsi.writer import TensorInput, write_container
+
+
+# --- shared benchmark CLI guards (audit B-08) ---------------------------
+# Benchmark reports under benchmarks/results/ are recorded evidence.
+# Every feature benchmark therefore: validates --size/--batch/--trials
+# against sane bounds before allocating anything, refuses to overwrite
+# an existing report (or follow a symlinked --out-dir/report) unless
+# --force-overwrite is given explicitly, and writes reports atomically
+# (temp file + rename, which also replaces a symlink instead of
+# following it). Re-running an official benchmark into the default
+# results dir is thus an explicit, deliberate overwrite.
+MAX_SIZE = 8192
+MAX_BATCH = 1024
+MAX_TRIALS = 100
+
+
+def _bounded_int(name: str, lo: int, hi: int):
+    def parse(text: str) -> int:
+        value = int(text)
+        if not lo <= value <= hi:
+            raise argparse.ArgumentTypeError(
+                f"--{name} must be between {lo} and {hi}, got {value}")
+        return value
+    return parse
+
+
+def parse_benchmark_args(size_multiple: int):
+    """Parse the CLI shared by all feature benchmarks (B-08)."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--size", type=_bounded_int("size", size_multiple, MAX_SIZE),
+                        default=4096,
+                        help=f"matrix size, multiple of {size_multiple} "
+                             f"(default 4096, max {MAX_SIZE})")
+    parser.add_argument("--batch", type=_bounded_int("batch", 1, MAX_BATCH),
+                        default=64, help=f"batch (default 64, max {MAX_BATCH})")
+    parser.add_argument("--trials", type=_bounded_int("trials", 1, MAX_TRIALS),
+                        default=7, help=f"timed trials (default 7, max {MAX_TRIALS})")
+    parser.add_argument("--out-dir",
+                        default=str(Path(__file__).parent / "results"))
+    parser.add_argument("--force-overwrite", action="store_true",
+                        help="allow replacing existing report files in "
+                             "--out-dir (recorded evidence) and using a "
+                             "symlinked --out-dir")
+    args = parser.parse_args()
+    if args.size % size_multiple:
+        parser.error(f"--size must be a multiple of {size_multiple} "
+                     f"for this benchmark, got {args.size}")
+    return args
+
+
+def prepare_out_dir(args, filenames: tuple[str, ...]) -> Path:
+    """Validate/create --out-dir before any benchmark work runs."""
+    out = Path(args.out_dir)
+    if out.is_symlink() and not args.force_overwrite:
+        raise SystemExit(
+            f"error: --out-dir {out} is a symlink; refusing to write "
+            "benchmark evidence through it (pass --force-overwrite "
+            "if this is deliberate)")
+    if out.exists() and not out.is_dir():
+        raise SystemExit(f"error: --out-dir {out} exists and is not a directory")
+    existing = [name for name in filenames
+                if (out / name).exists() or (out / name).is_symlink()]
+    if existing and not args.force_overwrite:
+        raise SystemExit(
+            f"error: {', '.join(existing)} already exist(s) in {out}; "
+            "benchmark reports are recorded evidence and are not "
+            "overwritten implicitly -- choose another --out-dir or "
+            "pass --force-overwrite to replace them deliberately")
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+def write_report_file(out: Path, name: str, text: str) -> None:
+    """Atomically write one report file (temp + rename in same dir)."""
+    fd, tmp_name = tempfile.mkstemp(dir=out, prefix=name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as handle:
+            handle.write(text)
+        os.replace(tmp_name, out / name)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def timed(fn, trials: int) -> tuple[object, dict]:
@@ -58,12 +143,8 @@ def store_and_reload(tmp: Path, name: str, tensors: list[TensorInput]) -> tuple[
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--size", type=int, default=4096)
-    parser.add_argument("--batch", type=int, default=64)
-    parser.add_argument("--trials", type=int, default=7)
-    parser.add_argument("--out-dir", default=str(Path(__file__).parent / "results"))
-    args = parser.parse_args()
+    args = parse_benchmark_args(size_multiple=128)
+    out = prepare_out_dir(args, ("feature002.json", "feature002.md"))
     m = n = args.size
 
     w = codec.generate_matrix(m, n)
@@ -162,9 +243,8 @@ def main() -> int:
             "Codebook kernel decodes one m x 8 slab per group; no dense W.",
         ],
     }
-    out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "feature002.json").write_text(json.dumps(report, indent=2) + "\n")
+    write_report_file(out, "feature002.json",
+                      json.dumps(report, indent=2) + "\n")
 
     lines = [
         "# Feature 002 benchmark results", "",
@@ -190,7 +270,7 @@ def main() -> int:
               f"{cb['peak_incremental_bytes']} bytes (tracemalloc).",
               "", "Synthetic weights only; no speedup/compression claim beyond "
               "these measured numbers."]
-    (out / "feature002.md").write_text("\n".join(lines) + "\n")
+    write_report_file(out, "feature002.md", "\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0
 

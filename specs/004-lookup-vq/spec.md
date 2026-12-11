@@ -47,6 +47,16 @@ to Feature 003's VQ dim 4 artifact), the D-15 fixture (G0 untouched).
 - FR-002: The codes transpose (`n/dim × m` uint8, same byte count as the
   codes) is built inside the kernel so its cost is inside the measured
   latency; no precomputation is hidden outside the timing.
+  *Amended 2026-12-11 (transposed-layout follow-up; origin: converge
+  004/005 disclosure + `docs/ideas-inventory-2026-12-11.md`):* codes are
+  now stored in transposed layout by the representation, so the
+  transpose is paid once at representation construction (load/encode
+  time) and is **outside** kernel timing and peak accounting; benchmark
+  notes must disclose this, and pre-amendment results (transpose inside
+  the kernel) are not directly comparable without re-measurement.
+  Artifact bytes and format are unchanged (`codes.tobytes()` identical);
+  storing the transposed layout *in the artifact* would change payload
+  byte order and remains a format/descriptor decision (spec 007).
 - FR-003: Output matches the slab kernel and the test-only decoded
   reference within fp32 tolerance; held-out error vs the FP16 reference
   is therefore the Feature 003 VQ dim 4 error, re-measured in-run.

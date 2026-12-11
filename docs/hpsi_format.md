@@ -49,19 +49,45 @@ bytes (only codec in v0; stored length must equal logical length).
   cover exactly the logical bytes.
 - Payload ranges lie inside the file and overlap neither header,
   directories, nor each other.
+- In a minor version the reader fully knows (<= 1), every byte belongs
+  to the header, a directory or a payload, apart from alignment
+  padding of fewer than 8 bytes; larger unreferenced gaps are rejected
+  at open and non-zero padding is rejected by `verify()`. In a newer
+  minor, unreferenced regions may be optional additions and are
+  skipped (see Versioning).
 - Configurable limits cap file size, counts, directory bytes, block bytes,
-  tensor bytes, rank, dimension and name length before allocation.
+  tensor bytes, rank, dimension and name length before allocation. The
+  defaults are generous (16 GiB file, 100k tensors, 1M blocks);
+  `STRICT_LIMITS` is an opt-in tighter profile (256 MiB file, 4096
+  tensors, 65536 blocks, 4 MiB directories) for loaders that accept
+  containers from untrusted sources. Block lookup by
+  (tensor, block index) is O(1). The `inspect --json` CLI refuses output
+  over a byte cap (16 MiB by default, `--max-json-bytes` to raise it)
+  instead of emitting unbounded metadata.
 - Opening reads header + directories only. Block reads seek to the payload
-  and verify CRC-32 before returning bytes.
+  and verify CRC-32 before returning bytes. `read_tensor` joins a
+  tensor's blocks (materialising it, bounded by limits);
+  `iter_tensor_blocks` streams them one at a time. `HpsiReader.open` requires a
+  regular file: FIFOs, devices and directories are rejected without
+  blocking (`O_NONBLOCK` + `fstat`). Symlinks are followed by default;
+  `follow_symlinks=False` (CLI `--no-follow-symlinks`) refuses a symlinked
+  path atomically for untrusted paths.
 
 ## Writer determinism
 
 Tensors sorted by name, sequential ids, 8-byte-aligned payloads, zero
 padding, no timestamps: identical inputs produce identical bytes. Writes
-are atomic (temp file, fsync, rename).
+are atomic (temp file, fsync, rename, parent-directory fsync on POSIX so
+the rename itself is durable). Permission bits: explicit `mode=`, else
+the existing destination's bits, else `0o666 & ~umask` -- never the
+temp file's `0o600` by accident. A symlink destination is replaced
+itself, never followed.
 
 ## Versioning
 
 Major bump: old readers cannot safely interpret the layout. Minor bump:
 optional additions old readers may skip. Unknown major versions, flag bits
-and codecs are rejected with `UnsupportedVersionError`.
+and codecs are rejected with `UnsupportedVersionError`. An unknown minor
+above the reader's is therefore accepted (its additions are optional by
+definition; anything mandatory must use a flag/codec/major bump), while a
+known minor is held to full byte accounting (see Invariants).

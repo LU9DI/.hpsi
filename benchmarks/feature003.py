@@ -4,12 +4,11 @@ FP16 / INT4 / INT2 baselines re-measured in-run vs VQ dim 4 (2 bits/weight),
 additive 2-stage dim 8 (2 bits/weight) and additive 4-stage dim 8
 (4 bits/weight), same matrix/splits/protocol as Feature 002.
 Writes benchmarks/results/feature003.json and .md with measured numbers only.
-Usage: python3 benchmarks/feature003.py [--size 4096] [--batch 64] [--trials 7]
+Usage: python3 benchmarks/feature003.py [--size 4096] [--batch 64] [--trials 7] [--out-dir DIR] [--force-overwrite]
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import platform
@@ -24,7 +23,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 
-from feature002 import store_and_reload, timed
+from feature002 import (
+    parse_benchmark_args,
+    prepare_out_dir,
+    write_report_file,
+    store_and_reload, timed,
+)
 from hpsi import codec
 from hpsi.writer import TensorInput
 
@@ -39,12 +43,8 @@ def kernel_entry(kernel, x, y_ref, trials):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--size", type=int, default=4096)
-    parser.add_argument("--batch", type=int, default=64)
-    parser.add_argument("--trials", type=int, default=7)
-    parser.add_argument("--out-dir", default=str(Path(__file__).parent / "results"))
-    args = parser.parse_args()
+    args = parse_benchmark_args(size_multiple=128)
+    out = prepare_out_dir(args, ("feature003.json", "feature003.md"))
     m = n = args.size
 
     w = codec.generate_matrix(m, n)
@@ -205,9 +205,8 @@ def main() -> int:
             "Codebook kernels decode one m x dim slab per group; no dense W.",
         ],
     }
-    out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "feature003.json").write_text(json.dumps(report, indent=2) + "\n")
+    write_report_file(out, "feature003.json",
+                      json.dumps(report, indent=2) + "\n")
 
     lines = [
         "# Feature 003 benchmark results", "",
@@ -246,7 +245,7 @@ def main() -> int:
             f"{e['peak_incremental_bytes']} bytes (tracemalloc).")
     lines += ["", "Synthetic weights only; no speedup/compression claim beyond "
               "these measured numbers."]
-    (out / "feature003.md").write_text("\n".join(lines) + "\n")
+    write_report_file(out, "feature003.md", "\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0
 
