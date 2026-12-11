@@ -65,13 +65,23 @@ bytes (only codec in v0; stored length must equal logical length).
   over a byte cap (16 MiB by default, `--max-json-bytes` to raise it)
   instead of emitting unbounded metadata.
 - Opening reads header + directories only. Block reads seek to the payload
-  and verify CRC-32 before returning bytes.
+  and verify CRC-32 before returning bytes. `read_tensor` joins a
+  tensor's blocks (materialising it, bounded by limits);
+  `iter_tensor_blocks` streams them one at a time. `HpsiReader.open` requires a
+  regular file: FIFOs, devices and directories are rejected without
+  blocking (`O_NONBLOCK` + `fstat`). Symlinks are followed by default;
+  `follow_symlinks=False` (CLI `--no-follow-symlinks`) refuses a symlinked
+  path atomically for untrusted paths.
 
 ## Writer determinism
 
 Tensors sorted by name, sequential ids, 8-byte-aligned payloads, zero
 padding, no timestamps: identical inputs produce identical bytes. Writes
-are atomic (temp file, fsync, rename).
+are atomic (temp file, fsync, rename, parent-directory fsync on POSIX so
+the rename itself is durable). Permission bits: explicit `mode=`, else
+the existing destination's bits, else `0o666 & ~umask` -- never the
+temp file's `0o600` by accident. A symlink destination is replaced
+itself, never followed.
 
 ## Versioning
 

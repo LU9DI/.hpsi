@@ -1,4 +1,4 @@
-"""HPSI v0 container reference implementation (Features 001-006).
+"""HPSI v0 container reference implementation (Features 001-010).
 
 The container core exported here is Python standard library only.
 Binary contract: docs/hpsi_format.md. The NumPy codec reference lives

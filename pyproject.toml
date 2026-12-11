@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hpsi"
 version = "0.1.0"
-description = "HPSI container format (stdlib-only core) plus NumPy codec reference (Features 001-006)"
+description = "HPSI container format (stdlib-only core) plus NumPy codec reference (Features 001-010)"
 requires-python = ">=3.10"
 # Core container (hpsi.format/reader/writer/cli) is stdlib-only by spec
 # (Feature 001 plan: no third-party dependencies; Feature 002 plan:
@@ -15,6 +15,9 @@ requires-python = ">=3.10"
 # keeps installs off an untested NumPy major; recorded artifacts were
 # measured on NumPy 1.26.4.
 dependencies = []
+
+[project.scripts]
+hpsi = "hpsi.cli:main"
 
 [project.optional-dependencies]
 bench = ["numpy>=1.26,<3"]

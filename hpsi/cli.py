@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from .format import HpsiError
+from .format import DEFAULT_LIMITS, STRICT_LIMITS, HpsiError
 from .reader import HpsiReader
 
 # Default cap on `inspect --json` output (audit M-06): metadata() lists
@@ -29,6 +29,14 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     inspect = sub.add_parser("inspect", help="print metadata (no payload reads)")
     inspect.add_argument("path")
+    inspect.add_argument(
+        "--no-follow-symlinks", action="store_true",
+        help="refuse a symlinked container path (untrusted path)",
+    )
+    inspect.add_argument(
+        "--strict-limits", action="store_true",
+        help="apply STRICT_LIMITS profile (untrusted container)",
+    )
     inspect.add_argument("--json", action="store_true", help="emit JSON")
     inspect.add_argument(
         "--max-json-bytes", type=_positive_int,
@@ -38,10 +46,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     verify = sub.add_parser("verify", help="verify every block checksum")
     verify.add_argument("path")
+    verify.add_argument(
+        "--no-follow-symlinks", action="store_true",
+        help="refuse a symlinked container path (untrusted path)",
+    )
+    verify.add_argument(
+        "--strict-limits", action="store_true",
+        help="apply STRICT_LIMITS profile (untrusted container)",
+    )
     args = parser.parse_args(argv)
 
     try:
-        with HpsiReader.open(args.path) as reader:
+        limits = STRICT_LIMITS if args.strict_limits else DEFAULT_LIMITS
+        with HpsiReader.open(
+                args.path, limits=limits,
+                follow_symlinks=not args.no_follow_symlinks) as reader:
             if args.command == "verify":
                 count = reader.verify()
                 print(f"OK: {count} block(s) verified")

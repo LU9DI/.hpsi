@@ -7,6 +7,8 @@ before bytes are returned. Model files are treated as untrusted input.
 
 from __future__ import annotations
 
+import os
+import stat
 import struct
 import zlib
 from pathlib import Path
@@ -75,8 +77,44 @@ class HpsiReader:
         }
 
     @classmethod
-    def open(cls, path: str | Path, limits: Limits = DEFAULT_LIMITS) -> "HpsiReader":
-        handle = open(path, "rb")  # noqa: SIM115 - ownership passes to reader
+    def open(
+        cls,
+        path: str | Path,
+        limits: Limits = DEFAULT_LIMITS,
+        *,
+        follow_symlinks: bool = True,
+    ) -> "HpsiReader":
+        """Open *path*, which must be a regular file.
+
+        Non-regular files (FIFO, device, directory, socket) are rejected
+        without blocking: the descriptor is opened ``O_NONBLOCK`` and
+        checked with ``fstat`` before any read, so a FIFO path supplied
+        by a third party cannot hang the loader (audit B-07). Symlinks
+        are followed by default (normal local use); pass
+        ``follow_symlinks=False`` when the path itself is untrusted and
+        a symlink must be refused atomically (``O_NOFOLLOW``).
+        """
+        if not isinstance(follow_symlinks, bool):
+            raise TypeError("follow_symlinks must be a bool")
+        flags = os.O_RDONLY
+        flags |= getattr(os, "O_NONBLOCK", 0)
+        flags |= getattr(os, "O_CLOEXEC", 0)
+        flags |= getattr(os, "O_BINARY", 0)
+        if not follow_symlinks:
+            nofollow = getattr(os, "O_NOFOLLOW", None)
+            if nofollow is None:
+                raise OSError(
+                    "follow_symlinks=False is not supported on this platform"
+                )
+            flags |= nofollow
+        fd = os.open(path, flags)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise CorruptFileError(f"not a regular file: {path}")
+            handle = os.fdopen(fd, "rb")  # ownership passes to reader
+        except BaseException:
+            os.close(fd)
+            raise
         try:
             return cls(handle, limits=limits)
         except BaseException:
@@ -407,6 +445,27 @@ class HpsiReader:
         if block is None:
             raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")
         return self.read_block(block.block_id)
+
+    def iter_tensor_blocks(self, tensor_name: str):
+        """Yield a tensor's blocks in logical order, CRC-verified.
+
+        Streaming counterpart of :meth:`read_tensor`: one block in
+        memory at a time, each seeked to directly (FR-008). Unknown
+        names raise ``KeyError`` before any payload read.
+        """
+        tensor = self.tensor(tensor_name)
+        for index in range(tensor.block_count):
+            yield self.read_tensor_block(tensor_name, index)
+
+    def read_tensor(self, tensor_name: str) -> bytes:
+        """Return a tensor's full logical bytes, CRC-verified per block.
+
+        Materialises the whole tensor (bounded by the reader limits'
+        ``max_tensor_bytes``); prefer :meth:`iter_tensor_blocks` for
+        large tensors. This is the join every consumer otherwise
+        hand-rolls over :meth:`read_tensor_block`.
+        """
+        return b"".join(self.iter_tensor_blocks(tensor_name))
 
     def verify(self) -> int:
         """Stream-verify every block checksum; return number of blocks."""
