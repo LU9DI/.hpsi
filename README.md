@@ -237,6 +237,8 @@ This repository is at the project-foundation stage. The first deliverable is a t
 
 Contributions should begin with or update the relevant specification, include tests, and provide benchmark evidence for performance-related changes. Avoid breaking format changes without a versioning and migration plan.
 
+Owner direction (2026-12-11): HPSI aims to be a breakthrough for running models locally; if the Aurix agent succeeds, HPSI goes into it. The technical path, missing measurements and integration milestones are recorded in `docs/vision-local-aurix.md`, and the mined idea inventory (issues, PRs, branches, research docs) with its evaluation is in `docs/ideas-inventory-2026-12-11.md`. This direction does not change the measured-claims discipline above.
+
 ---
 
 **HPSI — store less, compute directly, measure everything.**

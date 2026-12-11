@@ -14,6 +14,10 @@ Representations for Y = X W^T:
   by code instead of decoding a slab. Same representation, no dense W.
 - Additive lookup kernel (Feature 005): the same table trick per stage
   of the additive representation; one K x batch table at a time.
+- Per-group scales on VQ (Feature 006): one fp16 scale per (row,
+  128-column group), fitted by least squares (post-hoc) or with the
+  codebook trained on RMS-normalized groups; lookup kernel applies
+  each scale once per scale group via grouped accumulation.
 
 NumPy is an optional dependency (``bench`` extra); the container core in
 format/writer/reader remains stdlib-only.
@@ -280,6 +284,125 @@ def decode_codebook_reference(rep: CodebookRepresentation) -> np.ndarray:
     m, n = rep.shape
     centers = rep.codebook.astype(np.float32)
     return centers[rep.codes].reshape(m, n)
+
+
+# -- Per-group scales on VQ (Feature 006) ----------------------------------
+
+SCALE_GROUP = 128
+
+
+@dataclass
+class ScaledCodebookRepresentation:
+    codes: np.ndarray           # uint8, (m, n / dim)
+    codebook: np.ndarray        # float16, (K, dim)
+    scales: np.ndarray          # float16, (m, n / group)
+    shape: tuple[int, int]
+    dim: int = 4
+    group: int = SCALE_GROUP
+
+
+def _check_scale_group(n: int, dim: int, group: int) -> None:
+    if group < dim or group % dim or n % group:
+        raise ValueError("group must be a multiple of dim and divide n")
+
+
+def normalize_groups(w: np.ndarray, group: int = SCALE_GROUP) -> np.ndarray:
+    """Divide each (row, group) of ``w`` by its RMS; zero groups stay zero.
+
+    Encoder-side only. The normalized matrix has per-group RMS 1, so a
+    codebook trained on it specializes on subvector shape rather than
+    magnitude; magnitudes are restored by fitted scales (FR-002/003).
+    """
+    m, n = w.shape
+    if n % group:
+        raise ValueError("n must be divisible by group")
+    grouped = w.reshape(m, n // group, group)
+    rms = np.sqrt((grouped.astype(np.float64) ** 2).mean(axis=2))
+    safe = np.where(rms > 0, rms, 1.0)
+    return (grouped / safe[:, :, None].astype(np.float32)).reshape(m, n)
+
+
+def fit_group_scales(w: np.ndarray, rep: CodebookRepresentation,
+                     group: int = SCALE_GROUP) -> ScaledCodebookRepresentation:
+    """Least-squares optimal per-(row, group) scale for a codebook rep.
+
+    ``s = <w, ŵ> / <ŵ, ŵ>`` per group over the unscaled decode ŵ, so
+    fitted scales never increase per-group weight MSE before fp16
+    storage rounding (s=1 is feasible); a zero denominator (ŵ group
+    all zero) yields the neutral scale 1.0. Decodes in row chunks, so
+    no dense ``m x n`` decode exists even encoder-side.
+    """
+    m, n = rep.shape
+    if w.shape != (m, n):
+        raise ValueError("w shape must match representation shape")
+    _check_scale_group(n, rep.dim, group)
+    centers = rep.codebook.astype(np.float32)
+    scales = np.ones((m, n // group), dtype=np.float32)
+    for start in range(0, m, 256):
+        rows = slice(start, min(start + 256, m))
+        decoded = centers[rep.codes[rows]].reshape(-1, n)
+        wg = w[rows].reshape(-1, n // group, group).astype(np.float64)
+        dg = decoded.reshape(-1, n // group, group).astype(np.float64)
+        denom = (dg * dg).sum(axis=2)
+        numer = (wg * dg).sum(axis=2)
+        scales[rows] = np.where(denom > 0, numer / np.where(denom > 0, denom, 1.0),
+                                1.0).astype(np.float32)
+    return ScaledCodebookRepresentation(
+        rep.codes, rep.codebook, scales.astype(np.float16), (m, n),
+        dim=rep.dim, group=group)
+
+
+def scaled_codebook_lookup_kernel(
+        x: np.ndarray, rep: ScaledCodebookRepresentation,
+        stats: KernelStats | None = None) -> np.ndarray:
+    """Lookup direct compute with per-group scales (Feature 006).
+
+    Like ``codebook_lookup_kernel``, but the ``group/dim`` subvector
+    groups sharing one scale are accumulated into an ``m x batch``
+    fp32 buffer first and the per-row scale is applied once per scale
+    group (``yt += buffer * scale[:, None]``) instead of multiplying
+    every subvector gather. Never allocates an ``m x n`` array and
+    never decodes a weight slab; the codes transpose is built inside
+    the kernel so its cost is part of the measured latency.
+    """
+    m, n = rep.shape
+    dim, group = rep.dim, rep.group
+    _check_scale_group(n, dim, group)
+    if rep.scales.shape != (m, n // group):
+        raise ValueError("scales shape must be (m, n / group)")
+    tracing = tracemalloc.is_tracing()
+    if tracing:
+        tracemalloc.clear_traces()
+    centers = rep.codebook.astype(np.float32)  # K x dim, small
+    scales = rep.scales.astype(np.float32)     # m x n/group
+    codes_t = np.ascontiguousarray(rep.codes.T)  # (n/dim) x m, uint8
+    yt = np.zeros((m, x.shape[0]), dtype=np.float32)
+    buffer = np.zeros((m, x.shape[0]), dtype=np.float32)
+    per_group = group // dim
+    for sg in range(n // group):
+        buffer.fill(0.0)
+        for j in range(per_group):
+            g = sg * per_group + j
+            table = centers @ x[:, g * dim:(g + 1) * dim].T  # K x batch
+            if stats is not None:
+                stats.max_lookup_table_bytes = max(
+                    stats.max_lookup_table_bytes, table.nbytes)
+                stats.groups_processed += 1
+            buffer += table[codes_t[g]]
+        yt += buffer * scales[:, sg][:, None]
+    if stats is not None and tracing:
+        _, peak = tracemalloc.get_traced_memory()
+        stats.peak_incremental_bytes = peak
+    return np.ascontiguousarray(yt.T)
+
+
+def decode_scaled_reference(rep: ScaledCodebookRepresentation) -> np.ndarray:
+    """Test-only full decode. Never used on the HPSI kernel path."""
+    m, n = rep.shape
+    centers = rep.codebook.astype(np.float32)
+    decoded = centers[rep.codes].reshape(m, n // rep.group, rep.group)
+    scales = rep.scales.astype(np.float32)
+    return (decoded * scales[:, :, None]).reshape(m, n)
 
 
 # -- Additive/residual codebook (Feature 003) ------------------------------

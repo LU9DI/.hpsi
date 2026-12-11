@@ -1,0 +1,185 @@
+{
+  "feature": "006-group-scales-vq",
+  "matrix": {
+    "shape": [
+      256,
+      256
+    ],
+    "distribution": "gaussian/sqrt(n)",
+    "seed": 20261208
+  },
+  "splits": {
+    "batch": 8,
+    "seeds": {
+      "calibration": 101,
+      "validation": 202,
+      "held_out": 303
+    }
+  },
+  "codec_params": {
+    "vq_dim": 4,
+    "codebook_k": 256,
+    "scale_group": 128,
+    "scale_dtype": "float16",
+    "scale_fit": "least squares per (row, group)",
+    "normalized_variant": "train/encode on per-group RMS-normalized matrix, then least-squares scales",
+    "int_group": 128,
+    "codebook_seed": 404
+  },
+  "environment": {
+    "python": "3.12.3",
+    "numpy": "1.26.4",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4
+  },
+  "protocol": "warmup + interleaved trials, alternating order; same matrix/splits as Feature 003",
+  "results": {
+    "vq_dim4": {
+      "artifact_bytes": 18720,
+      "bits_per_weight": 2.28515625,
+      "encode_s": 2.0200082479996126,
+      "latency": {
+        "median_ms": 0.9943329996531247,
+        "p95_ms": 1.0029859995484003,
+        "min_ms": 0.9856799997578491,
+        "trials": 2,
+        "samples_ms": [
+          1.0029859995484003,
+          0.9856799997578491
+        ]
+      },
+      "error_held_out": {
+        "relative_l2": 0.29826781712389955,
+        "cosine": 0.9544827381112344,
+        "max_abs": 1.3606927394866943
+      },
+      "dense_weight_bytes_materialized": 0,
+      "max_decoded_slab_bytes": 0,
+      "max_lookup_table_bytes": 8192,
+      "peak_incremental_bytes": 50128,
+      "groups_processed": 64
+    },
+    "vq_dim4_scaled128_posthoc": {
+      "artifact_bytes": 19848,
+      "bits_per_weight": 2.4228515625,
+      "encode_s": 2.069564392999382,
+      "latency": {
+        "median_ms": 1.0028570000031323,
+        "p95_ms": 1.006282000162173,
+        "min_ms": 0.9994319998440915,
+        "trials": 2,
+        "samples_ms": [
+          1.006282000162173,
+          0.9994319998440915
+        ]
+      },
+      "error_held_out": {
+        "relative_l2": 0.2972542424889536,
+        "cosine": 0.9547990802651264,
+        "max_abs": 1.371791958808899
+      },
+      "dense_weight_bytes_materialized": 0,
+      "max_decoded_slab_bytes": 0,
+      "max_lookup_table_bytes": 8192,
+      "peak_incremental_bytes": 65344,
+      "groups_processed": 64
+    },
+    "vq_dim4_scaled128_normalized": {
+      "artifact_bytes": 19848,
+      "bits_per_weight": 2.4228515625,
+      "encode_s": 2.0303609379998306,
+      "latency": {
+        "median_ms": 0.9994265001296299,
+        "p95_ms": 1.0031270003310055,
+        "min_ms": 0.9957259999282542,
+        "trials": 2,
+        "samples_ms": [
+          0.9957259999282542,
+          1.0031270003310055
+        ]
+      },
+      "error_held_out": {
+        "relative_l2": 0.28930289628644645,
+        "cosine": 0.9572507974877152,
+        "max_abs": 1.0743440389633179
+      },
+      "dense_weight_bytes_materialized": 0,
+      "max_decoded_slab_bytes": 0,
+      "max_lookup_table_bytes": 8192,
+      "peak_incremental_bytes": 65344,
+      "groups_processed": 64
+    },
+    "int2": {
+      "artifact_bytes": 17688,
+      "bits_per_weight": 2.1591796875,
+      "encode_s": 0.012583511000229919,
+      "latency": {
+        "median_ms": 0.7219095000436937,
+        "p95_ms": 0.7260709999172832,
+        "min_ms": 0.7177480001701042,
+        "trials": 2,
+        "samples_ms": [
+          0.7260709999172832,
+          0.7177480001701042
+        ]
+      },
+      "error_held_out": {
+        "relative_l2": 0.38243323353215736,
+        "cosine": 0.9239832261792114,
+        "max_abs": 1.5348460674285889
+      }
+    }
+  },
+  "group_sensitivity_posthoc": {
+    "256": {
+      "artifact_bytes": 19336,
+      "bits_per_weight": 2.3603515625,
+      "error_held_out": {
+        "relative_l2": 0.2975354501994205,
+        "cosine": 0.9547108675929011,
+        "max_abs": 1.370842695236206
+      }
+    }
+  },
+  "acceptance": {
+    "vq_dim4_scaled128_posthoc": {
+      "relative_l2": 0.2972542424889536,
+      "unscaled_relative_l2": 0.29826781712389955,
+      "error_reduction_pct": 0.33982031474918406,
+      "bits_per_weight": 2.4228515625,
+      "unscaled_bits_per_weight": 2.28515625,
+      "extra_bits_per_weight": 0.1376953125,
+      "int2_relative_l2": 0.38243323353215736,
+      "int2_bits_per_weight": 2.1591796875,
+      "bits_per_weight_minus_int2": 0.263671875,
+      "beats_int2_error": true,
+      "latency_median_ms": 1.0028570000031323,
+      "unscaled_latency_median_ms": 0.9943329996531247,
+      "latency_ratio_vs_unscaled": 1.0085725811704742
+    },
+    "vq_dim4_scaled128_normalized": {
+      "relative_l2": 0.28930289628644645,
+      "unscaled_relative_l2": 0.29826781712389955,
+      "error_reduction_pct": 3.005661463546061,
+      "bits_per_weight": 2.4228515625,
+      "unscaled_bits_per_weight": 2.28515625,
+      "extra_bits_per_weight": 0.1376953125,
+      "int2_relative_l2": 0.38243323353215736,
+      "int2_bits_per_weight": 2.1591796875,
+      "bits_per_weight_minus_int2": 0.263671875,
+      "beats_int2_error": true,
+      "latency_median_ms": 0.9994265001296299,
+      "unscaled_latency_median_ms": 0.9943329996531247,
+      "latency_ratio_vs_unscaled": 1.0051225298549702
+    },
+    "ac001_pass": true,
+    "ac003_pass": true,
+    "scale_fit_s_posthoc": 0.04955614499976946
+  },
+  "notes": [
+    "Synthetic Gaussian weights; per-group magnitude variation is small on i.i.d. data, so this does not measure the value of scales on real tensors. No real-model quality claim.",
+    "Artifact bytes are actual .hpsi container sizes including codes, codebook and scales; bits/weight is effective.",
+    "Scaled kernel applies each scale once per scale group via grouped accumulation; codes transpose cost is inside the measured kernel.",
+    "Latency warm-cache, same process, interleaved; compare within this run only."
+  ]
+}
