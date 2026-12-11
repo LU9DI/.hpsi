@@ -250,8 +250,10 @@ def main() -> int:
             "Artifact bytes are actual .hpsi container sizes including "
             "codes, codebook and scales; bits/weight is effective.",
             "Scaled kernel applies each scale once per scale group via "
-            "grouped accumulation; codes transpose cost is inside the "
-            "measured kernel.",
+            "grouped accumulation; codes are stored in transposed layout "
+            "by the representation (transpose paid once at "
+            "construction, outside the measured kernel; artifact "
+            "bytes unchanged).",
             "Latency warm-cache, same process, interleaved; compare "
             "within this run only.",
         ],

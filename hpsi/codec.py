@@ -94,6 +94,32 @@ def _freeze(arr: np.ndarray) -> np.ndarray:
     return owned
 
 
+def _freeze_codes_transposed(codes: np.ndarray,
+                             axes: tuple[int, ...]) -> np.ndarray:
+    """Own the codes in transposed layout, returned as a logical view.
+
+    Origin: converge reports 004/005 disclose a codes transpose rebuilt
+    (and paid) inside every lookup-kernel call; the ideas inventory
+    (``docs/ideas-inventory-2026-12-11.md``) lists a transposed codes
+    layout as the high-viability kernel follow-up. This is the in-memory
+    half of that idea only: the single owned buffer is the contiguous
+    transpose (``(n/dim, m)``, or ``(stages, n/dim, m)`` additive), and
+    ``codes`` is its read-only transposed view, so shape, values,
+    ``nbytes`` and ``tobytes()`` (logical C order) are exactly what they
+    were — artifact bytes and format are unchanged, and resident codes
+    memory stays one copy. Lookup kernels then gather from the
+    contiguous buffer with no per-call transpose copy; the transpose is
+    paid once, at representation construction (load/encode time), and
+    benchmark disclosures must say so. Storing the transposed layout
+    *in the artifact* would change payload byte order and remains a
+    format/descriptor decision (spec 007), not done here.
+    """
+    buffer = np.ascontiguousarray(np.transpose(codes, axes))
+    buffer.flags.writeable = False
+    inverse = tuple(int(a) for a in np.argsort(axes))
+    return np.transpose(buffer, inverse)
+
+
 def _check_codebook(centers: np.ndarray, dim: int) -> int:
     dim = _require_int(dim, "dim")
     _require_array(centers, "codebook")
@@ -300,7 +326,8 @@ class CodebookRepresentation:
         self._validate()
         object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
         object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
-        object.__setattr__(self, "codes", _freeze(self.codes))
+        object.__setattr__(self, "codes",
+                           _freeze_codes_transposed(self.codes, (1, 0)))
         object.__setattr__(self, "codebook", _freeze(self.codebook))
 
     def _validate(self) -> None:
@@ -432,12 +459,14 @@ def codebook_lookup_kernel(x: np.ndarray, rep: CodebookRepresentation,
     (``m x batch``); the result is returned as ``batch x m``.
 
     Never allocates an ``m x n`` array and never decodes a weight slab:
-    the largest per-group structure is the ``K x batch`` table, plus a
-    transposed copy of the codes (``n/dim x m`` uint8, same bytes as the
-    codes themselves) so each group's codes are contiguous. The transpose
-    is built inside the kernel, so its cost is part of the measured
-    latency. ``stats`` records the largest lookup table and tracemalloc
-    peak incremental allocation during the kernel.
+    the largest per-group structure is the ``K x batch`` table. Codes are
+    stored in transposed layout by the representation (see
+    ``_freeze_codes_transposed``), so each group's codes are already
+    contiguous and no transpose copy is built per call; that cost is
+    paid once at representation construction and benchmark disclosures
+    must state it is outside the kernel timing. ``stats`` records the
+    largest lookup table and tracemalloc peak incremental allocation
+    during the kernel (which therefore excludes the codes transpose).
     """
     rep._validate()
     m, n = rep.shape
@@ -445,11 +474,11 @@ def codebook_lookup_kernel(x: np.ndarray, rep: CodebookRepresentation,
     dim = rep.dim
     tracing = tracemalloc.is_tracing()
     if tracing:
-        # Reset before allocating codes_t/yt so the reported peak includes
-        # them; pre-existing allocations stay untraced.
+        # Reset before allocating yt so the reported peak includes it;
+        # pre-existing allocations (incl. the codes layout) stay untraced.
         tracemalloc.clear_traces()
     centers = rep.codebook.astype(np.float32)  # K x dim, small
-    codes_t = np.ascontiguousarray(rep.codes.T)  # (n/dim) x m, uint8
+    codes_t = np.ascontiguousarray(rep.codes.T)  # stored layout: no copy
     yt = np.zeros((m, x.shape[0]), dtype=np.float32)
     for g in range(n // dim):
         table = centers @ x[:, g * dim:(g + 1) * dim].T  # K x batch
@@ -491,7 +520,8 @@ class ScaledCodebookRepresentation:
         object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
         object.__setattr__(self, "group", _require_int(self.group, "group"))
         object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
-        object.__setattr__(self, "codes", _freeze(self.codes))
+        object.__setattr__(self, "codes",
+                           _freeze_codes_transposed(self.codes, (1, 0)))
         object.__setattr__(self, "codebook", _freeze(self.codebook))
         object.__setattr__(self, "scales", _freeze(self.scales))
 
@@ -575,8 +605,10 @@ def scaled_codebook_lookup_kernel(
     fp32 buffer first and the per-row scale is applied once per scale
     group (``yt += buffer * scale[:, None]``) instead of multiplying
     every subvector gather. Never allocates an ``m x n`` array and
-    never decodes a weight slab; the codes transpose is built inside
-    the kernel so its cost is part of the measured latency.
+    never decodes a weight slab. Codes are stored in transposed layout
+    by the representation (see ``_freeze_codes_transposed``): no
+    transpose copy per call, its cost paid once at construction and
+    disclosed as outside kernel timing.
     """
     rep._validate()
     m, n = rep.shape
@@ -587,7 +619,7 @@ def scaled_codebook_lookup_kernel(
         tracemalloc.clear_traces()
     centers = rep.codebook.astype(np.float32)  # K x dim, small
     scales = rep.scales.astype(np.float32)     # m x n/group
-    codes_t = np.ascontiguousarray(rep.codes.T)  # (n/dim) x m, uint8
+    codes_t = np.ascontiguousarray(rep.codes.T)  # stored layout: no copy
     yt = np.zeros((m, x.shape[0]), dtype=np.float32)
     buffer = np.zeros((m, x.shape[0]), dtype=np.float32)
     per_group = group // dim
@@ -635,7 +667,8 @@ class AdditiveRepresentation:
         self._validate()
         object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
         object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
-        object.__setattr__(self, "codes", _freeze(self.codes))
+        object.__setattr__(self, "codes",
+                           _freeze_codes_transposed(self.codes, (0, 2, 1)))
         object.__setattr__(self, "codebooks", _freeze(self.codebooks))
 
     def _validate(self) -> None:
@@ -811,14 +844,15 @@ def additive_lookup_kernel(x: np.ndarray, rep: AdditiveRepresentation,
     is returned as ``batch x m``.
 
     Never allocates an ``m x n`` array and never decodes a weight slab:
-    the largest per-group structure is the ``K x batch`` table, plus a
-    transposed copy of the codes (``stages x n/dim x m`` uint8, same
-    bytes as the codes themselves) so each stage/group code row is
-    contiguous. The transpose is built inside the kernel, so its cost
-    is part of the measured latency. ``stats`` records the largest
-    lookup table and tracemalloc peak incremental allocation during the
-    kernel; ``groups_processed`` counts input groups, as in
-    ``additive_kernel``.
+    the largest per-group structure is the ``K x batch`` table. Codes are
+    stored in transposed layout by the representation (see
+    ``_freeze_codes_transposed``), so each stage/group code row is
+    already contiguous and no transpose copy is built per call; that
+    cost is paid once at representation construction and benchmark
+    disclosures must state it is outside the kernel timing. ``stats``
+    records the largest lookup table and tracemalloc peak incremental
+    allocation during the kernel (excluding the codes transpose);
+    ``groups_processed`` counts input groups, as in ``additive_kernel``.
     """
     rep._validate()
     m, n = rep.shape
@@ -826,11 +860,11 @@ def additive_lookup_kernel(x: np.ndarray, rep: AdditiveRepresentation,
     dim = rep.dim
     tracing = tracemalloc.is_tracing()
     if tracing:
-        # Reset before allocating codes_t/yt so the reported peak includes
-        # them; pre-existing allocations stay untraced.
+        # Reset before allocating yt so the reported peak includes it;
+        # pre-existing allocations (incl. the codes layout) stay untraced.
         tracemalloc.clear_traces()
     centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
-    codes_t = np.ascontiguousarray(rep.codes.transpose(0, 2, 1))
+    codes_t = np.ascontiguousarray(rep.codes.transpose(0, 2, 1))  # no copy
     yt = np.zeros((m, x.shape[0]), dtype=np.float32)
     for g in range(n // dim):
         x_g_t = x[:, g * dim:(g + 1) * dim].T  # dim x batch

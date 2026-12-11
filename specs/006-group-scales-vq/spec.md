@@ -78,6 +78,9 @@ fixture (G0 untouched).
   multiplying every subvector gather. No `m × n` allocation, no
   decoded slab, dense counter stays 0; the codes transpose is built
   inside the kernel so its cost is timed, as in Feature 004.
+  *(Amended 2026-12-11: transposed in-memory layout, transpose paid at
+  representation construction and disclosed outside kernel timing, as
+  in Feature 004 FR-002 amended; artifact bytes/format unchanged.)*
 - FR-005: Instrumentation and benchmark reporting follow Feature
   004/005: latency (median/p95/min, interleaved, alternating order),
   held-out error vs FP16 reference, artifact bytes from the actual

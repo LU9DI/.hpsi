@@ -60,11 +60,12 @@ class Feature005Tests(unittest.TestCase):
         self.assertEqual(stats.max_decoded_slab_bytes, 0)
         self.assertEqual(stats.max_lookup_table_bytes, 256 * 16 * 4)
         self.assertEqual(stats.groups_processed, 1024 // 8)
-        # Peak includes the codes transpose (stages x codes bytes =
-        # 512 KiB here at 4 stages), so the ceiling is half the dense
-        # FP16 size, not Feature 004's quarter; a dense fp32
-        # materialization alone would be 2x dense_fp16.
-        self.assertLess(stats.peak_incremental_bytes, dense_fp16 // 2)
+        # Codes are stored transposed by the representation, so the
+        # peak no longer includes a per-call codes transpose (512 KiB
+        # here at 4 stages before the layout change); the ceiling is a
+        # quarter of the dense FP16 size. A dense fp32 materialization
+        # alone would be 2x dense_fp16.
+        self.assertLess(stats.peak_incremental_bytes, dense_fp16 // 4)
 
     def test_benchmark_smoke(self):
         # Smoke output goes to a temp dir outside the repo: recorded

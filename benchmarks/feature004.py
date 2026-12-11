@@ -164,8 +164,10 @@ def main() -> int:
             "Identical VQ dim 4 artifact as Feature 003; only the kernel "
             "changes. Artifact bytes are the actual .hpsi container size.",
             "Lookup table is K x batch partial products rebuilt per group "
-            "from runtime inputs; codes transpose cost is inside the "
-            "measured kernel.",
+            "from runtime inputs; codes are stored in transposed layout "
+            "by the representation (transpose paid once at "
+            "construction, outside the measured kernel; artifact "
+            "bytes unchanged).",
             "Latency warm-cache, same process, interleaved; compare "
             "within this run only.",
         ],
