@@ -12,6 +12,8 @@ Representations for Y = X W^T:
 - Lookup kernel (Feature 004): per group, a K x batch partial-product
   table over the codebook centers; output rows gather their contribution
   by code instead of decoding a slab. Same representation, no dense W.
+- Additive lookup kernel (Feature 005): the same table trick per stage
+  of the additive representation; one K x batch table at a time.
 
 NumPy is an optional dependency (``bench`` extra); the container core in
 format/writer/reader remains stdlib-only.
@@ -406,6 +408,57 @@ def additive_kernel(x: np.ndarray, rep: AdditiveRepresentation,
         _, peak = tracemalloc.get_traced_memory()
         stats.peak_incremental_bytes = peak
     return y
+
+
+def additive_lookup_kernel(x: np.ndarray, rep: AdditiveRepresentation,
+                           stats: KernelStats | None = None) -> np.ndarray:
+    """Lookup-accelerated direct compute for additive codes (Feature 005).
+
+    For each input group ``g`` and stage ``s`` the only arithmetic over
+    that stage's codebook is the partial-product table
+    ``T_s = centers_s @ x_g.T`` of shape ``K x batch``; each output row
+    then *gathers* its stage contribution by code,
+    ``yt += T_s[codes[s, :, g]]``, instead of decoding a summed
+    ``m x dim`` slab and multiplying. Stage tables cannot be merged
+    before the gather (each row selects a different code per stage), so
+    there is one gather-add per stage per group and one table alive at
+    a time. Accumulation is fp32 in ``yt`` (``m x batch``); the result
+    is returned as ``batch x m``.
+
+    Never allocates an ``m x n`` array and never decodes a weight slab:
+    the largest per-group structure is the ``K x batch`` table, plus a
+    transposed copy of the codes (``stages x n/dim x m`` uint8, same
+    bytes as the codes themselves) so each stage/group code row is
+    contiguous. The transpose is built inside the kernel, so its cost
+    is part of the measured latency. ``stats`` records the largest
+    lookup table and tracemalloc peak incremental allocation during the
+    kernel; ``groups_processed`` counts input groups, as in
+    ``additive_kernel``.
+    """
+    m, n = rep.shape
+    dim = rep.dim
+    tracing = tracemalloc.is_tracing()
+    if tracing:
+        # Reset before allocating codes_t/yt so the reported peak includes
+        # them; pre-existing allocations stay untraced.
+        tracemalloc.clear_traces()
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
+    codes_t = np.ascontiguousarray(rep.codes.transpose(0, 2, 1))
+    yt = np.zeros((m, x.shape[0]), dtype=np.float32)
+    for g in range(n // dim):
+        x_g_t = x[:, g * dim:(g + 1) * dim].T  # dim x batch
+        for s in range(rep.stages):
+            table = centers[s] @ x_g_t  # K x batch
+            if stats is not None:
+                stats.max_lookup_table_bytes = max(
+                    stats.max_lookup_table_bytes, table.nbytes)
+            yt += table[codes_t[s, g]]
+        if stats is not None:
+            stats.groups_processed += 1
+    if stats is not None and tracing:
+        _, peak = tracemalloc.get_traced_memory()
+        stats.peak_incremental_bytes = peak
+    return np.ascontiguousarray(yt.T)
 
 
 def decode_additive_reference(rep: AdditiveRepresentation) -> np.ndarray:
