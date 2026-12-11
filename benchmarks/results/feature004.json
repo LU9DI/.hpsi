@@ -1,0 +1,142 @@
+{
+  "feature": "004-lookup-vq",
+  "matrix": {
+    "shape": [
+      4096,
+      4096
+    ],
+    "distribution": "gaussian/sqrt(n)",
+    "seed": 20261208
+  },
+  "splits": {
+    "batch": 64,
+    "seeds": {
+      "calibration": 101,
+      "validation": 202,
+      "held_out": 303
+    }
+  },
+  "codec_params": {
+    "vq_dim": 4,
+    "codebook_k": 256,
+    "codebook_seed": 404
+  },
+  "artifact_bytes": 4197480,
+  "bits_per_weight": 2.001514434814453,
+  "encode_s": 9.517151135999939,
+  "environment": {
+    "python": "3.12.3",
+    "numpy": "1.26.4",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4
+  },
+  "protocol": "warmup + interleaved trials, alternating order; same matrix/splits as Feature 003",
+  "results": {
+    "slab": {
+      "latency": {
+        "median_ms": 890.2241550003964,
+        "p95_ms": 1000.5048809998698,
+        "min_ms": 884.441469000194,
+        "trials": 7,
+        "samples_ms": [
+          885.0622210002257,
+          884.441469000194,
+          895.6137400000443,
+          888.5601649999444,
+          1000.5048809998698,
+          956.435756999781,
+          890.2241550003964
+        ]
+      },
+      "error_held_out": {
+        "relative_l2": 0.3151738306522751,
+        "cosine": 0.9490622329438116,
+        "max_abs": 1.478341817855835
+      },
+      "dense_weight_bytes_materialized": 0,
+      "max_decoded_slab_bytes": 65536,
+      "max_lookup_table_bytes": 0,
+      "peak_incremental_bytes": 1115112,
+      "groups_processed": 1024
+    },
+    "lookup": {
+      "latency": {
+        "median_ms": 227.87347600024077,
+        "p95_ms": 238.61969700010377,
+        "min_ms": 224.6945010001582,
+        "trials": 7,
+        "samples_ms": [
+          224.6945010001582,
+          225.7563759999357,
+          225.1551119998112,
+          227.87347600024077,
+          233.58150900003238,
+          234.47701500026596,
+          238.61969700010377
+        ]
+      },
+      "error_held_out": {
+        "relative_l2": 0.3151738306522751,
+        "cosine": 0.9490622329438116,
+        "max_abs": 1.478341817855835
+      },
+      "dense_weight_bytes_materialized": 0,
+      "max_decoded_slab_bytes": 0,
+      "max_lookup_table_bytes": 65536,
+      "peak_incremental_bytes": 6396944,
+      "groups_processed": 1024
+    }
+  },
+  "lookup_vs_slab": {
+    "max_abs_diff": 0.0,
+    "speedup_median": 3.9066598299464035,
+    "lookup_faster": true
+  },
+  "batch_sensitivity": {
+    "1": {
+      "slab": {
+        "median_ms": 87.45736499986378,
+        "min_ms": 87.37160600003335,
+        "trials": 3
+      },
+      "lookup": {
+        "median_ms": 29.212487999757286,
+        "min_ms": 29.13586300019233,
+        "trials": 3
+      },
+      "speedup_median": 2.9938348626994875
+    },
+    "8": {
+      "slab": {
+        "median_ms": 175.0685799997882,
+        "min_ms": 174.51485799983857,
+        "trials": 3
+      },
+      "lookup": {
+        "median_ms": 89.89366400010113,
+        "min_ms": 89.25716799967631,
+        "trials": 3
+      },
+      "speedup_median": 1.947507446126473
+    },
+    "64": {
+      "slab": {
+        "median_ms": 935.5434160002005,
+        "min_ms": 926.121392999903,
+        "trials": 3
+      },
+      "lookup": {
+        "median_ms": 241.6727230001925,
+        "min_ms": 229.13177599957635,
+        "trials": 3
+      },
+      "speedup_median": 3.871117122305339
+    }
+  },
+  "notes": [
+    "Synthetic Gaussian weights; no real-model quality claim.",
+    "Identical VQ dim 4 artifact as Feature 003; only the kernel changes. Artifact bytes are the actual .hpsi container size.",
+    "Lookup table is K x batch partial products rebuilt per group from runtime inputs; codes transpose cost is inside the measured kernel.",
+    "Latency warm-cache, same process, interleaved; compare within this run only."
+  ]
+}

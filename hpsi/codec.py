@@ -9,6 +9,9 @@ Representations for Y = X W^T:
   it decodes one m x dim slab per input group and accumulates.
 - Additive/residual codebook (Feature 003): several dim-8 codebook stages
   whose decoded slabs sum; same direct-compute slab discipline.
+- Lookup kernel (Feature 004): per group, a K x batch partial-product
+  table over the codebook centers; output rows gather their contribution
+  by code instead of decoding a slab. Same representation, no dense W.
 
 NumPy is an optional dependency (``bench`` extra); the container core in
 format/writer/reader remains stdlib-only.
@@ -198,6 +201,7 @@ class KernelStats:
     max_decoded_slab_bytes: int = 0
     groups_processed: int = 0
     peak_incremental_bytes: int = 0
+    max_lookup_table_bytes: int = 0
 
 
 def codebook_kernel(x: np.ndarray, rep: CodebookRepresentation,
@@ -224,6 +228,49 @@ def codebook_kernel(x: np.ndarray, rep: CodebookRepresentation,
         _, peak = tracemalloc.get_traced_memory()
         stats.peak_incremental_bytes = peak
     return y
+
+
+def codebook_lookup_kernel(x: np.ndarray, rep: CodebookRepresentation,
+                           stats: KernelStats | None = None) -> np.ndarray:
+    """Lookup-accelerated direct compute (Feature 004).
+
+    For each input group ``g`` the only arithmetic over the codebook is the
+    partial-product table ``T = centers @ x_g.T`` of shape ``K x batch``:
+    ``T[k, b]`` is the contribution center ``k`` would make to output row
+    ``b`` for this group. Each output row then *gathers* its contribution
+    by code, ``yt[:, b] += T[codes[:, g], b]``, instead of decoding an
+    ``m x dim`` slab and multiplying. Accumulation is fp32 in ``yt``
+    (``m x batch``); the result is returned as ``batch x m``.
+
+    Never allocates an ``m x n`` array and never decodes a weight slab:
+    the largest per-group structure is the ``K x batch`` table, plus a
+    transposed copy of the codes (``n/dim x m`` uint8, same bytes as the
+    codes themselves) so each group's codes are contiguous. The transpose
+    is built inside the kernel, so its cost is part of the measured
+    latency. ``stats`` records the largest lookup table and tracemalloc
+    peak incremental allocation during the kernel.
+    """
+    m, n = rep.shape
+    dim = rep.dim
+    tracing = tracemalloc.is_tracing()
+    if tracing:
+        # Reset before allocating codes_t/yt so the reported peak includes
+        # them; pre-existing allocations stay untraced.
+        tracemalloc.clear_traces()
+    centers = rep.codebook.astype(np.float32)  # K x dim, small
+    codes_t = np.ascontiguousarray(rep.codes.T)  # (n/dim) x m, uint8
+    yt = np.zeros((m, x.shape[0]), dtype=np.float32)
+    for g in range(n // dim):
+        table = centers @ x[:, g * dim:(g + 1) * dim].T  # K x batch
+        if stats is not None:
+            stats.max_lookup_table_bytes = max(
+                stats.max_lookup_table_bytes, table.nbytes)
+            stats.groups_processed += 1
+        yt += table[codes_t[g]]
+    if stats is not None and tracing:
+        _, peak = tracemalloc.get_traced_memory()
+        stats.peak_incremental_bytes = peak
+    return np.ascontiguousarray(yt.T)
 
 
 def decode_codebook_reference(rep: CodebookRepresentation) -> np.ndarray:
