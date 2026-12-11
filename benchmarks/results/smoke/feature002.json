@@ -1,0 +1,111 @@
+{
+  "feature": "002-encoded-matrix-operator",
+  "matrix": {
+    "shape": [
+      256,
+      256
+    ],
+    "distribution": "gaussian/sqrt(n)",
+    "seed": 20261208
+  },
+  "splits": {
+    "batch": 8,
+    "seeds": {
+      "calibration": 101,
+      "validation": 202,
+      "held_out": 303
+    }
+  },
+  "codec_params": {
+    "int_group": 128,
+    "codebook_dim": 8,
+    "codebook_k": 256,
+    "codebook_seed": 404
+  },
+  "environment": {
+    "python": "3.12.3",
+    "numpy": "1.26.4",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4
+  },
+  "results": {
+    "fp16": {
+      "artifact_bytes": 131256,
+      "encode_s": 0.00021912899956078036,
+      "latency": {
+        "median_ms": 0.6991079999352223,
+        "p95_ms": 0.6992680000621476,
+        "min_ms": 0.698947999808297,
+        "trials": 2
+      },
+      "error_held_out": {
+        "relative_l2": 0.0,
+        "cosine": 0.9999999630363359,
+        "max_abs": 0.0
+      },
+      "bits_per_weight": 16.0224609375,
+      "size_ratio_vs_fp16": 1.0
+    },
+    "int4": {
+      "artifact_bytes": 34072,
+      "encode_s": 0.02843734799989761,
+      "latency": {
+        "median_ms": 0.7008954999037087,
+        "p95_ms": 0.708501999724831,
+        "min_ms": 0.6932890000825864,
+        "trials": 2
+      },
+      "error_held_out": {
+        "relative_l2": 0.10041376767140636,
+        "cosine": 0.9949462245533824,
+        "max_abs": 0.35433483123779297
+      },
+      "bits_per_weight": 4.1591796875,
+      "size_ratio_vs_fp16": 3.852312749471707
+    },
+    "int2": {
+      "artifact_bytes": 17688,
+      "encode_s": 0.023797384000317834,
+      "latency": {
+        "median_ms": 0.7045305001156521,
+        "p95_ms": 0.710454000000027,
+        "min_ms": 0.6986070002312772,
+        "trials": 2
+      },
+      "error_held_out": {
+        "relative_l2": 0.38243323353215736,
+        "cosine": 0.9239832261792114,
+        "max_abs": 1.5348460674285889
+      },
+      "bits_per_weight": 2.1591796875,
+      "size_ratio_vs_fp16": 7.420624151967435
+    },
+    "codebook": {
+      "artifact_bytes": 12576,
+      "encode_s": 0.6497284690003653,
+      "latency": {
+        "median_ms": 0.6497684998976183,
+        "p95_ms": 0.6740099997841753,
+        "min_ms": 0.6255270000110613,
+        "trials": 2
+      },
+      "error_held_out": {
+        "relative_l2": 0.5404622453108098,
+        "cosine": 0.8413792967011716,
+        "max_abs": 1.8933526277542114
+      },
+      "dense_weight_bytes_materialized": 0,
+      "max_decoded_slab_bytes": 8192,
+      "peak_incremental_bytes": 21168,
+      "groups_processed": 32,
+      "bits_per_weight": 1.53515625,
+      "size_ratio_vs_fp16": 10.437022900763358
+    }
+  },
+  "notes": [
+    "Synthetic Gaussian weights; no real-model quality claim.",
+    "Artifact bytes are actual .hpsi container file sizes.",
+    "Latency warm-cache, same process; compare within this run only.",
+    "Codebook kernel decodes one m x 8 slab per group; no dense W."
+  ]
+}

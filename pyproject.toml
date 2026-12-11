@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hpsi"
+version = "0.1.0"
+description = "HPSI container format reference implementation (Feature 001)"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+bench = ["numpy>=1.26"]
+
+[tool.setuptools]
+packages = ["hpsi"]

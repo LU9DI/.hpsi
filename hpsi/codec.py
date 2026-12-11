@@ -1,0 +1,385 @@
+"""Feature 002/003 encoded matrix operator (NumPy CPU reference).
+
+Representations for Y = X W^T:
+- FP16 dense reference (fp32 accumulation)
+- INT4 / INT2 groupwise symmetric quantization, bit-packed (baselines;
+  chunked dequantization is allowed for baselines)
+- Codebook (vector quantization, subvector dim 8 or 4, K=256) with a
+  direct-compute kernel that never materializes the complete dense W:
+  it decodes one m x dim slab per input group and accumulates.
+- Additive/residual codebook (Feature 003): several dim-8 codebook stages
+  whose decoded slabs sum; same direct-compute slab discipline.
+
+NumPy is an optional dependency (``bench`` extra); the container core in
+format/writer/reader remains stdlib-only.
+"""
+
+from __future__ import annotations
+
+import tracemalloc
+from dataclasses import dataclass, field
+
+import numpy as np
+
+SEED_MATRIX = 20261208
+SEED_CALIBRATION = 101
+SEED_VALIDATION = 202
+SEED_HELD_OUT = 303
+SEED_CODEBOOK = 404
+
+INT_GROUP = 128
+CODEBOOK_DIM = 8
+CODEBOOK_K = 256
+
+
+# -- deterministic data ---------------------------------------------------
+
+def generate_matrix(m: int, n: int, seed: int = SEED_MATRIX) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    return (rng.standard_normal((m, n), dtype=np.float32) / np.sqrt(n)).astype(np.float32)
+
+
+def generate_inputs(batch: int, n: int, seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    return rng.standard_normal((batch, n), dtype=np.float32)
+
+
+def input_splits(batch: int, n: int) -> dict[str, np.ndarray]:
+    return {
+        "calibration": generate_inputs(batch, n, SEED_CALIBRATION),
+        "validation": generate_inputs(batch, n, SEED_VALIDATION),
+        "held_out": generate_inputs(batch, n, SEED_HELD_OUT),
+    }
+
+
+# -- FP16 reference --------------------------------------------------------
+
+def fp16_kernel(x: np.ndarray, w16: np.ndarray) -> np.ndarray:
+    return x @ w16.astype(np.float32).T
+
+
+# -- INT4 / INT2 baselines -------------------------------------------------
+
+@dataclass
+class IntRepresentation:
+    bits: int
+    packed: np.ndarray          # uint8, (m, n * bits / 8)
+    scales: np.ndarray          # float16, (m, n / group)
+    shape: tuple[int, int]
+    group: int = INT_GROUP
+
+
+def quantize_int(w: np.ndarray, bits: int, group: int = INT_GROUP) -> IntRepresentation:
+    if bits not in (2, 4):
+        raise ValueError("bits must be 2 or 4")
+    m, n = w.shape
+    if n % group or (n * bits) % 8:
+        raise ValueError("n must be divisible by group and pack evenly")
+    qmax = 2 ** (bits - 1) - 1
+    grouped = w.reshape(m, n // group, group)
+    maxabs = np.abs(grouped).max(axis=2)
+    # MSE-optimal scale per group: search alpha * maxabs/qmax. A naive
+    # maxabs scale is especially poor at INT2 (step = group max).
+    alphas = np.linspace(0.2, 1.0, 41, dtype=np.float32)
+    base = np.where(maxabs > 0, maxabs / qmax, 1.0).astype(np.float32)
+    scales = base.copy()
+    for s in range(0, m, 64):
+        chunk = grouped[s:s + 64]                                # r,g,group
+        cand = base[s:s + 64][:, :, None] * alphas               # r,g,a
+        q = np.clip(np.rint(chunk[:, :, None, :] / cand[:, :, :, None]),
+                    -qmax - 1, qmax)
+        mse = ((q * cand[:, :, :, None] - chunk[:, :, None, :]) ** 2).mean(axis=3)
+        best = np.argmin(mse, axis=2)
+        scales[s:s + 64] = np.take_along_axis(
+            cand, best[:, :, None], axis=2)[:, :, 0]
+    q = np.rint(grouped / scales[:, :, None])
+    q = np.clip(q, -qmax - 1, qmax).astype(np.int8).reshape(m, n)
+    # offset to unsigned for packing
+    u = (q.astype(np.int16) + (qmax + 1)).astype(np.uint8)
+    per_byte = 8 // bits
+    packed = np.zeros((m, n // per_byte), dtype=np.uint8)
+    for i in range(per_byte):
+        packed |= (u[:, i::per_byte] & ((1 << bits) - 1)) << (i * bits)
+    return IntRepresentation(bits, packed, scales.astype(np.float16), (m, n), group)
+
+
+def _unpack_int(rep: IntRepresentation, row_slice: slice) -> np.ndarray:
+    bits, (m, n) = rep.bits, rep.shape
+    per_byte = 8 // bits
+    packed = rep.packed[row_slice]
+    rows = packed.shape[0]
+    u = np.empty((rows, n), dtype=np.uint8)
+    for i in range(per_byte):
+        u[:, i::per_byte] = (packed >> (i * bits)) & ((1 << bits) - 1)
+    q = u.astype(np.float32) - (2 ** (bits - 1))
+    scales = np.repeat(rep.scales[row_slice].astype(np.float32), rep.group, axis=1)
+    return q * scales
+
+
+def int_kernel(x: np.ndarray, rep: IntRepresentation, row_chunk: int = 256) -> np.ndarray:
+    m, _ = rep.shape
+    y = np.empty((x.shape[0], m), dtype=np.float32)
+    for start in range(0, m, row_chunk):
+        slab = _unpack_int(rep, slice(start, min(start + row_chunk, m)))
+        y[:, start:start + slab.shape[0]] = x @ slab.T
+    return y
+
+
+# -- Codebook representation + direct-compute kernel -----------------------
+
+@dataclass
+class CodebookRepresentation:
+    codes: np.ndarray           # uint8, (m, n / dim)
+    codebook: np.ndarray        # float16, (K, dim)
+    shape: tuple[int, int]
+    dim: int = CODEBOOK_DIM
+
+
+def train_codebook(
+    w: np.ndarray,
+    k: int = CODEBOOK_K,
+    dim: int = CODEBOOK_DIM,
+    sample_size: int = 65536,
+    iterations: int = 25,
+    seed: int = SEED_CODEBOOK,
+) -> np.ndarray:
+    """Deterministic seeded Lloyd k-means on weight subvectors."""
+    m, n = w.shape
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
+    rng = np.random.default_rng(seed)
+    sample_idx = rng.choice(sub.shape[0], size=min(sample_size, sub.shape[0]),
+                             replace=False)
+    sample = sub[sample_idx]
+    init_idx = rng.choice(sample.shape[0], size=k, replace=False)
+    centers = sample[init_idx].copy()
+    for _ in range(iterations):
+        # assign in chunks: ||a-b||^2 via matmul
+        labels = np.empty(sample.shape[0], dtype=np.int32)
+        center_sq = (centers ** 2).sum(axis=1)
+        for s in range(0, sample.shape[0], 16384):
+            chunk = sample[s:s + 16384]
+            dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
+            labels[s:s + 16384] = np.argmin(dist, axis=1)
+        new = centers.copy()
+        for j in range(k):
+            members = sample[labels == j]
+            if len(members):
+                new[j] = members.mean(axis=0)
+            else:
+                # deterministic reseed: sample point farthest from its center
+                d = ((sample - centers[labels]) ** 2).sum(axis=1)
+                new[j] = sample[int(np.argmax(d))]
+        if np.array_equal(new, centers):
+            centers = new
+            break
+        centers = new
+    return centers.astype(np.float16)
+
+
+def encode_codebook(w: np.ndarray, codebook16: np.ndarray,
+                    dim: int = CODEBOOK_DIM) -> CodebookRepresentation:
+    m, n = w.shape
+    centers = codebook16.astype(np.float32)
+    sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
+    codes = np.empty(sub.shape[0], dtype=np.uint8)
+    center_sq = (centers ** 2).sum(axis=1)
+    for s in range(0, sub.shape[0], 131072):
+        chunk = sub[s:s + 131072]
+        dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
+        codes[s:s + 131072] = np.argmin(dist, axis=1).astype(np.uint8)
+    return CodebookRepresentation(codes.reshape(m, n // dim), codebook16, (m, n), dim)
+
+
+@dataclass
+class KernelStats:
+    dense_weight_bytes_materialized: int = 0
+    max_decoded_slab_bytes: int = 0
+    groups_processed: int = 0
+    peak_incremental_bytes: int = 0
+
+
+def codebook_kernel(x: np.ndarray, rep: CodebookRepresentation,
+                    stats: KernelStats | None = None) -> np.ndarray:
+    """Direct compute: decode one m x dim slab per input group, accumulate.
+
+    Never allocates an m x n array. ``stats`` records the largest decoded
+    slab and tracemalloc peak incremental allocation during the kernel.
+    """
+    m, n = rep.shape
+    dim = rep.dim
+    centers = rep.codebook.astype(np.float32)  # K x dim, small
+    y = np.zeros((x.shape[0], m), dtype=np.float32)
+    tracing = tracemalloc.is_tracing()
+    if tracing:
+        tracemalloc.clear_traces()  # resets peak; pre-existing allocs untraced
+    for g in range(n // dim):
+        slab = centers[rep.codes[:, g]]              # m x dim decoded slab
+        if stats is not None:
+            stats.max_decoded_slab_bytes = max(stats.max_decoded_slab_bytes, slab.nbytes)
+            stats.groups_processed += 1
+        y += x[:, g * dim:(g + 1) * dim] @ slab.T
+    if stats is not None and tracing:
+        _, peak = tracemalloc.get_traced_memory()
+        stats.peak_incremental_bytes = peak
+    return y
+
+
+def decode_codebook_reference(rep: CodebookRepresentation) -> np.ndarray:
+    """Test-only full decode. Never used on the HPSI kernel path."""
+    m, n = rep.shape
+    centers = rep.codebook.astype(np.float32)
+    return centers[rep.codes].reshape(m, n)
+
+
+# -- Additive/residual codebook (Feature 003) ------------------------------
+
+ADDITIVE_DIM = 8
+ADDITIVE_REFINEMENT_PASSES = 2
+
+
+@dataclass
+class AdditiveRepresentation:
+    codes: np.ndarray           # uint8, (stages, m, n / dim)
+    codebooks: np.ndarray       # float16, (stages, K, dim)
+    shape: tuple[int, int]
+    dim: int = ADDITIVE_DIM
+
+    @property
+    def stages(self) -> int:
+        return int(self.codes.shape[0])
+
+
+def _nearest_codes(sub: np.ndarray, centers: np.ndarray) -> np.ndarray:
+    """Nearest-center index per row of ``sub`` (fp32), chunked."""
+    codes = np.empty(sub.shape[0], dtype=np.uint8)
+    center_sq = (centers ** 2).sum(axis=1)
+    for s in range(0, sub.shape[0], 131072):
+        chunk = sub[s:s + 131072]
+        dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
+        codes[s:s + 131072] = np.argmin(dist, axis=1).astype(np.uint8)
+    return codes
+
+
+def train_additive_codebooks(
+    w: np.ndarray,
+    stages: int,
+    dim: int = ADDITIVE_DIM,
+    k: int = CODEBOOK_K,
+    sample_size: int = 65536,
+    iterations: int = 25,
+    seed: int = SEED_CODEBOOK,
+) -> np.ndarray:
+    """Greedy residual training: stage s fits the residual of stages < s.
+
+    Encoder-side only; holds one dense fp32 residual copy. Returns fp16
+    codebooks of shape (stages, K, dim). Stage seeds are ``seed + stage``.
+    """
+    if stages < 1:
+        raise ValueError("stages must be >= 1")
+    m, n = w.shape
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    residual = w.astype(np.float32, copy=True)
+    codebooks = []
+    for stage in range(stages):
+        codebook16 = train_codebook(residual, k=k, dim=dim,
+                                    sample_size=sample_size,
+                                    iterations=iterations, seed=seed + stage)
+        codebooks.append(codebook16)
+        if stage + 1 < stages:
+            rep = encode_codebook(residual, codebook16, dim=dim)
+            centers = codebook16.astype(np.float32)
+            for g in range(n // dim):
+                residual[:, g * dim:(g + 1) * dim] -= centers[rep.codes[:, g]]
+    return np.stack(codebooks)
+
+
+def encode_additive(
+    w: np.ndarray,
+    codebooks16: np.ndarray,
+    dim: int = ADDITIVE_DIM,
+    refinement_passes: int = ADDITIVE_REFINEMENT_PASSES,
+) -> AdditiveRepresentation:
+    """Greedy stage encoding + deterministic coordinate refinement.
+
+    Each refinement pass re-chooses every stage's code as the nearest
+    center to the residual left by the other stages, which never increases
+    per-subvector squared error. Encoder-side only; chunked over subvectors.
+    """
+    if refinement_passes < 0:
+        raise ValueError("refinement_passes must be >= 0")
+    m, n = w.shape
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    stages = int(codebooks16.shape[0])
+    centers = [codebooks16[s].astype(np.float32) for s in range(stages)]
+    sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
+    codes = np.empty((stages, sub.shape[0]), dtype=np.uint8)
+    for start in range(0, sub.shape[0], 262144):
+        chunk = sub[start:start + 262144]
+        approx = np.zeros_like(chunk)
+        chunk_codes = np.empty((stages, chunk.shape[0]), dtype=np.uint8)
+        for s in range(stages):
+            chunk_codes[s] = _nearest_codes(chunk - approx, centers[s])
+            approx += centers[s][chunk_codes[s]]
+        for _ in range(refinement_passes):
+            for s in range(stages):
+                approx -= centers[s][chunk_codes[s]]
+                chunk_codes[s] = _nearest_codes(chunk - approx, centers[s])
+                approx += centers[s][chunk_codes[s]]
+        codes[:, start:start + chunk.shape[0]] = chunk_codes
+    return AdditiveRepresentation(
+        codes.reshape(stages, m, n // dim), codebooks16, (m, n), dim)
+
+
+def additive_kernel(x: np.ndarray, rep: AdditiveRepresentation,
+                    stats: KernelStats | None = None) -> np.ndarray:
+    """Direct compute: sum stage slabs per input group, accumulate.
+
+    Never allocates an m x n array; the largest decoded slab is m x dim.
+    """
+    m, n = rep.shape
+    dim = rep.dim
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
+    y = np.zeros((x.shape[0], m), dtype=np.float32)
+    tracing = tracemalloc.is_tracing()
+    if tracing:
+        tracemalloc.clear_traces()  # resets peak; pre-existing allocs untraced
+    for g in range(n // dim):
+        slab = centers[0][rep.codes[0, :, g]].copy()   # m x dim decoded slab
+        for s in range(1, rep.stages):
+            slab += centers[s][rep.codes[s, :, g]]
+        if stats is not None:
+            stats.max_decoded_slab_bytes = max(stats.max_decoded_slab_bytes, slab.nbytes)
+            stats.groups_processed += 1
+        y += x[:, g * dim:(g + 1) * dim] @ slab.T
+    if stats is not None and tracing:
+        _, peak = tracemalloc.get_traced_memory()
+        stats.peak_incremental_bytes = peak
+    return y
+
+
+def decode_additive_reference(rep: AdditiveRepresentation) -> np.ndarray:
+    """Test-only full decode. Never used on the HPSI kernel path."""
+    m, n = rep.shape
+    out = np.zeros((m, n // rep.dim, rep.dim), dtype=np.float32)
+    for s in range(rep.stages):
+        out += rep.codebooks[s].astype(np.float32)[rep.codes[s]]
+    return out.reshape(m, n)
+
+
+# -- metrics ----------------------------------------------------------------
+
+def error_metrics(y: np.ndarray, y_ref: np.ndarray) -> dict[str, float]:
+    diff = (y - y_ref).astype(np.float64)
+    ref = y_ref.astype(np.float64)
+    denom = np.linalg.norm(ref)
+    cos = float((y.astype(np.float64) * ref).sum() /
+                (np.linalg.norm(y) * denom)) if denom else 1.0
+    return {
+        "relative_l2": float(np.linalg.norm(diff) / denom) if denom else 0.0,
+        "cosine": max(-1.0, min(1.0, cos)),
+        "max_abs": float(np.abs(diff).max()),
+    }

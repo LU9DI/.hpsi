@@ -1,0 +1,413 @@
+"""Strict HPSI v0 reader.
+
+Opening reads only the header and directories. Payload bytes are read solely
+by read_block()/verify(), each block independently, with CRC-32 verified
+before bytes are returned. Model files are treated as untrusted input.
+"""
+
+from __future__ import annotations
+
+import struct
+import zlib
+from pathlib import Path
+from typing import BinaryIO
+
+from .format import (
+    BLOCK_STRUCT,
+    CODEC_RAW,
+    DEFAULT_LIMITS,
+    DTYPE_SIZES,
+    FORMAT_MAJOR,
+    HEADER_CRC_OFFSET,
+    HEADER_SIZE,
+    HEADER_STRUCT,
+    KNOWN_CODECS,
+    MAGIC,
+    NAME_RE,
+    TENSOR_FIXED_STRUCT,
+    TENSOR_TAIL_STRUCT,
+    BlockDescriptor,
+    ChecksumError,
+    CorruptFileError,
+    Header,
+    InvalidMagicError,
+    LimitExceededError,
+    Limits,
+    TensorDescriptor,
+    TruncatedFileError,
+    UnsupportedVersionError,
+    checked_add,
+    shape_logical_bytes,
+)
+
+_READ_CHUNK = 1024 * 1024
+
+
+def _check_range(offset: int, length: int, file_length: int, what: str) -> None:
+    end = checked_add(offset, length, f"{what} end")
+    if offset > file_length or end > file_length:
+        raise CorruptFileError(
+            f"{what} range [{offset}, {end}) outside file length {file_length}"
+        )
+
+
+def _overlaps(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
+    return a_start < b_end and b_start < a_end
+
+
+class HpsiReader:
+    def __init__(self, handle: BinaryIO, limits: Limits = DEFAULT_LIMITS):
+        self._handle = handle
+        self._limits = limits
+        self.header, self.tensors, self.blocks = self._parse()
+        self._tensor_by_name = {t.name: t for t in self.tensors}
+        self._block_by_id = {b.block_id: b for b in self.blocks}
+
+    @classmethod
+    def open(cls, path: str | Path, limits: Limits = DEFAULT_LIMITS) -> "HpsiReader":
+        handle = open(path, "rb")  # noqa: SIM115 - ownership passes to reader
+        try:
+            return cls(handle, limits=limits)
+        except BaseException:
+            handle.close()
+            raise
+
+    def close(self) -> None:
+        self._handle.close()
+
+    def __enter__(self) -> "HpsiReader":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    # -- parsing ---------------------------------------------------------
+
+    def _read_exact_at(self, offset: int, length: int, what: str) -> bytes:
+        self._handle.seek(offset)
+        data = self._handle.read(length)
+        if len(data) != length:
+            raise TruncatedFileError(
+                f"{what}: expected {length} bytes at {offset}, got {len(data)}"
+            )
+        return data
+
+    def _parse(self) -> tuple[Header, list[TensorDescriptor], list[BlockDescriptor]]:
+        limits = self._limits
+        self._handle.seek(0, 2)
+        file_length = self._handle.tell()
+        if file_length > limits.max_file_bytes:
+            raise LimitExceededError(
+                f"file length {file_length} exceeds limit {limits.max_file_bytes}"
+            )
+        if file_length < HEADER_SIZE:
+            raise TruncatedFileError(
+                f"file length {file_length} smaller than header {HEADER_SIZE}"
+            )
+        raw_header = self._read_exact_at(0, HEADER_SIZE, "header")
+        (magic, major, minor, flags, header_size, t_off, t_len,
+         b_off, b_len, declared_length, header_crc, reserved) = (
+            HEADER_STRUCT.unpack(raw_header)
+        )
+        if magic != MAGIC:
+            raise InvalidMagicError(f"bad magic {magic!r}, expected {MAGIC!r}")
+        if major != FORMAT_MAJOR:
+            raise UnsupportedVersionError(
+                f"unsupported major version {major} (reader supports {FORMAT_MAJOR}.x)"
+            )
+        if flags != 0:
+            raise UnsupportedVersionError(f"unknown mandatory header flags {flags:#x}")
+        if header_size != HEADER_SIZE:
+            raise CorruptFileError(f"header size {header_size} != {HEADER_SIZE}")
+        if reserved != 0:
+            raise CorruptFileError("reserved header field must be zero in v0")
+        crc_input = bytearray(raw_header)
+        struct.pack_into("<I", crc_input, HEADER_CRC_OFFSET, 0)
+        if zlib.crc32(bytes(crc_input)) & 0xFFFFFFFF != header_crc:
+            raise ChecksumError("header CRC-32 mismatch")
+        if declared_length != file_length:
+            raise CorruptFileError(
+                f"declared file length {declared_length} != actual {file_length}"
+            )
+        for what, off, length in (
+            ("tensor directory", t_off, t_len),
+            ("block directory", b_off, b_len),
+        ):
+            if length > limits.max_directory_bytes:
+                raise LimitExceededError(f"{what} length {length} exceeds limit")
+            if length < 4:
+                raise CorruptFileError(f"{what} too small: {length}")
+            _check_range(off, length, file_length, what)
+            if _overlaps(off, off + length, 0, HEADER_SIZE):
+                raise CorruptFileError(f"{what} overlaps header")
+        if _overlaps(t_off, t_off + t_len, b_off, b_off + b_len):
+            raise CorruptFileError("tensor and block directories overlap")
+
+        header = Header(major, minor, flags, t_off, t_len, b_off, b_len, file_length)
+        tensors = self._parse_tensors(
+            self._read_exact_at(t_off, t_len, "tensor directory")
+        )
+        blocks = self._parse_blocks(
+            self._read_exact_at(b_off, b_len, "block directory")
+        )
+        self._cross_validate(header, tensors, blocks)
+        return header, tensors, blocks
+
+    def _parse_tensors(self, data: bytes) -> list[TensorDescriptor]:
+        limits = self._limits
+        (count,) = struct.unpack_from("<I", data, 0)
+        if count > limits.max_tensors:
+            raise LimitExceededError(f"tensor count {count} exceeds limit")
+        pos = 4
+        tensors: list[TensorDescriptor] = []
+        seen_ids: set[int] = set()
+        seen_names: set[str] = set()
+        for _ in range(count):
+            if pos + TENSOR_FIXED_STRUCT.size > len(data):
+                raise TruncatedFileError("tensor directory truncated in fixed record")
+            tensor_id, name_len, rank, dtype_code, codec = (
+                TENSOR_FIXED_STRUCT.unpack_from(data, pos)
+            )
+            pos += TENSOR_FIXED_STRUCT.size
+            if name_len > limits.max_name_bytes:
+                raise LimitExceededError(f"tensor name length {name_len} exceeds limit")
+            if rank > limits.max_rank:
+                raise LimitExceededError(f"tensor rank {rank} exceeds limit")
+            needed = name_len + rank * 8 + TENSOR_TAIL_STRUCT.size
+            if pos + needed > len(data):
+                raise TruncatedFileError("tensor directory truncated in variable record")
+            name_bytes = data[pos : pos + name_len]
+            pos += name_len
+            try:
+                name = name_bytes.decode("ascii")
+            except UnicodeDecodeError as exc:
+                raise CorruptFileError("tensor name is not ASCII") from exc
+            if not NAME_RE.match(name):
+                raise CorruptFileError(f"invalid tensor name {name!r}")
+            shape = struct.unpack_from(f"<{rank}Q", data, pos) if rank else ()
+            pos += rank * 8
+            logical_bytes, first_block, block_count = (
+                TENSOR_TAIL_STRUCT.unpack_from(data, pos)
+            )
+            pos += TENSOR_TAIL_STRUCT.size
+            if dtype_code not in DTYPE_SIZES:
+                raise CorruptFileError(f"unknown dtype code {dtype_code}")
+            dtype = DTYPE_SIZES[dtype_code][0]
+            if codec not in KNOWN_CODECS:
+                raise UnsupportedVersionError(f"unknown codec {codec}")
+            expected = shape_logical_bytes(tuple(shape), dtype, limits)
+            if logical_bytes != expected:
+                raise CorruptFileError(
+                    f"tensor {name!r}: logical bytes {logical_bytes} != {expected}"
+                )
+            if tensor_id in seen_ids:
+                raise CorruptFileError(f"duplicate tensor id {tensor_id}")
+            if name in seen_names:
+                raise CorruptFileError(f"duplicate tensor name {name!r}")
+            seen_ids.add(tensor_id)
+            seen_names.add(name)
+            tensors.append(TensorDescriptor(
+                tensor_id, name, tuple(shape), dtype, codec,
+                logical_bytes, first_block, block_count,
+            ))
+        if pos != len(data):
+            raise CorruptFileError(
+                f"tensor directory has {len(data) - pos} trailing bytes"
+            )
+        return tensors
+
+    def _parse_blocks(self, data: bytes) -> list[BlockDescriptor]:
+        limits = self._limits
+        (count,) = struct.unpack_from("<I", data, 0)
+        if count > limits.max_blocks:
+            raise LimitExceededError(f"block count {count} exceeds limit")
+        expected_length = 4 + count * BLOCK_STRUCT.size
+        if len(data) != expected_length:
+            raise CorruptFileError(
+                f"block directory length {len(data)} != {expected_length} "
+                f"for {count} blocks"
+            )
+        blocks: list[BlockDescriptor] = []
+        seen_ids: set[int] = set()
+        pos = 4
+        for _ in range(count):
+            (block_id, tensor_id, block_index, reserved, logical_offset,
+             payload_offset, stored_length, logical_length, crc, codec,
+             block_flags) = BLOCK_STRUCT.unpack_from(data, pos)
+            pos += BLOCK_STRUCT.size
+            if reserved != 0 or block_flags != 0:
+                raise CorruptFileError("block reserved/flags must be zero in v0")
+            if codec not in KNOWN_CODECS:
+                raise UnsupportedVersionError(f"unknown codec {codec}")
+            if stored_length > limits.max_block_bytes:
+                raise LimitExceededError(
+                    f"block {block_id} stored length {stored_length} exceeds limit"
+                )
+            if block_id in seen_ids:
+                raise CorruptFileError(f"duplicate block id {block_id}")
+            seen_ids.add(block_id)
+            blocks.append(BlockDescriptor(
+                block_id, tensor_id, block_index, logical_offset,
+                payload_offset, stored_length, logical_length, crc, codec,
+            ))
+        return blocks
+
+    def _cross_validate(
+        self,
+        header: Header,
+        tensors: list[TensorDescriptor],
+        blocks: list[BlockDescriptor],
+    ) -> None:
+        by_id = {t.tensor_id: t for t in tensors}
+        protected = [
+            (0, HEADER_SIZE, "header"),
+            (header.tensor_dir_offset,
+             header.tensor_dir_offset + header.tensor_dir_length, "tensor directory"),
+            (header.block_dir_offset,
+             header.block_dir_offset + header.block_dir_length, "block directory"),
+        ]
+        payload_ranges: list[tuple[int, int, int]] = []
+        for block in blocks:
+            tensor = by_id.get(block.tensor_id)
+            if tensor is None:
+                raise CorruptFileError(
+                    f"block {block.block_id} references unknown tensor {block.tensor_id}"
+                )
+            if block.codec != tensor.codec:
+                raise CorruptFileError(f"block {block.block_id} codec != tensor codec")
+            if block.codec == CODEC_RAW and block.stored_length != block.logical_length:
+                raise CorruptFileError(
+                    f"raw block {block.block_id}: stored != logical length"
+                )
+            if block.logical_length == 0:
+                raise CorruptFileError(f"block {block.block_id} has zero logical length")
+            _check_range(
+                block.payload_offset, block.stored_length,
+                header.file_length, f"block {block.block_id} payload",
+            )
+            end = block.payload_offset + block.stored_length
+            for start, stop, what in protected:
+                if _overlaps(block.payload_offset, end, start, stop):
+                    raise CorruptFileError(
+                        f"block {block.block_id} payload overlaps {what}"
+                    )
+            payload_ranges.append((block.payload_offset, end, block.block_id))
+        payload_ranges.sort()
+        for (a_start, a_end, a_id), (b_start, _b_end, b_id) in zip(
+            payload_ranges, payload_ranges[1:]
+        ):
+            if b_start < a_end:
+                raise CorruptFileError(f"blocks {a_id} and {b_id} payloads overlap")
+
+        blocks_by_tensor: dict[int, list[BlockDescriptor]] = {}
+        for block in blocks:
+            blocks_by_tensor.setdefault(block.tensor_id, []).append(block)
+        for tensor in tensors:
+            owned = sorted(
+                blocks_by_tensor.get(tensor.tensor_id, []),
+                key=lambda b: b.block_index,
+            )
+            if len(owned) != tensor.block_count:
+                raise CorruptFileError(
+                    f"tensor {tensor.name!r}: block_count {tensor.block_count} "
+                    f"!= actual {len(owned)}"
+                )
+            if owned and min(b.block_id for b in owned) != tensor.first_block:
+                raise CorruptFileError(
+                    f"tensor {tensor.name!r}: first_block mismatch"
+                )
+            cursor = 0
+            for expected_index, block in enumerate(owned):
+                if block.block_index != expected_index:
+                    raise CorruptFileError(
+                        f"tensor {tensor.name!r}: block index gap at {expected_index}"
+                    )
+                if block.logical_offset != cursor:
+                    raise CorruptFileError(
+                        f"tensor {tensor.name!r}: logical coverage gap/overlap "
+                        f"at block {block.block_index}"
+                    )
+                cursor = checked_add(cursor, block.logical_length, "logical cursor")
+            if cursor != tensor.logical_bytes:
+                raise CorruptFileError(
+                    f"tensor {tensor.name!r}: blocks cover {cursor} "
+                    f"of {tensor.logical_bytes} logical bytes"
+                )
+
+    # -- access ----------------------------------------------------------
+
+    def tensor(self, name: str) -> TensorDescriptor:
+        try:
+            return self._tensor_by_name[name]
+        except KeyError:
+            raise KeyError(f"unknown tensor {name!r}") from None
+
+    def read_block(self, block_id: int) -> bytes:
+        """Read one block by id, verifying CRC-32 before returning."""
+        try:
+            block = self._block_by_id[block_id]
+        except KeyError:
+            raise KeyError(f"unknown block id {block_id}") from None
+        data = self._read_exact_at(
+            block.payload_offset, block.stored_length, f"block {block_id} payload"
+        )
+        if zlib.crc32(data) & 0xFFFFFFFF != block.crc32:
+            raise ChecksumError(f"block {block_id} CRC-32 mismatch")
+        return data
+
+    def read_tensor_block(self, tensor_name: str, block_index: int) -> bytes:
+        tensor = self.tensor(tensor_name)
+        for block in self.blocks:
+            if block.tensor_id == tensor.tensor_id and block.block_index == block_index:
+                return self.read_block(block.block_id)
+        raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")
+
+    def verify(self) -> int:
+        """Stream-verify every block checksum; return number of blocks."""
+        for block in self.blocks:
+            crc = 0
+            remaining = block.stored_length
+            self._handle.seek(block.payload_offset)
+            while remaining:
+                chunk = self._handle.read(min(_READ_CHUNK, remaining))
+                if not chunk:
+                    raise TruncatedFileError(
+                        f"block {block.block_id} payload truncated during verify"
+                    )
+                crc = zlib.crc32(chunk, crc)
+                remaining -= len(chunk)
+            if crc & 0xFFFFFFFF != block.crc32:
+                raise ChecksumError(f"block {block.block_id} CRC-32 mismatch")
+        return len(self.blocks)
+
+    def metadata(self) -> dict:
+        """Metadata only; never touches payload bytes."""
+        return {
+            "format": f"{self.header.major}.{self.header.minor}",
+            "file_length": self.header.file_length,
+            "tensors": [
+                {
+                    "id": t.tensor_id,
+                    "name": t.name,
+                    "shape": list(t.shape),
+                    "dtype": t.dtype,
+                    "codec": t.codec,
+                    "logical_bytes": t.logical_bytes,
+                    "block_count": t.block_count,
+                }
+                for t in self.tensors
+            ],
+            "blocks": [
+                {
+                    "id": b.block_id,
+                    "tensor_id": b.tensor_id,
+                    "index": b.block_index,
+                    "logical_offset": b.logical_offset,
+                    "payload_offset": b.payload_offset,
+                    "stored_length": b.stored_length,
+                    "logical_length": b.logical_length,
+                    "crc32": f"{b.crc32:08x}",
+                }
+                for b in self.blocks
+            ],
+        }
