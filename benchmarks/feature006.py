@@ -8,12 +8,11 @@ INT2 (rate context, re-measured in-run). Secondary: post-hoc group-size
 sensitivity at group 256/512 (held-out error + artifact bytes, same
 codes/codebook). Writes benchmarks/results/feature006.json and .md with
 measured numbers only.
-Usage: python3 benchmarks/feature006.py [--size 4096] [--batch 64] [--trials 7]
+Usage: python3 benchmarks/feature006.py [--size 4096] [--batch 64] [--trials 7] [--out-dir DIR] [--force-overwrite]
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import platform
@@ -27,7 +26,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 
-from feature002 import store_and_reload
+from feature002 import (
+    parse_benchmark_args,
+    prepare_out_dir,
+    write_report_file,
+    store_and_reload,
+)
 from feature004 import interleaved, kernel_stats
 from hpsi import codec
 from hpsi.writer import TensorInput
@@ -56,12 +60,8 @@ def reload_scaled(payload, rep, m, n):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--size", type=int, default=4096)
-    parser.add_argument("--batch", type=int, default=64)
-    parser.add_argument("--trials", type=int, default=7)
-    parser.add_argument("--out-dir", default=str(Path(__file__).parent / "results"))
-    args = parser.parse_args()
+    args = parse_benchmark_args(size_multiple=128)
+    out = prepare_out_dir(args, ("feature006.json", "feature006.md"))
     m = n = args.size
 
     w = codec.generate_matrix(m, n)
@@ -256,9 +256,8 @@ def main() -> int:
             "within this run only.",
         ],
     }
-    out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "feature006.json").write_text(json.dumps(report, indent=2) + "\n")
+    write_report_file(out, "feature006.json",
+                      json.dumps(report, indent=2) + "\n")
 
     lines = [
         "# Feature 006 benchmark results", "",
@@ -319,7 +318,7 @@ def main() -> int:
     lines += ["", "Synthetic weights only; no speedup/compression claim "
               "beyond these measured numbers. Scales' value on real "
               "tensors is unmeasured."]
-    (out / "feature006.md").write_text("\n".join(lines) + "\n")
+    write_report_file(out, "feature006.md", "\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0
 

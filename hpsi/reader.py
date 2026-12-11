@@ -65,6 +65,14 @@ class HpsiReader:
         self.header, self.tensors, self.blocks = self._parse()
         self._tensor_by_name = {t.name: t for t in self.tensors}
         self._block_by_id = {b.block_id: b for b in self.blocks}
+        # (tensor_id, block_index) -> block, so read_tensor_block() is O(1)
+        # instead of a linear scan per block (audit M-06: reading a whole
+        # tensor block-by-block was O(blocks^2)). Cross-validation has
+        # already proven indices are exactly 0..block_count-1 per tensor,
+        # so keys cannot collide.
+        self._block_by_position = {
+            (b.tensor_id, b.block_index): b for b in self.blocks
+        }
 
     @classmethod
     def open(cls, path: str | Path, limits: Limits = DEFAULT_LIMITS) -> "HpsiReader":
@@ -393,10 +401,12 @@ class HpsiReader:
 
     def read_tensor_block(self, tensor_name: str, block_index: int) -> bytes:
         tensor = self.tensor(tensor_name)
-        for block in self.blocks:
-            if block.tensor_id == tensor.tensor_id and block.block_index == block_index:
-                return self.read_block(block.block_id)
-        raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")
+        if isinstance(block_index, bool) or not isinstance(block_index, int):
+            raise KeyError(f"tensor {tensor_name!r} has no block {block_index!r}")
+        block = self._block_by_position.get((tensor.tensor_id, block_index))
+        if block is None:
+            raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")
+        return self.read_block(block.block_id)
 
     def verify(self) -> int:
         """Stream-verify every block checksum; return number of blocks."""

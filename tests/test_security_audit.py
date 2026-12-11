@@ -25,19 +25,42 @@
    many unreferenced/hidden bytes in a known-minor file (audit B-01).
    Unknown minors stay accepted per the minor-compatibility rule
    (audit B-02 decision: mandatory features are gated by flags/codecs).
+9. read_tensor_block was a linear scan per block (O(blocks^2) to read a
+   tensor), inspect --json output was unbounded, and the only limits
+   profile was the generous default (audit M-06).
+10. Benchmark CLIs accepted --size/--batch/--trials unvalidated and
+    --out-dir silently overwrote recorded evidence reports, following
+    symlinks (audit B-08).
+11. pyproject declared no runtime dependencies while the shipped
+    package includes hpsi.codec, which imports NumPy: a clean install
+    broke on `import hpsi.codec` with no hint, and the NumPy spec had
+    no upper bound (audit B-09). Per spec 001/002 the core stays
+    stdlib-only, so NumPy is declared as a bounded optional extra.
 """
 
 import dataclasses
 import io
+import subprocess
+import sys
+import tempfile
 import struct
 import zlib
 import unittest
+from pathlib import Path
 
 import numpy as np
 
-from hpsi import HpsiReader, Limits, TensorInput, build_container
+from hpsi import (
+    DEFAULT_LIMITS,
+    STRICT_LIMITS,
+    HpsiReader,
+    Limits,
+    TensorInput,
+    build_container,
+    write_container,
+)
 from hpsi import codec
-from hpsi.format import CorruptFileError, WriterInputError
+from hpsi.format import CorruptFileError, LimitExceededError, WriterInputError
 
 
 class TensorNameTests(unittest.TestCase):
@@ -380,6 +403,168 @@ class UnreferencedBytesTests(unittest.TestCase):
         with HpsiReader(io.BytesIO(crafted)) as reader:
             self.assertEqual(reader.metadata()["format"], "0.999")
             self.assertEqual(reader.verify(), 1)
+
+
+class LimitsAndLookupTests(unittest.TestCase):
+    """Audit M-06 (safe part): O(1) block index, opt-in strict profile,
+    capped inspect --json. Format and default limits unchanged."""
+
+    def test_read_tensor_block_index_correct_and_typed(self):
+        data = build_container(
+            [TensorInput("aa", (10,), "u8", bytes(range(10))),
+             TensorInput("bb", (6,), "u8", b"abcdef")],
+            block_size=3,
+        )
+        with HpsiReader(io.BytesIO(data)) as reader:
+            joined = b"".join(
+                reader.read_tensor_block("aa", i) for i in range(4))
+            self.assertEqual(joined, bytes(range(10)))
+            self.assertEqual(reader.read_tensor_block("bb", 1), b"def")
+            for bad in (4, -1, True, 1.0, "0", None):
+                with self.assertRaises(KeyError):
+                    reader.read_tensor_block("aa", bad)
+
+    def test_strict_limits_profile_is_tighter_and_opt_in(self):
+        for field in dataclasses.fields(Limits):
+            self.assertLessEqual(
+                getattr(STRICT_LIMITS, field.name),
+                getattr(DEFAULT_LIMITS, field.name), field.name)
+        self.assertLess(STRICT_LIMITS.max_blocks, DEFAULT_LIMITS.max_blocks)
+        # A container over the strict tensor cap still opens with the
+        # (unchanged) defaults, and is refused under STRICT_LIMITS.
+        many = [TensorInput(f"t{i}", (1,), "u8", b"x")
+                for i in range(STRICT_LIMITS.max_tensors + 1)]
+        data = build_container(many)
+        with HpsiReader(io.BytesIO(data)) as reader:
+            self.assertEqual(len(reader.tensors), len(many))
+        with self.assertRaises(LimitExceededError):
+            HpsiReader(io.BytesIO(data), limits=STRICT_LIMITS)
+
+    def test_inspect_json_output_cap(self):
+        repo = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(
+                Path(tmp) / "m.hpsi",
+                [TensorInput("aa", (4,), "u8", b"wxyz")], block_size=2)
+            capped = subprocess.run(
+                [sys.executable, "-m", "hpsi", "inspect", "--json",
+                 "--max-json-bytes", "10", str(path)],
+                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(capped.returncode, 1)
+            self.assertEqual(capped.stdout, "")
+            self.assertIn("--max-json-bytes", capped.stderr)
+            raised = subprocess.run(
+                [sys.executable, "-m", "hpsi", "inspect", "--json",
+                 "--max-json-bytes", "1000000", str(path)],
+                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(raised.returncode, 0, raised.stderr)
+            self.assertIn('"aa"', raised.stdout)
+            bad = subprocess.run(
+                [sys.executable, "-m", "hpsi", "inspect", "--json",
+                 "--max-json-bytes", "0", str(path)],
+                cwd=repo, capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 2)
+
+
+class BenchmarkCliGuardTests(unittest.TestCase):
+    """Audit B-08: benchmark args validated; evidence not overwritten."""
+
+    REPO = Path(__file__).resolve().parents[1]
+
+    def _run(self, feat, *argv):
+        return subprocess.run(
+            [sys.executable, str(self.REPO / "benchmarks" / f"feature{feat}.py"),
+             *argv],
+            cwd=self.REPO, capture_output=True, text=True, timeout=120)
+
+    def test_invalid_args_rejected_before_any_work(self):
+        # Every invalid kind on feature002 (shared parser), plus one
+        # wiring check per other feature (they share the same parser).
+        for argv in (("--size", "0"), ("--size", "-128"),
+                     ("--size", "999999"), ("--batch", "0"),
+                     ("--batch", "-1"), ("--trials", "0"),
+                     ("--trials", "100000")):
+            out = self._run("002", *argv)
+            self.assertEqual(out.returncode, 2, (argv, out.stderr))
+        for feat in ("003", "004", "005", "006"):
+            out = self._run(feat, "--trials", "0")
+            self.assertEqual(out.returncode, 2, (feat, out.stderr))
+        # size must suit the feature's grouping (128 for INT/scale groups)
+        out = self._run("002", "--size", "132")
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("multiple of 128", out.stderr)
+
+    def test_existing_evidence_not_overwritten_without_force(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "results"
+            out_dir.mkdir()
+            sentinel = out_dir / "feature004.json"
+            sentinel.write_text("RECORDED EVIDENCE\n")
+            run = self._run("004", "--size", "128", "--batch", "1",
+                            "--trials", "1", "--out-dir", str(out_dir))
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("--force-overwrite", run.stderr + run.stdout)
+            self.assertEqual(sentinel.read_text(), "RECORDED EVIDENCE\n")
+            self.assertFalse((out_dir / "feature004.md").exists())
+
+    def test_symlinked_out_dir_refused_and_force_replaces_link(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"
+            real.mkdir()
+            link = Path(tmp) / "link"
+            link.symlink_to(real, target_is_directory=True)
+            run = self._run("004", "--size", "128", "--batch", "1",
+                            "--trials", "1", "--out-dir", str(link))
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("symlink", run.stderr + run.stdout)
+            self.assertEqual(list(real.iterdir()), [])
+            # Explicit force: run succeeds and writes through the
+            # deliberately chosen directory.
+            run = self._run("004", "--size", "128", "--batch", "1",
+                            "--trials", "1", "--out-dir", str(link),
+                            "--force-overwrite")
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertTrue((real / "feature004.json").exists())
+            self.assertTrue((real / "feature004.md").exists())
+            # Second run without force now refuses (evidence exists);
+            # with force it replaces.
+            run = self._run("004", "--size", "128", "--batch", "1",
+                            "--trials", "1", "--out-dir", str(real))
+            self.assertNotEqual(run.returncode, 0)
+
+
+class DependencyDeclarationTests(unittest.TestCase):
+    """Audit B-09: NumPy declared per spec (optional extra, bounded);
+    core importable without it; codec error says how to install it."""
+
+    REPO = Path(__file__).resolve().parents[1]
+
+    def test_pyproject_declares_numpy_as_bounded_extra_only(self):
+        import tomllib
+        project = tomllib.loads(
+            (self.REPO / "pyproject.toml").read_text())["project"]
+        self.assertEqual(project["dependencies"], [])
+        for extra in ("bench", "codec"):
+            self.assertEqual(project["optional-dependencies"][extra],
+                             ["numpy>=1.26,<3"], extra)
+        self.assertNotIn("Feature 001)", project["description"])
+
+    def test_core_imports_without_numpy_codec_explains(self):
+        block_numpy = (
+            "import sys; sys.modules['numpy'] = None\n"
+            "import hpsi; print('core-ok', hpsi.STRICT_LIMITS.max_blocks)\n"
+            "try:\n"
+            "    import hpsi.codec\n"
+            "except ImportError as exc:\n"
+            "    print('codec-error:', exc)\n"
+            "else:\n"
+            "    raise SystemExit('codec imported without numpy')\n"
+        )
+        out = subprocess.run([sys.executable, "-c", block_numpy],
+                             cwd=self.REPO, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("core-ok", out.stdout)
+        self.assertIn("hpsi[bench]", out.stdout)
 
 
 if __name__ == "__main__":

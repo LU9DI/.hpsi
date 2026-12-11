@@ -56,7 +56,14 @@ bytes (only codec in v0; stored length must equal logical length).
   minor, unreferenced regions may be optional additions and are
   skipped (see Versioning).
 - Configurable limits cap file size, counts, directory bytes, block bytes,
-  tensor bytes, rank, dimension and name length before allocation.
+  tensor bytes, rank, dimension and name length before allocation. The
+  defaults are generous (16 GiB file, 100k tensors, 1M blocks);
+  `STRICT_LIMITS` is an opt-in tighter profile (256 MiB file, 4096
+  tensors, 65536 blocks, 4 MiB directories) for loaders that accept
+  containers from untrusted sources. Block lookup by
+  (tensor, block index) is O(1). The `inspect --json` CLI refuses output
+  over a byte cap (16 MiB by default, `--max-json-bytes` to raise it)
+  instead of emitting unbounded metadata.
 - Opening reads header + directories only. Block reads seek to the payload
   and verify CRC-32 before returning bytes.
 

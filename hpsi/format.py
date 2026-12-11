@@ -111,6 +111,20 @@ class Limits:
 
 DEFAULT_LIMITS = Limits()
 
+# Opt-in tighter profile for loaders/services that accept containers from
+# untrusted sources (audit M-06). DEFAULT_LIMITS is unchanged, so existing
+# callers keep accepting exactly what they accepted before; pass
+# limits=STRICT_LIMITS to HpsiReader.open()/HpsiReader() to cap the
+# directory/descriptor materialisation a hostile-but-valid file can force.
+STRICT_LIMITS = Limits(
+    max_file_bytes=256 * 1024**2,
+    max_tensors=4_096,
+    max_blocks=65_536,
+    max_directory_bytes=4 * 1024**2,
+    max_block_bytes=16 * 1024**2,
+    max_tensor_bytes=256 * 1024**2,
+)
+
 
 @dataclass(frozen=True)
 class Header:

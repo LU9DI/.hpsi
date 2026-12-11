@@ -9,6 +9,20 @@ import sys
 from .format import HpsiError
 from .reader import HpsiReader
 
+# Default cap on `inspect --json` output (audit M-06): metadata() lists
+# every tensor/block, so a hostile-but-valid file near the reader limits
+# could otherwise make the CLI emit hundreds of MB. 16 MiB is far above
+# any current artifact; --max-json-bytes raises it explicitly. Refusing
+# (instead of truncating) keeps stdout either valid JSON or empty.
+DEFAULT_MAX_JSON_BYTES = 16 * 1024**2
+
+
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return value
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="hpsi", description="HPSI container tools")
@@ -16,6 +30,12 @@ def main(argv: list[str] | None = None) -> int:
     inspect = sub.add_parser("inspect", help="print metadata (no payload reads)")
     inspect.add_argument("path")
     inspect.add_argument("--json", action="store_true", help="emit JSON")
+    inspect.add_argument(
+        "--max-json-bytes", type=_positive_int,
+        default=DEFAULT_MAX_JSON_BYTES,
+        help="refuse --json output larger than this many bytes "
+             f"(default {DEFAULT_MAX_JSON_BYTES})",
+    )
     verify = sub.add_parser("verify", help="verify every block checksum")
     verify.add_argument("path")
     args = parser.parse_args(argv)
@@ -32,7 +52,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.json:
-        print(json.dumps(metadata, indent=2, sort_keys=True))
+        encoded = json.dumps(metadata, indent=2, sort_keys=True)
+        size = len(encoded.encode("utf-8")) + 1  # trailing newline
+        if size > args.max_json_bytes:
+            print(
+                f"error: inspect --json output would be {size} bytes, "
+                f"over the {args.max_json_bytes}-byte cap; "
+                "raise it with --max-json-bytes",
+                file=sys.stderr,
+            )
+            return 1
+        print(encoded)
     else:
         print(f"format: {metadata['format']}")
         print(f"file_length: {metadata['file_length']}")

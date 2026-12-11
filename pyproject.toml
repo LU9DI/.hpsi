@@ -5,12 +5,20 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hpsi"
 version = "0.1.0"
-description = "HPSI container format reference implementation (Feature 001)"
+description = "HPSI container format (stdlib-only core) plus NumPy codec reference (Features 001-006)"
 requires-python = ">=3.10"
+# Core container (hpsi.format/reader/writer/cli) is stdlib-only by spec
+# (Feature 001 plan: no third-party dependencies; Feature 002 plan:
+# NumPy is an optional extra, core stays stdlib-only). NumPy is therefore
+# NOT a runtime dependency; it is required only by hpsi.codec and the
+# benchmarks, declared in the extras below (audit B-09). The <3 bound
+# keeps installs off an untested NumPy major; recorded artifacts were
+# measured on NumPy 1.26.4.
 dependencies = []
 
 [project.optional-dependencies]
-bench = ["numpy>=1.26"]
+bench = ["numpy>=1.26,<3"]
+codec = ["numpy>=1.26,<3"]
 
 [tool.setuptools]
 packages = ["hpsi"]

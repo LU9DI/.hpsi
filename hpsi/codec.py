@@ -19,8 +19,9 @@ Representations for Y = X W^T:
   codebook trained on RMS-normalized groups; lookup kernel applies
   each scale once per scale group via grouped accumulation.
 
-NumPy is an optional dependency (``bench`` extra); the container core in
-format/writer/reader remains stdlib-only.
+NumPy is an optional dependency (``bench``/``codec`` extras in
+pyproject.toml); the container core in format/writer/reader remains
+stdlib-only and importable without NumPy.
 """
 
 from __future__ import annotations
@@ -28,7 +29,15 @@ from __future__ import annotations
 import tracemalloc
 from dataclasses import dataclass, field
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError as exc:  # NumPy is an optional extra, not core
+    raise ImportError(
+        "hpsi.codec requires NumPy, which is an optional dependency: "
+        "install it with `pip install 'hpsi[bench]'` (or 'hpsi[codec]'). "
+        "The container core (hpsi.format/reader/writer/cli) is "
+        "stdlib-only and works without NumPy."
+    ) from exc
 
 SEED_MATRIX = 20261208
 SEED_CALIBRATION = 101
