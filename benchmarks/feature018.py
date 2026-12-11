@@ -1,16 +1,16 @@
-"""Feature 018 benchmark: adaptive-shortlist pair refinement.
+"""Feature 018 benchmark: pair-joint (pair <-> center refit), 1-2 stages.
 
 Compares, at equal rate and on identical synthetic data, the encoder
-pipeline of Features 011+013 (greedy training -> beam encode ->
-pair refinement, fixed shortlist 16) against adaptive-shortlist
-pair refinement (Feature 018) at the same mean candidate budget
-(16) and a smaller one (12). 3 and 4 stages. Encode
-seconds are
-cumulative encoder time from the weight matrix (training included),
-so the encoder cost of each pipeline is read next to its error,
-never isolated. Kernel latency is the additive lookup kernel (005)
-on held-out inputs; the representation, rate and kernel are
-identical across variants within a stage count.
+ladder beam+pair (011+013; beam alone at 1 stage, where no pair
+exists), the best existing composition beam-joint (012) + pair, that
+composition plus joint refinement (008, the older center-refit
+alternative), and plus pair-joint refinement (Feature 018, 1 and 2
+passes). 1 and 2 stages (triple-joint, Feature 016, covers >= 3).
+Encode seconds are cumulative encoder time from the weight matrix
+(training included), so the encoder cost of each pipeline is read
+next to its error, never isolated. Kernel latency is the additive
+lookup kernel (005) on held-out inputs; the representation, rate
+and kernel are identical across variants within a stage count.
 
 Synthetic protocol check only: Gaussian i.i.d. weights are not a
 real tensor, and no real-model claim is made (D-15 G0 fixture remains
@@ -50,8 +50,10 @@ SEED = 7
 SAMPLE_SIZE = 16384
 ITERATIONS = 10
 BEAM_WIDTH = 8
+BEAM_JOINT_PASSES = 2
 PAIR_PASSES = 1
 PAIR_SHORTLIST = 16
+JOINT008_PASSES = 3
 
 
 def _variant(tmp: Path, name: str, rep, x, y_ref, w,
@@ -75,6 +77,13 @@ def _variant(tmp: Path, name: str, rep, x, y_ref, w,
     }
 
 
+def _pair(w, rep):
+    if rep.stages < 2:
+        return rep
+    return codec.refine_additive_pairs(
+        w, rep, passes=PAIR_PASSES, shortlist=PAIR_SHORTLIST)
+
+
 def _ladder(tmp: Path, w, x, y_ref, stages: int, trials: int) -> dict:
     prefix = f"additive{stages}"
     variants = {}
@@ -83,33 +92,45 @@ def _ladder(tmp: Path, w, x, y_ref, stages: int, trials: int) -> dict:
     codebooks = codec.train_additive_codebooks(
         w, stages=stages, sample_size=SAMPLE_SIZE, iterations=ITERATIONS)
     beam = codec.encode_additive_beam(w, codebooks, beam_width=BEAM_WIDTH)
-    baseline_s = time.perf_counter() - t0
-    variants[f"{prefix}_beam"] = _variant(
-        tmp, f"{prefix}_beam", beam, x, y_ref, w, trials, baseline_s)
+    beam_pair = _pair(w, beam)
+    beam_pair_s = time.perf_counter() - t0
+    variants[f"{prefix}_beam_pair"] = _variant(
+        tmp, f"{prefix}_beam_pair", beam_pair, x, y_ref, w, trials,
+        beam_pair_s)
+    del beam_pair
 
     t0 = time.perf_counter()
-    adapt16 = codec.refine_additive_pairs(
-        w, beam, passes=PAIR_PASSES, shortlist=PAIR_SHORTLIST,
-        adaptive=True)
-    variants[f"{prefix}_beam_pair16_adaptive"] = _variant(
-        tmp, f"{prefix}_beam_pair16_adaptive", adapt16, x, y_ref, w,
-        trials, baseline_s + time.perf_counter() - t0)
-    del adapt16
+    joint = codec.refine_additive_beam_joint(
+        w, beam, passes=BEAM_JOINT_PASSES, beam_width=BEAM_WIDTH)
+    best = _pair(w, joint)
+    # Cumulative from training, upper bound: beam_pair_s already
+    # includes training + beam + pair and the joint branch reuses
+    # training + beam, so adding the branch time double-counts one
+    # pair pass (same disclosure as Feature 016).
+    best_s = beam_pair_s + (time.perf_counter() - t0)
+    variants[f"{prefix}_beam_joint_pair"] = _variant(
+        tmp, f"{prefix}_beam_joint_pair", best, x, y_ref, w, trials,
+        best_s)
+    del joint
 
     t0 = time.perf_counter()
-    adapt12 = codec.refine_additive_pairs(
-        w, beam, passes=PAIR_PASSES, shortlist=12, adaptive=True)
-    variants[f"{prefix}_beam_pair12_adaptive"] = _variant(
-        tmp, f"{prefix}_beam_pair12_adaptive", adapt12, x, y_ref, w,
-        trials, baseline_s + time.perf_counter() - t0)
-    del adapt12
+    joint008 = codec.refine_additive_joint(
+        w, best, passes=JOINT008_PASSES)
+    variants[f"{prefix}_beam_joint_pair_joint008"] = _variant(
+        tmp, f"{prefix}_beam_joint_pair_joint008", joint008, x, y_ref,
+        w, trials, best_s + time.perf_counter() - t0)
+    del joint008
 
-    t0 = time.perf_counter()
-    pair = codec.refine_additive_pairs(
-        w, beam, passes=PAIR_PASSES, shortlist=PAIR_SHORTLIST)
-    variants[f"{prefix}_beam_pair{PAIR_SHORTLIST}"] = _variant(
-        tmp, f"{prefix}_beam_pair{PAIR_SHORTLIST}", pair, x, y_ref, w,
-        trials, baseline_s + time.perf_counter() - t0)
+    for passes in (1, 2):
+        t0 = time.perf_counter()
+        refined = codec.refine_additive_pair_joint(
+            w, best, passes=passes, shortlist=PAIR_SHORTLIST)
+        variants[f"{prefix}_beam_joint_pair_pair_joint{passes}"] = \
+            _variant(
+                tmp, f"{prefix}_beam_joint_pair_pair_joint{passes}",
+                refined, x, y_ref, w, trials,
+                best_s + time.perf_counter() - t0)
+        del refined
     return variants
 
 
@@ -125,11 +146,11 @@ def main() -> int:
     variants = {}
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
-        variants.update(_ladder(tmp, w, x, y_ref, 3, args.trials))
-        variants.update(_ladder(tmp, w, x, y_ref, 4, args.trials))
+        variants.update(_ladder(tmp, w, x, y_ref, 1, args.trials))
+        variants.update(_ladder(tmp, w, x, y_ref, 2, args.trials))
 
     report = {
-        "feature": "018 adaptive-shortlist pair refinement",
+        "feature": "017 pair-joint additive refinement",
         "size": args.size,
         "batch": args.batch,
         "trials": args.trials,
@@ -138,8 +159,10 @@ def main() -> int:
             "train_sample_size": SAMPLE_SIZE,
             "train_iterations": ITERATIONS,
             "beam_width": BEAM_WIDTH,
+            "beam_joint_passes": BEAM_JOINT_PASSES,
             "pair_passes": PAIR_PASSES,
             "pair_shortlist": PAIR_SHORTLIST,
+            "joint008_passes": JOINT008_PASSES,
             "dim": codec.ADDITIVE_DIM,
             "k": codec.CODEBOOK_K,
         },
@@ -154,20 +177,23 @@ def main() -> int:
             "tensor and this is not a real-model claim (D-15 G0 "
             "fixture unavailable). Encode seconds are cumulative "
             "encoder time including codebook training, single run on "
-            "a shared VM (noisy; read as order of magnitude). Codes "
-            "stored in transposed layout by the representation "
-            "(transpose paid at construction, outside kernel timing)."
+            "a shared VM (noisy; read as order of magnitude); the "
+            "beam-joint branch time double-counts one pair pass "
+            "(upper bound, see script). Codes stored in transposed "
+            "layout by the representation (transpose paid at "
+            "construction, outside kernel timing)."
         ),
         "variants": variants,
     }
     write_report_file(out, "feature018.json",
                       json.dumps(report, indent=2, sort_keys=True) + "\n")
     lines = [
-        "# Feature 018 — adaptive-shortlist pair refinement",
+        "# Feature 018 — pair-joint additive refinement",
         "",
         f"Size {args.size}x{args.size}, batch {args.batch}, "
-        f"beam {BEAM_WIDTH}, pair passes {PAIR_PASSES}, "
-        f"pair shortlist {PAIR_SHORTLIST}, "
+        f"beam {BEAM_WIDTH}, beam-joint passes {BEAM_JOINT_PASSES}, "
+        f"pair passes {PAIR_PASSES}, pair shortlist {PAIR_SHORTLIST}, "
+        f"joint008 passes {JOINT008_PASSES}, "
         f"train sample {SAMPLE_SIZE} x {ITERATIONS} iterations, "
         f"seed {SEED}.",
         "",

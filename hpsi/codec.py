@@ -2179,6 +2179,99 @@ def refine_additive_triple_joint(
     return best
 
 
+def refine_additive_pair_joint(
+    w: np.ndarray,
+    rep: AdditiveRepresentation,
+    passes: int = 1,
+    shortlist: int = 16,
+    moments: np.ndarray | None = None,
+) -> AdditiveRepresentation:
+    """Pair refinement alternated with center refits (Feature 018).
+
+    The 1-2 stage counterpart of triple-joint (Feature 016), which
+    returns its input unchanged below three stages. Beam-joint (012)
+    refits centers for beam codes; pair refinement (013) re-optimises
+    codes over frozen centers; joint refinement (008) refits centers
+    but re-encodes greedily, so starting from a pair-refined
+    representation its guard can return the input unchanged. Each
+    pass here runs pair refinement on the incumbent, refits every
+    stage's centers for the resulting codes
+    (:func:`_refit_additive_centers`, moment-weighted with *moments*,
+    Feature 009), then runs pair refinement again over the refit
+    centers. The intermediate refit-only candidate is also measured.
+    With a single stage there is no pair: the code step is exact
+    re-encoding (nearest center, moment-weighted with *moments*)
+    over the refit centers, i.e. a Lloyd iteration on all of *w*
+    rather than the training sample.
+
+    Guarded per pass (FR-002): a pass is only accepted if its best
+    measured candidate (weight MSE, or moment-weighted distortion
+    with *moments*) is strictly lower than the incumbent's;
+    otherwise refinement stops and returns the incumbent. The result
+    is therefore never worse than the input and extra passes never
+    hurt. Rate is unchanged (same stages/K/dim, same codes/codebooks
+    bytes; center values change) and kernels consume it without
+    change. Works for any stage count; at three or more stages
+    triple-joint (016) remains the stronger measured alternation.
+
+    Encoder-side only. Cost per pass is twice the pair refinement of
+    Feature 013 (twice an exact re-encode at one stage) plus one
+    ``O(stages * m * n)`` dense-fp32 center refit (the
+    008/012/013/016 encoder discipline). Deterministic (no RNG).
+    """
+    passes = _require_int(passes, "passes")
+    shortlist = _require_int(shortlist, "shortlist")
+    if passes < 1:
+        raise ValueError("passes must be >= 1")
+    if not 1 <= shortlist <= MAX_CODEBOOK_K:
+        raise ValueError(
+            f"shortlist must be in 1..{MAX_CODEBOOK_K}, got {shortlist}")
+    m, n = _check_weight_matrix(w)
+    if not isinstance(rep, AdditiveRepresentation):
+        raise TypeError("rep must be an AdditiveRepresentation")
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    if moments is not None:
+        _check_moments(moments, n)
+
+    def distortion(candidate: AdditiveRepresentation) -> float:
+        if moments is None:
+            return _additive_mse(w, candidate)
+        return _additive_weighted_distortion(w, candidate, moments)
+
+    def refine_codes(
+            incumbent: AdditiveRepresentation) -> AdditiveRepresentation:
+        if incumbent.stages >= 2:
+            return refine_additive_pairs(
+                w, incumbent, passes=1, shortlist=shortlist,
+                moments=moments)
+        if moments is None:
+            return encode_additive(
+                w, incumbent.codebooks, dim=incumbent.dim)
+        return encode_additive_weighted(
+            w, incumbent.codebooks, moments, dim=incumbent.dim)
+
+    best = rep
+    best_distortion = distortion(rep)
+    for _ in range(passes):
+        paired = refine_codes(best)
+        refit = AdditiveRepresentation(
+            paired.codes,
+            _refit_additive_centers(w, paired, moments),
+            paired.shape, paired.dim)
+        candidate = refine_codes(refit)
+        # The refit-only candidate can beat the second code step
+        # under fp16 center rounding; keep whichever measures best.
+        if distortion(refit) < distortion(candidate):
+            candidate = refit
+        candidate_distortion = distortion(candidate)
+        if candidate_distortion >= best_distortion:
+            break
+        best, best_distortion = candidate, candidate_distortion
+    return best
+
+
 MAX_RESTARTS = 32
 
 
