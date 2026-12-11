@@ -30,6 +30,11 @@ Representations for Y = X W^T:
 - Beam-aware joint additive training (Feature 012): alternates beam
   encoding with centroid refits for the beam-chosen codes, guarded
   against both the input representation and the pure beam encode.
+- Pairwise additive refinement (Feature 013): 2-opt over stage pairs
+  with shortlists on fixed centers, guarded per pass.
+- Multi-restart additive training (Feature 014): several seeded
+  greedy trainings, greedy-distortion finalist, beam+pair pipeline
+  guarded against the single-restart baseline.
 
 NumPy is an optional dependency (``bench``/``codec`` extras in
 pyproject.toml); the container core in format/writer/reader remains
@@ -1776,6 +1781,143 @@ def refine_additive_pairs(
             best = candidate
             break
         best, best_distortion = candidate, candidate_distortion
+    return best
+
+
+MAX_RESTARTS = 32
+
+
+def train_additive_multirestart(
+    w: np.ndarray,
+    stages: int,
+    dim: int = ADDITIVE_DIM,
+    k: int = CODEBOOK_K,
+    sample_size: int = 65536,
+    iterations: int = 25,
+    seed: int = SEED_CODEBOOK,
+    restarts: int = 4,
+    beam_width: int = 8,
+    pair_passes: int = 1,
+    pair_shortlist: int = 16,
+    moments: np.ndarray | None = None,
+) -> AdditiveRepresentation:
+    """Multi-restart greedy training with a guarded finalist (014).
+
+    Greedy residual training (003) depends on the seeded k-means
+    initialisation of every stage, so one restart can land in a worse
+    local optimum than another with the same configuration. This
+    trains ``restarts`` codebook sets with deterministic seeds
+    ``seed + r * 10007`` (restart 0 is exactly the standard
+    ``train_additive_codebooks`` run), greedily encodes each and
+    measures its distortion, then runs the final beam (011) + pair
+    (013) pipeline on two candidates only: the baseline restart 0 and
+    the best greedy restart. The lower measured distortion wins
+    (ties: baseline), so the result is never worse than the
+    single-restart beam+pair pipeline with the same configuration;
+    ``restarts=1`` returns exactly that pipeline. Extra restarts may
+    not improve -- greedy selection is a heuristic and can miss the
+    best final pipeline among non-finalists -- but they never hurt.
+    ``pair_passes=0`` skips the pair refinement. With *moments*
+    (Feature 009) training, greedy encode, beam and pair all use the
+    moment-weighted criterion and the guard compares weighted
+    distortion. Rate is unchanged (same stages/K/dim, same
+    codes/codebooks bytes) and kernels consume it without change.
+
+    Encoder-side only. Cost is ``restarts`` x (greedy training +
+    greedy encode + distortion measurement) + up to 2 x (beam +
+    pair); at most two codebook sets are retained between phases, on
+    top of the dense fp32 copies already disclosed for 003/011/013.
+    Deterministic given the seeds. All parameters are validated
+    before any training starts.
+    """
+    stages = _require_int(stages, "stages")
+    dim = _require_int(dim, "dim")
+    k = _require_int(k, "k")
+    sample_size = _require_int(sample_size, "sample_size")
+    iterations = _require_int(iterations, "iterations")
+    seed = _require_int(seed, "seed")
+    restarts = _require_int(restarts, "restarts")
+    beam_width = _require_int(beam_width, "beam_width")
+    pair_passes = _require_int(pair_passes, "pair_passes")
+    pair_shortlist = _require_int(pair_shortlist, "pair_shortlist")
+    if stages < 1:
+        raise ValueError("stages must be >= 1")
+    if dim < 1:
+        raise ValueError("dim must be >= 1")
+    if not 1 <= k <= MAX_CODEBOOK_K:
+        raise ValueError(f"k={k} outside 1..{MAX_CODEBOOK_K} (uint8 codes)")
+    if sample_size < 1 or iterations < 0:
+        raise ValueError("sample_size must be >= 1 and iterations >= 0")
+    if not 1 <= restarts <= MAX_RESTARTS:
+        raise ValueError(
+            f"restarts must be in 1..{MAX_RESTARTS}, got {restarts}")
+    if not 1 <= beam_width <= MAX_BEAM_WIDTH:
+        raise ValueError(
+            f"beam_width must be in 1..{MAX_BEAM_WIDTH}, got {beam_width}")
+    if pair_passes < 0:
+        raise ValueError("pair_passes must be >= 0")
+    if not 1 <= pair_shortlist <= MAX_CODEBOOK_K:
+        raise ValueError(
+            f"pair_shortlist must be in 1..{MAX_CODEBOOK_K}, "
+            f"got {pair_shortlist}")
+    m, n = _check_weight_matrix(w)
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    if moments is not None:
+        _check_moments(moments, n)
+
+    def distortion(candidate: AdditiveRepresentation) -> float:
+        if moments is None:
+            return _additive_mse(w, candidate)
+        return _additive_weighted_distortion(w, candidate, moments)
+
+    def train(restart_seed: int) -> np.ndarray:
+        if moments is None:
+            return train_additive_codebooks(
+                w, stages=stages, dim=dim, k=k, sample_size=sample_size,
+                iterations=iterations, seed=restart_seed)
+        return train_additive_codebooks_weighted(
+            w, moments, stages=stages, dim=dim, k=k,
+            sample_size=sample_size, iterations=iterations,
+            seed=restart_seed)
+
+    def greedy(codebooks16: np.ndarray) -> AdditiveRepresentation:
+        if moments is None:
+            return encode_additive(w, codebooks16, dim=dim)
+        return encode_additive_weighted(w, codebooks16, moments, dim=dim)
+
+    def final(codebooks16: np.ndarray) -> AdditiveRepresentation:
+        rep = encode_additive_beam(
+            w, codebooks16, dim=dim, beam_width=beam_width,
+            moments=moments)
+        if pair_passes >= 1:
+            rep = refine_additive_pairs(
+                w, rep, passes=pair_passes, shortlist=pair_shortlist,
+                moments=moments)
+        return rep
+
+    # Phase 1: greedy distortion per restart; retain only the
+    # baseline codebooks and the best greedy restart's.
+    baseline_codebooks = None
+    finalist_codebooks = None
+    finalist_is_baseline = True
+    best_greedy = None
+    for r in range(restarts):
+        codebooks16 = train(seed + r * 10007)
+        greedy_distortion = distortion(greedy(codebooks16))
+        if r == 0:
+            baseline_codebooks = codebooks16
+        if best_greedy is None or greedy_distortion < best_greedy:
+            best_greedy = greedy_distortion
+            finalist_codebooks = codebooks16
+            finalist_is_baseline = r == 0
+    # Phase 2: final pipeline on the baseline (the guard) and on the
+    # greedy finalist when it is a different restart.
+    best = final(baseline_codebooks)
+    if not finalist_is_baseline:
+        candidate = final(finalist_codebooks)
+        if distortion(candidate) < distortion(best):
+            best = candidate
     return best
 
 
