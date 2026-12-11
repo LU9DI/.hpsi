@@ -195,3 +195,22 @@ tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
   `benchmarks/results/feature016.md`; detalhes e ressalvas em
   `specs/016-triple-joint/converge.md`. Valor em tensor real e
   custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Features 017 e 018)
+
+- **Shortlist adaptativa no triplo (Feature 017, PR #15):** item
+  aberto do converge da 015; quartil de maior resíduo com shortlist
+  larga pelo mesmo orçamento médio de candidatos. Sintético
+  512x512, mesma taxa: MSE -0,19%/-0,57% sobre beam+par (3/4
+  estágios) vs -0,11%/-0,38% do triplo fixo 8; adaptativo 6 empata
+  o fixo 8 com ~30% dos candidatos. Detalhes em
+  `specs/017-adaptive-shortlist/converge.md`.
+- **Shortlist adaptativa no par (Feature 018):** item aberto do
+  converge da 017, mesmo desenho no refinamento por pares (013).
+  Sintético 512x512, mesma taxa: adaptativo 16 -0,03%/-0,08% de
+  MSE sobre o par fixo 16 (3/4 estágios) pelo mesmo orçamento
+  médio; adaptativo 12 fica a +0,02-0,04% do fixo 16 com ~57% dos
+  candidatos. Benchmark em `benchmarks/feature018.py` +
+  `benchmarks/results/feature018.md`; detalhes e ressalvas em
+  `specs/018-adaptive-pair/converge.md`. Valor em tensor real e
+  custo em 4096 seguem não medidos (G0).
