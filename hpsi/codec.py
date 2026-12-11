@@ -27,6 +27,9 @@ Representations for Y = X W^T:
 - Beam-search additive encoding (Feature 011): wider encoder-side
   search over the same additive representation, distortion-guarded
   against the greedy encoder.
+- Beam-aware joint additive training (Feature 012): alternates beam
+  encoding with centroid refits for the beam-chosen codes, guarded
+  against both the input representation and the pure beam encode.
 
 NumPy is an optional dependency (``bench``/``codec`` extras in
 pyproject.toml); the container core in format/writer/reader remains
@@ -1470,6 +1473,169 @@ def train_additive_joint(
         iterations=iterations, seed=seed)
     rep = encode_additive(w, codebooks16, dim=dim)
     return refine_additive_joint(w, rep, passes=joint_passes)
+
+
+def _refit_additive_centers(w: np.ndarray, rep: AdditiveRepresentation,
+                            moments: np.ndarray | None) -> np.ndarray:
+    """Refit every stage's centers for *rep*'s codes; return fp16 books.
+
+    Sequential by stage: stage ``s`` centers become the mean (moment-
+    weighted mean with *moments*, Feature 009 criterion) of
+    ``subvector - other stages' contribution`` over assigned
+    subvectors, with already-refit stages contributing their new
+    centers. Empty clusters -- and, weighted, coordinates whose total
+    weight is zero -- keep their center. Codes are not reassigned
+    here; in Feature 012 the beam reassigns all stages at once.
+    Encoder-side only: dense fp32 subvector/approximation copies.
+    """
+    m, n = rep.shape
+    dim, stages = rep.dim, rep.stages
+    weights = None
+    if moments is not None:
+        col_weights = _check_moments(moments, n).reshape(n // dim, dim)
+        weights = np.tile(col_weights, (m, 1))
+    sub = np.ascontiguousarray(w.reshape(-1, dim), dtype=np.float32)
+    codes = np.ascontiguousarray(rep.codes.reshape(stages, -1))
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(stages)]
+    approx = np.zeros_like(sub)
+    for s in range(stages):
+        approx += centers[s][codes[s]]
+    for s in range(stages):
+        # What stage s alone must explain given the other stages.
+        target = sub - (approx - centers[s][codes[s]])
+        new = centers[s].copy()
+        sums = np.zeros_like(new)
+        if weights is None:
+            counts = np.zeros(len(new), dtype=np.int64)
+            np.add.at(sums, codes[s], target)
+            np.add.at(counts, codes[s], 1)
+            nonempty = counts > 0
+            new[nonempty] = sums[nonempty] / counts[nonempty, None]
+        else:
+            denom = np.zeros_like(new)
+            np.add.at(sums, codes[s], weights * target)
+            np.add.at(denom, codes[s], weights)
+            # Zero total weight on a coordinate keeps its center.
+            new = np.where(
+                denom > 0, sums / np.maximum(denom, 1e-30), new)
+        approx = approx - centers[s][codes[s]] + new[codes[s]]
+        centers[s] = new
+    return np.stack(centers).astype(np.float16)
+
+
+def refine_additive_beam_joint(
+    w: np.ndarray,
+    rep: AdditiveRepresentation,
+    passes: int = 2,
+    beam_width: int = 8,
+    refinement_passes: int = ADDITIVE_REFINEMENT_PASSES,
+    moments: np.ndarray | None = None,
+) -> AdditiveRepresentation:
+    """Beam-aware joint training: alternate beam encode + center refit.
+
+    Feature 008 refits centers but reassigns codes one stage at a
+    time and re-encodes greedily, so starting from a beam-encoded
+    representation its candidate can lose the beam gain and the guard
+    returns the input unchanged. Feature 011 searches codes over
+    frozen codebooks trained for greedy assignments. Here the loop
+    closes: beam chooses codes, centers are refit for *those* codes
+    (:func:`_refit_additive_centers`), beam re-encodes over the new
+    centers, and so on.
+
+    Guarded (Feature 012 FR-002): the starting point is the better of
+    *rep* and the pure beam encode over its codebooks, and a pass is
+    only accepted if its measured distortion (weight MSE, or moment-
+    weighted distortion with *moments*) is strictly lower than the
+    incumbent's; otherwise the alternation stops, since the next pass
+    would start from the same point and reproduce the candidate. The
+    result is therefore never worse than the input or than beam alone
+    on the input codebooks. Rate is unchanged (same stages/K/dim,
+    same codes/codebooks bytes) and kernels consume it without change.
+
+    Encoder-side only. Cost is up to ``passes + 1`` full beam encodes
+    (each already including the greedy encode of Feature 011's guard)
+    plus one ``O(stages * m * n)`` dense-fp32 center refit per pass.
+    Deterministic (no RNG).
+    """
+    passes = _require_int(passes, "passes")
+    beam_width = _require_int(beam_width, "beam_width")
+    refinement_passes = _require_int(refinement_passes, "refinement_passes")
+    if passes < 1:
+        raise ValueError("passes must be >= 1")
+    if not 1 <= beam_width <= MAX_BEAM_WIDTH:
+        raise ValueError(
+            f"beam_width must be in 1..{MAX_BEAM_WIDTH}, got {beam_width}")
+    if refinement_passes < 0:
+        raise ValueError("refinement_passes must be >= 0")
+    m, n = _check_weight_matrix(w)
+    if not isinstance(rep, AdditiveRepresentation):
+        raise TypeError("rep must be an AdditiveRepresentation")
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    if moments is not None:
+        _check_moments(moments, n)
+
+    def distortion(candidate: AdditiveRepresentation) -> float:
+        if moments is None:
+            return _additive_mse(w, candidate)
+        return _additive_weighted_distortion(w, candidate, moments)
+
+    def beam(codebooks16: np.ndarray) -> AdditiveRepresentation:
+        return encode_additive_beam(
+            w, codebooks16, dim=rep.dim, beam_width=beam_width,
+            refinement_passes=refinement_passes, moments=moments)
+
+    best = rep
+    best_distortion = distortion(rep)
+    beam_rep = beam(rep.codebooks)
+    beam_distortion = distortion(beam_rep)
+    if beam_distortion < best_distortion:
+        best, best_distortion = beam_rep, beam_distortion
+    for _ in range(passes):
+        candidate = beam(_refit_additive_centers(w, best, moments))
+        candidate_distortion = distortion(candidate)
+        if candidate_distortion >= best_distortion:
+            break
+        best, best_distortion = candidate, candidate_distortion
+    return best
+
+
+def train_additive_beam_joint(
+    w: np.ndarray,
+    stages: int,
+    dim: int = ADDITIVE_DIM,
+    k: int = CODEBOOK_K,
+    sample_size: int = 65536,
+    iterations: int = 25,
+    seed: int = SEED_CODEBOOK,
+    joint_passes: int = 2,
+    beam_width: int = 8,
+    moments: np.ndarray | None = None,
+) -> AdditiveRepresentation:
+    """Greedy training + beam encode + beam-joint refinement (012).
+
+    Same rate and representation as ``train_additive_codebooks`` +
+    ``encode_additive``; the extra encoder-side cost is the beam
+    encodes of :func:`refine_additive_beam_joint`. With *moments*
+    (Feature 009) training, beam and refits all use the moment-
+    weighted criterion; ``moments=None`` is the plain-MSE path. The
+    result is distortion-guarded against the beam encode over the
+    greedily trained codebooks.
+    """
+    if moments is None:
+        codebooks16 = train_additive_codebooks(
+            w, stages=stages, dim=dim, k=k, sample_size=sample_size,
+            iterations=iterations, seed=seed)
+    else:
+        codebooks16 = train_additive_codebooks_weighted(
+            w, moments, stages=stages, dim=dim, k=k,
+            sample_size=sample_size, iterations=iterations, seed=seed)
+    rep = encode_additive_beam(
+        w, codebooks16, dim=dim, beam_width=beam_width, moments=moments)
+    return refine_additive_beam_joint(
+        w, rep, passes=joint_passes, beam_width=beam_width,
+        moments=moments)
 
 
 def additive_kernel(x: np.ndarray, rep: AdditiveRepresentation,
