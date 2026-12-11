@@ -214,3 +214,21 @@ tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
   `benchmarks/results/feature018.md`; detalhes e ressalvas em
   `specs/018-adaptive-pair/converge.md`. Valor em tensor real e
   custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Features 019 e 020)
+
+- **Inicialização k-means++ (Feature 019, PR #17):** centros
+  iniciais espalhados por D² sampling nos treinadores, default
+  Forgy bit a bit. Sintético 512x512, mesma taxa: MSE
+  -0,29%/-0,46% (2/4 estágios) nas mesmas iterações; metade das
+  iterações não paga; held-out piora levemente. Detalhes em
+  `specs/019-kmeanspp-init/converge.md`.
+- **k-means++ no multi-restart (Feature 020):** item aberto do
+  converge da 019; `init` repassado a todos os restarts da 014,
+  guarda contra o mesmo init, default inalterado. Sintético
+  512x512, mesma taxa: mr4 k-means++ -0,16%/-2,17% de MSE sobre
+  mr4 Forgy (2/4 estágios); mr2 k-means++ empata mr4 nesta seed.
+  Benchmark em `benchmarks/feature020.py` +
+  `benchmarks/results/feature020.md`; detalhes e ressalvas em
+  `specs/020-multirestart-kmeanspp/converge.md`. Valor em tensor
+  real e custo em 4096 seguem não medidos (G0).
