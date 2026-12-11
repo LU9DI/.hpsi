@@ -142,6 +142,20 @@ class ActivationCalibrationTests(unittest.TestCase):
             (col * (codec.decode_scaled_reference(r) - self.w) ** 2).mean())
         self.assertLessEqual(dist(weighted), dist(plain) * 1.001)
 
+    def test_weighted_normalize_groups(self):
+        moments = codec.diagonal_moments(self.x_cal)
+        plain = codec.normalize_groups(self.w, group=128)
+        weighted = codec.normalize_groups(
+            self.w, group=128, moments=moments)
+        self.assertEqual(weighted.shape, plain.shape)
+        self.assertTrue(np.isfinite(weighted).all())
+        # RMS ponderado por grupo da saída = 1 (grupos não-zero)
+        col = moments.astype(np.float64).reshape(-1, 128)
+        grouped = weighted.reshape(self.m, -1, 128).astype(np.float64)
+        wrms = np.sqrt((col * grouped ** 2).sum(axis=2)
+                       / col.sum(axis=1))
+        np.testing.assert_allclose(wrms, 1.0, rtol=1e-5)
+
     def test_validation(self):
         with self.assertRaises(ValueError):
             codec.diagonal_moments(np.zeros((4, self.n), dtype=np.float32))

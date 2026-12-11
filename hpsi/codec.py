@@ -812,19 +812,30 @@ def _check_scale_group(n: int, dim: int, group: int) -> None:
         raise ValueError("group must be a multiple of dim and divide n")
 
 
-def normalize_groups(w: np.ndarray, group: int = SCALE_GROUP) -> np.ndarray:
+def normalize_groups(w: np.ndarray, group: int = SCALE_GROUP,
+                     moments: np.ndarray | None = None) -> np.ndarray:
     """Divide each (row, group) of ``w`` by its RMS; zero groups stay zero.
 
     Encoder-side only. The normalized matrix has per-group RMS 1, so a
     codebook trained on it specializes on subvector shape rather than
     magnitude; magnitudes are restored by fitted scales (FR-002/003).
+    With *moments* (Feature 009) the RMS is moment-weighted, so
+    groups are normalised by the magnitude activations actually see;
+    ``moments=None`` is the original path, bit-identical.
     """
     group = _require_int(group, "group")
     m, n = _check_weight_matrix(w)
     if group < 1 or n % group:
         raise ValueError("group must be >= 1 and divide n")
     grouped = w.reshape(m, n // group, group)
-    rms = np.sqrt((grouped.astype(np.float64) ** 2).mean(axis=2))
+    if moments is None:
+        rms = np.sqrt((grouped.astype(np.float64) ** 2).mean(axis=2))
+    else:
+        col = _check_moments(moments, n).reshape(
+            n // group, group).astype(np.float64)
+        rms = np.sqrt(
+            (col * grouped.astype(np.float64) ** 2).sum(axis=2)
+            / np.maximum(col.sum(axis=1), 1e-30))
     safe = np.where(rms > 0, rms, 1.0)
     return (grouped / safe[:, :, None].astype(np.float32)).reshape(m, n)
 

@@ -126,3 +126,38 @@ class CliStrictLimitsTests(unittest.TestCase):
                 cli_main(["verify", "--strict-limits", str(path)]), 0)
             self.assertEqual(
                 cli_main(["inspect", "--strict-limits", str(path)]), 0)
+
+
+class CliExtractTests(unittest.TestCase):
+    def test_extract_round_trip_and_no_clobber(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS,
+                                   block_size=4)
+            out = Path(tmp) / "w.bin"
+            self.assertEqual(
+                cli_main(["extract", str(path), "w", str(out)]), 0)
+            self.assertEqual(out.read_bytes(), TENSORS[0].data)
+            # Sem --force não sobrescreve
+            self.assertEqual(
+                cli_main(["extract", str(path), "w", str(out)]), 1)
+            self.assertEqual(
+                cli_main(["extract", "--force", str(path), "w",
+                          str(out)]), 0)
+            self.assertEqual(
+                cli_main(["extract", str(path), "nope",
+                          str(Path(tmp) / "x.bin")]), 1)
+            self.assertFalse((Path(tmp) / "x.bin").exists())
+
+    def test_extract_corrupt_payload_removes_partial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS,
+                                   block_size=4)
+            data = bytearray(path.read_bytes())
+            with HpsiReader.open(path) as reader:
+                offset = reader.blocks[-1].payload_offset
+            data[offset] ^= 0xFF
+            path.write_bytes(bytes(data))
+            out = Path(tmp) / "w.bin"
+            self.assertEqual(
+                cli_main(["extract", str(path), "w", str(out)]), 1)
+            self.assertFalse(out.exists())

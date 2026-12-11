@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from pathlib import Path
 
 from .format import DEFAULT_LIMITS, STRICT_LIMITS, HpsiError
 from .reader import HpsiReader
@@ -22,6 +24,43 @@ def _positive_int(text: str) -> int:
     if value < 1:
         raise argparse.ArgumentTypeError("must be a positive integer")
     return value
+
+
+def _extract(reader: HpsiReader, tensor: str, output: Path,
+             *, force: bool) -> int:
+    """Stream one tensor to *output*; refuse to clobber by default.
+
+    Blocks are CRC-verified as they stream (iter_tensor_blocks), so
+    a corrupt payload fails mid-write; the partial output is removed
+    on any error rather than left looking complete. The output path
+    is explicit user input -- the tensor name never becomes a path.
+    """
+    try:
+        descriptor = reader.tensor(tensor)
+    except KeyError:
+        print(f"error: unknown tensor {tensor!r}", file=sys.stderr)
+        return 1
+    flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if force else os.O_EXCL)
+    try:
+        fd = os.open(output, flags, 0o666)
+    except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            for block in reader.iter_tensor_blocks(tensor):
+                handle.write(block)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except (HpsiError, OSError) as exc:
+        try:
+            output.unlink()
+        except OSError:
+            pass
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"OK: {descriptor.logical_bytes} byte(s) written to {output}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,6 +93,23 @@ def main(argv: list[str] | None = None) -> int:
         "--strict-limits", action="store_true",
         help="apply STRICT_LIMITS profile (untrusted container)",
     )
+    extract = sub.add_parser(
+        "extract", help="write one tensor's raw bytes to a file")
+    extract.add_argument("path")
+    extract.add_argument("tensor", help="tensor name")
+    extract.add_argument("output", help="output file (must not exist)")
+    extract.add_argument(
+        "--no-follow-symlinks", action="store_true",
+        help="refuse a symlinked container path (untrusted path)",
+    )
+    extract.add_argument(
+        "--strict-limits", action="store_true",
+        help="apply STRICT_LIMITS profile (untrusted container)",
+    )
+    extract.add_argument(
+        "--force", action="store_true",
+        help="overwrite the output file if it exists",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -65,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
                 count = reader.verify()
                 print(f"OK: {count} block(s) verified")
                 return 0
+            if args.command == "extract":
+                return _extract(reader, args.tensor, Path(args.output),
+                                force=args.force)
             metadata = reader.metadata()
     except (HpsiError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
