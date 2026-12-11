@@ -4,6 +4,19 @@
 
 > **Status:** Early-stage implementation project. This repository is being established around a measurable proof of concept. The architecture and targets below are design goals, not claims of already achieved performance or quality.
 
+## Repository layout: production, tests, and research
+
+Production code, the test suite, and experiment/research work live in separate top-level folders. Nothing is deleted to enforce this separation — work is kept apart by folder:
+
+| Folder | Role | Rules |
+|---|---|---|
+| `hpsi/` | **Production** — the `.hpsi` container, codec, reader/writer, and CLI that ship | Only production code belongs here. It must not import from `benchmarks/` or `tests/`. |
+| `tests/` | **Test suite** — correctness, malformed-input, and fuzz tests for the production code | Tests exercise `hpsi/` (and may invoke a `benchmarks/` script to validate its recorded results); they are not shipped as production code. Run them with `python3 -m unittest discover -s tests`. |
+| `benchmarks/` | **Experiment / research** — benchmark and research scripts plus their recorded results (`benchmarks/results/`) | Exploratory and measurement code stays here, separate from production. A result only moves into `hpsi/` after it is specified and covered by tests in `tests/`. |
+| `specs/`, `.specify/` | **Spec Kit** — feature specifications, plans, and Spec Kit configuration | Governance/specification material, kept as-is; it is neither production code nor experiment code. |
+
+New experiments and research go in `benchmarks/`, new tests in `tests/`, and only reviewed, tested code in `hpsi/`.
+
 ## The problem
 
 Large models are expensive to store, transfer, load, and serve. Conventional quantization reduces storage, but inference still requires kernels that interpret quantized tensors. Many compression pipelines also expand or reconstruct data into a compute-friendly representation.
