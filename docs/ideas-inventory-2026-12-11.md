@@ -117,3 +117,17 @@ tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
   nesta VM; compõe com joint (008) e momentos (009). Detalhes e
   ressalvas em `specs/011-beam-additive-encode/converge.md`. Valor
   em tensor real e custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Feature 012)
+
+- **Beam no treino conjunto (Feature 012):** follow-up aberto do
+  converge da 011, implementado sem fixture G0, sem decisão de
+  linhagem e sem mudança de formato/taxa. Alternância beam ->
+  reajuste de centroides para os códigos do beam -> beam, com guardas
+  contra entrada e beam puro. Sintético 512x512, mesma taxa: MSE
+  -4,96% (2 estágios) e -9,33% (4 estágios) vs beam puro, a ~3,0x/2,0x
+  o tempo de encode do pipeline beam nesta VM; compõe com momentos
+  (009). Benchmark em `benchmarks/feature012.py` +
+  `benchmarks/results/feature012.md`; detalhes e ressalvas em
+  `specs/012-beam-joint-additive/converge.md`. Valor em tensor real e
+  custo em 4096 seguem não medidos (G0).
