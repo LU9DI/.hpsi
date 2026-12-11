@@ -2195,6 +2195,7 @@ def train_additive_multirestart(
     pair_passes: int = 1,
     pair_shortlist: int = 16,
     moments: np.ndarray | None = None,
+    init: str = "forgy",
 ) -> AdditiveRepresentation:
     """Multi-restart greedy training with a guarded finalist (014).
 
@@ -2215,8 +2216,15 @@ def train_additive_multirestart(
     ``pair_passes=0`` skips the pair refinement. With *moments*
     (Feature 009) training, greedy encode, beam and pair all use the
     moment-weighted criterion and the guard compares weighted
-    distortion. Rate is unchanged (same stages/K/dim, same
-    codes/codebooks bytes) and kernels consume it without change.
+    distortion. ``init`` (Feature 020) is forwarded to every
+    restart's training, baseline included, so the guard compares
+    against the single-restart pipeline with the same ``init``;
+    the default ``init="forgy"`` reproduces Feature 014 exactly.
+    Whether k-means++ restarts buy distortion, or fewer of them
+    match more Forgy restarts, is measured
+    (benchmarks/feature020.py), not assumed. Rate is unchanged
+    (same stages/K/dim, same codes/codebooks bytes) and kernels
+    consume it without change.
 
     Encoder-side only. Cost is ``restarts`` x (greedy training +
     greedy encode + distortion measurement) + up to 2 x (beam +
@@ -2260,6 +2268,7 @@ def train_additive_multirestart(
         raise ValueError("n must be divisible by subvector dim")
     if moments is not None:
         _check_moments(moments, n)
+    _check_init(init)
 
     def distortion(candidate: AdditiveRepresentation) -> float:
         if moments is None:
@@ -2270,11 +2279,11 @@ def train_additive_multirestart(
         if moments is None:
             return train_additive_codebooks(
                 w, stages=stages, dim=dim, k=k, sample_size=sample_size,
-                iterations=iterations, seed=restart_seed)
+                iterations=iterations, seed=restart_seed, init=init)
         return train_additive_codebooks_weighted(
             w, moments, stages=stages, dim=dim, k=k,
             sample_size=sample_size, iterations=iterations,
-            seed=restart_seed)
+            seed=restart_seed, init=init)
 
     def greedy(codebooks16: np.ndarray) -> AdditiveRepresentation:
         if moments is None:
