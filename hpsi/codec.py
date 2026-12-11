@@ -1784,6 +1784,168 @@ def refine_additive_pairs(
     return best
 
 
+
+def refine_additive_triples(
+    w: np.ndarray,
+    rep: AdditiveRepresentation,
+    passes: int = 1,
+    shortlist: int = 8,
+    moments: np.ndarray | None = None,
+) -> AdditiveRepresentation:
+    """Triple (3-opt) code refinement over fixed centers (Feature 015).
+
+    Pair refinement (013) re-optimises two stages at a time and
+    saturates: a second pair pass measured ~-0.01% MSE on synthetic
+    512x512/4 stages. Here each pass visits every stage triple
+    ``(s, t, u)`` and, per subvector, picks the exact best triple
+    inside the product of three shortlists: the ``shortlist`` centers
+    of each stage with the lowest individual distortion against
+    ``subvector - other stages' contribution``, plus the incumbent
+    code (always a candidate, so no step can make a subvector worse
+    in exact arithmetic). ``shortlist >= K`` is the exact triple
+    optimum. Centers are never touched.
+
+    Guarded per pass (FR-002): a pass is only accepted if its
+    measured distortion (weight MSE, or moment-weighted distortion
+    with *moments*, Feature 009) is no worse than the incumbent's;
+    otherwise refinement stops and returns the incumbent. The result
+    is therefore never worse than the input and extra passes never
+    hurt. Rate is unchanged and kernels consume it without change.
+    A representation with fewer than three stages has no triple and
+    is returned unchanged.
+
+    Encoder-side only. Cost per pass and triple is
+    ``O((m*n/dim) * (K*dim + shortlist**3))`` plus dense fp32
+    subvector/approximation copies of ``w`` (the 008/012/013 encoder
+    discipline); the default ``shortlist=8`` keeps the cubic term at
+    729 candidates per subvector. Score buffers are bounded by an
+    adaptive subvector chunk (~4M fp32 elements). Deterministic (no
+    RNG); ties go to the first candidate in (sorted shortlist,
+    incumbent last) order per stage.
+    """
+    passes = _require_int(passes, "passes")
+    shortlist = _require_int(shortlist, "shortlist")
+    if passes < 1:
+        raise ValueError("passes must be >= 1")
+    if not 1 <= shortlist <= MAX_CODEBOOK_K:
+        raise ValueError(
+            f"shortlist must be in 1..{MAX_CODEBOOK_K}, got {shortlist}")
+    m, n = _check_weight_matrix(w)
+    if not isinstance(rep, AdditiveRepresentation):
+        raise TypeError("rep must be an AdditiveRepresentation")
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    if moments is not None:
+        _check_moments(moments, n)
+    if rep.stages < 3:
+        return rep
+
+    def distortion(candidate: AdditiveRepresentation) -> float:
+        if moments is None:
+            return _additive_mse(w, candidate)
+        return _additive_weighted_distortion(w, candidate, moments)
+
+    dim, stages = rep.dim, rep.stages
+    k = int(rep.codebooks.shape[1])
+    take = min(shortlist, k)
+    weights = None
+    if moments is not None:
+        col_weights = _check_moments(moments, n).reshape(n // dim, dim)
+        weights = np.tile(col_weights, (m, 1))
+    sub = np.ascontiguousarray(w.reshape(-1, dim), dtype=np.float32)
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(stages)]
+    # Bound the (chunk, K) and (chunk, take+1, take+1, take+1) score
+    # buffers to ~4M fp32 elements (16 MiB) whatever shortlist/K
+    # validated.
+    chunk_size = max(1, min(8192, (1 << 22) // max(k, (take + 1) ** 3)))
+
+    def shortlist_idx(target: np.ndarray, a: np.ndarray | None,
+                      cent: np.ndarray, current: np.ndarray) -> np.ndarray:
+        """Lowest-distortion centers per row, incumbent appended last."""
+        if a is None:
+            dist = ((target ** 2).sum(axis=1)[:, None]
+                    - 2.0 * target @ cent.T + (cent ** 2).sum(axis=1))
+        else:
+            dist = ((a * target ** 2).sum(axis=1)[:, None]
+                    - 2.0 * (a * target) @ cent.T
+                    + a @ (cent ** 2).T)
+        idx = np.argpartition(dist, take - 1, axis=1)[:, :take]
+        idx = np.sort(idx, axis=1)
+        return np.concatenate([idx, current[:, None]], axis=1)
+
+    best = rep
+    best_distortion = distortion(rep)
+    for _ in range(passes):
+        codes = np.ascontiguousarray(best.codes.reshape(stages, -1)).copy()
+        approx = np.zeros_like(sub)
+        for s in range(stages):
+            approx += centers[s][codes[s]]
+        for s in range(stages):
+            for t in range(s + 1, stages):
+                for u in range(t + 1, stages):
+                    for start in range(0, sub.shape[0], chunk_size):
+                        rows = slice(start, start + chunk_size)
+                        target = (sub[rows] - (approx[rows]
+                                                - centers[s][codes[s, rows]]
+                                                - centers[t][codes[t, rows]]
+                                                - centers[u][codes[u, rows]]))
+                        a = None if weights is None else weights[rows]
+                        idx = [shortlist_idx(target, a, centers[stage],
+                                             codes[stage, rows].astype(
+                                                 np.int64))
+                               for stage in (s, t, u)]
+                        cand = [centers[stage][idx[i]]
+                                for i, stage in enumerate((s, t, u))]
+                        # Residual after the first two candidates,
+                        # scored against the third without
+                        # materialising summed candidates.
+                        resid = (target[:, None, None, :]
+                                 - cand[0][:, :, None, :]
+                                 - cand[1][:, None, :, :])
+                        if a is None:
+                            score = ((resid ** 2).sum(axis=-1)[:, :, :, None]
+                                     - 2.0 * np.einsum(
+                                         "rabd,rjd->rabj", resid, cand[2])
+                                     + (cand[2] ** 2).sum(axis=-1)
+                                     [:, None, None, :])
+                        else:
+                            weighted = a[:, None, None, :] * resid
+                            score = ((weighted * resid).sum(axis=-1)
+                                     [:, :, :, None]
+                                     - 2.0 * np.einsum(
+                                         "rabd,rjd->rabj", weighted, cand[2])
+                                     + np.einsum("rd,rjd->rj", a,
+                                                 cand[2] ** 2)
+                                     [:, None, None, :])
+                        flat = np.argmin(
+                            score.reshape(score.shape[0], -1), axis=1)
+                        width = score.shape[2]
+                        picks = (flat // (width * width),
+                                 (flat // width) % width,
+                                 flat % width)
+                        chunk_rows = np.arange(target.shape[0])
+                        for i, stage in enumerate((s, t, u)):
+                            codes[stage, rows] = idx[i][
+                                chunk_rows, picks[i]].astype(np.uint8)
+                        approx[rows] = (sub[rows] - target
+                                        + centers[s][codes[s, rows]]
+                                        + centers[t][codes[t, rows]]
+                                        + centers[u][codes[u, rows]])
+        candidate = AdditiveRepresentation(
+            codes.reshape(stages, m, n // dim), best.codebooks, (m, n), dim)
+        candidate_distortion = distortion(candidate)
+        if candidate_distortion > best_distortion:
+            break
+        if candidate_distortion == best_distortion:
+            # Saturated (or fp32 score rounding): another pass from
+            # the same codes would reproduce this candidate.
+            best = candidate
+            break
+        best, best_distortion = candidate, candidate_distortion
+    return best
+
+
 MAX_RESTARTS = 32
 
 

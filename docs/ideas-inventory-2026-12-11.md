@@ -163,3 +163,18 @@ tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
   detalhes e ressalvas em
   `specs/014-multirestart-training/converge.md`. Valor em tensor
   real e custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Feature 015)
+
+- **Refinamento triplo 3-opt (Feature 015):** item aberto dos
+  converges 013/014, implementado sem fixture G0, sem decisão de
+  linhagem e sem mudança de formato/taxa. Cada trinca de estágios
+  reotimizada sobre shortlists (default 8) + incumbente, guarda por
+  passe. Sintético 512x512, mesma taxa: MSE -0,11%/-0,38% sobre
+  beam+par (3/4 estágios), onde um segundo passe de par ganha
+  ≈0,00%/-0,01%; shortlist 12 prototipado -0,64% (4 estágios) a
+  ~2,2x o tempo do passo; ponderado 256 -0,25%. Benchmark em
+  `benchmarks/feature015.py` + `benchmarks/results/feature015.md`;
+  detalhes e ressalvas em
+  `specs/015-triple-refinement/converge.md`. Valor em tensor real e
+  custo em 4096 seguem não medidos (G0).
