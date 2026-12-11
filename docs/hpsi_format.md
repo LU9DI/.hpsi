@@ -24,7 +24,7 @@ identical bytes for identical inputs. All integers are little-endian.
 ## Tensor directory
 
 `u32 count`, then per tensor: `u32 id`, `u16 name_len`, `u8 rank`,
-`u8 dtype`, `u16 codec`, name bytes (ASCII `[A-Za-z0-9_.\-]{1,128}`),
+`u8 dtype`, `u16 codec`, name bytes (ASCII `[A-Za-z0-9_.\-]{1,128}`, exactly; "." and ".." rejected),
 `rank × u64 shape`, `u64 logical_bytes`, `u32 first_block`,
 `u32 block_count`. No trailing bytes allowed.
 

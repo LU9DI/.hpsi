@@ -44,7 +44,19 @@ DTYPE_SIZES = {
 }
 DTYPE_IDS = {name: code for code, (name, _size) in DTYPE_SIZES.items()}
 
-NAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,128}$")
+# \A/\Z anchors: "$" would also match before a trailing newline,
+# letting names like "evil\n" through (log/terminal injection).
+NAME_RE = re.compile(r"\A[A-Za-z0-9_.\-]{1,128}\Z")
+
+
+def is_valid_tensor_name(name: str) -> bool:
+    """Name rule for untrusted containers.
+
+    Charset/length per NAME_RE, plus "." and ".." are rejected so a
+    tensor name can never act as a path-traversal component if a
+    consumer maps names onto filesystem paths.
+    """
+    return name not in (".", "..") and NAME_RE.match(name) is not None
 U32_MAX = 0xFFFFFFFF
 U64_MAX = 0xFFFFFFFFFFFFFFFF
 

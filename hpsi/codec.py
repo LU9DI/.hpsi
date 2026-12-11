@@ -41,6 +41,35 @@ CODEBOOK_DIM = 8
 CODEBOOK_K = 256
 
 
+# Codes are uint8, so a codebook can hold at most 256 centers. Larger
+# codebooks must be rejected explicitly: argmin results cast to uint8
+# would otherwise wrap silently (center 299 stored as code 43).
+MAX_CODEBOOK_K = 256
+
+
+def _check_codebook(centers: np.ndarray, dim: int) -> int:
+    if centers.ndim != 2 or centers.shape[1] != dim:
+        raise ValueError(f"codebook must have shape (K, {dim})")
+    k = int(centers.shape[0])
+    if not 1 <= k <= MAX_CODEBOOK_K:
+        raise ValueError(f"codebook K={k} outside 1..{MAX_CODEBOOK_K} (uint8 codes)")
+    return k
+
+
+def _check_codes(codes: np.ndarray, k: int) -> None:
+    if codes.dtype != np.uint8:
+        raise ValueError("codes must be uint8")
+    if codes.size and int(codes.max()) >= k:
+        raise ValueError(f"code {int(codes.max())} outside codebook K={k}")
+
+
+def _check_rep_shape(shape: tuple[int, int], dim: int) -> tuple[int, int]:
+    m, n = shape
+    if m < 1 or n < 1 or dim < 1 or n % dim:
+        raise ValueError("shape (m, n) must be positive with n divisible by dim")
+    return m, n
+
+
 # -- deterministic data ---------------------------------------------------
 
 def generate_matrix(m: int, n: int, seed: int = SEED_MATRIX) -> np.ndarray:
@@ -76,6 +105,17 @@ class IntRepresentation:
     scales: np.ndarray          # float16, (m, n / group)
     shape: tuple[int, int]
     group: int = INT_GROUP
+
+    def __post_init__(self) -> None:
+        m, n = _check_rep_shape(self.shape, 1)
+        if self.bits not in (2, 4):
+            raise ValueError("bits must be 2 or 4")
+        if self.group < 1 or n % self.group or (n * self.bits) % 8:
+            raise ValueError("group must divide n and n*bits must pack evenly")
+        if self.packed.shape != (m, n * self.bits // 8):
+            raise ValueError("packed shape must be (m, n * bits / 8)")
+        if self.scales.shape != (m, n // self.group):
+            raise ValueError("scales shape must be (m, n / group)")
 
 
 def quantize_int(w: np.ndarray, bits: int, group: int = INT_GROUP) -> IntRepresentation:
@@ -143,6 +183,13 @@ class CodebookRepresentation:
     shape: tuple[int, int]
     dim: int = CODEBOOK_DIM
 
+    def __post_init__(self) -> None:
+        m, n = _check_rep_shape(self.shape, self.dim)
+        k = _check_codebook(self.codebook, self.dim)
+        if self.codes.shape != (m, n // self.dim):
+            raise ValueError("codes shape must be (m, n / dim)")
+        _check_codes(self.codes, k)
+
 
 def train_codebook(
     w: np.ndarray,
@@ -153,6 +200,8 @@ def train_codebook(
     seed: int = SEED_CODEBOOK,
 ) -> np.ndarray:
     """Deterministic seeded Lloyd k-means on weight subvectors."""
+    if not 1 <= k <= MAX_CODEBOOK_K:
+        raise ValueError(f"k={k} outside 1..{MAX_CODEBOOK_K} (uint8 codes)")
     m, n = w.shape
     if n % dim:
         raise ValueError("n must be divisible by subvector dim")
@@ -189,6 +238,7 @@ def train_codebook(
 
 def encode_codebook(w: np.ndarray, codebook16: np.ndarray,
                     dim: int = CODEBOOK_DIM) -> CodebookRepresentation:
+    _check_codebook(codebook16, dim)
     m, n = w.shape
     centers = codebook16.astype(np.float32)
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
@@ -299,6 +349,16 @@ class ScaledCodebookRepresentation:
     shape: tuple[int, int]
     dim: int = 4
     group: int = SCALE_GROUP
+
+    def __post_init__(self) -> None:
+        m, n = _check_rep_shape(self.shape, self.dim)
+        _check_scale_group(n, self.dim, self.group)
+        k = _check_codebook(self.codebook, self.dim)
+        if self.codes.shape != (m, n // self.dim):
+            raise ValueError("codes shape must be (m, n / dim)")
+        if self.scales.shape != (m, n // self.group):
+            raise ValueError("scales shape must be (m, n / group)")
+        _check_codes(self.codes, k)
 
 
 def _check_scale_group(n: int, dim: int, group: int) -> None:
@@ -418,6 +478,20 @@ class AdditiveRepresentation:
     shape: tuple[int, int]
     dim: int = ADDITIVE_DIM
 
+    def __post_init__(self) -> None:
+        m, n = _check_rep_shape(self.shape, self.dim)
+        if self.codebooks.ndim != 3 or self.codebooks.shape[2] != self.dim:
+            raise ValueError("codebooks must have shape (stages, K, dim)")
+        stages = int(self.codebooks.shape[0])
+        if stages < 1:
+            raise ValueError("stages must be >= 1")
+        k = _check_codebook(self.codebooks[0], self.dim)
+        if any(int(cb.shape[0]) != k for cb in self.codebooks):
+            raise ValueError("all stages must share the same K")
+        if self.codes.shape != (stages, m, n // self.dim):
+            raise ValueError("codes shape must be (stages, m, n / dim)")
+        _check_codes(self.codes, k)
+
     @property
     def stages(self) -> int:
         return int(self.codes.shape[0])
@@ -425,6 +499,7 @@ class AdditiveRepresentation:
 
 def _nearest_codes(sub: np.ndarray, centers: np.ndarray) -> np.ndarray:
     """Nearest-center index per row of ``sub`` (fp32), chunked."""
+    _check_codebook(centers, centers.shape[1] if centers.ndim == 2 else -1)
     codes = np.empty(sub.shape[0], dtype=np.uint8)
     center_sq = (centers ** 2).sum(axis=1)
     for s in range(0, sub.shape[0], 131072):

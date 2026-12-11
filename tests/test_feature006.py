@@ -65,11 +65,12 @@ class Feature006Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             codec.fit_group_scales(self.w, rep, group=6)  # not multiple of dim
         scaled = codec.fit_group_scales(self.w, rep, group=128)
-        bad = codec.ScaledCodebookRepresentation(
-            scaled.codes, scaled.codebook, scaled.scales[:, :1],
-            scaled.shape, dim=4, group=128)
+        # Invalid representations are now rejected at construction
+        # (security audit), before any kernel sees them.
         with self.assertRaises(ValueError):
-            codec.scaled_codebook_lookup_kernel(self.x, bad)
+            codec.ScaledCodebookRepresentation(
+                scaled.codes, scaled.codebook, scaled.scales[:, :1],
+                scaled.shape, dim=4, group=128)
 
     def test_allocation_ceiling_and_stats(self):
         w = codec.generate_matrix(1024, 1024, seed=11)
