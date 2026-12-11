@@ -178,3 +178,20 @@ tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
   detalhes e ressalvas em
   `specs/015-triple-refinement/converge.md`. Valor em tensor real e
   custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Feature 016)
+
+- **Triple-joint (Feature 016):** lacuna 012×015 — nenhum passo
+  reajustava centros para códigos refinados por par/triplo.
+  Alternância triplo → reajuste de centros → triplo, guardada,
+  candidato só-reajuste avaliado, sem fixture G0, sem decisão de
+  linhagem e sem mudança de formato/taxa. Sintético 512x512, mesma
+  taxa: MSE -1,42%/-1,84% (3/4 estágios) sobre
+  beam-joint+par+triplo8, onde triplo12 ganha -0,13%/-0,21%;
+  só-reajuste prototipado -1,79% (4 estágios) em ~0,1 s; ponderado
+  256 -4,60%. Shortlist adaptativa e 4-opt prototipados e não
+  escolhidos (adaptativa ≈ triplo12 fixo; 4-opt abaixo do triplo8).
+  Benchmark em `benchmarks/feature016.py` +
+  `benchmarks/results/feature016.md`; detalhes e ressalvas em
+  `specs/016-triple-joint/converge.md`. Valor em tensor real e
+  custo em 4096 seguem não medidos (G0).
