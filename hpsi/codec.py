@@ -2315,7 +2315,16 @@ def train_additive_multirestart(
     the default ``init="forgy"`` reproduces Feature 014 exactly.
     Whether k-means++ restarts buy distortion, or fewer of them
     match more Forgy restarts, is measured
-    (benchmarks/feature020.py), not assumed. Rate is unchanged
+    (benchmarks/feature020.py), not assumed. ``init="mixed"``
+    (Feature 021) alternates instead: even restarts train with
+    Forgy, odd restarts with k-means++, so the baseline restart 0
+    is Forgy and the guard compares against the single-restart
+    Forgy pipeline (``restarts=1`` mixed is exactly that pipeline);
+    no guard against pure k-means++ is promised -- alternating may
+    dilute the better init, which benchmarks/feature021.py
+    measures. ``"mixed"`` is a policy between restarts, not a
+    center initialisation, so the single-codebook trainers keep
+    rejecting it. Rate is unchanged
     (same stages/K/dim, same codes/codebooks bytes) and kernels
     consume it without change.
 
@@ -2361,22 +2370,25 @@ def train_additive_multirestart(
         raise ValueError("n must be divisible by subvector dim")
     if moments is not None:
         _check_moments(moments, n)
-    _check_init(init)
+    if init not in ("forgy", "kmeans++", "mixed"):
+        raise ValueError(
+            f'init must be "forgy", "kmeans++" or "mixed", got {init!r}')
 
     def distortion(candidate: AdditiveRepresentation) -> float:
         if moments is None:
             return _additive_mse(w, candidate)
         return _additive_weighted_distortion(w, candidate, moments)
 
-    def train(restart_seed: int) -> np.ndarray:
+    def train(restart_seed: int, restart_init: str) -> np.ndarray:
         if moments is None:
             return train_additive_codebooks(
                 w, stages=stages, dim=dim, k=k, sample_size=sample_size,
-                iterations=iterations, seed=restart_seed, init=init)
+                iterations=iterations, seed=restart_seed,
+                init=restart_init)
         return train_additive_codebooks_weighted(
             w, moments, stages=stages, dim=dim, k=k,
             sample_size=sample_size, iterations=iterations,
-            seed=restart_seed, init=init)
+            seed=restart_seed, init=restart_init)
 
     def greedy(codebooks16: np.ndarray) -> AdditiveRepresentation:
         if moments is None:
@@ -2400,7 +2412,10 @@ def train_additive_multirestart(
     finalist_is_baseline = True
     best_greedy = None
     for r in range(restarts):
-        codebooks16 = train(seed + r * 10007)
+        restart_init = init
+        if init == "mixed":
+            restart_init = "forgy" if r % 2 == 0 else "kmeans++"
+        codebooks16 = train(seed + r * 10007, restart_init)
         greedy_distortion = distortion(greedy(codebooks16))
         if r == 0:
             baseline_codebooks = codebooks16
