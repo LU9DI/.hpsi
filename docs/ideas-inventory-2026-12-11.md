@@ -106,3 +106,14 @@ Segue bloqueado/adiado, sem mudança: decisão main x linhagem Rust
 tensor real/rate-distortion real (G0), integridade/descritor
 (D1-D5), CI/Workflows (permissão), escalas quantizadas (só se
 tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
+
+## Atualização 2026-12-11 (Feature 011)
+
+- **Beam-search na codificação aditiva (Feature 011):** follow-up
+  fora de escopo das specs 003/008, implementado sem fixture G0, sem
+  decisão de linhagem e sem mudança de formato/taxa. Sintético
+  512x512, mesma taxa: MSE -8,95% (2 estágios, beam 8) e -28,74%
+  (4 estágios) vs guloso+refinamento, a 6,6x/8,3x o tempo de encode
+  nesta VM; compõe com joint (008) e momentos (009). Detalhes e
+  ressalvas em `specs/011-beam-additive-encode/converge.md`. Valor
+  em tensor real e custo em 4096 seguem não medidos (G0).

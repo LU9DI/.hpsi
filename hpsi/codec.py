@@ -24,6 +24,9 @@ Representations for Y = X W^T:
   a calibration split weight VQ/additive training and encoding.
 - Opt-in kernel allocation limits (Feature 010) and transposed
   codes layout in memory (artifact bytes unchanged).
+- Beam-search additive encoding (Feature 011): wider encoder-side
+  search over the same additive representation, distortion-guarded
+  against the greedy encoder.
 
 NumPy is an optional dependency (``bench``/``codec`` extras in
 pyproject.toml); the container core in format/writer/reader remains
@@ -1180,6 +1183,145 @@ def encode_additive_weighted(
         codes[:, start:start + chunk.shape[0]] = chunk_codes
     return AdditiveRepresentation(
         codes.reshape(stages, m, n // dim), codebooks16, (m, n), dim)
+
+
+MAX_BEAM_WIDTH = 1024
+
+
+def encode_additive_beam(
+    w: np.ndarray,
+    codebooks16: np.ndarray,
+    dim: int = ADDITIVE_DIM,
+    beam_width: int = 8,
+    refinement_passes: int = ADDITIVE_REFINEMENT_PASSES,
+    moments: np.ndarray | None = None,
+) -> AdditiveRepresentation:
+    """Beam-search additive encoding over existing codebooks (011).
+
+    Greedy encoding (:func:`encode_additive`) commits to the nearest
+    center at each stage and coordinate refinement only swaps one
+    code at a time, so a locally optimal prefix can block better
+    combinations. Here each subvector keeps the ``beam_width`` best
+    partial prefixes per stage: every state is expanded by all ``K``
+    centers of the next stage, scored by partial squared error (or
+    moment-weighted distortion with *moments*, Feature 009), and
+    pruned to the best survivors, ordered by (error, parent, code).
+    The best final state then gets the same coordinate refinement as
+    the greedy encoder.
+
+    The returned representation is distortion-guarded: beam pruning
+    alone does not guarantee beating the greedy+refinement local
+    optimum, so the candidate is only returned if its measured
+    distortion (weight MSE, or weighted distortion with *moments*)
+    is no worse than the greedy encoder's on the same codebooks;
+    otherwise the greedy representation is returned. Rate is
+    unchanged (same stages/K/dim, same codes/codebooks bytes) and
+    kernels consume the result without change.
+
+    Encoder-side only. Cost is
+    ``O(stages * (m*n/dim) * beam_width * K * dim)`` expansion and
+    scoring plus partition/selection of ``beam_width*K`` candidates
+    per subvector and stage, on top of one full greedy encode for the
+    guard and the refinement passes. The score buffer is bounded by
+    an adaptive subvector chunk (~4M fp32 elements) regardless of
+    ``beam_width``/``K`` within the validated caps.
+    """
+    beam_width = _require_int(beam_width, "beam_width")
+    refinement_passes = _require_int(refinement_passes, "refinement_passes")
+    dim = _require_int(dim, "dim")
+    if not 1 <= beam_width <= MAX_BEAM_WIDTH:
+        raise ValueError(
+            f"beam_width must be in 1..{MAX_BEAM_WIDTH}, got {beam_width}")
+    if refinement_passes < 0:
+        raise ValueError("refinement_passes must be >= 0")
+    if dim < 1:
+        raise ValueError("dim must be >= 1")
+    m, n = _check_weight_matrix(w)
+    if n % dim:
+        raise ValueError("n must be divisible by subvector dim")
+    _require_array(codebooks16, "codebooks")
+    if codebooks16.ndim != 3 or codebooks16.shape[0] < 1 or codebooks16.shape[2] != dim:
+        raise ValueError("codebooks must have shape (stages, K, dim)")
+    _check_fp16(codebooks16, "codebooks")
+    k = _check_codebook(codebooks16[0], dim)
+    stages = int(codebooks16.shape[0])
+    centers = [codebooks16[s].astype(np.float32) for s in range(stages)]
+    weights = None
+    if moments is not None:
+        col_weights = _check_moments(moments, n).reshape(n // dim, dim)
+        weights = np.tile(col_weights, (m, 1))
+    sub = w.reshape(-1, dim)
+    codes = np.empty((stages, sub.shape[0]), dtype=np.uint8)
+    # Bound the (chunk, beam, K) score buffer to ~4M fp32 elements
+    # (16 MiB) whatever beam/K the caller validated.
+    chunk_size = max(1, min(262144, (1 << 22) // (beam_width * k)))
+    for start in range(0, sub.shape[0], chunk_size):
+        chunk = sub[start:start + chunk_size]
+        chunk_a = None if weights is None else weights[start:start + chunk_size]
+        rows = np.arange(chunk.shape[0])[:, None]
+        approx = np.zeros((chunk.shape[0], 1, dim), dtype=np.float32)
+        prefix = np.empty((chunk.shape[0], 1, 0), dtype=np.uint8)
+        for s in range(stages):
+            # Partial distortion of every (state, center) pair via the
+            # same expansion as _nearest_codes/_weighted_labels:
+            # sum a (r - c)^2 = sum a r^2 - 2 (a r) C^T + a (C^2)^T,
+            # with r the per-state residual. No (beam, K, dim) tensor.
+            residual = chunk[:, None, :] - approx
+            if chunk_a is None:
+                score = ((residual ** 2).sum(axis=-1)[:, :, None]
+                         - 2.0 * residual @ centers[s].T
+                         + (centers[s] ** 2).sum(axis=1))
+            else:
+                weighted = chunk_a[:, None, :] * residual
+                score = ((weighted * residual).sum(axis=-1)[:, :, None]
+                         - 2.0 * weighted @ centers[s].T
+                         + (chunk_a @ (centers[s] ** 2).T)[:, None, :])
+            score = score.reshape(chunk.shape[0], -1)
+            take = min(beam_width, score.shape[1])
+            # Partition to the survivors (a full stable sort of
+            # beam*K candidates per subvector dominated encode time),
+            # then order survivors by (score, parent, code): sorting
+            # indices first makes the stable score sort break ties by
+            # (parent, code). Equal-score candidates at the partition
+            # boundary may swap survivors; distortion is identical
+            # either way and the result is deterministic per platform.
+            idx = np.argpartition(score, take - 1, axis=1)[:, :take]
+            idx = np.sort(idx, axis=1)
+            order = np.argsort(
+                np.take_along_axis(score, idx, axis=1),
+                axis=1, kind="stable")
+            idx = np.take_along_axis(idx, order, axis=1)
+            parent, code = idx // k, (idx % k).astype(np.uint8)
+            approx = approx[rows, parent] + centers[s][code]
+            prefix = np.concatenate(
+                [prefix[rows, parent], code[:, :, None]], axis=2)
+        chunk_codes = np.ascontiguousarray(prefix[:, 0, :].T)
+        approx = approx[:, 0, :].copy()
+        for _ in range(refinement_passes):
+            for s in range(stages):
+                approx -= centers[s][chunk_codes[s]]
+                if chunk_a is None:
+                    chunk_codes[s] = _nearest_codes(chunk - approx, centers[s])
+                else:
+                    chunk_codes[s] = _weighted_labels(
+                        chunk - approx, chunk_a, centers[s]).astype(np.uint8)
+                approx += centers[s][chunk_codes[s]]
+        codes[:, start:start + chunk.shape[0]] = chunk_codes
+    candidate = AdditiveRepresentation(
+        codes.reshape(stages, m, n // dim), codebooks16, (m, n), dim)
+    if moments is None:
+        baseline = encode_additive(
+            w, codebooks16, dim=dim, refinement_passes=refinement_passes)
+        if _additive_mse(w, candidate) <= _additive_mse(w, baseline):
+            return candidate
+        return baseline
+    baseline = encode_additive_weighted(
+        w, codebooks16, moments, dim=dim,
+        refinement_passes=refinement_passes)
+    if (_additive_weighted_distortion(w, candidate, moments)
+            <= _additive_weighted_distortion(w, baseline, moments)):
+        return candidate
+    return baseline
 
 
 def _additive_mse(w: np.ndarray, rep: AdditiveRepresentation) -> float:
