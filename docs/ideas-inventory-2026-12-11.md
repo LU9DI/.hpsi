@@ -232,3 +232,46 @@ tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
   `benchmarks/results/feature020.md`; detalhes e ressalvas em
   `specs/020-multirestart-kmeanspp/converge.md`. Valor em tensor
   real e custo em 4096 seguem não medidos (G0).
+
+## Ideias pesquisadas 2026-12-11 (diretriz: pesquisar sem abrir mão do objetivo)
+
+Objetivo que manda: runtime local verificável sobre dados
+compactados, computação direta sem reconstrução densa oculta,
+medição honesta. Ideias abaixo são candidatas subordinadas a isso;
+nenhuma substitui o fixture do D-15 G0 nem autoriza claim real.
+
+- **Inicialização ciente de saída / OA-EM:** literatura recente de
+  quantização aditiva aponta a inicialização do codebook como
+  gargalo dominante em taxa extrema e propõe EM ciente de saída com
+  distância de Mahalanobis ponderada pela Hessiana das ativações
+  (fonte: "Initialisation Determines the Basin: Efficient Codebook
+  Optimisation for Extreme LLM Quantization",
+  https://arxiv.org/pdf/2604.08118v1.pdf; base AQLM,
+  https://arxiv.org/html/2401.06118). Para o HPSI: as Features
+  019–021 atacam init com Forgy/k-means++/misto e momentos
+  diagonais (009); o passo seguinte testável em sintético é
+  covariância completa (não só diagonal) na atribuição/init, com
+  ativações sintéticas correlacionadas rotuladas como sintéticas.
+  Valor real exige ativações reais (G0/escopo do dono).
+- **Diagnóstico de entropia de uso dos códigos:** VQ com restrição
+  de entropia otimiza taxa junto da distorção (fonte: RDVQ,
+  https://pith.science/paper/2604.10546). Para o HPSI, codificação
+  entrópica dos códigos mudaria formato e acesso aleatório do
+  kernel — decisão de formato, fora sem spec própria. O passo
+  subordinado e seguro é só medir: entropia empírica e centros
+  mortos por estágio nos benchmarks existentes, para saber se há
+  taxa desperdiçada antes de propor qualquer formato.
+
+## Atualização 2026-12-11 (Feature 021)
+
+- **Init misto por restart (Feature 021):** item aberto do
+  converge da 020; `init="mixed"` alterna Forgy/k-means++ entre
+  restarts, guarda contra 1 restart Forgy, default inalterado.
+  Sintético 512x512, mesma taxa: mr4 misto empata exatamente o mr4
+  k-means++ (-0,16%/-2,17% de MSE sobre mr4 Forgy, 2/4 estágios),
+  inclusive mr2 misto — nesta seed o vencedor já era k-means++
+  entre os 2 primeiros restarts; diversidade não ganhou do puro
+  aqui. Benchmark em `benchmarks/feature021.py` +
+  `benchmarks/results/feature021.md`; detalhes e ressalvas em
+  `specs/021-mixed-init-multirestart/converge.md`. Valor em tensor
+  real e custo em 4096 seguem não medidos (G0).
