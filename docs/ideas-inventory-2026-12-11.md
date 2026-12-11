@@ -147,3 +147,19 @@ tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
   `benchmarks/feature013.py` + `benchmarks/results/feature013.md`;
   detalhes e ressalvas em `specs/013-pair-refinement/converge.md`.
   Valor em tensor real e custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Feature 014)
+
+- **Multi-restart de treino (Feature 014):** item aberto do converge
+  da 013, implementado sem fixture G0, sem decisão de linhagem e sem
+  mudança de formato/taxa. 4 restarts gulosos, finalista pela
+  distorção gulosa, beam+par no baseline e no finalista com guarda
+  (nunca pior que 1 restart). Sintético 512x512, mesma taxa: MSE
+  -0,47% (2 estágios) e 0,00% (4 estágios, baseline venceu; seleção
+  só gulosa teria piorado) a 2,2x/3,4x o encode; ponderado 256
+  -1,37%/-0,57%. Como padrão não se paga nestes números; fica como
+  opção guardada de encoder offline. Benchmark em
+  `benchmarks/feature014.py` + `benchmarks/results/feature014.md`;
+  detalhes e ressalvas em
+  `specs/014-multirestart-training/converge.md`. Valor em tensor
+  real e custo em 4096 seguem não medidos (G0).
