@@ -19,7 +19,7 @@ from .format import (
     HEADER_SIZE,
     HEADER_STRUCT,
     MAGIC,
-    NAME_RE,
+    is_valid_tensor_name,
     TENSOR_FIXED_STRUCT,
     TENSOR_TAIL_STRUCT,
     U32_MAX,
@@ -63,7 +63,7 @@ def build_container(
     if len(set(names)) != len(names):
         raise WriterInputError("duplicate tensor name")
     for tensor in tensors:
-        if not NAME_RE.match(tensor.name):
+        if not is_valid_tensor_name(tensor.name):
             raise WriterInputError(f"invalid tensor name {tensor.name!r}")
         if tensor.dtype not in DTYPE_IDS:
             raise WriterInputError(f"unknown dtype {tensor.dtype!r}")
@@ -79,6 +79,21 @@ def build_container(
 
     ordered = sorted(tensors, key=lambda t: t.name)
 
+    # Check block count and total size arithmetically BEFORE slicing
+    # any chunk: planning first would copy every chunk (e.g. a 4 MiB
+    # tensor at block_size=1 peaked at ~623 MB) before the limit
+    # check could reject the input.
+    block_cap = min(limits.max_blocks, U32_MAX)
+    total_blocks = 0
+    total_bytes = 0
+    for tensor in ordered:
+        total_blocks += -(-len(tensor.data) // block_size)
+        total_bytes += len(tensor.data)
+        if total_blocks > block_cap:
+            raise WriterInputError("block count exceeds limit")
+        if total_bytes > limits.max_file_bytes:
+            raise WriterInputError("container exceeds file size limit")
+
     # Plan blocks.
     block_rows = []  # (tensor_id, index, logical_offset, chunk)
     tensor_meta = []  # (tensor, first_block, block_count)
@@ -91,8 +106,6 @@ def build_container(
         for index, chunk in enumerate(chunks):
             block_rows.append((tensor_id, index, index * block_size, chunk))
         tensor_meta.append((tensor, first_block, len(chunks)))
-    if len(block_rows) > limits.max_blocks or len(block_rows) > U32_MAX:
-        raise WriterInputError("block count exceeds limit")
 
     # Tensor directory bytes.
     tensor_dir = bytearray(struct.pack("<I", len(ordered)))

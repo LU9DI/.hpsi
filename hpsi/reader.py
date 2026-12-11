@@ -23,7 +23,7 @@ from .format import (
     HEADER_STRUCT,
     KNOWN_CODECS,
     MAGIC,
-    NAME_RE,
+    is_valid_tensor_name,
     TENSOR_FIXED_STRUCT,
     TENSOR_TAIL_STRUCT,
     BlockDescriptor,
@@ -182,7 +182,7 @@ class HpsiReader:
                 name = name_bytes.decode("ascii")
             except UnicodeDecodeError as exc:
                 raise CorruptFileError("tensor name is not ASCII") from exc
-            if not NAME_RE.match(name):
+            if not is_valid_tensor_name(name):
                 raise CorruptFileError(f"invalid tensor name {name!r}")
             shape = struct.unpack_from(f"<{rank}Q", data, pos) if rank else ()
             pos += rank * 8
