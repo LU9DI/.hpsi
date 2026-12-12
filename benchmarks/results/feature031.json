@@ -1,0 +1,164 @@
+{
+  "smoke": false,
+  "model": "EleutherAI/pythia-1.4b-deduped",
+  "license": "Apache-2.0 (Hugging Face API, EleutherAI/pythia-1.4b-deduped)",
+  "shards": {
+    "model-00001-of-00002.safetensors": {
+      "bytes": 4987196512,
+      "sha256": "2028d298292889346e9bf81a1bc9797d061045eb6edac97615c9d8f1ea028871"
+    },
+    "model-00002-of-00002.safetensors": {
+      "bytes": 671429088,
+      "sha256": "19f03c7b141305f4617336d2c6082df7dc5919d47adb07a7950f21fd8daf8272"
+    }
+  },
+  "moments_s": 788.6035144470002,
+  "encode_s": {
+    "int4": 332.3492949280003,
+    "dim2": 873.5376119580001
+  },
+  "quantized_params": 1207959552,
+  "artifact_mb": {
+    "int4": 622.854144,
+    "dim2": 622.952448
+  },
+  "bpw": {
+    "int4": 4.125,
+    "dim2": 4.125651041666667
+  },
+  "weight_mse": {
+    "int4": 5.340977463358993e-06,
+    "dim2": 4.480852078516919e-06
+  },
+  "cpu_count": 4,
+  "loadavg_before": [
+    1.12060546875,
+    1.3115234375,
+    1.498046875
+  ],
+  "loadavg_after": [
+    1.2958984375,
+    1.51953125,
+    1.52685546875
+  ],
+  "variants": [
+    {
+      "variant": "dense",
+      "ppl512": 2.894563560429243,
+      "nll512": 1.0628343433316674,
+      "ppl512_s": 784.4466977700004,
+      "peak_rss_mb": 1987.8671875,
+      "note": "streaming PPL only; dense decode not measured"
+    },
+    {
+      "variant": "int4",
+      "ppl512": 3.440120436514548,
+      "nll512": 1.235506481387144,
+      "ppl512_s": 765.8767498489997,
+      "ppl128": 17.55248555964102,
+      "decode_tokens": 32,
+      "decode_s": 164.10532575199977,
+      "decode_tok_s": 0.19499671843898125,
+      "ms_per_token": 5128.291429749993,
+      "prompt_tokens": 16,
+      "prompt_s": 26.805334540999866,
+      "prefill_tokens": 128,
+      "prefill_s": 193.44397416999982,
+      "prefill_tok_s": 0.661690293270716,
+      "generated_ids": [
+        369,
+        417,
+        1919,
+        253,
+        37475,
+        5331,
+        326,
+        253,
+        15401,
+        3948,
+        369,
+        7561,
+        908,
+        15,
+        380,
+        806,
+        15401,
+        3948,
+        369,
+        23179,
+        407,
+        253,
+        4383,
+        16518,
+        2516,
+        12284,
+        20897,
+        275,
+        1722,
+        1166,
+        15,
+        187
+      ],
+      "generated_text": " was not until the eighteenth century that the steam engine was widely used. The first steam engine was invented by the English engineer John Ericsson in 1717.\n",
+      "resident_weight_mb": 1037.5168,
+      "peak_rss_mb": 1447.1484375,
+      "kernel_dense_bytes": null,
+      "kernel_max_slab_bytes": null
+    },
+    {
+      "variant": "dim2",
+      "ppl512": 3.1795312224222645,
+      "nll512": 1.1567337715929036,
+      "ppl512_s": 314.1456103499995,
+      "ppl128": 14.460535420256885,
+      "decode_tokens": 32,
+      "decode_s": 109.65258007099965,
+      "decode_tok_s": 0.29183079850269017,
+      "ms_per_token": 3426.643127218739,
+      "prompt_tokens": 16,
+      "prompt_s": 16.534437019000507,
+      "prefill_tokens": 128,
+      "prefill_s": 73.50335536399962,
+      "prefill_tok_s": 1.7414171008401569,
+      "generated_ids": [
+        369,
+        417,
+        1919,
+        253,
+        4766,
+        273,
+        253,
+        26815,
+        5331,
+        326,
+        253,
+        15401,
+        3948,
+        369,
+        7561,
+        908,
+        15,
+        380,
+        806,
+        15401,
+        3948,
+        369,
+        4270,
+        275,
+        1283,
+        938,
+        407,
+        253,
+        5112,
+        16518,
+        13,
+        39107
+      ],
+      "generated_text": " was not until the middle of the nineteenth century that the steam engine was widely used. The first steam engine was built in 1820 by the French engineer, Claude",
+      "resident_weight_mb": 1037.615104,
+      "peak_rss_mb": 1370.3515625,
+      "kernel_dense_bytes": 0,
+      "kernel_max_slab_bytes": 0
+    }
+  ]
+}
