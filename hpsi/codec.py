@@ -684,7 +684,13 @@ def _check_moments(moments: np.ndarray, n: int) -> np.ndarray:
         raise ValueError("moments must be >= 0")
     if not bool((moments > 0).any()):
         raise ValueError("moments must not be all zero")
-    return moments.astype(np.float32)
+    # Feature 053: finite float64 moments can still underflow to all
+    # zero (1e-320) or overflow to inf (1e300) in the float32 cast;
+    # fail closed instead of silently returning useless weights.
+    cast = moments.astype(np.float32)
+    if not np.isfinite(cast).all() or not bool((cast > 0).any()):
+        raise ValueError("moments are not representable in float32; rescale")
+    return cast
 
 
 def _weighted_labels(sub: np.ndarray, weights: np.ndarray,

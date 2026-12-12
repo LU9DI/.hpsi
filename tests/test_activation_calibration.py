@@ -167,6 +167,12 @@ class ActivationCalibrationTests(unittest.TestCase):
         # scale-invariant moments must still be recovered.
         tiny = codec.diagonal_moments(np.array([[1e-200, 2e-200]]))
         np.testing.assert_allclose(tiny, [0.4, 1.6], rtol=1e-12)
+        # Finite float64 moments outside float32 range must fail
+        # closed, not cast to all-zero / inf weights (053).
+        with self.assertRaises(ValueError):
+            codec._check_moments(np.array([1e-320, 1e-320]), 2)
+        with self.assertRaises(ValueError):
+            codec._check_moments(np.array([1e300, 1.0]), 2)
         good = codec.diagonal_moments(self.x_cal)
         for bad in (np.ones(self.n + 1), -good, np.zeros(self.n),
                     np.full(self.n, np.inf)):
