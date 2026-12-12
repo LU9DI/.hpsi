@@ -304,3 +304,22 @@ nenhuma substitui o fixture do D-15 G0 nem autoriza claim real.
   `benchmarks/results/feature023.md`; detalhes e ressalvas em
   `specs/023-code-usage-entropy/converge.md`. Entropia conjunta
   entre estágios e valor em tensor real seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Feature 024)
+
+- **Fixture canônico D-15 G0 encontrado e tensor real medido
+  (Feature 024):** a origem estava no D-15BE da branch
+  `feat/hpsi-v0.2-p0-4-smollm2-t0` e no workflow da branch
+  `audit/d15av-mobile-g0-cloud`: Pythia-70m-deduped @ `e93a9faa…`,
+  166.029.852 bytes, SHA-256 `3da38833…`. Download verificado por
+  tamanho+hash, manifesto regenerado byte-idêntico e 94 digests
+  conferidos nesta VM; suítes Rust e G0-09 não executados aqui e
+  **G0 segue não aprovado**. No tensor real
+  `layers.3.mlp.dense_4h_to_h` (512×2048), aditivo vence INT na
+  mesma taxa em MSE (−33,6% a ~2 bits/peso, −18,0% a ~4) com
+  kernel sem denso (pico ~0,35 MB), mas kernel Python mais lento
+  que INT/FP16 e encode de 55–138 s. Benchmark em
+  `benchmarks/feature024.py` + `benchmarks/results/feature024.md`;
+  detalhes em `specs/024-real-tensor-canonical-fixture/converge.md`.
+  A afirmação anterior de fixture indisponível/sem origem vale só
+  para o registro da `main` até esta feature.

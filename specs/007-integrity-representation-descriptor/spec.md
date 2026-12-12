@@ -101,13 +101,13 @@ change to kernel mathematics.
 ## Blockers recorded 2026-12-11 (not part of this feature)
 
 - **Canonical fixture D-15 G0:** the external 166,029,852-byte fixture
-  is not in this repository and no synthetic substitute is allowed
-  (`docs/ideas-inventory-2026-12-11.md`). No hash/origin for it is
-  recorded in the repo, so neither its presence nor its integrity can
-  be verified from the clone; real-tensor evaluation stays blocked
-  until Lucas supplies the file (or its origin + expected hash)
-  through a channel that reaches this workspace. Local-PC access is
-  not assumed.
+  is not in this repository and no synthetic substitute is allowed.
+  Update (Feature 024, 2026-12-11): its origin was found in the
+  repo's historical branches (D-15BE): Pythia-70m-deduped pinned
+  revision, SHA-256 `3da38833...`; download verified by size+hash
+  and a real-tensor evaluation recorded in
+  `specs/024-real-tensor-canonical-fixture/converge.md`. D-15 G0
+  itself remains not approved (G0-09 not executed).
 - **CI / Workflows permission (audit M-01):** `.github/` does not exist
   in the repo, so there is no CI gate; `specs/001-hpsi-container/
   tasks.md` T014 was marked done and is corrected to open/blocked in

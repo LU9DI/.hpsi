@@ -1,0 +1,242 @@
+{
+  "batch": 64,
+  "config": {
+    "beam_width": 8,
+    "dim": 8,
+    "init": "kmeans++",
+    "int_group": 128,
+    "k": 256,
+    "pipeline": "greedy train + beam encode (no pair refinement, no multi-restart)",
+    "train_iterations": 10,
+    "train_sample_size": 32768
+  },
+  "disclosure": "Real weights from the canonical D-15 G0 fixture (identity verified by size + SHA-256 before use); held-out activations are synthetic Gaussian, not real activations, and nothing was fitted on them. One tensor of a small model: no model-quality (perplexity/logits) claim and no inference-speedup claim; latency is a shared-VM order of magnitude. The encoder holds a dense fp32 copy offline; the additive lookup kernel materializes no dense tensor (stats recorded, asserted). Codes transpose is paid at representation construction, outside kernel timing. This does not approve D-15 G0.",
+  "environment": {
+    "numpy": "1.26.4",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "feature": "024 real-tensor evaluation on canonical D-15 G0 fixture",
+  "fixture": {
+    "identity_verified": true,
+    "license": "apache-2.0",
+    "repo": "EleutherAI/pythia-70m-deduped",
+    "revision": "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c",
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd",
+    "size_bytes": 166029852,
+    "source": "local file /tmp/hpsi024/g0/model.safetensors",
+    "tensor": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+    "tensor_count": 94,
+    "tensor_dtype": "F16",
+    "tensor_sha256": "80ed0b9eb9098a027ed8a70dfff41e65693ee6b2c0778751f1fe99b4a7734d86",
+    "tensor_shape": [
+      512,
+      2048
+    ],
+    "url": "https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/e93a9faa9c77e5d09219f6c868bfc7a1bd65593c/model.safetensors"
+  },
+  "trials": 7,
+  "variants": {
+    "additive2": {
+      "artifact_bytes": 270640,
+      "bits_per_weight": 2.0648193359375,
+      "code_usage": {
+        "dim": 8,
+        "entropy_floor_bits_per_weight": 1.9590529039121671,
+        "fixed_bits_per_weight": 2.0,
+        "stages": [
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.829836061673223,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 227.51787128289882,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.1701639383267768
+          },
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.842587169624114,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 229.53767676121763,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.15741283037588616
+          }
+        ],
+        "waste_bits_per_weight": 0.04094709608783287
+      },
+      "compression_vs_f16": 7.748861956843038,
+      "encode_s": 55.098414348999995,
+      "error_held_out": {
+        "cosine": 0.9442439093112204,
+        "max_abs": 7.715492762625217,
+        "relative_l2": 0.32955248881751736
+      },
+      "kernel_stats": {
+        "dense_weight_bytes_materialized": 0,
+        "groups_processed": 256,
+        "max_decoded_slab_bytes": 0,
+        "max_lookup_table_bytes": 65536,
+        "peak_incremental_bytes": 351448
+      },
+      "latency": {
+        "median_ms": 287.0677439998417,
+        "min_ms": 214.54343599998538,
+        "p95_ms": 366.12820999994256,
+        "trials": 7
+      },
+      "weight_mse": 8.331696881214157e-05
+    },
+    "additive4": {
+      "artifact_bytes": 541032,
+      "bits_per_weight": 4.12774658203125,
+      "code_usage": {
+        "dim": 8,
+        "entropy_floor_bits_per_weight": 3.872083712150585,
+        "fixed_bits_per_weight": 4.0,
+        "stages": [
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.827056415161428,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 227.07993368135266,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.1729435848385723
+          },
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.835165148833517,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 228.35984038542188,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.164834851166483
+          },
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.720801212321106,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 210.95642424546807,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.2791987876788937
+          },
+          {
+            "codes": 131072,
+            "dead_centers": 1,
+            "entropy_bits_per_code": 7.593646920888631,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 193.15924520488534,
+            "used_centers": 255,
+            "waste_bits_per_code": 0.4063530791113692
+          }
+        ],
+        "waste_bits_per_weight": 0.1279162878494149
+      },
+      "compression_vs_f16": 3.876206952638661,
+      "encode_s": 138.41881762999992,
+      "error_held_out": {
+        "cosine": 0.9944972356334524,
+        "max_abs": 1.981522560119629,
+        "relative_l2": 0.10491991471473767
+      },
+      "kernel_stats": {
+        "dense_weight_bytes_materialized": 0,
+        "groups_processed": 256,
+        "max_decoded_slab_bytes": 0,
+        "max_lookup_table_bytes": 65536,
+        "peak_incremental_bytes": 368088
+      },
+      "latency": {
+        "median_ms": 377.92417200012096,
+        "min_ms": 306.9426909999038,
+        "p95_ms": 706.5701340000032,
+        "trials": 7
+      },
+      "weight_mse": 8.535231359019235e-06
+    },
+    "fp16": {
+      "artifact_bytes": 2097720,
+      "bits_per_weight": 16.00433349609375,
+      "compression_vs_f16": 0.9997292298304826,
+      "encode_s": 0.0,
+      "error_held_out": {
+        "cosine": 0.999999999999969,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      },
+      "kernel_stats": {
+        "dense_weight_bytes_materialized": 0,
+        "groups_processed": 0,
+        "max_decoded_slab_bytes": 0,
+        "max_lookup_table_bytes": 0,
+        "peak_incremental_bytes": 4326197
+      },
+      "latency": {
+        "median_ms": 304.16682500003844,
+        "min_ms": 201.40294599991648,
+        "p95_ms": 415.3748449998602,
+        "trials": 7
+      },
+      "weight_mse": 0.0
+    },
+    "int2": {
+      "artifact_bytes": 278808,
+      "bits_per_weight": 2.12713623046875,
+      "compression_vs_f16": 7.521850162118734,
+      "encode_s": 1.1880128769998919,
+      "error_held_out": {
+        "cosine": 0.9135976588818479,
+        "max_abs": 3.866947054862976,
+        "relative_l2": 0.4066606187057465
+      },
+      "kernel_stats": {
+        "dense_weight_bytes_materialized": 0,
+        "groups_processed": 0,
+        "max_decoded_slab_bytes": 0,
+        "max_lookup_table_bytes": 0,
+        "peak_incremental_bytes": 9044944
+      },
+      "latency": {
+        "median_ms": 198.97792700021455,
+        "min_ms": 127.38260399987666,
+        "p95_ms": 280.450252999799,
+        "trials": 7
+      },
+      "weight_mse": 0.0001254273665836081
+    },
+    "int4": {
+      "artifact_bytes": 541008,
+      "bits_per_weight": 4.1275634765625,
+      "compression_vs_f16": 3.876378907520776,
+      "encode_s": 0.8313078280000354,
+      "error_held_out": {
+        "cosine": 0.9930996307852361,
+        "max_abs": 1.2594068050384521,
+        "relative_l2": 0.11728145281540373
+      },
+      "kernel_stats": {
+        "dense_weight_bytes_materialized": 0,
+        "groups_processed": 0,
+        "max_decoded_slab_bytes": 0,
+        "max_lookup_table_bytes": 0,
+        "peak_incremental_bytes": 9044944
+      },
+      "latency": {
+        "median_ms": 234.1140969999742,
+        "min_ms": 193.3314430000337,
+        "p95_ms": 465.77948799995283,
+        "trials": 7
+      },
+      "weight_mse": 1.0410811000838294e-05
+    }
+  }
+}
