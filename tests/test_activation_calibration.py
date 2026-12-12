@@ -174,3 +174,21 @@ class ActivationCalibrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BroadcastLabelsTest(unittest.TestCase):
+    def test_dim2_labels_match_matmul_reference(self):
+        rng = np.random.default_rng(7)
+        sub = rng.standard_normal((5000, 2)).astype(np.float32)
+        centers = rng.standard_normal((256, 2)).astype(np.float32)
+        ref = np.argmin((centers ** 2).sum(1) - 2.0 * sub @ centers.T, axis=1)
+        got = codec._nearest_labels(sub, centers)
+        self.assertTrue(bool((got == ref).all()))
+
+    def test_train_encode_dim2_deterministic(self):
+        w = codec.generate_matrix(64, 128, seed=3)
+        a = codec.train_codebook(w, k=64, dim=2, sample_size=2048, iterations=5)
+        b = codec.train_codebook(w, k=64, dim=2, sample_size=2048, iterations=5)
+        self.assertTrue(bool((a == b).all()))
+        rep = codec.encode_codebook(w, a, dim=2)
+        self.assertEqual(rep.codes.shape, (64, 64))

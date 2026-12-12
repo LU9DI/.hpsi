@@ -524,6 +524,37 @@ def _initial_centers(sample: np.ndarray, k: int, rng: np.random.Generator,
     return centers
 
 
+def _nearest_labels(sub: np.ndarray, centers: np.ndarray) -> np.ndarray:
+    """Nearest center per subvector; dim=2 broadcasts (Feature 046).
+
+    Same expansion as the matmul path (row term dropped), evaluated
+    into reused buffers: skinny BLAS loses to broadcasting on the
+    target VM (Feature 032). Argmin identical up to fp32 ties.
+    """
+    labels = np.empty(sub.shape[0], dtype=np.int32)
+    if sub.shape[1] == 2:
+        c0, c1 = centers[:, 0], centers[:, 1]
+        q0, q1 = c0 * c0, c1 * c1
+        buf = np.empty((8192, centers.shape[0]), dtype=np.float32)
+        tmp = np.empty_like(buf)
+        for s in range(0, sub.shape[0], 8192):
+            chunk = sub[s:s + 8192]
+            b, t = buf[:len(chunk)], tmp[:len(chunk)]
+            np.multiply(chunk[:, 0:1], (-2.0 * c0)[None, :], out=b)
+            b += q0
+            np.multiply(chunk[:, 1:2], (-2.0 * c1)[None, :], out=t)
+            t += q1
+            b += t
+            labels[s:s + 8192] = np.argmin(b, axis=1)
+        return labels
+    center_sq = (centers ** 2).sum(axis=1)
+    for s in range(0, sub.shape[0], 16384):
+        chunk = sub[s:s + 16384]
+        dist = center_sq - 2.0 * chunk @ centers.T
+        labels[s:s + 16384] = np.argmin(dist, axis=1)
+    return labels
+
+
 def train_codebook(
     w: np.ndarray,
     k: int = CODEBOOK_K,
@@ -560,14 +591,7 @@ def train_codebook(
     sample = sub[sample_idx]
     centers = _initial_centers(sample, k, rng, _check_init(init))
     for _ in range(iterations):
-        # assign in chunks: ||a-b||^2 via matmul
-        labels = np.empty(sample.shape[0], dtype=np.int32)
-        center_sq = (centers ** 2).sum(axis=1)
-        for s in range(0, sample.shape[0], 16384):
-            chunk = sample[s:s + 16384]
-            # ||chunk||^2 is constant per row: dropped from argmin.
-            dist = center_sq - 2.0 * chunk @ centers.T
-            labels[s:s + 16384] = np.argmin(dist, axis=1)
+        labels = _nearest_labels(sample, centers)
         # Center update by bincount per coordinate (Feature 028;
         # np.add.at was the Lloyd bottleneck). Summation order can
         # differ ~1e-9 fp32 from members.mean(); deterministic here.
@@ -597,16 +621,7 @@ def encode_codebook(w: np.ndarray, codebook16: np.ndarray,
         raise ValueError("n must be divisible by subvector dim")
     centers = codebook16.astype(np.float32)
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
-    codes = np.empty(sub.shape[0], dtype=np.uint8)
-    center_sq = (centers ** 2).sum(axis=1)
-    # 16384-row chunks: the distance block is 16384 x K fp32 (16 MiB
-    # at K=256); 131072 rows peaked at ~385 MiB traced for a 4 MiB
-    # matrix. Per-row argmin is chunk-size independent up to matmul
-    # reduction-order ties.
-    for s in range(0, sub.shape[0], 16384):
-        chunk = sub[s:s + 16384]
-        dist = center_sq - 2.0 * chunk @ centers.T  # row term dropped
-        codes[s:s + 16384] = np.argmin(dist, axis=1).astype(np.uint8)
+    codes = _nearest_labels(sub, centers).astype(np.uint8)
     return CodebookRepresentation(codes.reshape(m, n // dim), codebook16, (m, n), dim)
 
 def diagonal_moments(x_cal: np.ndarray) -> np.ndarray:
