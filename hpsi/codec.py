@@ -24,6 +24,9 @@ Representations for Y = X W^T:
   a calibration split weight VQ/additive training and encoding.
 - Opt-in kernel allocation limits (Feature 010) and transposed
   codes layout in memory (artifact bytes unchanged).
+- Scaled additive codebook (Feature 027): per-(row, group) fp16
+  scales on the additive representation, trained on RMS-normalized
+  groups, optional moment weighting/clipping; grouped lookup kernel.
 - Beam-search additive encoding (Feature 011): wider encoder-side
   search over the same additive representation, distortion-guarded
   against the greedy encoder.
@@ -2576,6 +2579,231 @@ def decode_additive_reference(rep: AdditiveRepresentation) -> np.ndarray:
     for s in range(rep.stages):
         out += rep.codebooks[s].astype(np.float32)[rep.codes[s]]
     return out.reshape(m, n)
+
+
+# -- Scaled additive codebook (Feature 027) --------------------------------
+#
+# Diagnosis (whole-model Pythia-70m perplexity, 2026-12-12): the plain
+# additive representation trains one global codebook per matrix with no
+# per-group magnitude, so rows/groups whose RMS differs from the matrix
+# average are represented at the wrong scale; weight MSE on one tensor
+# looked competitive while model perplexity was ~43x worse than INT4 at
+# the same rate. INT baselines carry one fp16 scale per (row, 128-col
+# group). This section gives the additive representation the same
+# per-group scales (Feature 006 extended from VQ to additive), trained
+# on RMS-normalized groups, with optional activation-moment weighting
+# (Feature 009) and optional clipping of normalized outliers before
+# training. Rate: stages bits/weight for codes (dim 8, K 256) plus
+# 16/group bits/weight for scales -- exactly the INT scale overhead at
+# group=128 -- plus codebooks, which callers must count in bpw.
+
+
+@dataclass(frozen=True, eq=False)
+class ScaledAdditiveRepresentation:
+    codes: np.ndarray           # uint8, (stages, m, n / dim)
+    codebooks: np.ndarray       # float16, (stages, K, dim)
+    scales: np.ndarray          # float16, (m, n / group)
+    shape: tuple[int, int]
+    dim: int = ADDITIVE_DIM
+    group: int = SCALE_GROUP
+
+    def __post_init__(self) -> None:
+        self._validate()
+        object.__setattr__(self, "dim", _require_int(self.dim, "dim"))
+        object.__setattr__(self, "group", _require_int(self.group, "group"))
+        object.__setattr__(self, "shape", _check_rep_shape(self.shape, self.dim))
+        object.__setattr__(self, "codes",
+                           _freeze_codes_transposed(self.codes, (0, 2, 1)))
+        object.__setattr__(self, "codebooks", _freeze(self.codebooks))
+        object.__setattr__(self, "scales", _freeze(self.scales))
+
+    def _validate(self) -> None:
+        m, n = _check_rep_shape(self.shape, self.dim)
+        _check_scale_group(n, self.dim, self.group)
+        _require_array(self.codebooks, "codebooks")
+        if self.codebooks.ndim != 3 or self.codebooks.shape[2] != self.dim:
+            raise ValueError("codebooks must have shape (stages, K, dim)")
+        stages = int(self.codebooks.shape[0])
+        if stages < 1:
+            raise ValueError("stages must be >= 1")
+        _check_fp16(self.codebooks, "codebooks")
+        k = _check_codebook(self.codebooks[0], self.dim)
+        if any(int(cb.shape[0]) != k for cb in self.codebooks):
+            raise ValueError("all stages must share the same K")
+        _require_array(self.codes, "codes")
+        if self.codes.shape != (stages, m, n // self.dim):
+            raise ValueError("codes shape must be (stages, m, n / dim)")
+        _check_codes(self.codes, k)
+        _check_fp16(self.scales, "scales")
+        if self.scales.shape != (m, n // self.group):
+            raise ValueError("scales shape must be (m, n / group)")
+
+    @property
+    def stages(self) -> int:
+        return int(self.codes.shape[0])
+
+    @property
+    def artifact_bytes(self) -> int:
+        """Codes + codebooks + scales; the honest numerator for bpw."""
+        return int(self.codes.nbytes + self.codebooks.nbytes
+                   + self.scales.nbytes)
+
+
+def fit_additive_group_scales(
+        w: np.ndarray, rep: AdditiveRepresentation,
+        group: int = SCALE_GROUP,
+        moments: np.ndarray | None = None) -> ScaledAdditiveRepresentation:
+    """Least-squares per-(row, group) scales for an additive rep.
+
+    ``s = <w, ŵ> / <ŵ, ŵ>`` per group over the unscaled additive decode
+    ŵ (moment-weighted with *moments*, Feature 009), so fitted scales
+    never increase per-group (weighted) distortion before fp16 storage
+    rounding; a zero denominator yields the neutral scale 1.0. Decodes
+    in row chunks; no dense ``m x n`` decode.
+    """
+    rep._validate()
+    group = _require_int(group, "group")
+    m, n = rep.shape
+    _check_weight_matrix(w)
+    if w.shape != (m, n):
+        raise ValueError("w shape must match representation shape")
+    _check_scale_group(n, rep.dim, group)
+    col_weights = None
+    if moments is not None:
+        col_weights = _check_moments(moments, n).reshape(
+            n // group, group).astype(np.float64)
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
+    scales = np.ones((m, n // group), dtype=np.float32)
+    for start in range(0, m, 256):
+        rows = slice(start, min(start + 256, m))
+        decoded = np.zeros((rows.stop - rows.start, n // rep.dim, rep.dim),
+                           dtype=np.float32)
+        for s in range(rep.stages):
+            decoded += centers[s][rep.codes[s][rows]]
+        wg = w[rows].reshape(-1, n // group, group).astype(np.float64)
+        dg = decoded.reshape(-1, n // group, group).astype(np.float64)
+        if col_weights is None:
+            denom = (dg * dg).sum(axis=2)
+            numer = (wg * dg).sum(axis=2)
+        else:
+            denom = (col_weights * dg * dg).sum(axis=2)
+            numer = (col_weights * wg * dg).sum(axis=2)
+        scales[rows] = np.where(
+            denom > 0, numer / np.where(denom > 0, denom, 1.0),
+            1.0).astype(np.float32)
+    return ScaledAdditiveRepresentation(
+        rep.codes, rep.codebooks, scales.astype(np.float16), (m, n),
+        dim=rep.dim, group=group)
+
+
+def train_scaled_additive(
+        w: np.ndarray, stages: int, group: int = SCALE_GROUP,
+        moments: np.ndarray | None = None, clip: float | None = None,
+        dim: int = ADDITIVE_DIM, k: int = CODEBOOK_K,
+        sample_size: int = 65536, iterations: int = 25,
+        seed: int = SEED_CODEBOOK, init: str = "forgy",
+        refinement_passes: int = ADDITIVE_REFINEMENT_PASSES,
+        ) -> ScaledAdditiveRepresentation:
+    """Additive training on RMS-normalized groups + fitted scales.
+
+    Groups are divided by their (moment-weighted, if *moments*) RMS so
+    codebooks specialize on subvector shape; magnitudes return through
+    least-squares fitted fp16 scales. *clip*, when given, clips the
+    normalized matrix to ``[-clip, clip]`` (RMS units) before training
+    and encoding, so a few outlier weights cannot capture codebook
+    centers; scales are still fitted against the unclipped ``w``.
+    With *moments*, training/encoding/scale-fitting all minimise the
+    moment-weighted distortion (Feature 009). Encoder-side only.
+    """
+    stages = _require_int(stages, "stages")
+    group = _require_int(group, "group")
+    dim = _require_int(dim, "dim")
+    if stages < 1:
+        raise ValueError("stages must be >= 1")
+    m, n = _check_weight_matrix(w)
+    _check_scale_group(n, dim, group)
+    if moments is not None:
+        _check_moments(moments, n)
+    if clip is not None:
+        if isinstance(clip, bool) or not isinstance(
+                clip, (int, float, np.integer, np.floating)):
+            raise TypeError("clip must be a number or None")
+        clip = float(clip)
+        if not np.isfinite(clip) or clip <= 0:
+            raise ValueError("clip must be finite and > 0")
+    w_norm = normalize_groups(w, group=group, moments=moments)
+    if clip is not None:
+        w_norm = np.clip(w_norm, -clip, clip).astype(np.float32)
+    if moments is None:
+        codebooks = train_additive_codebooks(
+            w_norm, stages=stages, dim=dim, k=k, sample_size=sample_size,
+            iterations=iterations, seed=seed, init=init)
+        rep = encode_additive(w_norm, codebooks, dim=dim,
+                              refinement_passes=refinement_passes)
+    else:
+        codebooks = train_additive_codebooks_weighted(
+            w_norm, moments, stages=stages, dim=dim, k=k,
+            sample_size=sample_size, iterations=iterations, seed=seed,
+            init=init)
+        rep = encode_additive_weighted(
+            w_norm, codebooks, moments, dim=dim,
+            refinement_passes=refinement_passes)
+    return fit_additive_group_scales(w, rep, group=group, moments=moments)
+
+
+def scaled_additive_lookup_kernel(
+        x: np.ndarray, rep: ScaledAdditiveRepresentation,
+        stats: KernelStats | None = None,
+        *, limits: KernelLimits | None = None) -> np.ndarray:
+    """Lookup direct compute for scaled additive codes (Feature 027).
+
+    Like ``additive_lookup_kernel``, but the ``group/dim`` subvector
+    groups sharing one scale accumulate into an ``m x batch`` buffer
+    first and the per-row scale is applied once per scale group.
+    Never allocates an ``m x n`` array and never decodes a slab; one
+    ``K x batch`` table at a time.
+    """
+    rep._validate()
+    m, n = rep.shape
+    _check_input(x, n)
+    _check_kernel_limits(limits, m, n, int(x.shape[0]), stages=rep.stages)
+    dim, group = rep.dim, rep.group
+    _peak_baseline = _start_peak(stats)
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
+    scales = rep.scales.astype(np.float32)
+    codes_t = np.ascontiguousarray(rep.codes.transpose(0, 2, 1))  # no copy
+    yt = np.zeros((m, x.shape[0]), dtype=np.float32)
+    buffer = np.zeros((m, x.shape[0]), dtype=np.float32)
+    per_group = group // dim
+    for sg in range(n // group):
+        buffer.fill(0.0)
+        for j in range(per_group):
+            g = sg * per_group + j
+            x_g_t = x[:, g * dim:(g + 1) * dim].T
+            for s in range(rep.stages):
+                table = centers[s] @ x_g_t  # K x batch
+                if stats is not None:
+                    stats.max_lookup_table_bytes = max(
+                        stats.max_lookup_table_bytes, table.nbytes)
+                buffer += table[codes_t[s, g]]
+            if stats is not None:
+                stats.groups_processed += 1
+        yt += buffer * scales[:, sg][:, None]
+    _finish_peak(stats, _peak_baseline)
+    return np.ascontiguousarray(yt.T)
+
+
+def decode_scaled_additive_reference(
+        rep: ScaledAdditiveRepresentation) -> np.ndarray:
+    """Test-only full decode. Never used on the HPSI kernel path."""
+    rep._validate()
+    m, n = rep.shape
+    out = np.zeros((m, n // rep.dim, rep.dim), dtype=np.float32)
+    for s in range(rep.stages):
+        out += rep.codebooks[s].astype(np.float32)[rep.codes[s]]
+    grouped = out.reshape(m, n // rep.group, rep.group)
+    scales = rep.scales.astype(np.float32)
+    return (grouped * scales[:, :, None]).reshape(m, n)
 
 
 # -- metrics ----------------------------------------------------------------
