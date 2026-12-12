@@ -601,10 +601,12 @@ def train_codebook(
             for j in range(dim)], axis=1).astype(np.float32)
         new = np.where(counts[:, None] > 0,
                        sums / np.maximum(counts, 1)[:, None], centers)
-        for j in np.flatnonzero(counts == 0):
-            # deterministic reseed: sample point farthest from its center
+        empty = np.flatnonzero(counts == 0)
+        if len(empty):
+            # deterministic reseed: sample point farthest from its center;
+            # distance depends only on centers/labels, compute once (047)
             d = ((sample - centers[labels]) ** 2).sum(axis=1)
-            new[j] = sample[int(np.argmax(d))]
+            new[empty] = sample[int(np.argmax(d))]
         if np.array_equal(new, centers):
             centers = new
             break
@@ -848,12 +850,12 @@ def train_codebook_weighted(
     sample_a = col_weights[sample_idx % (n // dim)]
     centers = _initial_centers(sample, k, rng, _check_init(init),
                                weights=sample_a)
+    weighted = sample_a * sample  # loop invariant (Feature 047)
     for _ in range(iterations):
         labels = _weighted_labels(sample, sample_a, centers)
         # Vectorised weighted center update, as in train_codebook.
         # A coordinate with zero total weight keeps its center:
         # calibration never activates it, so it earns no rate.
-        weighted = sample_a * sample
         sums = np.stack([
             np.bincount(labels, weights=weighted[:, j], minlength=k)
             for j in range(dim)], axis=1).astype(np.float32)
@@ -862,10 +864,12 @@ def train_codebook_weighted(
             for j in range(dim)], axis=1).astype(np.float32)
         new = np.where(denom > 0, sums / np.maximum(denom, 1e-30), centers)
         counts = np.bincount(labels, minlength=k)
-        for j in np.flatnonzero(counts == 0):
-            # deterministic reseed: largest weighted distortion
+        empty = np.flatnonzero(counts == 0)
+        if len(empty):
+            # deterministic reseed: largest weighted distortion;
+            # distance depends only on centers/labels, compute once (047)
             d = (sample_a * (sample - centers[labels]) ** 2).sum(axis=1)
-            new[j] = sample[int(np.argmax(d))]
+            new[empty] = sample[int(np.argmax(d))]
         if np.array_equal(new, centers):
             centers = new
             break

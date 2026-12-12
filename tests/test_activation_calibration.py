@@ -192,3 +192,21 @@ class BroadcastLabelsTest(unittest.TestCase):
         self.assertTrue(bool((a == b).all()))
         rep = codec.encode_codebook(w, a, dim=2)
         self.assertEqual(rep.codes.shape, (64, 64))
+
+
+class InvariantHoistTest(unittest.TestCase):
+    """Feature 047: hoisted invariants, identical deterministic output."""
+
+    def test_empty_cluster_reseed_deterministic(self):
+        rng = np.random.default_rng(0)
+        w = rng.standard_normal((512, 64)).astype(np.float32)
+        w[:400] = w[0]  # duplicates force empty clusters at k=256
+        a = codec.train_codebook(w, k=256, dim=2, iterations=10)
+        b = codec.train_codebook(w, k=256, dim=2, iterations=10)
+        self.assertTrue(bool((a == b).all()))
+        self.assertTrue(bool(np.isfinite(a).all()))
+        moments = np.ones(64)
+        c = codec.train_codebook_weighted(w, moments, k=256, dim=2, iterations=10)
+        d = codec.train_codebook_weighted(w, moments, k=256, dim=2, iterations=10)
+        self.assertTrue(bool((c == d).all()))
+        self.assertTrue(bool(np.isfinite(c).all()))
