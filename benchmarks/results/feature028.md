@@ -1,0 +1,32 @@
+# Feature 028 results
+
+- fp16: PPL 5.050 NLL 1.6194
+- int4: PPL 8.791 NLL 2.1737 bpw 4.125 artifact 9.73 MB encode 6.4 s mse 3.950e-05
+- dim4-sqrt: PPL 6.735 NLL 1.9073 bpw 4.167 artifact 9.83 MB encode 137.6 s mse 8.027e-05
+- dim2-mom: PPL 6.989 NLL 1.9443 bpw 4.135 artifact 9.76 MB encode 39.3 s mse 1.743e-04
+- dim2-sqrt: PPL 6.604 NLL 1.8877 bpw 4.135 artifact 9.76 MB encode 39.4 s mse 5.002e-05
+- dim2-sqrt+emb: PPL 8.961 NLL 2.1929 bpw 4.128 artifact 36.32 MB encode 81.8 s mse 2.909e-05
+- kernel dim2-sqrt-hybrid [512, 2048] batch 1: 11.18 ms median, peak 0.04936 MB
+- kernel int4 [512, 2048] batch 1: 3.91 ms median, peak 8.91592 MB
+- kernel fp32_dense [512, 2048] batch 1: 1.11 ms median, peak None MB
+- kernel dim2-sqrt-hybrid [512, 2048] batch 64: 121.73 ms median, peak 0.759144 MB
+- kernel int4 [512, 2048] batch 64: 102.58 ms median, peak 9.044944 MB
+- kernel fp32_dense [512, 2048] batch 64: 99.27 ms median, peak None MB
+- kernel dim2-sqrt-hybrid [2048, 512] batch 1: 2.91 ms median, peak 0.080048 MB
+- kernel int4 [2048, 512] batch 1: 3.56 ms median, peak 2.237424 MB
+- kernel fp32_dense [2048, 512] batch 1: 1.01 ms median, peak None MB
+- kernel dim2-sqrt-hybrid [2048, 512] batch 64: 28.09 ms median, peak 1.707936 MB
+- kernel int4 [2048, 512] batch 64: 98.44 ms median, peak 2.75352 MB
+- kernel fp32_dense [2048, 512] batch 64: 95.55 ms median, peak None MB
+- kernel dim2-sqrt-hybrid [1536, 512] batch 1: 2.62 ms median, peak 0.061616 MB
+- kernel int4 [1536, 512] batch 1: 2.72 ms median, peak 2.235376 MB
+- kernel fp32_dense [1536, 512] batch 1: 0.76 ms median, peak None MB
+- kernel dim2-sqrt-hybrid [1536, 512] batch 64: 23.20 ms median, peak 1.306528 MB
+- kernel int4 [1536, 512] batch 64: 80.74 ms median, peak 2.622448 MB
+- kernel fp32_dense [1536, 512] batch 64: 79.56 ms median, peak None MB
+- kernel dim2-sqrt-hybrid [512, 512] batch 1: 1.95 ms median, peak 0.024752 MB
+- kernel int4 [512, 512] batch 1: 0.99 ms median, peak 2.231248 MB
+- kernel fp32_dense [512, 512] batch 1: 0.26 ms median, peak None MB
+- kernel dim2-sqrt-hybrid [512, 512] batch 64: 15.29 ms median, peak 0.503712 MB
+- kernel int4 [512, 512] batch 64: 18.47 ms median, peak 2.360272 MB
+- kernel fp32_dense [512, 512] batch 64: 17.22 ms median, peak None MB
