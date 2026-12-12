@@ -1,0 +1,78 @@
+{
+  "feature": "029-native-batch1-lookup",
+  "compiler_flags": [
+    "-O3",
+    "-march=native"
+  ],
+  "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "trials": 15,
+  "batch": 1,
+  "rows": [
+    {
+      "shape": [
+        512,
+        2048
+      ],
+      "stages": 2,
+      "bits_per_weight": 2.0,
+      "numpy_lookup_ms": 3.8220760000058362,
+      "native_ms": 0.5145719999291032,
+      "speedup_vs_numpy": 7.427679703777965,
+      "fp16_dense_ms": 7.19417700008762,
+      "int_ms": 4.231049999930292,
+      "max_abs_err_vs_numpy": 7.152557373046875e-07,
+      "native_extra_bytes": 11264,
+      "dense_f16_bytes": 2097152
+    },
+    {
+      "shape": [
+        512,
+        2048
+      ],
+      "stages": 4,
+      "bits_per_weight": 4.0,
+      "numpy_lookup_ms": 7.491932999982964,
+      "native_ms": 1.0756740000488207,
+      "speedup_vs_numpy": 6.964873186153922,
+      "fp16_dense_ms": 6.974936999995407,
+      "int_ms": 3.7003229999754694,
+      "max_abs_err_vs_numpy": 1.2516975402832031e-06,
+      "native_extra_bytes": 11264,
+      "dense_f16_bytes": 2097152
+    },
+    {
+      "shape": [
+        2048,
+        512
+      ],
+      "stages": 4,
+      "bits_per_weight": 4.0,
+      "numpy_lookup_ms": 2.783055999998396,
+      "native_ms": 0.5217020000145567,
+      "speedup_vs_numpy": 5.334570310101825,
+      "fp16_dense_ms": 6.736019000072702,
+      "int_ms": 3.7846289999379223,
+      "max_abs_err_vs_numpy": 5.364418029785156e-07,
+      "native_extra_bytes": 17408,
+      "dense_f16_bytes": 2097152
+    },
+    {
+      "shape": [
+        4096,
+        4096
+      ],
+      "stages": 4,
+      "bits_per_weight": 4.0,
+      "numpy_lookup_ms": 32.95512600004713,
+      "native_ms": 6.9426190000285715,
+      "speedup_vs_numpy": 4.746785903116894,
+      "fp16_dense_ms": 342.5710579999759,
+      "int_ms": 102.89514600003713,
+      "max_abs_err_vs_numpy": 3.933906555175781e-06,
+      "native_extra_bytes": 25600,
+      "dense_f16_bytes": 33554432
+    }
+  ],
+  "note": "synthetic codes/centers; kernel timing only; shared VM; D-15 G0 not approved"
+}
