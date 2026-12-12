@@ -227,3 +227,19 @@ class MomentsInplaceTest(unittest.TestCase):
         expected = moments / moments.mean()
         self.assertTrue(bool((got == expected).all()))
         self.assertTrue(bool((x == before).all()))
+
+
+class MomentsNormalizeInplaceTest(unittest.TestCase):
+    """Feature 050: reused sum buffer + in-place normalise, bit-identical."""
+
+    def test_bit_identical_multi_chunk(self):
+        rng = np.random.default_rng(11)
+        x = rng.standard_normal((5000, 48)).astype(np.float32)
+        got = codec.diagonal_moments(x)
+        total = np.zeros(48, dtype=np.float64)
+        for s in range(0, x.shape[0], 1024):
+            total += (x[s:s + 1024].astype(np.float64) ** 2).sum(axis=0)
+        moments = total / x.shape[0]
+        expected = moments / moments.mean()
+        self.assertTrue(bool((got == expected).all()))
+        self.assertAlmostEqual(float(got.mean()), 1.0, places=12)

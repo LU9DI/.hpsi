@@ -643,17 +643,22 @@ def diagonal_moments(x_cal: np.ndarray) -> np.ndarray:
     # Chunked accumulation: no float64 copy of the whole calibration
     # set (it can be far larger than the weight matrix).
     total = np.zeros(x_cal.shape[1], dtype=np.float64)
+    # Feature 050: reuse the column-sum buffer and normalise in place;
+    # identical arithmetic and summation order, bit-identical result.
+    col_sum = np.empty(x_cal.shape[1], dtype=np.float64)
     for start in range(0, x_cal.shape[0], 1024):
         chunk = x_cal[start:start + 1024].astype(np.float64)
         # Feature 049: square in place on the float64 copy; identical
         # arithmetic and summation order, one less chunk allocation.
         np.multiply(chunk, chunk, out=chunk)
-        total += chunk.sum(axis=0)
-    moments = total / x_cal.shape[0]
-    mean = float(moments.mean())
+        chunk.sum(axis=0, out=col_sum)
+        total += col_sum
+    total /= x_cal.shape[0]
+    mean = float(total.mean())
     if mean == 0.0:
         raise ValueError("calibration inputs are all zero; moments undefined")
-    return moments / mean
+    total /= mean
+    return total
 
 
 def _check_moments(moments: np.ndarray, n: int) -> np.ndarray:
