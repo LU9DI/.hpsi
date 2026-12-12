@@ -1,0 +1,200 @@
+{
+  "smoke": false,
+  "model": "EleutherAI/pythia-410m-deduped",
+  "license": "Apache-2.0 (Hugging Face API, EleutherAI/pythia-410m-deduped)",
+  "model_file_bytes": 911373632,
+  "model_sha256": "e7ae132489f63d5d86009a8178a75c7d5d195410d067fca01a3160623e370fae",
+  "config": {
+    "hidden_size": 1024,
+    "num_hidden_layers": 24,
+    "num_attention_heads": 16,
+    "intermediate_size": 4096,
+    "vocab_size": 50304,
+    "rotary_pct": 0.25
+  },
+  "total_params": 405334208,
+  "eval_tokens": 512,
+  "cal_tokens": 512,
+  "variants": [
+    {
+      "variant": "fp16",
+      "ppl": 3.2733207734457546,
+      "nll": 1.1858049966580382
+    },
+    {
+      "variant": "int4",
+      "ppl": 4.28493926327178,
+      "nll": 1.4551063776836584,
+      "encode_s": 81.78054306700005,
+      "artifact_mb": 155.713536,
+      "bpw": 4.125,
+      "weight_mse": 9.684255827677487e-06,
+      "quantized_params": 301989888,
+      "total_model_mb_fp16_rest": 362.402176
+    },
+    {
+      "variant": "dim2-sqrt",
+      "ppl": 3.842327169086821,
+      "nll": 1.3460782166517833,
+      "encode_s": 247.61711928800014,
+      "artifact_mb": 155.81184,
+      "bpw": 4.127604166666667,
+      "weight_mse": 1.0155130286904068e-05,
+      "quantized_params": 301989888,
+      "total_model_mb_fp16_rest": 362.50048
+    }
+  ],
+  "kernels": [
+    {
+      "shape": [
+        3072,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "dim2-sqrt-hybrid",
+      "median_ms": 7.051231999867014,
+      "peak_mb": 0.166096
+    },
+    {
+      "shape": [
+        3072,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "int4",
+      "median_ms": 10.498611000002711,
+      "peak_mb": 4.469744
+    },
+    {
+      "shape": [
+        3072,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "fp32_dense",
+      "median_ms": 3.1788660000984237,
+      "peak_mb": null
+    },
+    {
+      "shape": [
+        3072,
+        1024
+      ],
+      "batch": 64,
+      "kernel": "dim2-sqrt-hybrid",
+      "median_ms": 86.85175199980222,
+      "peak_mb": 2.559936
+    },
+    {
+      "shape": [
+        3072,
+        1024
+      ],
+      "batch": 64,
+      "kernel": "int4",
+      "median_ms": 220.98322499982714,
+      "peak_mb": 5.243888
+    },
+    {
+      "shape": [
+        3072,
+        1024
+      ],
+      "batch": 64,
+      "kernel": "fp32_dense",
+      "median_ms": 210.28835900006015,
+      "peak_mb": null
+    },
+    {
+      "shape": [
+        1024,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "dim2-sqrt-hybrid",
+      "median_ms": 4.545745000086754,
+      "peak_mb": 0.0596
+    },
+    {
+      "shape": [
+        1024,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "int4",
+      "median_ms": 3.6357110000153625,
+      "peak_mb": 4.461552
+    },
+    {
+      "shape": [
+        1024,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "fp32_dense",
+      "median_ms": 1.054490999877089,
+      "peak_mb": null
+    },
+    {
+      "shape": [
+        4096,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "dim2-sqrt-hybrid",
+      "median_ms": 8.509899000046062,
+      "peak_mb": 0.219344
+    },
+    {
+      "shape": [
+        4096,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "int4",
+      "median_ms": 14.704486999789879,
+      "peak_mb": 4.47384
+    },
+    {
+      "shape": [
+        4096,
+        1024
+      ],
+      "batch": 1,
+      "kernel": "fp32_dense",
+      "median_ms": 4.24072900000283,
+      "peak_mb": null
+    },
+    {
+      "shape": [
+        1024,
+        4096
+      ],
+      "batch": 1,
+      "kernel": "dim2-sqrt-hybrid",
+      "median_ms": 17.680029000075592,
+      "peak_mb": 0.157904
+    },
+    {
+      "shape": [
+        1024,
+        4096
+      ],
+      "batch": 1,
+      "kernel": "int4",
+      "median_ms": 13.6448890000338,
+      "peak_mb": 17.830896
+    },
+    {
+      "shape": [
+        1024,
+        4096
+      ],
+      "batch": 1,
+      "kernel": "fp32_dense",
+      "median_ms": 4.494719999911467,
+      "peak_mb": null
+    }
+  ],
+  "peak_rss_mb": 3557.5390625
+}
