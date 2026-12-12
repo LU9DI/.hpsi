@@ -1,0 +1,219 @@
+{
+  "feature": "039 joint code entropy on canonical fixture tensor",
+  "fixture": {
+    "repo": "EleutherAI/pythia-70m-deduped",
+    "revision": "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c",
+    "url": "https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/e93a9faa9c77e5d09219f6c868bfc7a1bd65593c/model.safetensors",
+    "license": "apache-2.0",
+    "source": "local file /home/hatch/workspace/hpsi/g0-eval/model.safetensors",
+    "size_bytes": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd",
+    "identity_verified": true,
+    "tensor_count": 94,
+    "tensor": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+    "tensor_shape": [
+      512,
+      2048
+    ],
+    "tensor_dtype": "F16",
+    "tensor_sha256": "80ed0b9eb9098a027ed8a70dfff41e65693ee6b2c0778751f1fe99b4a7734d86"
+  },
+  "protocol": {
+    "train_sample": 32768,
+    "iterations": 10,
+    "init": "kmeans++",
+    "beam_width": 8,
+    "shuffle_seed": 7,
+    "note": "same encode protocol as Feature 024"
+  },
+  "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+  "variants": {
+    "additive2": {
+      "encode_s": 32.38653183800125,
+      "weight_mse": 8.331696881214157e-05,
+      "codes_per_stage": 131072,
+      "code_usage": {
+        "stages": [
+          {
+            "codes": 131072,
+            "k": 256,
+            "used_centers": 256,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.829836061673223,
+            "fixed_bits_per_code": 8.0,
+            "waste_bits_per_code": 0.1701639383267768,
+            "perplexity": 227.51787128289882
+          },
+          {
+            "codes": 131072,
+            "k": 256,
+            "used_centers": 256,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.842587169624114,
+            "fixed_bits_per_code": 8.0,
+            "waste_bits_per_code": 0.15741283037588616,
+            "perplexity": 229.53767676121763
+          }
+        ],
+        "dim": 8,
+        "fixed_bits_per_weight": 2.0,
+        "entropy_floor_bits_per_weight": 1.9590529039121671,
+        "waste_bits_per_weight": 0.04094709608783287
+      },
+      "joint_code_usage": {
+        "pairs": [
+          {
+            "stages": [
+              0,
+              1
+            ],
+            "samples": 131072,
+            "joint_bins_total": 65536,
+            "joint_bins_used": 45552,
+            "entropy_a_bits_per_code": 7.829836061673223,
+            "entropy_b_bits_per_code": 7.842587169624114,
+            "joint_entropy_bits_per_code": 15.1859861039413,
+            "joint_entropy_mm_bits_per_code": 15.436673519283758,
+            "conditional_entropy_bits_per_code": 7.356150042268077,
+            "conditional_entropy_mm_bits_per_code": 7.605434079179495,
+            "mutual_information_bits_per_code": 0.4864371273560373,
+            "mutual_information_mm_bits_per_code": 0.23855646887565918,
+            "shuffle_mi_bits_per_code": 0.35458435919561637,
+            "excess_mi_bits_per_code": 0.1318527681604209
+          }
+        ],
+        "dim": 8,
+        "independent_floor_bits_per_weight": 1.9590529039121671,
+        "independent_floor_mm_bits_per_weight": 1.9594037485199272,
+        "chain_floor_bits_per_weight": 1.8982482629926625,
+        "chain_floor_mm_bits_per_weight": 1.9295841899104698,
+        "joint_gain_bits_per_weight": 0.06080464091950466,
+        "joint_gain_mm_bits_per_weight": 0.029819558609457397,
+        "excess_joint_gain_bits_per_weight": 0.016481596020052613
+      }
+    },
+    "additive4": {
+      "encode_s": 84.39913838800021,
+      "weight_mse": 8.535231359019235e-06,
+      "codes_per_stage": 131072,
+      "code_usage": {
+        "stages": [
+          {
+            "codes": 131072,
+            "k": 256,
+            "used_centers": 256,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.827056415161428,
+            "fixed_bits_per_code": 8.0,
+            "waste_bits_per_code": 0.1729435848385723,
+            "perplexity": 227.07993368135266
+          },
+          {
+            "codes": 131072,
+            "k": 256,
+            "used_centers": 256,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.835165148833517,
+            "fixed_bits_per_code": 8.0,
+            "waste_bits_per_code": 0.164834851166483,
+            "perplexity": 228.35984038542188
+          },
+          {
+            "codes": 131072,
+            "k": 256,
+            "used_centers": 256,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.720801212321106,
+            "fixed_bits_per_code": 8.0,
+            "waste_bits_per_code": 0.2791987876788937,
+            "perplexity": 210.95642424546807
+          },
+          {
+            "codes": 131072,
+            "k": 256,
+            "used_centers": 255,
+            "dead_centers": 1,
+            "entropy_bits_per_code": 7.593646920888631,
+            "fixed_bits_per_code": 8.0,
+            "waste_bits_per_code": 0.4063530791113692,
+            "perplexity": 193.15924520488534
+          }
+        ],
+        "dim": 8,
+        "fixed_bits_per_weight": 4.0,
+        "entropy_floor_bits_per_weight": 3.872083712150585,
+        "waste_bits_per_weight": 0.1279162878494149
+      },
+      "joint_code_usage": {
+        "pairs": [
+          {
+            "stages": [
+              0,
+              1
+            ],
+            "samples": 131072,
+            "joint_bins_total": 65536,
+            "joint_bins_used": 45824,
+            "entropy_a_bits_per_code": 7.827056415161428,
+            "entropy_b_bits_per_code": 7.835165148833517,
+            "joint_entropy_bits_per_code": 15.19631994581935,
+            "joint_entropy_mm_bits_per_code": 15.448504298154917,
+            "conditional_entropy_bits_per_code": 7.369263530657923,
+            "conditional_entropy_mm_bits_per_code": 7.62004450456245,
+            "mutual_information_bits_per_code": 0.46590161817559306,
+            "mutual_information_mm_bits_per_code": 0.21652402270210835,
+            "shuffle_mi_bits_per_code": 0.354541209804097,
+            "excess_mi_bits_per_code": 0.11136040837149608
+          },
+          {
+            "stages": [
+              1,
+              2
+            ],
+            "samples": 131072,
+            "joint_bins_total": 65536,
+            "joint_bins_used": 43096,
+            "entropy_a_bits_per_code": 7.835165148833517,
+            "entropy_b_bits_per_code": 7.720801212321106,
+            "joint_entropy_bits_per_code": 15.158695239841435,
+            "joint_entropy_mm_bits_per_code": 15.395866194687283,
+            "conditional_entropy_bits_per_code": 7.323530091007918,
+            "conditional_entropy_mm_bits_per_code": 7.559297667422726,
+            "mutual_information_bits_per_code": 0.39727112131318876,
+            "mutual_information_mm_bits_per_code": 0.16290692332941958,
+            "shuffle_mi_bits_per_code": 0.33325268156071175,
+            "excess_mi_bits_per_code": 0.06401843975247701
+          },
+          {
+            "stages": [
+              2,
+              3
+            ],
+            "samples": 131072,
+            "joint_bins_total": 65536,
+            "joint_bins_used": 37101,
+            "entropy_a_bits_per_code": 7.720801212321106,
+            "entropy_b_bits_per_code": 7.593646920888631,
+            "joint_entropy_bits_per_code": 14.897454370328905,
+            "joint_entropy_mm_bits_per_code": 15.10163217343323,
+            "conditional_entropy_bits_per_code": 7.176653158007799,
+            "conditional_entropy_mm_bits_per_code": 7.3794275826810845,
+            "mutual_information_bits_per_code": 0.416993762880832,
+            "mutual_information_mm_bits_per_code": 0.21561721319375948,
+            "shuffle_mi_bits_per_code": 0.313373209100952,
+            "excess_mi_bits_per_code": 0.10362055377988
+          }
+        ],
+        "dim": 8,
+        "independent_floor_bits_per_weight": 3.872083712150585,
+        "independent_floor_mm_bits_per_weight": 3.872784713435502,
+        "chain_floor_bits_per_weight": 3.7120628993543834,
+        "chain_floor_mm_bits_per_weight": 3.7984036935323413,
+        "joint_gain_bits_per_weight": 0.16002081279620173,
+        "joint_gain_mm_bits_per_weight": 0.0743810199031607,
+        "excess_joint_gain_bits_per_weight": 0.034874925237981635
+      }
+    }
+  },
+  "g0_approved": false
+}
