@@ -163,6 +163,10 @@ class ActivationCalibrationTests(unittest.TestCase):
             codec.diagonal_moments(np.full((4, self.n), np.nan, dtype=np.float32))
         with self.assertRaises(ValueError):
             codec.diagonal_moments(np.array([[1e200, 1.0]]))
+        # Tiny finite inputs square to 0 (underflow), not all-zero:
+        # scale-invariant moments must still be recovered.
+        tiny = codec.diagonal_moments(np.array([[1e-200, 2e-200]]))
+        np.testing.assert_allclose(tiny, [0.4, 1.6], rtol=1e-12)
         good = codec.diagonal_moments(self.x_cal)
         for bad in (np.ones(self.n + 1), -good, np.zeros(self.n),
                     np.full(self.n, np.inf)):

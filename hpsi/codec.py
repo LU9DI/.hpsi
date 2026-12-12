@@ -642,12 +642,19 @@ def diagonal_moments(x_cal: np.ndarray) -> np.ndarray:
     _check_finite(x_cal, "x_cal")
     # Chunked accumulation: no float64 copy of the whole calibration
     # set (it can be far larger than the weight matrix).
+    # Feature 052: moments are normalised to mean 1, hence scale
+    # invariant; tiny finite inputs (e.g. 1e-200) square to 0 and were
+    # misreported as all-zero. Rescale by the peak only in that range,
+    # keeping the normal path bit-identical. Overflow still fails
+    # closed below (Feature 051).
+    peak = max(abs(float(x_cal.min())), abs(float(x_cal.max())))
+    scale = peak if 0.0 < peak < 1e-150 else 1.0
     total = np.zeros(x_cal.shape[1], dtype=np.float64)
     # Feature 050: reuse the column-sum buffer and normalise in place;
     # identical arithmetic and summation order, bit-identical result.
     col_sum = np.empty(x_cal.shape[1], dtype=np.float64)
     for start in range(0, x_cal.shape[0], 1024):
-        chunk = x_cal[start:start + 1024].astype(np.float64)
+        chunk = x_cal[start:start + 1024].astype(np.float64) / scale
         # Feature 049: square in place on the float64 copy; identical
         # arithmetic and summation order, one less chunk allocation.
         np.multiply(chunk, chunk, out=chunk)
