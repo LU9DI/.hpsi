@@ -1,0 +1,138 @@
+{
+  "batch": 64,
+  "config": {
+    "beam_width": 8,
+    "dim": 8,
+    "init": "kmeans++",
+    "k": 256,
+    "matrix_seed": 7,
+    "pipeline": "greedy train + beam encode (no pair refinement, no multi-restart)",
+    "train_iterations": 10,
+    "train_sample_size": 16384
+  },
+  "disclosure": "Synthetic Gaussian i.i.d. weights (seed 7) and held-out synthetic inputs; synthetic weights are not a real tensor and this is not a real-model claim (D-15 G0 fixture unavailable). The entropy floor is for independent per-stage entropy coding and ignores cross-stage correlation, codebook/index overhead and random-access cost; it is a wasted-rate diagnostic, not a format proposal. Encode seconds are cumulative encoder time including codebook training, single run on a shared VM (noisy; read as order of magnitude).",
+  "environment": {
+    "numpy": "1.26.4",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "feature": "023 code-usage entropy diagnostic",
+  "size": 512,
+  "trials": 7,
+  "variants": {
+    "additive2": {
+      "artifact_bytes": 74032,
+      "bits_per_weight": 2.25927734375,
+      "code_usage": {
+        "dim": 8,
+        "entropy_floor_bits_per_weight": 1.9916855391496884,
+        "fixed_bits_per_weight": 2.0,
+        "stages": [
+          {
+            "codes": 32768,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.951258702235719,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 247.495537454028,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.04874129776428138
+          },
+          {
+            "codes": 32768,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.9822256109617875,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 252.86536092848846,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.01777438903821249
+          }
+        ],
+        "waste_bits_per_weight": 0.008314460850311622
+      },
+      "codebooks_bytes": 8192,
+      "codes_bytes": 65536,
+      "encode_s": 4.548255487999995,
+      "error_held_out": {
+        "cosine": 0.9533038281638275,
+        "max_abs": 1.2867491543293,
+        "relative_l2": 0.30250592655597053
+      },
+      "latency": {
+        "median_ms": 13.92215300074895,
+        "min_ms": 13.664877998962766,
+        "p95_ms": 19.525998999597505,
+        "trials": 7
+      },
+      "weight_mse": 0.0001789795933291316
+    },
+    "additive4": {
+      "artifact_bytes": 147760,
+      "bits_per_weight": 4.50927734375,
+      "code_usage": {
+        "dim": 8,
+        "entropy_floor_bits_per_weight": 3.9541470004080326,
+        "fixed_bits_per_weight": 4.0,
+        "stages": [
+          {
+            "codes": 32768,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.948065504495176,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 246.94834750502028,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.051934495504823985
+          },
+          {
+            "codes": 32768,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.980020790365289,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 252.47921074722288,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.01997920963471067
+          },
+          {
+            "codes": 32768,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.908449935183915,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 240.25954467865614,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.09155006481608474
+          },
+          {
+            "codes": 32768,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.796639773219878,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 222.34247573486968,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.20336022678012178
+          }
+        ],
+        "waste_bits_per_weight": 0.045852999591967425
+      },
+      "codebooks_bytes": 16384,
+      "codes_bytes": 131072,
+      "encode_s": 10.144644358000733,
+      "error_held_out": {
+        "cosine": 0.995986529291447,
+        "max_abs": 0.37745845317840576,
+        "relative_l2": 0.08959847675402326
+      },
+      "latency": {
+        "median_ms": 27.338738000253215,
+        "min_ms": 27.10838199891441,
+        "p95_ms": 27.701442000761745,
+        "trials": 7
+      },
+      "weight_mse": 1.5527553841820918e-05
+    }
+  }
+}
