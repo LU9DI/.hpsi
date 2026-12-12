@@ -323,3 +323,19 @@ nenhuma substitui o fixture do D-15 G0 nem autoriza claim real.
   detalhes em `specs/024-real-tensor-canonical-fixture/converge.md`.
   A afirmação anterior de fixture indisponível/sem origem vale só
   para o registro da `main` até esta feature.
+
+## Atualização 2026-12-11 (Feature 025)
+
+- **Triple-joint no pipeline final do multi-restart (Feature
+  025):** item aberto do converge da 022; `triple_joint_passes`
+  acrescenta triple-joint (016) depois do par só em
+  baseline+finalista, default 0 reproduz a 022 bit a bit e, por
+  ser último passo guardado, nunca piora vs triple0 (prometido).
+  Sintético 512x512, mesma taxa: mr4 misto joint1 triple1
+  −1,97%/−3,13% de MSE sobre triple0 (3/4 estágios), held-out
+  melhorando junto; tempos de encode sob contenção, só ordem de
+  grandeza. Benchmark em `benchmarks/feature025.py` +
+  `benchmarks/results/feature025.md`; detalhes e ressalvas em
+  `specs/025-triple-joint-multirestart/converge.md`. Valor no
+  tensor real (024) e custo em 4096 seguem não medidos; G0 segue
+  não aprovado.
