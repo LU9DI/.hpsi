@@ -1,0 +1,44 @@
+{
+  "model": "EleutherAI/pythia-410m-deduped",
+  "license": "Apache-2.0 (Hugging Face API, EleutherAI/pythia-410m-deduped)",
+  "cal_tokens": 256,
+  "model_file_bytes": 911373632,
+  "model_sha256": "e7ae132489f63d5d86009a8178a75c7d5d195410d067fca01a3160623e370fae",
+  "cpu_count": 4,
+  "loadavg_before": [
+    1.521484375,
+    1.8193359375,
+    1.5927734375
+  ],
+  "historical": {
+    "encode_dim2_s_030": 332.14,
+    "encode_int4_s_030": 96.95,
+    "ppl512_dim2_029": 3.842,
+    "ppl512_int4_029": 4.285,
+    "ppl128_dim2_030": 28.021
+  },
+  "moments_fast_s": 91.39486577000002,
+  "profile_layer12": {},
+  "encode_dim2_s": 150.95230618899996,
+  "encode_includes_decode_mse": true,
+  "weight_mse": 1.0065611296757501e-05,
+  "quantized_params": 301989888,
+  "artifact_mb": 155.81184,
+  "bpw": 4.127604166666667,
+  "loadavg_after_encode": [
+    0.671875,
+    1.3916015625,
+    1.49609375
+  ],
+  "ppl512": 4.233052353259019,
+  "nll512": 1.4429233293477337,
+  "ppl128": 27.577640226269526,
+  "ppl512_forward_s": 167.78813964100004,
+  "kernel_dense_bytes": 0,
+  "smoke": false,
+  "loadavg_after": [
+    2.18505859375,
+    1.8984375,
+    1.68701171875
+  ]
+}

@@ -42,6 +42,10 @@ Representations for Y = X W^T:
 - Multi-restart additive training (Feature 014): several seeded
   greedy trainings, greedy-distortion finalist, beam+pair pipeline
   guarded against the single-restart baseline.
+- Feature 032: fast encoder-side weighted labelling (dim=2 grid
+  candidate shortlist + exact rescore, ratio-bucketed) and no
+  matrix-sized weight tiles; representation/rate unchanged, the
+  shortlist approximation is declared and distortion-tested.
 
 NumPy is an optional dependency (``bench``/``codec`` extras in
 pyproject.toml); the container core in format/writer/reader remains
@@ -653,14 +657,138 @@ def _weighted_labels(sub: np.ndarray, weights: np.ndarray,
 
     Distortion ``sum_j a_ij (x_ij - c_kj)^2`` expanded as
     ``sum a x^2 - 2 (a x) C^T + a (C^2)^T``, chunked over rows.
+    Feature 032: at dim=2 the expansion is evaluated by
+    broadcasting into a reused buffer instead of two skinny
+    matmuls -- the reference BLAS in the target VM runs those at
+    a fraction of the broadcasting rate; same expansion, same
+    argmin up to fp32 rounding ties.
     """
     labels = np.empty(sub.shape[0], dtype=np.int32)
+    if sub.shape[1] == 2:
+        c0, c1 = centers[:, 0], centers[:, 1]
+        q0, q1 = c0 * c0, c1 * c1
+        buf = np.empty((8192, centers.shape[0]), dtype=np.float32)
+        tmp = np.empty_like(buf)
+        for s in range(0, sub.shape[0], 8192):
+            chunk, a = sub[s:s + 8192], weights[s:s + 8192]
+            b, t = buf[:len(chunk)], tmp[:len(chunk)]
+            np.multiply(chunk[:, 0:1], (-2.0 * c0)[None, :], out=b)
+            b += q0
+            b *= a[:, 0:1]
+            np.multiply(chunk[:, 1:2], (-2.0 * c1)[None, :], out=t)
+            t += q1
+            t *= a[:, 1:2]
+            b += t
+            labels[s:s + 8192] = np.argmin(b, axis=1)
+        return labels
     centers_sq_t = (centers ** 2).T
     for s in range(0, sub.shape[0], 16384):
         chunk, a = sub[s:s + 16384], weights[s:s + 16384]
         # sum_j a_ij x_ij^2 is constant per row: dropped from argmin.
         dist = a @ centers_sq_t - 2.0 * (a * chunk) @ centers.T
         labels[s:s + 16384] = np.argmin(dist, axis=1)
+    return labels
+
+
+# Feature 032 fast labelling: exact labelling costs O(N*K) element
+# operations through a (chunk, K) distance block, which dominated
+# whole-model encode (874 s dim2 vs 332 s INT4 on Pythia-1.4b,
+# Feature 031). At dim=2 the nearest center is a 2-D spatial
+# query: a grid lookup table over the (ratio-scaled) plane stores
+# the _FAST_CANDIDATES nearest centers per cell, each query is
+# rescored exactly over its shortlist only. Declared
+# approximation: a query whose true nearest center falls outside
+# its cell shortlist gets the best shortlist center instead;
+# measured label agreement >= 99.99% and weighted-distortion
+# delta ~1e-5 relative on real Pythia tensors (benchmarks/
+# feature032.py, tests/test_feature032.py). Queries with a zero
+# weight coordinate, small inputs, dim != 2 and small codebooks
+# take the exact path. Representation/rate are unchanged.
+_FAST_LABELS_MIN = 131072
+_FAST_GRID = 96
+_FAST_CANDIDATES = 12
+
+
+def _weighted_labels_fast(sub: np.ndarray, weights: np.ndarray,
+                          centers: np.ndarray) -> np.ndarray:
+    """Shortlist labelling for large dim=2 encodes (Feature 032).
+
+    The weighted nearest center depends on the weight ratio
+    ``a0/a1`` only (overall scale cancels), so queries are
+    bucketed by log2 ratio (1/4/8 buckets by observed span, each
+    with its own grid table built at the bucket's representative
+    ratio) and rescored with their true weights.
+    """
+    n, dim = sub.shape
+    k = centers.shape[0]
+    if dim != 2 or k < 32 or n < _FAST_LABELS_MIN:
+        return _weighted_labels(sub, weights, centers)
+    labels = np.empty(n, dtype=np.int32)
+    degenerate = (weights[:, 0] <= 0) | (weights[:, 1] <= 0)
+    if degenerate.any():
+        idx = np.flatnonzero(degenerate)
+        labels[idx] = _weighted_labels(sub[idx], weights[idx], centers)
+    normal = np.flatnonzero(~degenerate)
+    if len(normal) == 0:
+        return labels
+    lr = np.log2(np.clip(weights[normal, 0] / weights[normal, 1],
+                         2.0 ** -8, 2.0 ** 8))
+    # Robust span (outlier ratios clip into the edge bucket; the
+    # exact rescore still uses true weights) and one grid table
+    # per 4 units of log2 ratio -- table builds dominate if
+    # buckets multiply, and a representative ratio within 4x of
+    # the true one shortlists as well in measurement.
+    sample_lr = lr[::8] if len(lr) > 8192 else lr
+    lo_lr, hi_lr = (float(v) for v in
+                    np.percentile(sample_lr, [0.5, 99.5]))
+    buckets = int(np.clip(np.ceil((hi_lr - lo_lr) / 4.0), 1, 4))
+    mid_lr = 0.5 * (lo_lr + hi_lr)
+    lo_lr, hi_lr = mid_lr - 2.0 * buckets, mid_lr + 2.0 * buckets
+    bucket_of = np.clip(
+        ((lr - lo_lr) / 4.0).astype(np.int32), 0, buckets - 1)
+    grid, top = _FAST_GRID, _FAST_CANDIDATES
+    c0, c1 = centers[:, 0], centers[:, 1]
+    for b in range(buckets):
+        sel = normal[bucket_of == b]
+        if len(sel) == 0:
+            continue
+        rep_lr = lo_lr + 4.0 * (b + 0.5)
+        sr = float(np.sqrt(2.0 ** rep_lr))
+        # Grid over u = (sr*x0, x1); range from the scaled centers,
+        # expanded so boundary cells still shortlist sensibly for
+        # queries outside the center hull (indices clip to edge).
+        v0, v1 = sr * c0, c1
+        lo = np.array([v0.min(), v1.min()], dtype=np.float32)
+        hi = np.array([v0.max(), v1.max()], dtype=np.float32)
+        pad = 0.25 * (hi - lo) + 1e-6
+        lo, hi = lo - pad, hi + pad
+        edges = [np.linspace(lo[j], hi[j], grid + 1, dtype=np.float32)
+                 for j in range(2)]
+        ctr = [(e[:-1] + e[1:]) / 2.0 for e in edges]
+        gx, gy = np.meshgrid(ctr[0], ctr[1])
+        pts = np.stack([gx.ravel(), gy.ravel()], axis=1)
+        vsq = v0 * v0 + v1 * v1
+        lut = np.empty((len(pts), top), dtype=np.uint8)
+        for s in range(0, len(pts), 8192):
+            p = pts[s:s + 8192]
+            dist = (vsq[None, :]
+                    - 2.0 * (p[:, 0:1] * v0[None, :]
+                             + p[:, 1:2] * v1[None, :]))
+            lut[s:s + 8192] = np.argpartition(dist, top, axis=1)[:, :top]
+        scale = grid / (hi - lo)
+        for s in range(0, len(sel), 262144):
+            idx = sel[s:s + 262144]
+            chunk, a = sub[idx], weights[idx]
+            ix = np.clip(((sr * chunk[:, 0] - lo[0]) * scale[0])
+                         .astype(np.int32), 0, grid - 1)
+            iy = np.clip(((chunk[:, 1] - lo[1]) * scale[1])
+                         .astype(np.int32), 0, grid - 1)
+            cand = lut[iy * grid + ix]
+            d0 = chunk[:, 0:1] - c0[cand]
+            d1 = chunk[:, 1:2] - c1[cand]
+            dist = a[:, 0:1] * d0 * d0 + a[:, 1:2] * d1 * d1
+            labels[idx] = cand[np.arange(len(idx)),
+                               np.argmin(dist, axis=1)]
     return labels
 
 
@@ -697,11 +825,12 @@ def train_codebook_weighted(
         raise ValueError("n must be divisible by subvector dim")
     col_weights = _check_moments(moments, n).reshape(n // dim, dim)
     sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
-    weights = np.tile(col_weights, (m, 1))
     rng = np.random.default_rng(seed)
     sample_idx = rng.choice(sub.shape[0], size=min(sample_size, sub.shape[0]),
                              replace=False)
-    sample, sample_a = sub[sample_idx], weights[sample_idx]
+    # Feature 032: sample weights by column index, no (m, n) tile.
+    sample = sub[sample_idx]
+    sample_a = col_weights[sample_idx % (n // dim)]
     centers = _initial_centers(sample, k, rng, _check_init(init),
                                weights=sample_a)
     for _ in range(iterations):
@@ -740,10 +869,15 @@ def encode_codebook_weighted(w: np.ndarray, codebook16: np.ndarray,
         raise ValueError("n must be divisible by subvector dim")
     col_weights = _check_moments(moments, n).reshape(n // dim, dim)
     centers = codebook16.astype(np.float32)
-    sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
-    weights = np.tile(col_weights, (m, 1))
-    codes = _weighted_labels(sub, weights, centers).astype(np.uint8)
-    return CodebookRepresentation(codes.reshape(m, n // dim), codebook16, (m, n), dim)
+    codes = np.empty((m, n // dim), dtype=np.uint8)
+    block_rows = max(1, 1048576 // (n // dim))
+    for r0 in range(0, m, block_rows):
+        rows = slice(r0, min(r0 + block_rows, m))
+        sub = w[rows].reshape(-1, dim)
+        weights = np.tile(col_weights, (rows.stop - rows.start, 1))
+        codes[rows] = _weighted_labels_fast(
+            sub, weights, centers).reshape(-1, n // dim)
+    return CodebookRepresentation(codes, codebook16, (m, n), dim)
 
 
 @dataclass
@@ -920,16 +1054,18 @@ def normalize_groups(w: np.ndarray, group: int = SCALE_GROUP,
     if group < 1 or n % group:
         raise ValueError("group must be >= 1 and divide n")
     grouped = w.reshape(m, n // group, group)
+    # Feature 032: fp32 accumulation (pairwise sum over <= group
+    # terms); the float64 whole-matrix copies cost more than the
+    # RMS itself. Declared rounding change ~1e-6 relative.
     if moments is None:
-        rms = np.sqrt((grouped.astype(np.float64) ** 2).mean(axis=2))
+        rms = np.sqrt((grouped ** 2).mean(axis=2))
     else:
-        col = _check_moments(moments, n).reshape(
-            n // group, group).astype(np.float64)
+        col = _check_moments(moments, n).reshape(n // group, group)
         rms = np.sqrt(
-            (col * grouped.astype(np.float64) ** 2).sum(axis=2)
-            / np.maximum(col.sum(axis=1), 1e-30))
-    safe = np.where(rms > 0, rms, 1.0)
-    return (grouped / safe[:, :, None].astype(np.float32)).reshape(m, n)
+            (col * grouped ** 2).sum(axis=2)
+            / np.maximum(col.sum(axis=1), np.float32(1e-30)))
+    safe = np.where(rms > 0, rms, np.float32(1.0))
+    return (grouped / safe[:, :, None]).reshape(m, n)
 
 
 def fit_group_scales(w: np.ndarray, rep: CodebookRepresentation,
@@ -1259,27 +1395,28 @@ def encode_additive_weighted(
     col_weights = _check_moments(moments, n).reshape(n // dim, dim)
     stages = int(codebooks16.shape[0])
     centers = [codebooks16[s].astype(np.float32) for s in range(stages)]
-    sub = w.reshape(m, n // dim, dim).reshape(-1, dim)
-    weights = np.tile(col_weights, (m, 1))
-    codes = np.empty((stages, sub.shape[0]), dtype=np.uint8)
-    for start in range(0, sub.shape[0], 262144):
-        chunk = sub[start:start + 262144]
-        chunk_a = weights[start:start + 262144]
+    codes = np.empty((stages, m, n // dim), dtype=np.uint8)
+    # Feature 032: row blocks (no matrix-sized weight tile) sized
+    # so the fast shortlist labeller engages on large encodes.
+    block_rows = max(1, 1048576 // (n // dim))
+    for r0 in range(0, m, block_rows):
+        rows = slice(r0, min(r0 + block_rows, m))
+        chunk = w[rows].reshape(-1, dim)
+        chunk_a = np.tile(col_weights, (rows.stop - rows.start, 1))
         approx = np.zeros_like(chunk)
         chunk_codes = np.empty((stages, chunk.shape[0]), dtype=np.uint8)
         for s in range(stages):
-            chunk_codes[s] = _weighted_labels(
+            chunk_codes[s] = _weighted_labels_fast(
                 chunk - approx, chunk_a, centers[s]).astype(np.uint8)
             approx += centers[s][chunk_codes[s]]
         for _ in range(refinement_passes if stages > 1 else 0):
             for s in range(stages):
                 approx -= centers[s][chunk_codes[s]]
-                chunk_codes[s] = _weighted_labels(
+                chunk_codes[s] = _weighted_labels_fast(
                     chunk - approx, chunk_a, centers[s]).astype(np.uint8)
                 approx += centers[s][chunk_codes[s]]
-        codes[:, start:start + chunk.shape[0]] = chunk_codes
-    return AdditiveRepresentation(
-        codes.reshape(stages, m, n // dim), codebooks16, (m, n), dim)
+        codes[:, rows] = chunk_codes.reshape(stages, -1, n // dim)
+    return AdditiveRepresentation(codes, codebooks16, (m, n), dim)
 
 
 MAX_BEAM_WIDTH = 1024
