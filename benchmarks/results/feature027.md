@@ -1,0 +1,25 @@
+# Feature 027 results
+
+- fp16: PPL 5.050 NLL 1.6194
+- int2: PPL 2698.304 NLL 7.9004 bpw 2.125 artifact 5.01 MB encode 3.8 s
+- int4: PPL 8.791 NLL 2.1737 bpw 4.125 artifact 9.73 MB encode 3.9 s
+- scaled+calib2: PPL 276.648 NLL 5.6227 bpw 2.208 artifact 5.21 MB encode 128.7 s
+- scaled+calib4: PPL 11.236 NLL 2.4192 bpw 4.292 artifact 10.13 MB encode 271.0 s
+- int4+emb: PPL 70.735 NLL 4.2589 bpw 4.125 artifact 36.29 MB encode 16.3 s
+- scaled+calib4+emb: PPL 22.439 NLL 3.1108 bpw 4.173 artifact 36.72 MB encode 521.8 s
+- kernel additive4 [512, 2048] batch 1: 22.33 ms median, peak 0.045344 MB
+- kernel scaled4 [512, 2048] batch 1: 25.86 ms median, peak 0.080432 MB
+- kernel int4 [512, 2048] batch 1: 3.69 ms median, peak 8.91604 MB
+- kernel fp32_dense [512, 2048] batch 1: 1.10 ms median, peak None MB
+- kernel additive4 [512, 2048] batch 64: 151.82 ms median, peak 0.368056 MB
+- kernel scaled4 [512, 2048] batch 64: 155.73 ms median, peak 0.559392 MB
+- kernel int4 [512, 2048] batch 64: 74.94 ms median, peak 9.045064 MB
+- kernel fp32_dense [512, 2048] batch 64: 71.93 ms median, peak None MB
+- kernel additive4 [2048, 512] batch 1: 6.60 ms median, peak 0.069896 MB
+- kernel scaled4 [2048, 512] batch 1: 7.61 ms median, peak 0.111152 MB
+- kernel int4 [2048, 512] batch 1: 4.30 ms median, peak 2.237544 MB
+- kernel fp32_dense [2048, 512] batch 1: 1.02 ms median, peak None MB
+- kernel additive4 [2048, 512] batch 64: 45.02 ms median, peak 1.166776 MB
+- kernel scaled4 [2048, 512] batch 64: 54.68 ms median, peak 1.73904 MB
+- kernel int4 [2048, 512] batch 64: 83.06 ms median, peak 2.75364 MB
+- kernel fp32_dense [2048, 512] batch 64: 70.08 ms median, peak None MB
