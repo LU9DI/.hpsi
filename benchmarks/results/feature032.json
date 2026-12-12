@@ -1,0 +1,113 @@
+{
+  "model": "EleutherAI/pythia-410m-deduped",
+  "license": "Apache-2.0 (Hugging Face API, EleutherAI/pythia-410m-deduped)",
+  "model_file_bytes": 911373632,
+  "model_sha256": "e7ae132489f63d5d86009a8178a75c7d5d195410d067fca01a3160623e370fae",
+  "cpu_count": 4,
+  "loadavg_before": [
+    12.62841796875,
+    3.84130859375,
+    1.5126953125
+  ],
+  "historical": {
+    "encode_dim2_s_030": 332.14,
+    "encode_int4_s_030": 96.95,
+    "ppl512_dim2_029": 3.842,
+    "ppl512_int4_029": 4.285,
+    "ppl128_dim2_030": 28.021
+  },
+  "moments_cal128_old_s": 57.91563833800001,
+  "moments_cal128_fast_s": 47.087563793000015,
+  "moments_cal128_max_rel_diff": 0.0,
+  "moments_cal512_fast_s": 182.10532370300007,
+  "profile_layer12": {
+    "gpt_neox.layers.12.attention.query_key_value.weight": {
+      "normalize": 0.006388330000049791,
+      "train_codebook_kmeanspp_lloyd": 0.6745150909999893,
+      "labels_old_matmul": 2.5416261960000384,
+      "labels_old_matmul_distortion": 0.016959452380736668,
+      "labels_old_matmul_agree_exact": null,
+      "labels_exact_bcast": 1.8857360030000336,
+      "labels_exact_bcast_distortion": 0.016959452380736668,
+      "labels_fast_shortlist": 0.7112395560000095,
+      "labels_fast_shortlist_distortion": 0.016959452380736668,
+      "labels_fast_shortlist_agree_exact": 0.9999993642171224,
+      "encode_additive_weighted": 0.713299951999943,
+      "fit_scales": 0.0410185770000453,
+      "decode_mse_bench_only": 0.057669138000051134,
+      "weight_mse": 5.08514312969055e-06
+    },
+    "gpt_neox.layers.12.attention.dense.weight": {
+      "normalize": 0.0020758290000912893,
+      "train_codebook_kmeanspp_lloyd": 0.5441756139999825,
+      "labels_old_matmul": 0.8014135680000436,
+      "labels_old_matmul_distortion": 0.016426539048552513,
+      "labels_old_matmul_agree_exact": null,
+      "labels_exact_bcast": 0.6181593780000867,
+      "labels_exact_bcast_distortion": 0.016426539048552513,
+      "labels_fast_shortlist": 0.2762311830000499,
+      "labels_fast_shortlist_distortion": 0.016426539048552513,
+      "labels_fast_shortlist_agree_exact": 1.0,
+      "encode_additive_weighted": 0.2900837890000503,
+      "fit_scales": 0.01371637100010048,
+      "decode_mse_bench_only": 0.009418071999903077,
+      "weight_mse": 4.502430783759337e-06
+    },
+    "gpt_neox.layers.12.mlp.dense_h_to_4h.weight": {
+      "normalize": 0.008263597999984995,
+      "train_codebook_kmeanspp_lloyd": 0.5750518419999935,
+      "labels_old_matmul": 3.302718945000038,
+      "labels_old_matmul_distortion": 0.016465669497847557,
+      "labels_old_matmul_agree_exact": null,
+      "labels_exact_bcast": 2.8481504100000166,
+      "labels_exact_bcast_distortion": 0.016465669497847557,
+      "labels_fast_shortlist": 0.7920538129999386,
+      "labels_fast_shortlist_distortion": 0.016465669497847557,
+      "labels_fast_shortlist_agree_exact": 0.9999990463256836,
+      "encode_additive_weighted": 0.9494976679999354,
+      "fit_scales": 0.09132264799995937,
+      "decode_mse_bench_only": 0.0708059170000297,
+      "weight_mse": 4.161276137892855e-06
+    },
+    "gpt_neox.layers.12.mlp.dense_4h_to_h.weight": {
+      "normalize": 0.008301874999915526,
+      "train_codebook_kmeanspp_lloyd": 0.6046413049999728,
+      "labels_old_matmul": 3.896728082999971,
+      "labels_old_matmul_distortion": 0.016682559624314308,
+      "labels_old_matmul_agree_exact": null,
+      "labels_exact_bcast": 2.8515602639999997,
+      "labels_exact_bcast_distortion": 0.016682559624314308,
+      "labels_fast_shortlist": 0.935993585999995,
+      "labels_fast_shortlist_distortion": 0.016682559624314308,
+      "labels_fast_shortlist_agree_exact": 1.0,
+      "encode_additive_weighted": 0.9093669149999641,
+      "fit_scales": 0.08799357500004135,
+      "decode_mse_bench_only": 0.0427409850000231,
+      "weight_mse": 3.0972635158832418e-06
+    }
+  },
+  "encode_dim2_s": 124.18653038500008,
+  "encode_includes_decode_mse": true,
+  "weight_mse": 1.015526309721003e-05,
+  "quantized_params": 301989888,
+  "artifact_mb": 155.81184,
+  "bpw": 4.127604166666667,
+  "loadavg_after_encode": [
+    0.83154296875,
+    1.8916015625,
+    1.52978515625
+  ],
+  "ppl512": 3.8474019413112486,
+  "nll512": 1.3473981000672581,
+  "ppl128": 28.057147545636994,
+  "ppl512_forward_s": 153.38582918199995,
+  "kernel_dense_bytes": 0,
+  "smoke": false,
+  "loadavg_after": [
+    1.9970703125,
+    1.978515625,
+    1.62353515625
+  ],
+  "cal_tokens": 512,
+  "moments_fast_s": 182.10532370300007
+}
