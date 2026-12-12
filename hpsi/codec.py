@@ -893,7 +893,9 @@ def encode_codebook_weighted(w: np.ndarray, codebook16: np.ndarray,
     for r0 in range(0, m, block_rows):
         rows = slice(r0, min(r0 + block_rows, m))
         sub = w[rows].reshape(-1, dim)
-        weights = np.tile(col_weights, (rows.stop - rows.start, 1))
+        weights = np.broadcast_to(
+            col_weights[None], (rows.stop - rows.start, n // dim, dim)
+        ).reshape(-1, dim)
         codes[rows] = _weighted_labels_fast(
             sub, weights, centers).reshape(-1, n // dim)
     return CodebookRepresentation(codes, codebook16, (m, n), dim)
@@ -1421,7 +1423,9 @@ def encode_additive_weighted(
     for r0 in range(0, m, block_rows):
         rows = slice(r0, min(r0 + block_rows, m))
         chunk = w[rows].reshape(-1, dim)
-        chunk_a = np.tile(col_weights, (rows.stop - rows.start, 1))
+        chunk_a = np.broadcast_to(
+            col_weights[None], (rows.stop - rows.start, n // dim, dim)
+        ).reshape(-1, dim)
         approx = np.zeros_like(chunk)
         chunk_codes = np.empty((stages, chunk.shape[0]), dtype=np.uint8)
         for s in range(stages):
@@ -1502,7 +1506,8 @@ def encode_additive_beam(
     weights = None
     if moments is not None:
         col_weights = _check_moments(moments, n).reshape(n // dim, dim)
-        weights = np.tile(col_weights, (m, 1))
+        weights = np.broadcast_to(
+            col_weights[None], (m, n // dim, dim)).reshape(-1, dim)
     sub = w.reshape(-1, dim)
     codes = np.empty((stages, sub.shape[0]), dtype=np.uint8)
     # Bound the (chunk, beam, K) score buffer to ~4M fp32 elements
@@ -1652,7 +1657,8 @@ def refine_additive_joint(
     weights = None
     if moments is not None:
         col_weights = _check_moments(moments, n).reshape(n // dim, dim)
-        weights = np.tile(col_weights, (m, 1))
+        weights = np.broadcast_to(
+            col_weights[None], (m, n // dim, dim)).reshape(-1, dim)
     sub = np.ascontiguousarray(w.reshape(-1, dim), dtype=np.float32)
     codes = np.ascontiguousarray(rep.codes.reshape(stages, -1))
     centers = [rep.codebooks[s].astype(np.float32) for s in range(stages)]
@@ -1743,7 +1749,8 @@ def _refit_additive_centers(w: np.ndarray, rep: AdditiveRepresentation,
     weights = None
     if moments is not None:
         col_weights = _check_moments(moments, n).reshape(n // dim, dim)
-        weights = np.tile(col_weights, (m, 1))
+        weights = np.broadcast_to(
+            col_weights[None], (m, n // dim, dim)).reshape(-1, dim)
     sub = np.ascontiguousarray(w.reshape(-1, dim), dtype=np.float32)
     codes = np.ascontiguousarray(rep.codes.reshape(stages, -1))
     centers = [rep.codebooks[s].astype(np.float32) for s in range(stages)]
@@ -1967,7 +1974,8 @@ def refine_additive_pairs(
     weights = None
     if moments is not None:
         col_weights = _check_moments(moments, n).reshape(n // dim, dim)
-        weights = np.tile(col_weights, (m, 1))
+        weights = np.broadcast_to(
+            col_weights[None], (m, n // dim, dim)).reshape(-1, dim)
     sub = np.ascontiguousarray(w.reshape(-1, dim), dtype=np.float32)
     centers = [rep.codebooks[s].astype(np.float32) for s in range(stages)]
     if adaptive:
@@ -2155,7 +2163,8 @@ def refine_additive_triples(
     weights = None
     if moments is not None:
         col_weights = _check_moments(moments, n).reshape(n // dim, dim)
-        weights = np.tile(col_weights, (m, 1))
+        weights = np.broadcast_to(
+            col_weights[None], (m, n // dim, dim)).reshape(-1, dim)
     sub = np.ascontiguousarray(w.reshape(-1, dim), dtype=np.float32)
     centers = [rep.codebooks[s].astype(np.float32) for s in range(stages)]
     # Bound the (chunk, K) and (chunk, take+1, take+1, take+1) score
