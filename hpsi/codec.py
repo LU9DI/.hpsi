@@ -27,6 +27,10 @@ Representations for Y = X W^T:
 - Scaled additive codebook (Feature 027): per-(row, group) fp16
   scales on the additive representation, trained on RMS-normalized
   groups, optional moment weighting/clipping; grouped lookup kernel.
+- Feature 028: smoothed calibration moments (``moments_power``,
+  0.5 measured best), a faster encoder (same representation/rate)
+  and a hybrid slab/lookup scaled-additive kernel. At 4 bits/weight
+  dim 2 / 1 stage beat dim 8 / 4 stages on real Pythia-70m tensors.
 - Beam-search additive encoding (Feature 011): wider encoder-side
   search over the same additive representation, distortion-guarded
   against the greedy encoder.
@@ -481,18 +485,34 @@ def _initial_centers(sample: np.ndarray, k: int, rng: np.random.Generator,
         return sample[init_idx].copy()
     centers = np.empty((k, sample.shape[1]), dtype=np.float32)
     centers[0] = sample[rng.integers(sample.shape[0])]
+    # Feature 028: distortion via the quadratic expansion and the
+    # D^2 pick via cumsum+searchsorted. Same sampling distribution
+    # as rng.choice(p=nearest/total), deterministic, but the RNG
+    # stream differs from the pre-028 implementation, so k-means++
+    # centers for a given seed are not bit-identical to historical
+    # runs. Forgy (the default) is untouched.
+    if weights is None:
+        base = (sample.astype(np.float64) ** 2).sum(axis=1)
+        linear = sample.astype(np.float64)
+        quad = None
+    else:
+        w64 = weights.astype(np.float64)
+        base = (w64 * sample.astype(np.float64) ** 2).sum(axis=1)
+        linear = w64 * sample
+        quad = w64
 
     def distortion(center: np.ndarray) -> np.ndarray:
-        diff = sample - center
-        if weights is None:
-            return (diff ** 2).sum(axis=1)
-        return (weights * diff ** 2).sum(axis=1)
+        c = center.astype(np.float64)
+        tail = float((c ** 2).sum()) if quad is None else quad @ (c ** 2)
+        return np.maximum(base - 2.0 * (linear @ c) + tail, 0.0)
 
     nearest = distortion(centers[0])
     for j in range(1, k):
         total = float(nearest.sum())
         if total > 0.0:
-            pick = rng.choice(sample.shape[0], p=nearest / total)
+            pick = int(np.searchsorted(
+                np.cumsum(nearest), rng.random() * total, side="right"))
+            pick = min(pick, sample.shape[0] - 1)
         else:
             pick = rng.integers(sample.shape[0])
         centers[j] = sample[pick]
@@ -541,17 +561,16 @@ def train_codebook(
         center_sq = (centers ** 2).sum(axis=1)
         for s in range(0, sample.shape[0], 16384):
             chunk = sample[s:s + 16384]
-            dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
+            # ||chunk||^2 is constant per row: dropped from argmin.
+            dist = center_sq - 2.0 * chunk @ centers.T
             labels[s:s + 16384] = np.argmin(dist, axis=1)
-        # Vectorised center update (was a Python loop over k with a
-        # boolean mask per center: ~13x slower per iteration at
-        # k=256/sample=65536). Summation order differs from
-        # members.mean(), so centers can differ by ~1e-9 fp32 from
-        # the loop version; deterministic within this implementation.
-        sums = np.zeros_like(centers)
-        counts = np.zeros(k, dtype=np.int64)
-        np.add.at(sums, labels, sample)
-        np.add.at(counts, labels, 1)
+        # Center update by bincount per coordinate (Feature 028;
+        # np.add.at was the Lloyd bottleneck). Summation order can
+        # differ ~1e-9 fp32 from members.mean(); deterministic here.
+        counts = np.bincount(labels, minlength=k)
+        sums = np.stack([
+            np.bincount(labels, weights=sample[:, j], minlength=k)
+            for j in range(dim)], axis=1).astype(np.float32)
         new = np.where(counts[:, None] > 0,
                        sums / np.maximum(counts, 1)[:, None], centers)
         for j in np.flatnonzero(counts == 0):
@@ -582,7 +601,7 @@ def encode_codebook(w: np.ndarray, codebook16: np.ndarray,
     # reduction-order ties.
     for s in range(0, sub.shape[0], 16384):
         chunk = sub[s:s + 16384]
-        dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
+        dist = center_sq - 2.0 * chunk @ centers.T  # row term dropped
         codes[s:s + 16384] = np.argmin(dist, axis=1).astype(np.uint8)
     return CodebookRepresentation(codes.reshape(m, n // dim), codebook16, (m, n), dim)
 
@@ -639,9 +658,8 @@ def _weighted_labels(sub: np.ndarray, weights: np.ndarray,
     centers_sq_t = (centers ** 2).T
     for s in range(0, sub.shape[0], 16384):
         chunk, a = sub[s:s + 16384], weights[s:s + 16384]
-        dist = ((a * chunk ** 2).sum(axis=1)[:, None]
-                - 2.0 * (a * chunk) @ centers.T
-                + a @ centers_sq_t)
+        # sum_j a_ij x_ij^2 is constant per row: dropped from argmin.
+        dist = a @ centers_sq_t - 2.0 * (a * chunk) @ centers.T
         labels[s:s + 16384] = np.argmin(dist, axis=1)
     return labels
 
@@ -691,10 +709,13 @@ def train_codebook_weighted(
         # Vectorised weighted center update, as in train_codebook.
         # A coordinate with zero total weight keeps its center:
         # calibration never activates it, so it earns no rate.
-        sums = np.zeros_like(centers)
-        denom = np.zeros_like(centers)
-        np.add.at(sums, labels, sample_a * sample)
-        np.add.at(denom, labels, sample_a)
+        weighted = sample_a * sample
+        sums = np.stack([
+            np.bincount(labels, weights=weighted[:, j], minlength=k)
+            for j in range(dim)], axis=1).astype(np.float32)
+        denom = np.stack([
+            np.bincount(labels, weights=sample_a[:, j], minlength=k)
+            for j in range(dim)], axis=1).astype(np.float32)
         new = np.where(denom > 0, sums / np.maximum(denom, 1e-30), centers)
         counts = np.bincount(labels, minlength=k)
         for j in np.flatnonzero(counts == 0):
@@ -1069,7 +1090,7 @@ def _nearest_codes(sub: np.ndarray, centers: np.ndarray) -> np.ndarray:
     center_sq = (centers ** 2).sum(axis=1)
     for s in range(0, sub.shape[0], 16384):  # bounded distance block
         chunk = sub[s:s + 16384]
-        dist = (chunk ** 2).sum(axis=1)[:, None] - 2.0 * chunk @ centers.T + center_sq
+        dist = center_sq - 2.0 * chunk @ centers.T  # row term dropped
         codes[s:s + 16384] = np.argmin(dist, axis=1).astype(np.uint8)
     return codes
 
@@ -1153,7 +1174,9 @@ def encode_additive(
         for s in range(stages):
             chunk_codes[s] = _nearest_codes(chunk - approx, centers[s])
             approx += centers[s][chunk_codes[s]]
-        for _ in range(refinement_passes):
+        # With one stage refinement re-picks the same nearest center
+        # (exact identity); skipping it is bit-identical (028).
+        for _ in range(refinement_passes if stages > 1 else 0):
             for s in range(stages):
                 approx -= centers[s][chunk_codes[s]]
                 chunk_codes[s] = _nearest_codes(chunk - approx, centers[s])
@@ -1248,7 +1271,7 @@ def encode_additive_weighted(
             chunk_codes[s] = _weighted_labels(
                 chunk - approx, chunk_a, centers[s]).astype(np.uint8)
             approx += centers[s][chunk_codes[s]]
-        for _ in range(refinement_passes):
+        for _ in range(refinement_passes if stages > 1 else 0):
             for s in range(stages):
                 approx -= centers[s][chunk_codes[s]]
                 chunk_codes[s] = _weighted_labels(
@@ -2698,7 +2721,8 @@ def fit_additive_group_scales(
 
 def train_scaled_additive(
         w: np.ndarray, stages: int, group: int = SCALE_GROUP,
-        moments: np.ndarray | None = None, clip: float | None = None,
+        moments: np.ndarray | None = None, moments_power: float = 1.0,
+        clip: float | None = None,
         dim: int = ADDITIVE_DIM, k: int = CODEBOOK_K,
         sample_size: int = 65536, iterations: int = 25,
         seed: int = SEED_CODEBOOK, init: str = "forgy",
@@ -2713,7 +2737,11 @@ def train_scaled_additive(
     and encoding, so a few outlier weights cannot capture codebook
     centers; scales are still fitted against the unclipped ``w``.
     With *moments*, training/encoding/scale-fitting all minimise the
-    moment-weighted distortion (Feature 009). Encoder-side only.
+    moment-weighted distortion (Feature 009). *moments_power*
+    (Feature 028) first maps moments to ``m**power`` renormalised to
+    mean 1: raw diagonal moments span orders of magnitude and capture
+    training; power 0.5 measured better on real tensors and whole-
+    model PPL. Encoder-side only.
     """
     stages = _require_int(stages, "stages")
     group = _require_int(group, "group")
@@ -2722,8 +2750,19 @@ def train_scaled_additive(
         raise ValueError("stages must be >= 1")
     m, n = _check_weight_matrix(w)
     _check_scale_group(n, dim, group)
+    if isinstance(moments_power, bool) or not isinstance(
+            moments_power, (int, float, np.integer, np.floating)):
+        raise TypeError("moments_power must be a number")
+    moments_power = float(moments_power)
+    if not np.isfinite(moments_power) or moments_power <= 0:
+        raise ValueError("moments_power must be finite and > 0")
+    if moments is None and moments_power != 1.0:
+        raise ValueError("moments_power requires moments")
     if moments is not None:
         _check_moments(moments, n)
+        if moments_power != 1.0:
+            powered = moments.astype(np.float64) ** moments_power
+            moments = powered / powered.mean()
     if clip is not None:
         if isinstance(clip, bool) or not isinstance(
                 clip, (int, float, np.integer, np.floating)):
@@ -2791,6 +2830,77 @@ def scaled_additive_lookup_kernel(
         yt += buffer * scales[:, sg][:, None]
     _finish_peak(stats, _peak_baseline)
     return np.ascontiguousarray(yt.T)
+
+
+# Row-block cap for the slab kernel: at most this many decoded fp32
+# weights exist at once (256 KiB), whatever m and n are.
+SLAB_MAX_WEIGHTS = 65536
+
+
+def scaled_additive_slab_kernel(
+        x: np.ndarray, rep: ScaledAdditiveRepresentation,
+        stats: KernelStats | None = None,
+        *, limits: KernelLimits | None = None) -> np.ndarray:
+    """Row-block slab decode + BLAS for scaled additive (Feature 028).
+
+    Decodes at most ``SLAB_MAX_WEIGHTS`` weights at a time (a row
+    block, scales applied in place) and multiplies with BLAS. Never
+    materialises the dense ``m x n`` weight; the block bound is
+    recorded in ``stats.max_decoded_slab_bytes``. Measured faster
+    than the lookup kernel only for batch > 1 with ``m < n``; at
+    batch 1 the lookup kernel wins on every Pythia-70m shape (the
+    027 benchmark timed kernels under tracemalloc, which inflated
+    the allocation-heavy lookup loop; 028 times without tracing and
+    measures peak separately). See ``scaled_additive_kernel``.
+    """
+    rep._validate()
+    m, n = rep.shape
+    _check_input(x, n)
+    _check_kernel_limits(limits, m, n, int(x.shape[0]), stages=rep.stages)
+    dim, group = rep.dim, rep.group
+    _peak_baseline = _start_peak(stats)
+    centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
+    scales = rep.scales.astype(np.float32)
+    row_chunk = max(1, min(m, SLAB_MAX_WEIGHTS // n))
+    y = np.empty((x.shape[0], m), dtype=np.float32)
+    for start in range(0, m, row_chunk):
+        rows = slice(start, min(start + row_chunk, m))
+        slab = centers[0][rep.codes[0][rows]]
+        for s in range(1, rep.stages):
+            slab += centers[s][rep.codes[s][rows]]
+        grouped = slab.reshape(rows.stop - rows.start, n // group, group)
+        grouped *= scales[rows][:, :, None]
+        slab = grouped.reshape(rows.stop - rows.start, n)
+        if stats is not None:
+            stats.max_decoded_slab_bytes = max(
+                stats.max_decoded_slab_bytes, slab.nbytes)
+        if x.shape[0] == 1:
+            y[0, rows] = slab @ x[0]
+        else:
+            y[:, rows] = x @ slab.T
+    if stats is not None:
+        stats.groups_processed += n // dim
+    _finish_peak(stats, _peak_baseline)
+    return y
+
+
+def scaled_additive_kernel(
+        x: np.ndarray, rep: ScaledAdditiveRepresentation,
+        stats: KernelStats | None = None,
+        *, limits: KernelLimits | None = None) -> np.ndarray:
+    """Hybrid scaled-additive kernel (Feature 028): slab or lookup.
+
+    Dispatch from measured medians on the four Pythia-70m linear
+    shapes at batch 1 and 64 (timed without tracemalloc): slab only
+    for batch > 1 with ``m < n``, lookup otherwise. Both paths keep
+    the dense weight unmaterialised and honour the same stats/limits.
+    """
+    rep._validate()
+    m, n = rep.shape
+    _check_input(x, n)
+    if x.shape[0] > 1 and m < n:
+        return scaled_additive_slab_kernel(x, rep, stats, limits=limits)
+    return scaled_additive_lookup_kernel(x, rep, stats, limits=limits)
 
 
 def decode_scaled_additive_reference(
