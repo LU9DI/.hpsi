@@ -2665,3 +2665,104 @@ def code_usage_stats(
         "entropy_floor_bits_per_weight": entropy_sum / rep.dim,
         "waste_bits_per_weight": (fixed_sum - entropy_sum) / rep.dim,
     }
+
+
+def _entropy_from_counts(counts: np.ndarray) -> tuple[float, int]:
+    """Plug-in entropy (bits) and occupied-bin count from counts."""
+    total = float(counts.sum())
+    used = counts[counts > 0].astype(np.float64)
+    probs = used / total
+    return float(-(probs * np.log2(probs)).sum()), int(used.size)
+
+
+def joint_code_usage_stats(rep: AdditiveRepresentation) -> dict:
+    """Adjacent-stage joint code-usage entropy diagnostic (026).
+
+    Read-only extension of ``code_usage_stats`` (023): for each pair
+    of adjacent stages it measures the plug-in joint entropy,
+    conditional entropy H(s+1|s) and mutual information between the
+    two code streams at the same subvector position, plus a
+    first-order Miller-Madow bias correction
+    ``(m - 1) / (2 * N * ln 2)`` with ``m`` occupied bins. The
+    plug-in estimator understates joint entropy (and overstates MI)
+    when samples are scarce against the K^2 joint bins, so both raw
+    and corrected values are reported and the corrected MI is not
+    clamped: a negative value reads as no evidence of correlation
+    above estimator bias. The correction itself is only a
+    first-order approximation in the sparse regime.
+
+    Aggregates compare the independent per-stage floor (023) with
+    an adjacent Markov-chain floor ``H(s0) + sum H(s+1|s)``; the
+    difference is the extra rate adjacent joint entropy coding
+    could in principle recover. Non-adjacent dependence, codebook /
+    index / entropy-model overhead and random-access cost are
+    ignored: this diagnoses wasted rate without promising a
+    format. O(codes) time per pair, O(K^2) counting memory, off
+    the kernel path; the internal transposed code layout applies
+    identically to every stage, so flattened positions align.
+    """
+    if not isinstance(rep, AdditiveRepresentation):
+        raise ValueError(
+            "rep must be an AdditiveRepresentation, got "
+            f"{type(rep).__name__}")
+    rep._validate()
+    k = int(rep.codebooks.shape[1])
+    stage_codes = [rep.codes[s].ravel().astype(np.int64)
+                   for s in range(rep.stages)]
+    marginals = []
+    for codes in stage_codes:
+        counts = np.bincount(codes, minlength=k).astype(np.float64)
+        entropy, used = _entropy_from_counts(counts)
+        marginals.append((entropy, used))
+    pairs = []
+    for s in range(rep.stages - 1):
+        a, b = stage_codes[s], stage_codes[s + 1]
+        n = int(a.size)
+        joint_counts = np.bincount(
+            a * k + b, minlength=k * k).astype(np.float64)
+        joint_h, joint_used = _entropy_from_counts(joint_counts)
+        h_a, used_a = marginals[s]
+        h_b, used_b = marginals[s + 1]
+        denom = 2.0 * n * float(np.log(2.0))
+        joint_h_mm = joint_h + (joint_used - 1) / denom
+        h_a_mm = h_a + (used_a - 1) / denom
+        h_b_mm = h_b + (used_b - 1) / denom
+        mi = h_a + h_b - joint_h
+        mi_mm = h_a_mm + h_b_mm - joint_h_mm
+        pairs.append({
+            "stages": [s, s + 1],
+            "samples": n,
+            "joint_bins_total": k * k,
+            "joint_bins_used": joint_used,
+            "entropy_a_bits_per_code": h_a,
+            "entropy_b_bits_per_code": h_b,
+            "joint_entropy_bits_per_code": joint_h,
+            "joint_entropy_mm_bits_per_code": joint_h_mm,
+            "conditional_entropy_bits_per_code": joint_h - h_a,
+            "conditional_entropy_mm_bits_per_code":
+                joint_h_mm - h_a_mm,
+            "mutual_information_bits_per_code": mi,
+            "mutual_information_mm_bits_per_code": mi_mm,
+        })
+    independent = sum(h for h, _ in marginals)
+    independent_mm = sum(
+        h + (used - 1) / (2.0 * int(stage_codes[0].size)
+                          * float(np.log(2.0)))
+        for h, used in marginals)
+    chain = marginals[0][0] + sum(
+        p["conditional_entropy_bits_per_code"] for p in pairs)
+    chain_mm = independent_mm - sum(
+        p["mutual_information_mm_bits_per_code"] for p in pairs)
+    return {
+        "pairs": pairs,
+        "dim": int(rep.dim),
+        "independent_floor_bits_per_weight": independent / rep.dim,
+        "independent_floor_mm_bits_per_weight":
+            independent_mm / rep.dim,
+        "chain_floor_bits_per_weight": chain / rep.dim,
+        "chain_floor_mm_bits_per_weight": chain_mm / rep.dim,
+        "joint_gain_bits_per_weight":
+            (independent - chain) / rep.dim,
+        "joint_gain_mm_bits_per_weight":
+            (independent_mm - chain_mm) / rep.dim,
+    }

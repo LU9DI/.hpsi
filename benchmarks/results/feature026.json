@@ -1,0 +1,233 @@
+{
+  "batch": 64,
+  "config": {
+    "beam_width": 8,
+    "dim": 8,
+    "init": "kmeans++",
+    "k": 256,
+    "matrix_seed": 7,
+    "pipeline": "greedy train + beam encode (no pair refinement, no multi-restart)",
+    "shuffle_seed": 7,
+    "train_iterations": 10,
+    "train_sample_size": 16384
+  },
+  "disclosure": "Synthetic Gaussian i.i.d. weights (seed 7) and held-out synthetic inputs; synthetic weights are not a real tensor and this is not a real-model claim (D-15 G0 remains not approved). Plug-in mutual information is biased upward when samples are scarce against the K^2 joint bins; Miller-Madow-corrected MI and a shuffled baseline (same marginals, destroyed pairing) are reported alongside. The chain floor covers adjacent dependence only and ignores codebook/index/context overhead and random-access cost; it is a wasted-rate diagnostic, not a format proposal. Encode seconds are single-run shared-VM order of magnitude.",
+  "environment": {
+    "numpy": "1.26.4",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "feature": "026 adjacent-stage joint code entropy diagnostic",
+  "size": 1024,
+  "trials": 7,
+  "variants": {
+    "additive2": {
+      "artifact_bytes": 270640,
+      "bits_per_weight": 2.0648193359375,
+      "code_usage": {
+        "dim": 8,
+        "entropy_floor_bits_per_weight": 1.992971933050349,
+        "fixed_bits_per_weight": 2.0,
+        "stages": [
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.957416536503251,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 248.55417673829885,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.04258346349674902
+          },
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.986358927899541,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 253.590858201838,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.013641072100458729
+          }
+        ],
+        "waste_bits_per_weight": 0.0070280669496509685
+      },
+      "codebooks_bytes": 8192,
+      "codes_bytes": 262144,
+      "encode_s": 53.14180074899923,
+      "error_held_out": {
+        "cosine": 0.9507155569113652,
+        "max_abs": 1.3696597218513489,
+        "relative_l2": 0.3104547240402577
+      },
+      "joint_code_usage": {
+        "chain_floor_bits_per_weight": 1.928973015850577,
+        "chain_floor_mm_bits_per_weight": 1.9652255827912501,
+        "dim": 8,
+        "independent_floor_bits_per_weight": 1.992971933050349,
+        "independent_floor_mm_bits_per_weight": 1.993322777658109,
+        "joint_gain_bits_per_weight": 0.06399891719977213,
+        "joint_gain_mm_bits_per_weight": 0.02809719486685891,
+        "pairs": [
+          {
+            "conditional_entropy_bits_per_code": 7.474367590301364,
+            "conditional_entropy_mm_bits_per_code": 7.76298474739571,
+            "entropy_a_bits_per_code": 7.957416536503251,
+            "entropy_b_bits_per_code": 7.986358927899541,
+            "joint_bins_total": 65536,
+            "joint_bins_used": 52699,
+            "joint_entropy_bits_per_code": 15.431784126804615,
+            "joint_entropy_mm_bits_per_code": 15.721804662330001,
+            "mutual_information_bits_per_code": 0.511991337598177,
+            "mutual_information_mm_bits_per_code": 0.22477755893487128,
+            "samples": 131072,
+            "shuffle_mi_bits_per_code": 0.4069337595117748,
+            "stages": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "latency": {
+        "median_ms": 87.2626450000098,
+        "min_ms": 39.1101429995615,
+        "p95_ms": 91.13861200057727,
+        "trials": 7
+      },
+      "weight_mse": 9.392733045388013e-05
+    },
+    "additive4": {
+      "artifact_bytes": 541032,
+      "bits_per_weight": 4.12774658203125,
+      "code_usage": {
+        "dim": 8,
+        "entropy_floor_bits_per_weight": 3.9523088888166082,
+        "fixed_bits_per_weight": 4.0,
+        "stages": [
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.956695367812998,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 248.4299615083179,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.04330463218700231
+          },
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.984321088087481,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 253.23290816811345,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.015678911912519133
+          },
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.915187080615658,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 241.3841405095647,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.08481291938434232
+          },
+          {
+            "codes": 131072,
+            "dead_centers": 0,
+            "entropy_bits_per_code": 7.762267574016731,
+            "fixed_bits_per_code": 8.0,
+            "k": 256,
+            "perplexity": 217.10777379487843,
+            "used_centers": 256,
+            "waste_bits_per_code": 0.23773242598326938
+          }
+        ],
+        "waste_bits_per_weight": 0.047691111183391754
+      },
+      "codebooks_bytes": 16384,
+      "codes_bytes": 524288,
+      "encode_s": 97.8756467940002,
+      "error_held_out": {
+        "cosine": 0.9957383044028493,
+        "max_abs": 0.38019659370183945,
+        "relative_l2": 0.0923346686340513
+      },
+      "joint_code_usage": {
+        "chain_floor_bits_per_weight": 3.779989115568769,
+        "chain_floor_mm_bits_per_weight": 3.883924422860595,
+        "dim": 8,
+        "independent_floor_bits_per_weight": 3.9523088888166082,
+        "independent_floor_mm_bits_per_weight": 3.9530105780321283,
+        "joint_gain_bits_per_weight": 0.17231977324783943,
+        "joint_gain_mm_bits_per_weight": 0.06908615517153338,
+        "pairs": [
+          {
+            "conditional_entropy_bits_per_code": 7.490187100195648,
+            "conditional_entropy_mm_bits_per_code": 7.780389249400344,
+            "entropy_a_bits_per_code": 7.956695367812998,
+            "entropy_b_bits_per_code": 7.984321088087481,
+            "joint_bins_total": 65536,
+            "joint_bins_used": 52987,
+            "joint_entropy_bits_per_code": 15.446882468008646,
+            "joint_entropy_mm_bits_per_code": 15.738487995644382,
+            "mutual_information_bits_per_code": 0.49413398789183205,
+            "mutual_information_mm_bits_per_code": 0.20533521711817748,
+            "samples": 131072,
+            "shuffle_mi_bits_per_code": 0.4052103719998641,
+            "stages": [
+              0,
+              1
+            ]
+          },
+          {
+            "conditional_entropy_bits_per_code": 7.477847068906679,
+            "conditional_entropy_mm_bits_per_code": 7.765979922856195,
+            "entropy_a_bits_per_code": 7.984321088087481,
+            "entropy_b_bits_per_code": 7.915187080615658,
+            "joint_bins_total": 65536,
+            "joint_bins_used": 52611,
+            "joint_entropy_bits_per_code": 15.46216815699416,
+            "joint_entropy_mm_bits_per_code": 15.751704389374716,
+            "mutual_information_bits_per_code": 0.4373400117089794,
+            "mutual_information_mm_bits_per_code": 0.15061053619050213,
+            "samples": 131072,
+            "shuffle_mi_bits_per_code": 0.3997519302263317,
+            "stages": [
+              1,
+              2
+            ]
+          },
+          {
+            "conditional_entropy_bits_per_code": 7.315183387634825,
+            "conditional_entropy_mm_bits_per_code": 7.566927464384183,
+            "entropy_a_bits_per_code": 7.915187080615658,
+            "entropy_b_bits_per_code": 7.762267574016731,
+            "joint_bins_total": 65536,
+            "joint_bins_used": 45999,
+            "joint_entropy_bits_per_code": 15.230370468250483,
+            "joint_entropy_mm_bits_per_code": 15.483517923430881,
+            "mutual_information_bits_per_code": 0.4470841863819057,
+            "mutual_information_mm_bits_per_code": 0.19674348806358744,
+            "samples": 131072,
+            "shuffle_mi_bits_per_code": 0.3666560292473413,
+            "stages": [
+              2,
+              3
+            ]
+          }
+        ]
+      },
+      "latency": {
+        "median_ms": 205.33674999933282,
+        "min_ms": 173.8215540008241,
+        "p95_ms": 267.101701001593,
+        "trials": 7
+      },
+      "weight_mse": 8.284332579933107e-06
+    }
+  }
+}
