@@ -2290,6 +2290,8 @@ def train_additive_multirestart(
     moments: np.ndarray | None = None,
     init: str = "forgy",
     joint_passes: int = 0,
+    triple_joint_passes: int = 0,
+    triple_shortlist: int = 8,
 ) -> AdditiveRepresentation:
     """Multi-restart greedy training with a guarded finalist (014).
 
@@ -2339,7 +2341,22 @@ def train_additive_multirestart(
     Beam-joint and pair are each guarded, but the pair step starts
     from a different point with joint on, so beating the
     ``joint_passes=0`` final result is measured
-    (benchmarks/feature022.py), not promised. Rate is unchanged
+    (benchmarks/feature022.py), not promised.
+    ``triple_joint_passes >= 1`` (Feature 025) appends triple-joint
+    refinement (016: triple refinement alternated with center
+    refits for the refined codes, shortlist ``triple_shortlist``)
+    after the pair step in the final pipeline of both final
+    candidates -- again baseline and greedy finalist only, so
+    selection stays greedy and non-finalists pay no triple cost.
+    Triple-joint is guarded per pass and is the last step, so each
+    final candidate never worsens versus its pre-triple result and
+    the outcome is therefore never worse than the same
+    multi-restart run with ``triple_joint_passes=0`` (promised,
+    unlike the joint comparison above), nor than the single-restart
+    pipeline with the same configuration. Below three stages there
+    is no triple and triple-joint returns its input unchanged
+    (016), so the parameter is a no-op there. ``triple_joint_passes=0``
+    (default) reproduces Feature 022 exactly. Rate is unchanged
     (same stages/K/dim, same codes/codebooks bytes) and kernels
     consume it without change.
 
@@ -2347,7 +2364,11 @@ def train_additive_multirestart(
     greedy encode + distortion measurement) + up to 2 x (beam +
     pair), plus with ``joint_passes >= 1`` up to ``joint_passes + 1``
     extra beam encodes and ``O(stages * m * n)`` center refits per
-    final candidate (Feature 012 cost); at most two codebook sets are retained between phases, on
+    final candidate (Feature 012 cost), plus with
+    ``triple_joint_passes >= 1`` twice the triple refinement of
+    Feature 015 and one ``O(stages * m * n)`` center refit per pass
+    per final candidate (Feature 016 cost; zero below three
+    stages); at most two codebook sets are retained between phases, on
     top of the dense fp32 copies already disclosed for 003/011/013.
     Deterministic given the seeds. All parameters are validated
     before any training starts.
@@ -2363,6 +2384,9 @@ def train_additive_multirestart(
     pair_passes = _require_int(pair_passes, "pair_passes")
     pair_shortlist = _require_int(pair_shortlist, "pair_shortlist")
     joint_passes = _require_int(joint_passes, "joint_passes")
+    triple_joint_passes = _require_int(
+        triple_joint_passes, "triple_joint_passes")
+    triple_shortlist = _require_int(triple_shortlist, "triple_shortlist")
     if stages < 1:
         raise ValueError("stages must be >= 1")
     if dim < 1:
@@ -2390,6 +2414,12 @@ def train_additive_multirestart(
         _check_moments(moments, n)
     if joint_passes < 0:
         raise ValueError("joint_passes must be >= 0")
+    if triple_joint_passes < 0:
+        raise ValueError("triple_joint_passes must be >= 0")
+    if not 1 <= triple_shortlist <= MAX_CODEBOOK_K:
+        raise ValueError(
+            f"triple_shortlist must be in 1..{MAX_CODEBOOK_K}, "
+            f"got {triple_shortlist}")
     if init not in ("forgy", "kmeans++", "mixed"):
         raise ValueError(
             f'init must be "forgy", "kmeans++" or "mixed", got {init!r}')
@@ -2427,6 +2457,10 @@ def train_additive_multirestart(
             rep = refine_additive_pairs(
                 w, rep, passes=pair_passes, shortlist=pair_shortlist,
                 moments=moments)
+        if triple_joint_passes >= 1:
+            rep = refine_additive_triple_joint(
+                w, rep, passes=triple_joint_passes,
+                shortlist=triple_shortlist, moments=moments)
         return rep
 
     # Phase 1: greedy distortion per restart; retain only the
