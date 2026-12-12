@@ -116,13 +116,13 @@ class Feature018BenchmarkSmokeTests(unittest.TestCase):
         root = Path(__file__).resolve().parent.parent
         with tempfile.TemporaryDirectory() as tmp:
             out = subprocess.run(
-                [sys.executable, str(root / "benchmarks" / "feature018.py"),
+                [sys.executable, str(root / "benchmarks" / "feature018_adaptive_pair.py"),
                  "--size", "128", "--batch", "8", "--trials", "1",
                  "--out-dir", tmp],
                 capture_output=True, text=True, timeout=600)
             self.assertEqual(out.returncode, 0, out.stderr)
             report = json.loads(
-                (Path(tmp) / "feature018.json").read_text())
+                (Path(tmp) / "feature018_adaptive_pair.json").read_text())
             self.assertEqual(
                 set(report["variants"]),
                 {f"additive{s}_{v}" for s in (3, 4) for v in

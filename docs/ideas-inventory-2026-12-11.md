@@ -339,3 +339,19 @@ nenhuma substitui o fixture do D-15 G0 nem autoriza claim real.
   `specs/025-triple-joint-multirestart/converge.md`. Valor no
   tensor real (024) e custo em 4096 seguem não medidos; G0 segue
   não aprovado.
+
+## Atualização 2026-12-12 (Feature 026)
+
+- **Entropia conjunta entre estágios adjacentes (Feature 026):**
+  item aberto do converge da 023; `joint_code_usage_stats`
+  somente leitura com MI plug-in, correção Miller–Madow sem clamp
+  e baseline embaralhado no benchmark. Sintético 1024x1024: MI
+  plug-in 0,44–0,51 bits/código é dominado pelo viés (baseline
+  embaralhado 0,37–0,41; MM subcorrige no regime esparso);
+  excesso crível 0,04–0,11 bits/código por par, ganho conjunto
+  ~0,013/0,026 bits/peso (2/4 estágios, ~0,6% da taxa) antes de
+  overhead — não paga formato nesta evidência. Benchmark em
+  `benchmarks/feature026.py` + `benchmarks/results/feature026.md`;
+  detalhes em `specs/026-joint-code-entropy/converge.md`.
+  Triple-joint no tensor real (024), 4096 e G0 seguem abertos;
+  G0 não aprovado.
