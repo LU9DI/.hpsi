@@ -645,7 +645,10 @@ def diagonal_moments(x_cal: np.ndarray) -> np.ndarray:
     total = np.zeros(x_cal.shape[1], dtype=np.float64)
     for start in range(0, x_cal.shape[0], 1024):
         chunk = x_cal[start:start + 1024].astype(np.float64)
-        total += (chunk ** 2).sum(axis=0)
+        # Feature 049: square in place on the float64 copy; identical
+        # arithmetic and summation order, one less chunk allocation.
+        np.multiply(chunk, chunk, out=chunk)
+        total += chunk.sum(axis=0)
     moments = total / x_cal.shape[0]
     mean = float(moments.mean())
     if mean == 0.0:
