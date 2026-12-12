@@ -173,6 +173,9 @@ class ActivationCalibrationTests(unittest.TestCase):
             codec._check_moments(np.array([1e-320, 1e-320]), 2)
         with self.assertRaises(ValueError):
             codec._check_moments(np.array([1e300, 1.0]), 2)
+        # Partial underflow: one positive column cast to 0 (054).
+        with self.assertRaises(ValueError):
+            codec._check_moments(np.array([1.0, 1e-320]), 2)
         good = codec.diagonal_moments(self.x_cal)
         for bad in (np.ones(self.n + 1), -good, np.zeros(self.n),
                     np.full(self.n, np.inf)):

@@ -688,7 +688,10 @@ def _check_moments(moments: np.ndarray, n: int) -> np.ndarray:
     # zero (1e-320) or overflow to inf (1e300) in the float32 cast;
     # fail closed instead of silently returning useless weights.
     cast = moments.astype(np.float32)
-    if not np.isfinite(cast).all() or not bool((cast > 0).any()):
+    # Feature 054: a single positive moment underflowing to 0 in
+    # float32 (e.g. [1.0, 1e-320]) silently dropped that column's
+    # weight even though other columns survived; fail closed too.
+    if not np.isfinite(cast).all() or bool(((moments > 0) & (cast == 0)).any()):
         raise ValueError("moments are not representable in float32; rescale")
     return cast
 
