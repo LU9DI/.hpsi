@@ -1,0 +1,143 @@
+{
+  "batch": 64,
+  "config": {
+    "beam_width": 8,
+    "dim": 8,
+    "joint_passes": [
+      0,
+      1
+    ],
+    "k": 256,
+    "matrix_seed": 7,
+    "pair_passes": 1,
+    "pair_shortlist": 16,
+    "restarts": 4,
+    "train_iterations": 10,
+    "train_sample_size": 16384
+  },
+  "disclosure": "Synthetic Gaussian i.i.d. weights (seed 7) and held-out synthetic inputs; synthetic weights are not a real tensor and this is not a real-model claim (D-15 G0 fixture unavailable). Encode seconds are cumulative encoder time including codebook training, single run on a shared VM (noisy; read as order of magnitude). Codes stored in transposed layout by the representation (transpose paid at construction, outside kernel timing).",
+  "environment": {
+    "numpy": "1.26.4",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "feature": "022 beam-joint in multi-restart final pipeline",
+  "size": 512,
+  "trials": 7,
+  "variants": {
+    "additive2_multirestart4_forgy_joint1": {
+      "artifact_bytes": 74032,
+      "bits_per_weight": 2.25927734375,
+      "codebooks_bytes": 8192,
+      "codes_bytes": 65536,
+      "encode_s": 69.92180522000035,
+      "error_held_out": {
+        "cosine": 0.9548615718250986,
+        "max_abs": 1.3007243871688843,
+        "relative_l2": 0.29718845099342256
+      },
+      "latency": {
+        "median_ms": 14.376084000105038,
+        "min_ms": 13.925838000432122,
+        "p95_ms": 41.43354999996518,
+        "trials": 7
+      },
+      "weight_mse": 0.00017217757704202086
+    },
+    "additive2_multirestart4_mixed_joint0": {
+      "artifact_bytes": 74032,
+      "bits_per_weight": 2.25927734375,
+      "codebooks_bytes": 8192,
+      "codes_bytes": 65536,
+      "encode_s": 63.31259840999974,
+      "error_held_out": {
+        "cosine": 0.9531205833991828,
+        "max_abs": 1.2090113759040833,
+        "relative_l2": 0.30310753962037457
+      },
+      "latency": {
+        "median_ms": 22.07658499992249,
+        "min_ms": 16.81016600014118,
+        "p95_ms": 84.33873800004221,
+        "trials": 7
+      },
+      "weight_mse": 0.0001779928570613265
+    },
+    "additive2_multirestart4_mixed_joint1": {
+      "artifact_bytes": 74032,
+      "bits_per_weight": 2.25927734375,
+      "codebooks_bytes": 8192,
+      "codes_bytes": 65536,
+      "encode_s": 82.00391939800011,
+      "error_held_out": {
+        "cosine": 0.9550818901593183,
+        "max_abs": 1.2018729150295258,
+        "relative_l2": 0.2964903554574809
+      },
+      "latency": {
+        "median_ms": 15.625437999915448,
+        "min_ms": 13.921802999902866,
+        "p95_ms": 79.09428000039043,
+        "trials": 7
+      },
+      "weight_mse": 0.00017219131404999644
+    },
+    "additive4_multirestart4_forgy_joint1": {
+      "artifact_bytes": 147760,
+      "bits_per_weight": 4.50927734375,
+      "codebooks_bytes": 16384,
+      "codes_bytes": 131072,
+      "encode_s": 170.08851937100007,
+      "error_held_out": {
+        "cosine": 0.9962852086570697,
+        "max_abs": 0.35861122608184814,
+        "relative_l2": 0.08623812723156116
+      },
+      "latency": {
+        "median_ms": 29.428843000459892,
+        "min_ms": 27.257145000476157,
+        "p95_ms": 61.61171699932311,
+        "trials": 7
+      },
+      "weight_mse": 1.4518882380798459e-05
+    },
+    "additive4_multirestart4_mixed_joint0": {
+      "artifact_bytes": 147760,
+      "bits_per_weight": 4.50927734375,
+      "codebooks_bytes": 16384,
+      "codes_bytes": 131072,
+      "encode_s": 77.9418780369997,
+      "error_held_out": {
+        "cosine": 0.9961033632935427,
+        "max_abs": 0.3720412254333496,
+        "relative_l2": 0.08830399676976233
+      },
+      "latency": {
+        "median_ms": 67.97449100031372,
+        "min_ms": 30.711847999555175,
+        "p95_ms": 84.7972559995469,
+        "trials": 7
+      },
+      "weight_mse": 1.5100303244253155e-05
+    },
+    "additive4_multirestart4_mixed_joint1": {
+      "artifact_bytes": 147760,
+      "bits_per_weight": 4.50927734375,
+      "codebooks_bytes": 16384,
+      "codes_bytes": 131072,
+      "encode_s": 139.791356189,
+      "error_held_out": {
+        "cosine": 0.996312423850245,
+        "max_abs": 0.3755241632461548,
+        "relative_l2": 0.08583751902354257
+      },
+      "latency": {
+        "median_ms": 88.1620930003919,
+        "min_ms": 29.287551000379608,
+        "p95_ms": 97.44449599929794,
+        "trials": 7
+      },
+      "weight_mse": 1.4279298738983925e-05
+    }
+  }
+}
