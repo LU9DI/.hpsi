@@ -2794,26 +2794,54 @@ def scaled_additive_lookup_kernel(
         x: np.ndarray, rep: ScaledAdditiveRepresentation,
         stats: KernelStats | None = None,
         *, limits: KernelLimits | None = None) -> np.ndarray:
-    """Lookup direct compute for scaled additive codes (Feature 027).
+    """Lookup direct compute for scaled additive codes (027, 030).
 
     Like ``additive_lookup_kernel``, but the ``group/dim`` subvector
     groups sharing one scale accumulate into an ``m x batch`` buffer
     first and the per-row scale is applied once per scale group.
-    Never allocates an ``m x n`` array and never decodes a slab; one
-    ``K x batch`` table at a time.
+    Never allocates an ``m x n`` array and never decodes a slab.
+    Feature 030 measured a fully vectorized gather (batched tables
+    + fancy-index over all subvector groups) slower on every
+    Pythia-410m shape, whole-model decode 0.97 -> 0.76 tok/s, so
+    the per-group loop stays; only batch 1 with ``m <= 1024`` uses
+    a ``take_along_axis`` path (one ``groups x K`` table matmul,
+    gather per scale group), measured faster on the 1024-row
+    shapes and slower at ``m >= 3072``. Summation order differs
+    between paths; results agree to fp32 tolerance.
     """
     rep._validate()
     m, n = rep.shape
     _check_input(x, n)
     _check_kernel_limits(limits, m, n, int(x.shape[0]), stages=rep.stages)
     dim, group = rep.dim, rep.group
+    batch = int(x.shape[0])
     _peak_baseline = _start_peak(stats)
     centers = [rep.codebooks[s].astype(np.float32) for s in range(rep.stages)]
     scales = rep.scales.astype(np.float32)
     codes_t = np.ascontiguousarray(rep.codes.transpose(0, 2, 1))  # no copy
-    yt = np.zeros((m, x.shape[0]), dtype=np.float32)
-    buffer = np.zeros((m, x.shape[0]), dtype=np.float32)
     per_group = group // dim
+    if batch == 1 and m <= 1024:
+        xg = x.reshape(n // dim, dim)
+        y = np.zeros(m, dtype=np.float32)
+        for s in range(rep.stages):
+            table = xg @ centers[s].T  # groups x K
+            if stats is not None:
+                stats.max_lookup_table_bytes = max(
+                    stats.max_lookup_table_bytes, table.nbytes)
+            for sg in range(n // group):
+                g = slice(sg * per_group, (sg + 1) * per_group)
+                gathered = np.take_along_axis(
+                    table[g], codes_t[s, g].astype(np.int64), axis=1)
+                y += gathered.sum(axis=0) * scales[:, sg]
+                if stats is not None:
+                    stats.max_lookup_table_bytes = max(
+                        stats.max_lookup_table_bytes, gathered.nbytes)
+        if stats is not None:
+            stats.groups_processed += n // dim
+        _finish_peak(stats, _peak_baseline)
+        return y[None, :]
+    yt = np.zeros((m, batch), dtype=np.float32)
+    buffer = np.zeros((m, batch), dtype=np.float32)
     for sg in range(n // group):
         buffer.fill(0.0)
         for j in range(per_group):
@@ -2890,15 +2918,19 @@ def scaled_additive_kernel(
         *, limits: KernelLimits | None = None) -> np.ndarray:
     """Hybrid scaled-additive kernel (Feature 028): slab or lookup.
 
-    Dispatch from measured medians on the four Pythia-70m linear
-    shapes at batch 1 and 64 (timed without tracemalloc): slab only
-    for batch > 1 with ``m < n``, lookup otherwise. Both paths keep
-    the dense weight unmaterialised and honour the same stats/limits.
+    Dispatch from measured medians (timed without tracemalloc):
+    Feature 028 chose slab for batch > 1 with ``m < n`` from
+    Pythia-70m shapes; Feature 030 measured slab slower than
+    lookup on every Pythia-410m shape at batch 2..128, winning
+    only on the small ``512 x 2048`` shape at batch 64, so slab
+    is now restricted to batch > 1 with ``m <= 512 < n``. Both
+    paths keep the dense weight unmaterialised and honour the
+    same stats/limits.
     """
     rep._validate()
     m, n = rep.shape
     _check_input(x, n)
-    if x.shape[0] > 1 and m < n:
+    if x.shape[0] > 1 and m <= 512 < n:
         return scaled_additive_slab_kernel(x, rep, stats, limits=limits)
     return scaled_additive_lookup_kernel(x, rep, stats, limits=limits)
 
