@@ -2575,3 +2575,59 @@ def error_metrics(y: np.ndarray, y_ref: np.ndarray) -> dict[str, float]:
         "cosine": max(-1.0, min(1.0, cos)),
         "max_abs": float(np.abs(diff).max()),
     }
+
+
+def code_usage_stats(
+        rep: AdditiveRepresentation | CodebookRepresentation
+        | ScaledCodebookRepresentation) -> dict:
+    """Empirical code-usage entropy diagnostic (Feature 023).
+
+    Read-only measurement of how much of the fixed log2(K)
+    bits/code rate the actual code distribution wastes, per stage,
+    plus dead (never-used) centers. The aggregate entropy floor is
+    for independent per-stage entropy coding: it ignores cross-stage
+    correlation (joint entropy <= sum of marginals), codebook/index
+    overhead and random-access cost, so it diagnoses wasted rate
+    without promising a format. O(codes) time, O(K) memory, off the
+    kernel path; invariant to the transposed internal code layout.
+    """
+    if isinstance(rep, AdditiveRepresentation):
+        k = int(rep.codebooks.shape[1])
+        stage_codes = [rep.codes[s] for s in range(rep.stages)]
+    elif isinstance(rep, (CodebookRepresentation,
+                          ScaledCodebookRepresentation)):
+        k = int(rep.codebook.shape[0])
+        stage_codes = [rep.codes]
+    else:
+        raise ValueError(
+            "rep must be an Additive, Codebook or ScaledCodebook "
+            f"representation, got {type(rep).__name__}")
+    rep._validate()
+    fixed_bits = float(np.log2(k)) if k > 1 else 0.0
+    stages = []
+    for codes in stage_codes:
+        counts = np.bincount(codes.ravel().astype(np.int64),
+                             minlength=k).astype(np.float64)
+        total = float(counts.sum())
+        used = counts[counts > 0]
+        probs = used / total
+        entropy = float(-(probs * np.log2(probs)).sum())
+        stages.append({
+            "codes": int(total),
+            "k": k,
+            "used_centers": int(used.size),
+            "dead_centers": int(k - used.size),
+            "entropy_bits_per_code": entropy,
+            "fixed_bits_per_code": fixed_bits,
+            "waste_bits_per_code": fixed_bits - entropy,
+            "perplexity": float(2.0 ** entropy),
+        })
+    entropy_sum = sum(s["entropy_bits_per_code"] for s in stages)
+    fixed_sum = fixed_bits * len(stages)
+    return {
+        "stages": stages,
+        "dim": int(rep.dim),
+        "fixed_bits_per_weight": fixed_sum / rep.dim,
+        "entropy_floor_bits_per_weight": entropy_sum / rep.dim,
+        "waste_bits_per_weight": (fixed_sum - entropy_sum) / rep.dim,
+    }

@@ -290,3 +290,17 @@ nenhuma substitui o fixture do D-15 G0 nem autoriza claim real.
   detalhes e ressalvas em
   `specs/022-beam-joint-multirestart/converge.md`. Valor em tensor
   real e custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Feature 023)
+
+- **Diagnóstico de entropia de uso dos códigos (Feature 023):**
+  ideia pesquisada acima executada como medição somente leitura
+  (`code_usage_stats`), sem mudança de formato. Sintético
+  512x512: uso quase uniforme (0 centros mortos, perplexidade
+  222–253/256), desperdício 0,008 bits/peso em 2 estágios e
+  0,046 em 4 (0,4–1,2% da taxa dos códigos), concentrado nos
+  estágios tardios; codificação entrópica não paga formato com
+  esta evidência. Benchmark em `benchmarks/feature023.py` +
+  `benchmarks/results/feature023.md`; detalhes e ressalvas em
+  `specs/023-code-usage-entropy/converge.md`. Entropia conjunta
+  entre estágios e valor em tensor real seguem não medidos (G0).
