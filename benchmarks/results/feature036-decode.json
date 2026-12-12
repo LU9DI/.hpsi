@@ -1,0 +1,37 @@
+{
+  "numpy": [
+    {
+      "round": 0,
+      "decode_s": 50.362786853000216,
+      "tok_s": 0.635389778834165,
+      "ms_tok": 1573.8370891562568,
+      "prompt_s": 9.578127438000593
+    },
+    {
+      "round": 1,
+      "decode_s": 49.78947573100049,
+      "tok_s": 0.64270610465729,
+      "ms_tok": 1555.9211165937654,
+      "prompt_s": 9.096372277999762
+    }
+  ],
+  "native": [
+    {
+      "round": 0,
+      "decode_s": 20.721493991999523,
+      "tok_s": 1.5442901951160017,
+      "ms_tok": 647.5466872499851,
+      "prompt_s": 9.81686686500052
+    },
+    {
+      "round": 1,
+      "decode_s": 22.986687444999916,
+      "tok_s": 1.392110110539684,
+      "ms_tok": 718.3339826562474,
+      "prompt_s": 9.385923883000032
+    }
+  ],
+  "ids_match": true,
+  "protocol": "greedy batch1, 16-token prompt, 32 decode tokens, 2 interleaved rounds, shared VM, OMP_NUM_THREADS=2, artifact410-033",
+  "g0_approved": false
+}
