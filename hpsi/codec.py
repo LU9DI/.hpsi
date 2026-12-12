@@ -2289,6 +2289,7 @@ def train_additive_multirestart(
     pair_shortlist: int = 16,
     moments: np.ndarray | None = None,
     init: str = "forgy",
+    joint_passes: int = 0,
 ) -> AdditiveRepresentation:
     """Multi-restart greedy training with a guarded finalist (014).
 
@@ -2324,13 +2325,29 @@ def train_additive_multirestart(
     dilute the better init, which benchmarks/feature021.py
     measures. ``"mixed"`` is a policy between restarts, not a
     center initialisation, so the single-codebook trainers keep
-    rejecting it. Rate is unchanged
+    rejecting it. ``joint_passes >= 1`` (Feature 022) inserts
+    beam-joint refinement (012: beam encode alternated with center
+    refits for the beam codes) between the beam encode and the pair
+    refinement in the final pipeline of both final candidates --
+    baseline and greedy finalist only, never every restart, so
+    finalist selection stays greedy (014) and non-finalists pay no
+    joint cost. Baseline and finalist share the same
+    ``joint_passes``, so the guard still compares against the
+    single-restart pipeline with the same configuration (mixed
+    still guards against single-restart Forgy, now with joint);
+    ``joint_passes=0`` (default) reproduces Feature 021 exactly.
+    Beam-joint and pair are each guarded, but the pair step starts
+    from a different point with joint on, so beating the
+    ``joint_passes=0`` final result is measured
+    (benchmarks/feature022.py), not promised. Rate is unchanged
     (same stages/K/dim, same codes/codebooks bytes) and kernels
     consume it without change.
 
     Encoder-side only. Cost is ``restarts`` x (greedy training +
     greedy encode + distortion measurement) + up to 2 x (beam +
-    pair); at most two codebook sets are retained between phases, on
+    pair), plus with ``joint_passes >= 1`` up to ``joint_passes + 1``
+    extra beam encodes and ``O(stages * m * n)`` center refits per
+    final candidate (Feature 012 cost); at most two codebook sets are retained between phases, on
     top of the dense fp32 copies already disclosed for 003/011/013.
     Deterministic given the seeds. All parameters are validated
     before any training starts.
@@ -2345,6 +2362,7 @@ def train_additive_multirestart(
     beam_width = _require_int(beam_width, "beam_width")
     pair_passes = _require_int(pair_passes, "pair_passes")
     pair_shortlist = _require_int(pair_shortlist, "pair_shortlist")
+    joint_passes = _require_int(joint_passes, "joint_passes")
     if stages < 1:
         raise ValueError("stages must be >= 1")
     if dim < 1:
@@ -2370,6 +2388,8 @@ def train_additive_multirestart(
         raise ValueError("n must be divisible by subvector dim")
     if moments is not None:
         _check_moments(moments, n)
+    if joint_passes < 0:
+        raise ValueError("joint_passes must be >= 0")
     if init not in ("forgy", "kmeans++", "mixed"):
         raise ValueError(
             f'init must be "forgy", "kmeans++" or "mixed", got {init!r}')
@@ -2399,6 +2419,10 @@ def train_additive_multirestart(
         rep = encode_additive_beam(
             w, codebooks16, dim=dim, beam_width=beam_width,
             moments=moments)
+        if joint_passes >= 1:
+            rep = refine_additive_beam_joint(
+                w, rep, passes=joint_passes, beam_width=beam_width,
+                moments=moments)
         if pair_passes >= 1:
             rep = refine_additive_pairs(
                 w, rep, passes=pair_passes, shortlist=pair_shortlist,

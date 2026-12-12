@@ -275,3 +275,18 @@ nenhuma substitui o fixture do D-15 G0 nem autoriza claim real.
   `benchmarks/results/feature021.md`; detalhes e ressalvas em
   `specs/021-mixed-init-multirestart/converge.md`. Valor em tensor
   real e custo em 4096 seguem não medidos (G0).
+
+## Atualização 2026-12-11 (Feature 022)
+
+- **Beam-joint no pipeline final do multi-restart (Feature 022):**
+  itens abertos dos converges 015–021 ("beam-joint por restart",
+  "medir misto sob beam-joint"); `joint_passes` insere beam-joint
+  (012) entre beam e par só em baseline+finalista, default 0
+  reproduz a 021. Sintético 512x512, mesma taxa: mr4 misto joint1
+  -3,26%/-5,44% de MSE sobre joint0 (2/4 estágios), held-out
+  melhorando junto, encode maior; sob joint, misto empata Forgy
+  em 2 estágios e fica -1,65% à frente em 4. Benchmark em
+  `benchmarks/feature022.py` + `benchmarks/results/feature022.md`;
+  detalhes e ressalvas em
+  `specs/022-beam-joint-multirestart/converge.md`. Valor em tensor
+  real e custo em 4096 seguem não medidos (G0).
