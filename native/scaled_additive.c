@@ -60,3 +60,36 @@ void sa_kernel_tiled(const float*x,const uint8_t*codes,const float*cb,
      float sc=scales[(size_t)i*SG+sg];
      for(int b=0;b<B;b++)acc[b]+=a[b]*sc;}
    for(int b=0;b<B;b++)y[(size_t)(b0+b)*m+i]=acc[b];}}}
+
+/* Feature 041: chunked-dense prefill. Reconstruct W[chunk][n] from
+   codes (transient chunk*n floats, codes stay compressed), then
+   y=x@W^T. Gather kernels (036/040) lose at batch>=8 because each
+   code does a random table gather per tile; dense FMA vectorizes.
+   Compile with -ffast-math for the dot reduction (rel err ~1e-7).
+   wbuf holds chunk*n floats. Prefill only; decode batch1 stays 036. */
+void sa_dense_chunk(const float*x,const uint8_t*codes,const float*cb,
+  const float*scales,float*y,float*wbuf,int batch,int m,int n,
+  int dim,int group,int stages,int K,int chunk){
+ int G=n/dim, SG=n/group;
+ for(int i0=0;i0<m;i0+=chunk){
+  int R=m-i0<chunk?m-i0:chunk;
+  #pragma omp parallel for schedule(static) if(R*n>=65536)
+  for(int r=0;r<R;r++){
+   int i=i0+r; float*W=wbuf+(size_t)r*n;
+   for(int j=0;j<n;j++)W[j]=0;
+   for(int s=0;s<stages;s++){
+     const float*cb_s=cb+(size_t)s*K*dim;
+     const uint8_t*cr=codes+((size_t)s*m+i)*G;
+     for(int g=0;g<G;g++){const float*c=cb_s+(size_t)cr[g]*dim;
+       float*Wg=W+g*dim;
+       for(int d=0;d<dim;d++)Wg[d]+=c[d];}}
+   for(int sg=0;sg<SG;sg++){float sc=scales[(size_t)i*SG+sg];
+     float*Wg=W+sg*group;
+     for(int j=0;j<group;j++)Wg[j]*=sc;}}
+  #pragma omp parallel for schedule(static) if(batch*R>=8192)
+  for(int r=0;r<R;r++){
+   const float*W=wbuf+(size_t)r*n;
+   for(int b=0;b<batch;b++){
+     const float*xb=x+(size_t)b*n; float a=0;
+     for(int j=0;j<n;j++)a+=xb[j]*W[j];
+     y[(size_t)b*m+i0+r]=a;}}}}
