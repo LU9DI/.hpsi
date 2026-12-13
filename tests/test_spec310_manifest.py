@@ -74,4 +74,9 @@ class TestSpec310(unittest.TestCase):
         for b in ({**GOOD,"seeds":[-1]},{**GOOD,"seeds":[2**31]}):
             self.assertTrue(v.validate(b),b)
         self.assertEqual(v.validate({**GOOD,"seeds":[0,2**31-1]}),[])
+    def test_bidi_format_controls_rejected(self):
+        for b in ({**GOOD,"baseline":"int4\u202e"}, {**GOOD,"prompts":["p\u2066q"]},
+                  {**GOOD,"hardware":"\ufeffcpu"}, {**GOOD,"tensor_inventory":["w\u202a"]}):
+            self.assertTrue(v.validate(b),b)
+        self.assertEqual(v.validate(GOOD),[])
 if __name__=="__main__": unittest.main()
