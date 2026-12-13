@@ -3,7 +3,7 @@
 Pre-registered: the probe executes ONLY after every check passes --
 fixture present with exact size+SHA-256 (never downloaded), safetensors
 header parsed strict (duplicate keys rejected) with the exact expected
-tensor manifest (names, F16 dtype, shapes for 6 layers/hidden 512/
+tensor manifest (names, dtype, shapes for 6 layers/hidden 512/
 intermediate 2048; vocab rows derived and shared by embed_in/embed_out),
 data_offsets in-bounds, correctly sized and non-overlapping, all weights
 finite, tokenizer strict JSON with unique in-range vocab ids and merges
@@ -75,6 +75,18 @@ def expected_shapes(layers, hidden, intermediate):
     return s
 
 
+def expected_aux(layers, hidden):
+    """Non-weight tensors in the real checkpoint: name -> (dtype, shape).
+    Validated (offsets/finite) but not loaded as weights."""
+    a = {}
+    for L in range(layers):
+        p = f"gpt_neox.layers.{L}.attention."
+        a[p + "bias"] = ("U8", (1, 1, 4 * hidden, 4 * hidden))
+        a[p + "masked_bias"] = ("F16", ())
+        a[p + "rotary_emb.inv_freq"] = ("F16", (max(1, hidden // 64),))
+    return a
+
+
 def linears(layers):
     return [f"gpt_neox.layers.{L}.{s}.weight" for L in range(layers)
             for s in ("attention.query_key_value", "attention.dense",
@@ -108,10 +120,11 @@ def validate_fixture(model, tokenizer, *, expected_size, expected_sha256,
             for k, v in meta.items())):
         raise FixtureError("__metadata__ must be string->string")
     want = expected_shapes(**arch)
-    if set(header) != set(want):
+    aux = expected_aux(arch["layers"], arch["hidden"])
+    if set(header) != set(want) | set(aux):
         raise FixtureError(
             f"tensor manifest mismatch: missing={sorted(set(want)-set(header))} "
-            f"extra={sorted(set(header)-set(want))}")
+            f"extra={sorted(set(header)-set(want)-set(aux))}")
     base, spans, weights, vocab_rows = 8 + hl, [], {}, None
     for name, shape in want.items():
         e = header[name]
@@ -145,6 +158,29 @@ def validate_fixture(model, tokenizer, *, expected_size, expected_sha256,
         if not np.isfinite(w).all():
             raise FixtureError(f"{name}: non-finite weights")
         weights[name] = w
+    for name, (dtype, shape) in aux.items():
+        e = header[name]
+        if not isinstance(e, dict) or set(e) != {"dtype", "shape",
+                                                  "data_offsets"} or \
+                e["dtype"] != dtype or e["shape"] != list(shape):
+            raise FixtureError(f"{name}: aux dtype/shape mismatch")
+        off = e["data_offsets"]
+        nbytes = math.prod(shape) * (1 if dtype == "U8" else 2)
+        if not isinstance(off, list) or len(off) != 2 or any(
+                not isinstance(o, int) or isinstance(o, bool) or o < 0
+                for o in off) or off[1] - off[0] != nbytes or \
+                base + off[1] > len(data):
+            raise FixtureError(f"{name}: aux data_offsets invalid")
+        if dtype == "F16":
+            vals = np.frombuffer(data[base + off[0]:base + off[1]],
+                                 dtype="<f2")
+            # masked_bias is -inf by design in GPT-NeoX checkpoints.
+            ok = (vals.size == 1 and vals[0] == np.float16(-np.inf)
+                  if name.endswith("masked_bias")
+                  else np.isfinite(vals).all())
+            if not ok:
+                raise FixtureError(f"{name}: non-finite aux")
+        spans.append((off[0], off[1], name))
     spans.sort()
     for (_, e1, n1), (s2, _, n2) in zip(spans, spans[1:]):
         if s2 < e1:
@@ -169,7 +205,7 @@ def validate_fixture(model, tokenizer, *, expected_size, expected_sha256,
         raise FixtureError("tokenizer merges must reference vocab tokens")
     report = dict(model=str(m), tokenizer=str(t), size=size, sha256=sha,
                   vocab_rows=vocab_rows, vocab_size=len(vocab),
-                  tensors=len(weights))
+                  tensors=len(weights) + len(aux))
     return weights, tok, report
 
 
