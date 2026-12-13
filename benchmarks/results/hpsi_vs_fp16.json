@@ -1,0 +1,45 @@
+{
+  "experiment": "fp16 vs HPSI scaled+calib4 linears, pythia-70m only, not G0",
+  "thresholds": {
+    "max_ppl_degradation": 0.05,
+    "min_compression": 1.9,
+    "allocation": "dense_bytes==0 and peak<whole fp16"
+  },
+  "prompts": {
+    "eval_sha256": "62d0635b3e25d2d15d4cf07d86659a1ae0f141bf4ad2e69c7d8687bdc8644b4a",
+    "cal_sha256": "85eeb23de88b9be5bcd296121bbfa721f55a09142dbc28aa11ec88ed1b167b42",
+    "eval_tokens": 512
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "fp16": {
+    "ppl": 5.05008183919333,
+    "nll": 1.6194044489368138
+  },
+  "hpsi": {
+    "variant": "scaled+calib4",
+    "ppl": 11.985791201291892,
+    "nll": 2.483721881668332,
+    "encode_s": 596.8696521829997,
+    "artifact_mb": 10.125312,
+    "bpw": 4.291666666666667,
+    "weight_mse": 0.0008627928139743643,
+    "scope": "linears"
+  },
+  "allocation": {
+    "tensor": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+    "dense_bytes": 0,
+    "kernel_peak_bytes": 113392,
+    "whole_fp16_bytes": 2097152
+  },
+  "verdict": {
+    "ppl_ok": false,
+    "compression_ok": true,
+    "allocation_ok": true,
+    "passed": false,
+    "ppl_degradation": 1.3733855376899062,
+    "compression": 3.7281553398058254
+  }
+}
