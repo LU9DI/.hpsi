@@ -20,10 +20,11 @@ DEFAULT_MAX_JSON_BYTES = 16 * 1024**2
 
 
 def _positive_int(text: str) -> int:
-    value = int(text)
-    if value < 1:
+    # Strict ASCII decimal: int() would also accept "+5", " 5 ", "5_0"
+    # and non-ASCII digits, none of which the operator typed as a cap.
+    if not text or not text.isascii() or not text.isdigit() or text[0] == "0":
         raise argparse.ArgumentTypeError("must be a positive integer")
-    return value
+    return int(text)
 
 
 def _extract(reader: HpsiReader, tensor: str, output: Path,
