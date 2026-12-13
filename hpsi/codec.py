@@ -150,6 +150,10 @@ def _freeze_codes_transposed(codes: np.ndarray,
 
 def _check_codebook(centers: np.ndarray, dim: int) -> int:
     dim = _require_int(dim, "dim")
+    if dim < 1:
+        # Feature 057: dim=0 with a (K, 0) codebook passed the shape
+        # check and crashed later with ZeroDivisionError on n % dim.
+        raise ValueError("dim must be >= 1")
     _require_array(centers, "codebook")
     if centers.ndim != 2 or centers.shape[1] != dim:
         raise ValueError(f"codebook must have shape (K, {dim})")
