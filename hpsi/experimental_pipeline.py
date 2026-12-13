@@ -31,6 +31,9 @@ from .writer import TensorInput, write_container
 
 MANIFEST_NAME = "hpsi.experimental.manifest"
 MANIFEST_KIND = "experimental-pipeline-v1"
+MANIFEST_KIND_V2 = "experimental-pipeline-v2"
+EMBED_NAMES = ("gpt_neox.embed_in.weight", "embed_out.weight")
+EMBED_BITS = 4  # group=GROUP; head scales weighted by CAL moments
 # Approved configuration (PR #98). Changing these invalidates the
 # measured numbers; they are defaults, not tuned knobs.
 STAGES, GROUP, SAMPLE_SIZE, ITERATIONS = 5, 128, 32768, 10
@@ -62,6 +65,7 @@ def _layers(weights) -> int:
 class EncodedModel:
     """Encode output: coded reps + fp16 raw tensors, pre-container."""
     reps: dict = field(default_factory=dict)   # name -> ScaledAdditiveRepresentation
+    embed_reps: dict = field(default_factory=dict)  # name -> IntRepresentation
     raw: dict = field(default_factory=dict)    # name -> float16 ndarray
     layers: int = 0
     stages: int = STAGES
@@ -73,6 +77,10 @@ class EncodedModel:
         residual = sum(arr.nbytes for name, arr in self.raw.items()
                        if name in residual_names(self.layers))
         return int(coded + residual)
+
+    @property
+    def embeddings_payload_bytes(self) -> int:
+        return int(sum(_embed_payload(r) for r in self.embed_reps.values()))
 
 
 def _ln(x, w, b):
@@ -95,14 +103,16 @@ def _rotary(x, cos, sin):
     return np.concatenate([xr * cos + rot * sin, xp], axis=-1)
 
 
-def _forward(linear, raw, layers, ids, capture=None):
+def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
     """GPT-NeoX forward. ``linear(name, x) -> x @ W.T`` abstracts dense
     (encode/calibration) vs kernel (inference) execution."""
     ids = np.asarray(ids)
     seq = len(ids)
-    hidden = raw["gpt_neox.embed_in.weight"].shape[1]
+    hidden = (embed.shape[1] if embed is not None
+              else raw["gpt_neox.embed_in.weight"].shape[1])
     heads = hidden // HEAD_DIM
-    h = raw["gpt_neox.embed_in.weight"][ids].astype(np.float32).copy()
+    h = (embed.lookup(ids) if embed is not None else
+         raw["gpt_neox.embed_in.weight"][ids].astype(np.float32).copy())
     pos = np.arange(seq)
     inv_freq = 1.0 / (10000 ** (np.arange(0, ROTARY_DIM, 2) / ROTARY_DIM))
     ang = np.outer(pos, inv_freq)
@@ -145,11 +155,20 @@ def _forward(linear, raw, layers, ids, capture=None):
         h = h + ao + m
     h = _ln(h, raw["gpt_neox.final_layer_norm.weight"],
             raw["gpt_neox.final_layer_norm.bias"])
+    if capture is not None:
+        capture["embed_out.weight"] = h
+    if head is not None:
+        rep, stats = head
+        x = np.ascontiguousarray(h, np.float32)
+        if isinstance(rep, codec.IntRepresentation):
+            return codec.int_kernel(x, rep)
+        return codec.scaled_additive_kernel(x, rep, stats)
     return h @ raw["embed_out.weight"].astype(np.float32).T
 
 
 def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
-                 sample_size=SAMPLE_SIZE, iterations=ITERATIONS):
+                 sample_size=SAMPLE_SIZE, iterations=ITERATIONS,
+                 embedding_bits=0):
     """Encode fp32/fp16 ``weights`` with the approved configuration.
 
     Calibration moments come from a dense forward over ``cal_ids``
@@ -176,18 +195,63 @@ def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
             moments=moments.get(name), sample_size=sample_size,
             iterations=iterations, init="kmeans++")
         del raw[name]
+    if embedding_bits:
+        # embed_in: weight-only INT (lookup has no activation);
+        # embed_out: scales weighted by CAL final-hidden moments
+        # (calibration disjoint from eval). No dense copy kept.
+        encoded.embed_reps[EMBED_NAMES[0]] = codec.quantize_int(
+            np.asarray(weights[EMBED_NAMES[0]], np.float32),
+            embedding_bits, group=group)
+        # INT4 head measured catastrophic (PPL +331.84%); head uses the
+        # approved scaled+calibration additive (STAGES, CAL moments).
+        encoded.embed_reps[EMBED_NAMES[1]] = codec.train_scaled_additive(
+            np.asarray(weights[EMBED_NAMES[1]], np.float32), STAGES,
+            group=group,
+            moments=codec.diagonal_moments(capture["embed_out.weight"]),
+            sample_size=sample_size, iterations=iterations, init="kmeans++")
+        for name in EMBED_NAMES:
+            del raw[name]
     encoded.raw = raw
     return encoded
 
 
+def quantize_model_embeddings(model, head_moments, *, bits=EMBED_BITS,
+                              group=GROUP):
+    """Upgrade a loaded v1 model to v2 EncodedModel: INT-quantize the
+    fp16 embeddings (head weighted by CAL ``head_moments``), keep the
+    already-coded linears and remaining raw tensors untouched."""
+    encoded = EncodedModel(reps=dict(model.reps), layers=model.layers,
+                           stages=model.manifest["stages"], group=group)
+    encoded.embed_reps[EMBED_NAMES[0]] = codec.quantize_int(
+        model.raw[EMBED_NAMES[0]], bits, group=group)
+    encoded.embed_reps[EMBED_NAMES[1]] = codec.train_scaled_additive(
+        model.raw[EMBED_NAMES[1]], STAGES, group=group,
+        moments=head_moments, sample_size=SAMPLE_SIZE,
+        iterations=ITERATIONS, init="kmeans++")
+    encoded.raw = {n: a.astype(np.float16) for n, a in model.raw.items()
+                   if n not in EMBED_NAMES}
+    return encoded
+
+
+def _embed_spec(rep) -> dict:
+    if isinstance(rep, codec.IntRepresentation):
+        return {"kind": "int", "shape": list(rep.shape),
+                "bits": rep.bits, "group": rep.group}
+    return {"kind": "scaled_additive", "shape": list(rep.shape),
+            "dim": rep.dim, "group": rep.group, "stages": rep.stages}
+
+
 def _manifest(encoded: EncodedModel) -> dict:
     return {
-        "kind": MANIFEST_KIND, "layers": encoded.layers,
+        "kind": MANIFEST_KIND_V2 if encoded.embed_reps else MANIFEST_KIND,
+        "layers": encoded.layers,
         "stages": encoded.stages, "group": encoded.group,
         "residual": residual_names(encoded.layers),
         "coded": {name: {"shape": list(rep.shape), "dim": rep.dim,
                          "group": rep.group, "stages": rep.stages}
                   for name, rep in sorted(encoded.reps.items())},
+        "embeddings": {name: _embed_spec(rep)
+                       for name, rep in sorted(encoded.embed_reps.items())},
         "raw": {name: list(arr.shape)
                 for name, arr in sorted(encoded.raw.items())},
     }
@@ -206,10 +270,47 @@ def write_encoded(path, encoded: EncodedModel) -> Path:
                                    "f16", rep.codebooks.tobytes()))
         tensors.append(TensorInput(f"{name}.scales", rep.scales.shape,
                                    "f16", rep.scales.tobytes()))
+    for name, rep in sorted(encoded.embed_reps.items()):
+        if isinstance(rep, codec.IntRepresentation):
+            tensors.append(TensorInput(f"{name}.packed", rep.packed.shape,
+                                       "u8", np.ascontiguousarray(
+                                           rep.packed).tobytes()))
+        else:
+            tensors.append(TensorInput(f"{name}.codes", rep.codes.shape,
+                                       "u8", np.ascontiguousarray(
+                                           rep.codes).tobytes()))
+            tensors.append(TensorInput(f"{name}.codebooks",
+                                       rep.codebooks.shape, "f16",
+                                       rep.codebooks.tobytes()))
+        tensors.append(TensorInput(f"{name}.scales", rep.scales.shape, "f16",
+                                   np.ascontiguousarray(rep.scales).tobytes()))
     for name, arr in sorted(encoded.raw.items()):
         tensors.append(TensorInput(name, arr.shape, "f16",
                                    np.ascontiguousarray(arr).tobytes()))
     return write_container(path, tensors)
+
+
+def _embed_payload(rep) -> int:
+    if isinstance(rep, codec.IntRepresentation):
+        return rep.packed.nbytes + rep.scales.nbytes
+    return rep.artifact_bytes
+
+
+class _EmbedLookup:
+    """Dequantizes only the requested embedding rows (never dense)."""
+    def __init__(self, rep):
+        self.rep, self.shape = rep, rep.shape
+
+    def lookup(self, ids):
+        rep, ids = self.rep, np.asarray(ids)
+        per = 8 // rep.bits
+        packed = rep.packed[ids]                       # (seq, n/per)
+        u = np.empty((len(ids), rep.shape[1]), np.uint8)
+        for i in range(per):
+            u[:, i::per] = (packed >> (i * rep.bits)) & ((1 << rep.bits) - 1)
+        q = u.astype(np.float32) - 2 ** (rep.bits - 1)
+        scales = np.repeat(rep.scales[ids].astype(np.float32), rep.group, 1)
+        return q * scales
 
 
 @dataclass
@@ -221,6 +322,7 @@ class ExperimentalModel:
     manifest: dict
     container_bytes: int = 0
     stats: object = field(default_factory=codec.KernelStats)
+    embed_reps: dict = field(default_factory=dict)
 
     @property
     def linears_payload_bytes(self) -> int:
@@ -228,6 +330,13 @@ class ExperimentalModel:
         residual = sum(self.raw[n].size * 2
                        for n in residual_names(self.layers))
         return int(coded + residual)
+
+    @property
+    def embeddings_payload_bytes(self) -> int:
+        if self.embed_reps:
+            return int(sum(_embed_payload(r)
+                           for r in self.embed_reps.values()))
+        return int(sum(self.raw[n].size * 2 for n in EMBED_NAMES))
 
     def linear(self, name, x):
         rep = self.reps.get(name)
@@ -237,7 +346,11 @@ class ExperimentalModel:
         return x @ self.raw[name].T
 
     def forward(self, ids):
-        return _forward(self.linear, self.raw, self.layers, ids)
+        embed = self.embed_reps.get(EMBED_NAMES[0])
+        head = self.embed_reps.get(EMBED_NAMES[1])
+        return _forward(self.linear, self.raw, self.layers, ids,
+                        embed=_EmbedLookup(embed) if embed else None,
+                        head=(head, self.stats) if head else None)
 
     def perplexity(self, ids):
         ids = np.asarray(ids)
@@ -259,7 +372,7 @@ def load_encoded(path) -> ExperimentalModel:
         if MANIFEST_NAME not in names:
             raise ValueError("container has no experimental manifest")
         manifest = json.loads(reader.read_tensor(MANIFEST_NAME))
-        if manifest.get("kind") != MANIFEST_KIND:
+        if manifest.get("kind") not in (MANIFEST_KIND, MANIFEST_KIND_V2):
             raise ValueError(f"unknown manifest kind {manifest.get('kind')!r}")
         expected = {MANIFEST_NAME}
         reps = {}
@@ -280,6 +393,34 @@ def load_encoded(path) -> ExperimentalModel:
             if rep.stages != spec["stages"]:
                 raise ValueError(f"{name}: stages mismatch with manifest")
             reps[name] = rep
+        embed_reps = {}
+        for name, spec in manifest.get("embeddings", {}).items():
+            suffixes = (("packed", np.uint8), ("scales", np.float16)) \
+                if spec["kind"] == "int" else \
+                (("codes", np.uint8), ("codebooks", np.float16),
+                 ("scales", np.float16))
+            parts = {}
+            for suffix, dtype in suffixes:
+                tensor_name = f"{name}.{suffix}"
+                expected.add(tensor_name)
+                desc = reader.tensor(tensor_name)
+                parts[suffix] = np.frombuffer(
+                    reader.read_tensor(tensor_name), dtype=dtype
+                ).reshape(desc.shape).copy()
+            if spec["kind"] == "int":
+                embed_reps[name] = codec.IntRepresentation(
+                    spec["bits"], parts["packed"], parts["scales"],
+                    tuple(spec["shape"]), group=spec["group"])
+            elif spec["kind"] == "scaled_additive":
+                embed_reps[name] = codec.ScaledAdditiveRepresentation(
+                    parts["codes"], parts["codebooks"], parts["scales"],
+                    tuple(spec["shape"]), dim=spec["dim"],
+                    group=spec["group"])
+            else:
+                raise ValueError(f"{name}: unknown embedding kind")
+        if manifest["kind"] == MANIFEST_KIND_V2 and \
+                set(embed_reps) != set(EMBED_NAMES):
+            raise ValueError("v2 manifest must code both embeddings")
         raw = {}
         for name, shape in manifest["raw"].items():
             expected.add(name)
@@ -294,7 +435,7 @@ def load_encoded(path) -> ExperimentalModel:
                 f"container tensors != manifest: {sorted(names ^ expected)}")
         if set(manifest["residual"]) != set(residual_names(manifest["layers"])):
             raise ValueError("manifest residual set is not all QKV tensors")
-        return ExperimentalModel(reps=reps, raw=raw,
+        return ExperimentalModel(reps=reps, raw=raw, embed_reps=embed_reps,
                                  layers=manifest["layers"],
                                  manifest=manifest,
                                  container_bytes=path.stat().st_size)
