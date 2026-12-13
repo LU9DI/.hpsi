@@ -18,3 +18,10 @@ weights, standard quantization) measured on identical hardware/prompts.
   substitutes instead of the artifact itself.
 - All thresholds, prompts, hardware and seeds are declared before the
   run; changing them after seeing results invalidates the run.
+
+## Validator evidence (rodada 12)
+Pre-registered probe: NaN/negative/bool thresholds, bool seed, string
+tensor_inventory, empty prompt and unknown key (`syntetic` typo hiding
+the synthetic flag) were all accepted (`validate()==[]`). Validator now
+rejects each fail-closed; covered in tests/test_spec310_manifest.py.
+Still spec/validator only: no real artifact, G0 NOT approved.

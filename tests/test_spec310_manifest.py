@@ -12,4 +12,12 @@ class TestSpec310(unittest.TestCase):
         bad=dict(GOOD); bad["thresholds"]={}
         self.assertTrue(v.validate(bad))
         self.assertTrue(v.validate({**GOOD,"container_hash":"xyz"}))
+    def test_strict_types_rejected(self):
+        import math
+        bads=[{**GOOD,"thresholds":{**GOOD["thresholds"],"perplexity_tolerance":math.nan}},
+              {**GOOD,"thresholds":{**GOOD["thresholds"],"memory_budget":-1}},
+              {**GOOD,"thresholds":{**GOOD["thresholds"],"throughput_budget":True}},
+              {**GOOD,"seeds":[True]},{**GOOD,"tensor_inventory":"w"},
+              {**GOOD,"prompts":[""]},{**GOOD,"syntetic":True}]
+        for b in bads: self.assertTrue(v.validate(b),b)
 if __name__=="__main__": unittest.main()
