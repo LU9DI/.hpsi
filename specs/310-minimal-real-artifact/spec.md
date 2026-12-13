@@ -1,0 +1,20 @@
+# Feature 310 — Minimal real artifact, falsifiable (spec only)
+
+Status: specification only. Does NOT approve G0. Real
+artifact/perplexity/G0-09 remain owed and are Lucas's decision.
+
+## Minimal artifact
+One real (not synthetic) small model checkpoint converted to .hpsi with
+the production writer, plus: source checkpoint hash, conversion command,
+container hash, tensor inventory, and a conventional baseline (same
+weights, standard quantization) measured on identical hardware/prompts.
+
+## Pre-registered failure criteria (fail = G0 stays unapproved, report as-is)
+- FAIL if the artifact cannot be produced from a real checkpoint, if
+  round-trip/perplexity on a declared held-out text set regresses beyond
+  the pre-declared tolerance vs the conventional baseline, if decode
+  throughput or resident memory miss the pre-declared G0 budget on the
+  declared hardware, or if any number comes from analytic/synthetic
+  substitutes instead of the artifact itself.
+- All thresholds, prompts, hardware and seeds are declared before the
+  run; changing them after seeing results invalidates the run.
