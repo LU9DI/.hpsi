@@ -1,0 +1,39 @@
+{
+ "shape": [
+  2048,
+  1024
+ ],
+ "seed": 20261213,
+ "outlier_channels": 10,
+ "results": [
+  {
+   "bits": 8,
+   "scheme": "per_token",
+   "bytes_per_elem": 1.0,
+   "rel_l2": 0.008422109340311653,
+   "cosine": 0.9999645389768972
+  },
+  {
+   "bits": 8,
+   "scheme": "per_channel",
+   "bytes_per_elem": 1.0,
+   "rel_l2": 0.03174395684940103,
+   "cosine": 0.9994965458003765
+  },
+  {
+   "bits": 4,
+   "scheme": "per_token",
+   "bytes_per_elem": 0.5,
+   "rel_l2": 0.15289853168453946,
+   "cosine": 0.9884948369409913
+  },
+  {
+   "bits": 4,
+   "scheme": "per_channel",
+   "bytes_per_elem": 0.5,
+   "rel_l2": 0.5240781300856681,
+   "cosine": 0.8698509973592548
+  }
+ ],
+ "g0_approved": false
+}

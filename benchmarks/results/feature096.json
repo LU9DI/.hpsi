@@ -1,0 +1,24 @@
+{
+ "total_encode_s": 835.2543131520215,
+ "dominant_share": 0.5367909550661383,
+ "amdahl_floor_encode_s": 386.89735267203656,
+ "by_target_s": {
+  "600": {
+   "feasible": true,
+   "required_dominant_speedup": 2.10394833711271
+  },
+  "450": {
+   "feasible": true,
+   "required_dominant_speedup": 7.105200486276574
+  },
+  "400": {
+   "feasible": true,
+   "required_dominant_speedup": 34.218807028645976
+  },
+  "300": {
+   "feasible": false,
+   "required_dominant_speedup": null
+  }
+ },
+ "g0_approved": false
+}

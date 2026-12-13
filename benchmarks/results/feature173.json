@@ -1,0 +1,463 @@
+{
+ "encode_s": 835.2543131520215,
+ "decode_s_per_token": 1.4042667829980928,
+ "reuse_capped_tier_decode_share_overshoot": {
+  "0.25": {
+   "128": {
+    "1": {
+     "whole_tier": 3,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 3,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.6076818581967425,
+     "decode_share": 0.3923181418032575,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.04125144605373432,
+     "decode_share_overshoot_relative": 0.11750315980746329,
+     "wall_s": 458.16425260776305
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 4,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.5374040695431795,
+     "decode_share": 0.46259593045682046,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.11152923470729725,
+     "decode_share_overshoot_relative": 0.3176867417434276,
+     "wall_s": 388.55972651176126
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 5,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.4816963739651574,
+     "decode_share": 0.5183036260348426,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.16723693028531939,
+     "decode_share_overshoot_relative": 0.4763679731233706,
+     "wall_s": 346.7970108541602
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 10,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.31725958214506916,
+     "decode_share": 0.682740417854931,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.3316737221054078,
+     "decode_share_overshoot_relative": 0.944759859368854,
+     "wall_s": 263.271579538958
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 1,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.5374040695431795,
+     "decode_share": 0.46259593045682046,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.11152923470729725,
+     "decode_share_overshoot_relative": 0.3176867417434276,
+     "wall_s": 1554.238906047045
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 2,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.3674316729264584,
+     "decode_share": 0.6325683270735416,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.2815016313240184,
+     "decode_share_overshoot_relative": 0.8018465856552294,
+     "wall_s": 1136.6117494710343
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 5,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.1885374468805444,
+     "decode_share": 0.8114625531194557,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.4603958573699325,
+     "decode_share_overshoot_relative": 1.3114199180500241,
+     "wall_s": 886.0354555254278
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 10,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.10408023425925683,
+     "decode_share": 0.8959197657407432,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.54485306999122,
+     "decode_share_overshoot_relative": 1.5519930445921826,
+     "wall_s": 802.5100242102257
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 1,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.22506358039243454,
+     "decode_share": 0.7749364196075654,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.4238697238580422,
+     "decode_share_overshoot_relative": 1.2073766295406787,
+     "wall_s": 3711.1926847321156
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 2,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.12680092532114226,
+     "decode_share": 0.8731990746788577,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.5221323789293345,
+     "decode_share_overshoot_relative": 1.487274028698701,
+     "wall_s": 3293.565528156105
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 5,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.054896961432643894,
+     "decode_share": 0.945103038567356,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.5940363428178328,
+     "decode_share_overshoot_relative": 1.6920897083375348,
+     "wall_s": 3042.9892342104986
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 10,
+     "share_ceiling": 0.6489333042504768,
+     "encode_share": 0.02822316368035579,
+     "decode_share": 0.9717768363196442,
+     "decode_share_floor": 0.3510666957495232,
+     "decode_share_overshoot": 0.620710140570121,
+     "decode_share_overshoot_relative": 1.7680689968181467,
+     "wall_s": 2959.4638028952963
+    }
+   }
+  },
+  "0.5": {
+   "128": {
+    "1": {
+     "whole_tier": 11,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 11,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.29698332987180653,
+     "decode_share": 0.7030166701281936,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.0008832786291471661,
+     "decode_share_overshoot_relative": 0.0012579926262463843,
+     "wall_s": 255.67835851030327
+    },
+    "2": {
+     "whole_tier": 6,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 12,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.27914312357841725,
+     "decode_share": 0.7208568764215827,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.018723484922536282,
+     "decode_share_overshoot_relative": 0.026666563859841313,
+     "wall_s": 249.35067431975767
+    },
+    "5": {
+     "whole_tier": 3,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 15,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.23651903108743108,
+     "decode_share": 0.763480968912569,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.06134757741352259,
+     "decode_share_overshoot_relative": 0.08737310909333944,
+     "wall_s": 235.4297691005573
+    },
+    "10": {
+     "whole_tier": 2,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 20,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.1885374468805444,
+     "decode_share": 0.8114625531194557,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.10932916162040929,
+     "decode_share_overshoot_relative": 0.15570995902501208,
+     "wall_s": 221.50886388135694
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 3,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 3,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.27914312357841725,
+     "decode_share": 0.7208568764215827,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.018723484922536282,
+     "decode_share_overshoot_relative": 0.026666563859841313,
+     "wall_s": 997.4026972790307
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 4,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.22506358039243454,
+     "decode_share": 0.7749364196075654,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.07280302810851902,
+     "decode_share_overshoot_relative": 0.10368831477033932,
+     "wall_s": 927.7981711830289
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 5,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.1885374468805444,
+     "decode_share": 0.8114625531194557,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.10932916162040929,
+     "decode_share_overshoot_relative": 0.15570995902501208,
+     "wall_s": 886.0354555254278
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 10,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.10408023425925683,
+     "decode_share": 0.8959197657407432,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.19378637424169676,
+     "decode_share_overshoot_relative": 0.2759965222960913,
+     "wall_s": 802.5100242102257
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 1,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.22506358039243454,
+     "decode_share": 0.7749364196075654,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.07280302810851902,
+     "decode_share_overshoot_relative": 0.10368831477033932,
+     "wall_s": 3711.1926847321156
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 2,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.12680092532114226,
+     "decode_share": 0.8731990746788577,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.1710656831798113,
+     "decode_share_overshoot_relative": 0.2436370143493505,
+     "wall_s": 3293.565528156105
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 5,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.054896961432643894,
+     "decode_share": 0.945103038567356,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.2429696470683096,
+     "decode_share_overshoot_relative": 0.3460448541687674,
+     "wall_s": 3042.9892342104986
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 10,
+     "share_ceiling": 0.2978666085009536,
+     "encode_share": 0.02822316368035579,
+     "decode_share": 0.9717768363196442,
+     "decode_share_floor": 0.7021333914990464,
+     "decode_share_overshoot": 0.26964344482059777,
+     "decode_share_overshoot_relative": 0.3840344984090733,
+     "wall_s": 2959.4638028952963
+    }
+   }
+  },
+  "0.65": {
+   "128": {
+    "1": {
+     "whole_tier": 49,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 49,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.0866193391918469,
+     "decode_share": 0.9133806608081532,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.00060725185939281,
+     "decode_share_overshoot_relative": 0.0006652821537518068,
+     "wall_s": 196.79215461461345
+    },
+    "2": {
+     "whole_tier": 25,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.08503426464425295,
+     "decode_share": 0.9149657353557471,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.0021923264069867443,
+     "decode_share_overshoot_relative": 0.002401829835853394,
+     "wall_s": 196.4512344867963
+    },
+    "5": {
+     "whole_tier": 10,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.08503426464425295,
+     "decode_share": 0.9149657353557471,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.0021923264069867443,
+     "decode_share_overshoot_relative": 0.002401829835853394,
+     "wall_s": 196.4512344867963
+    },
+    "10": {
+     "whole_tier": 5,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.08503426464425295,
+     "decode_share": 0.9149657353557471,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.0021923264069867443,
+     "decode_share_overshoot_relative": 0.002401829835853394,
+     "wall_s": 196.4512344867963
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 13,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 13,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.08203200566867896,
+     "decode_share": 0.917967994331321,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.005194585382560679,
+     "decode_share_overshoot_relative": 0.005690991139348894,
+     "wall_s": 783.2349246759483
+    },
+    "2": {
+     "whole_tier": 7,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 14,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.07662153513552908,
+     "decode_share": 0.9233784648644708,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.010605055915710482,
+     "decode_share_overshoot_relative": 0.011618497878815628,
+     "wall_s": 778.6456152630251
+    },
+    "5": {
+     "whole_tier": 3,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 15,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.07188060628650345,
+     "decode_share": 0.9281193937134965,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.015345984764736142,
+     "decode_share_overshoot_relative": 0.016812480090113588,
+     "wall_s": 774.668213771825
+    },
+    "10": {
+     "whole_tier": 2,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 20,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.054896961432643894,
+     "decode_share": 0.945103038567356,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.032329629618595646,
+     "decode_share_overshoot_relative": 0.03541911859135952,
+     "wall_s": 760.7473085526246
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 4,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 4,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.06769217806862364,
+     "decode_share": 0.9323078219313764,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.019534412982616045,
+     "decode_share_overshoot_relative": 0.021401163521090952,
+     "wall_s": 3084.7519498680995
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 4,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.06769217806862364,
+     "decode_share": 0.9323078219313764,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.019534412982616045,
+     "decode_share_overshoot_relative": 0.021401163521090952,
+     "wall_s": 3084.7519498680995
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 5,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.054896961432643894,
+     "decode_share": 0.945103038567356,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.032329629618595646,
+     "decode_share_overshoot_relative": 0.03541911859135952,
+     "wall_s": 3042.9892342104986
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 10,
+     "share_ceiling": 0.08722659105123964,
+     "encode_share": 0.02822316368035579,
+     "decode_share": 0.9717768363196442,
+     "decode_share_floor": 0.9127734089487604,
+     "decode_share_overshoot": 0.05900342737088382,
+     "decode_share_overshoot_relative": 0.06464192185313326,
+     "wall_s": 2959.4638028952963
+    }
+   }
+  }
+ },
+ "g0_approved": false
+}

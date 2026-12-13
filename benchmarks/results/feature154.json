@@ -1,0 +1,247 @@
+{
+ "encode_s": 835.2543131520215,
+ "decode_s_per_token": 1.4042667829980928,
+ "reuse_waste_share": {
+  "0.25": {
+   "128": {
+    "1": {
+     "sessions": 3,
+     "exact_product": 2.5139040787238858,
+     "rounded_product": 3,
+     "wasted_share": 0.16203197375870473
+    },
+    "2": {
+     "sessions": 2,
+     "exact_product": 2.5139040787238858,
+     "rounded_product": 4,
+     "wasted_share": 0.37152398031902856
+    },
+    "5": {
+     "sessions": 1,
+     "exact_product": 2.5139040787238858,
+     "rounded_product": 5,
+     "wasted_share": 0.4972191842552228
+    },
+    "10": {
+     "sessions": 1,
+     "exact_product": 2.5139040787238858,
+     "rounded_product": 10,
+     "wasted_share": 0.7486095921276114
+    }
+   },
+   "512": {
+    "1": {
+     "sessions": 1,
+     "exact_product": 0.6284760196809714,
+     "rounded_product": 1,
+     "wasted_share": 0.37152398031902856
+    },
+    "2": {
+     "sessions": 1,
+     "exact_product": 0.6284760196809714,
+     "rounded_product": 2,
+     "wasted_share": 0.6857619901595142
+    },
+    "5": {
+     "sessions": 1,
+     "exact_product": 0.6284760196809714,
+     "rounded_product": 5,
+     "wasted_share": 0.8743047960638057
+    },
+    "10": {
+     "sessions": 1,
+     "exact_product": 0.6284760196809714,
+     "rounded_product": 10,
+     "wasted_share": 0.937152398031903
+    }
+   },
+   "2048": {
+    "1": {
+     "sessions": 1,
+     "exact_product": 0.15711900492024286,
+     "rounded_product": 1,
+     "wasted_share": 0.8428809950797571
+    },
+    "2": {
+     "sessions": 1,
+     "exact_product": 0.15711900492024286,
+     "rounded_product": 2,
+     "wasted_share": 0.9214404975398786
+    },
+    "5": {
+     "sessions": 1,
+     "exact_product": 0.15711900492024286,
+     "rounded_product": 5,
+     "wasted_share": 0.9685761990159515
+    },
+    "10": {
+     "sessions": 1,
+     "exact_product": 0.15711900492024286,
+     "rounded_product": 10,
+     "wasted_share": 0.9842880995079757
+    }
+   }
+  },
+  "0.5": {
+   "128": {
+    "1": {
+     "sessions": 11,
+     "exact_product": 10.953601604322287,
+     "rounded_product": 11,
+     "wasted_share": 0.004218035970701159
+    },
+    "2": {
+     "sessions": 6,
+     "exact_product": 10.953601604322287,
+     "rounded_product": 12,
+     "wasted_share": 0.08719986630647607
+    },
+    "5": {
+     "sessions": 3,
+     "exact_product": 10.953601604322287,
+     "rounded_product": 15,
+     "wasted_share": 0.26975989304518083
+    },
+    "10": {
+     "sessions": 2,
+     "exact_product": 10.953601604322287,
+     "rounded_product": 20,
+     "wasted_share": 0.45231991978388564
+    }
+   },
+   "512": {
+    "1": {
+     "sessions": 3,
+     "exact_product": 2.738400401080572,
+     "rounded_product": 3,
+     "wasted_share": 0.08719986630647607
+    },
+    "2": {
+     "sessions": 2,
+     "exact_product": 2.738400401080572,
+     "rounded_product": 4,
+     "wasted_share": 0.31539989972985705
+    },
+    "5": {
+     "sessions": 1,
+     "exact_product": 2.738400401080572,
+     "rounded_product": 5,
+     "wasted_share": 0.45231991978388564
+    },
+    "10": {
+     "sessions": 1,
+     "exact_product": 2.738400401080572,
+     "rounded_product": 10,
+     "wasted_share": 0.7261599598919428
+    }
+   },
+   "2048": {
+    "1": {
+     "sessions": 1,
+     "exact_product": 0.684600100270143,
+     "rounded_product": 1,
+     "wasted_share": 0.31539989972985705
+    },
+    "2": {
+     "sessions": 1,
+     "exact_product": 0.684600100270143,
+     "rounded_product": 2,
+     "wasted_share": 0.6576999498649285
+    },
+    "5": {
+     "sessions": 1,
+     "exact_product": 0.684600100270143,
+     "rounded_product": 5,
+     "wasted_share": 0.8630799799459714
+    },
+    "10": {
+     "sessions": 1,
+     "exact_product": 0.684600100270143,
+     "rounded_product": 10,
+     "wasted_share": 0.9315399899729858
+    }
+   }
+  },
+  "0.65": {
+   "128": {
+    "1": {
+     "sessions": 49,
+     "exact_product": 48.626522690580714,
+     "rounded_product": 49,
+     "wasted_share": 0.0076219859065160414
+    },
+    "2": {
+     "sessions": 25,
+     "exact_product": 48.626522690580714,
+     "rounded_product": 50,
+     "wasted_share": 0.02746954618838572
+    },
+    "5": {
+     "sessions": 10,
+     "exact_product": 48.626522690580714,
+     "rounded_product": 50,
+     "wasted_share": 0.02746954618838572
+    },
+    "10": {
+     "sessions": 5,
+     "exact_product": 48.626522690580714,
+     "rounded_product": 50,
+     "wasted_share": 0.02746954618838572
+    }
+   },
+   "512": {
+    "1": {
+     "sessions": 13,
+     "exact_product": 12.156630672645178,
+     "rounded_product": 13,
+     "wasted_share": 0.06487456364267857
+    },
+    "2": {
+     "sessions": 7,
+     "exact_product": 12.156630672645178,
+     "rounded_product": 14,
+     "wasted_share": 0.13166923766820154
+    },
+    "5": {
+     "sessions": 3,
+     "exact_product": 12.156630672645178,
+     "rounded_product": 15,
+     "wasted_share": 0.1895579551569881
+    },
+    "10": {
+     "sessions": 2,
+     "exact_product": 12.156630672645178,
+     "rounded_product": 20,
+     "wasted_share": 0.39216846636774105
+    }
+   },
+   "2048": {
+    "1": {
+     "sessions": 4,
+     "exact_product": 3.0391576681612946,
+     "rounded_product": 4,
+     "wasted_share": 0.24021058295967634
+    },
+    "2": {
+     "sessions": 2,
+     "exact_product": 3.0391576681612946,
+     "rounded_product": 4,
+     "wasted_share": 0.24021058295967634
+    },
+    "5": {
+     "sessions": 1,
+     "exact_product": 3.0391576681612946,
+     "rounded_product": 5,
+     "wasted_share": 0.39216846636774105
+    },
+    "10": {
+     "sessions": 1,
+     "exact_product": 3.0391576681612946,
+     "rounded_product": 10,
+     "wasted_share": 0.6960842331838706
+    }
+   }
+  }
+ },
+ "g0_approved": false
+}

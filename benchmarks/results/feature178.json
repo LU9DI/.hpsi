@@ -1,0 +1,499 @@
+{
+ "encode_s": 835.2543131520215,
+ "decode_s_per_token": 1.4042667829980928,
+ "reuse_capped_tier_ratio_ceiling_attainment": {
+  "0.25": {
+   "128": {
+    "1": {
+     "whole_tier": 3,
+     "delivered_product": 3,
+     "encode_decode_share_ratio": 1.5489517140440756,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 2,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 1.1617137855330568,
+     "ratio_change_factor": 0.7500000000000001,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.6284760196809714,
+     "doubled_ratio_ceiling_gap_share": 0.37152398031902856
+    },
+    "2": {
+     "whole_tier": 2,
+     "delivered_product": 4,
+     "encode_decode_share_ratio": 1.1617137855330568,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 1.1617137855330568,
+     "ratio_change_factor": 1.0,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.6284760196809714,
+     "doubled_ratio_ceiling_gap_share": 0.37152398031902856
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_product": 5,
+     "encode_decode_share_ratio": 0.9293710284264455,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 10,
+     "doubled_encode_decode_share_ratio": 0.46468551421322274,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.2513904078723886,
+     "doubled_ratio_ceiling_gap_share": 0.7486095921276115
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_product": 10,
+     "encode_decode_share_ratio": 0.46468551421322274,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.23234275710661137,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.1256952039361943,
+     "doubled_ratio_ceiling_gap_share": 0.8743047960638057
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 1,
+     "delivered_product": 1,
+     "encode_decode_share_ratio": 1.1617137855330568,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 2,
+     "doubled_encode_decode_share_ratio": 0.5808568927665284,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.3142380098404857,
+     "doubled_ratio_ceiling_gap_share": 0.6857619901595142
+    },
+    "2": {
+     "whole_tier": 1,
+     "delivered_product": 2,
+     "encode_decode_share_ratio": 0.5808568927665284,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 0.2904284463832642,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.15711900492024286,
+     "doubled_ratio_ceiling_gap_share": 0.8428809950797571
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_product": 5,
+     "encode_decode_share_ratio": 0.23234275710661137,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 10,
+     "doubled_encode_decode_share_ratio": 0.11617137855330568,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.06284760196809715,
+     "doubled_ratio_ceiling_gap_share": 0.9371523980319029
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_product": 10,
+     "encode_decode_share_ratio": 0.11617137855330568,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.05808568927665284,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.031423800984048574,
+     "doubled_ratio_ceiling_gap_share": 0.9685761990159514
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "delivered_product": 1,
+     "encode_decode_share_ratio": 0.2904284463832642,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 2,
+     "doubled_encode_decode_share_ratio": 0.1452142231916321,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.07855950246012143,
+     "doubled_ratio_ceiling_gap_share": 0.9214404975398786
+    },
+    "2": {
+     "whole_tier": 1,
+     "delivered_product": 2,
+     "encode_decode_share_ratio": 0.1452142231916321,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 0.07260711159581605,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.039279751230060715,
+     "doubled_ratio_ceiling_gap_share": 0.9607202487699393
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_product": 5,
+     "encode_decode_share_ratio": 0.05808568927665284,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 10,
+     "doubled_encode_decode_share_ratio": 0.02904284463832642,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.015711900492024287,
+     "doubled_ratio_ceiling_gap_share": 0.9842880995079757
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_product": 10,
+     "encode_decode_share_ratio": 0.02904284463832642,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.01452142231916321,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 1.8484615946409042,
+     "doubled_ratio_ceiling_attainment": 0.007855950246012143,
+     "doubled_ratio_ceiling_gap_share": 0.9921440497539878
+    }
+   }
+  },
+  "0.5": {
+   "128": {
+    "1": {
+     "whole_tier": 11,
+     "delivered_product": 11,
+     "encode_decode_share_ratio": 0.42244137655747516,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 6,
+     "doubled_delivered_product": 12,
+     "doubled_encode_decode_share_ratio": 0.3872379285110189,
+     "ratio_change_factor": 0.9166666666666667,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.9128001336935239,
+     "doubled_ratio_ceiling_gap_share": 0.08719986630647614
+    },
+    "2": {
+     "whole_tier": 6,
+     "delivered_product": 12,
+     "encode_decode_share_ratio": 0.3872379285110189,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 3,
+     "doubled_delivered_product": 12,
+     "doubled_encode_decode_share_ratio": 0.3872379285110189,
+     "ratio_change_factor": 1.0,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.9128001336935239,
+     "doubled_ratio_ceiling_gap_share": 0.08719986630647614
+    },
+    "5": {
+     "whole_tier": 3,
+     "delivered_product": 15,
+     "encode_decode_share_ratio": 0.3097903428088151,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 2,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.23234275710661137,
+     "ratio_change_factor": 0.7500000000000001,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.5476800802161144,
+     "doubled_ratio_ceiling_gap_share": 0.45231991978388564
+    },
+    "10": {
+     "whole_tier": 2,
+     "delivered_product": 20,
+     "encode_decode_share_ratio": 0.23234275710661137,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.23234275710661137,
+     "ratio_change_factor": 1.0,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.5476800802161144,
+     "doubled_ratio_ceiling_gap_share": 0.45231991978388564
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 3,
+     "delivered_product": 3,
+     "encode_decode_share_ratio": 0.3872379285110189,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 2,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 0.2904284463832642,
+     "ratio_change_factor": 0.7500000000000001,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.684600100270143,
+     "doubled_ratio_ceiling_gap_share": 0.31539989972985705
+    },
+    "2": {
+     "whole_tier": 2,
+     "delivered_product": 4,
+     "encode_decode_share_ratio": 0.2904284463832642,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 0.2904284463832642,
+     "ratio_change_factor": 1.0,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.684600100270143,
+     "doubled_ratio_ceiling_gap_share": 0.31539989972985705
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_product": 5,
+     "encode_decode_share_ratio": 0.23234275710661137,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 10,
+     "doubled_encode_decode_share_ratio": 0.11617137855330568,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.2738400401080572,
+     "doubled_ratio_ceiling_gap_share": 0.7261599598919428
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_product": 10,
+     "encode_decode_share_ratio": 0.11617137855330568,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.05808568927665284,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.1369200200540286,
+     "doubled_ratio_ceiling_gap_share": 0.8630799799459714
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "delivered_product": 1,
+     "encode_decode_share_ratio": 0.2904284463832642,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 2,
+     "doubled_encode_decode_share_ratio": 0.1452142231916321,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.3423000501350715,
+     "doubled_ratio_ceiling_gap_share": 0.6576999498649285
+    },
+    "2": {
+     "whole_tier": 1,
+     "delivered_product": 2,
+     "encode_decode_share_ratio": 0.1452142231916321,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 0.07260711159581605,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.17115002506753574,
+     "doubled_ratio_ceiling_gap_share": 0.8288499749324643
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_product": 5,
+     "encode_decode_share_ratio": 0.05808568927665284,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 10,
+     "doubled_encode_decode_share_ratio": 0.02904284463832642,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.0684600100270143,
+     "doubled_ratio_ceiling_gap_share": 0.9315399899729857
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_product": 10,
+     "encode_decode_share_ratio": 0.02904284463832642,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.01452142231916321,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 0.4242307973204521,
+     "doubled_ratio_ceiling_attainment": 0.03423000501350715,
+     "doubled_ratio_ceiling_gap_share": 0.9657699949864929
+    }
+   }
+  },
+  "0.65": {
+   "128": {
+    "1": {
+     "whole_tier": 49,
+     "delivered_product": 49,
+     "encode_decode_share_ratio": 0.09483377841086177,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 25,
+     "doubled_delivered_product": 50,
+     "doubled_encode_decode_share_ratio": 0.09293710284264453,
+     "ratio_change_factor": 0.98,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.9725304538116142,
+     "doubled_ratio_ceiling_gap_share": 0.02746954618838582
+    },
+    "2": {
+     "whole_tier": 25,
+     "delivered_product": 50,
+     "encode_decode_share_ratio": 0.09293710284264453,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 13,
+     "doubled_delivered_product": 52,
+     "doubled_encode_decode_share_ratio": 0.08936259888715821,
+     "ratio_change_factor": 0.9615384615384616,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.9351254363573215,
+     "doubled_ratio_ceiling_gap_share": 0.06487456364267852
+    },
+    "5": {
+     "whole_tier": 10,
+     "delivered_product": 50,
+     "encode_decode_share_ratio": 0.09293710284264453,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 5,
+     "doubled_delivered_product": 50,
+     "doubled_encode_decode_share_ratio": 0.09293710284264453,
+     "ratio_change_factor": 1.0,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.9725304538116142,
+     "doubled_ratio_ceiling_gap_share": 0.02746954618838582
+    },
+    "10": {
+     "whole_tier": 5,
+     "delivered_product": 50,
+     "encode_decode_share_ratio": 0.09293710284264453,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 3,
+     "doubled_delivered_product": 60,
+     "doubled_encode_decode_share_ratio": 0.07744758570220378,
+     "ratio_change_factor": 0.8333333333333334,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.810442044843012,
+     "doubled_ratio_ceiling_gap_share": 0.18955795515698803
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 13,
+     "delivered_product": 13,
+     "encode_decode_share_ratio": 0.08936259888715821,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 7,
+     "doubled_delivered_product": 14,
+     "doubled_encode_decode_share_ratio": 0.08297955610950405,
+     "ratio_change_factor": 0.9285714285714286,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.8683307623317985,
+     "doubled_ratio_ceiling_gap_share": 0.1316692376682015
+    },
+    "2": {
+     "whole_tier": 7,
+     "delivered_product": 14,
+     "encode_decode_share_ratio": 0.08297955610950405,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 4,
+     "doubled_delivered_product": 16,
+     "doubled_encode_decode_share_ratio": 0.07260711159581605,
+     "ratio_change_factor": 0.875,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.7597894170403238,
+     "doubled_ratio_ceiling_gap_share": 0.24021058295967623
+    },
+    "5": {
+     "whole_tier": 3,
+     "delivered_product": 15,
+     "encode_decode_share_ratio": 0.07744758570220378,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 2,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.05808568927665284,
+     "ratio_change_factor": 0.7500000000000001,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.6078315336322591,
+     "doubled_ratio_ceiling_gap_share": 0.39216846636774094
+    },
+    "10": {
+     "whole_tier": 2,
+     "delivered_product": 20,
+     "encode_decode_share_ratio": 0.05808568927665284,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.05808568927665284,
+     "ratio_change_factor": 1.0,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.6078315336322591,
+     "doubled_ratio_ceiling_gap_share": 0.39216846636774094
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 4,
+     "delivered_product": 4,
+     "encode_decode_share_ratio": 0.07260711159581605,
+     "doubled_cap": 2,
+     "doubled_whole_tier": 2,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 0.07260711159581605,
+     "ratio_change_factor": 1.0,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.7597894170403238,
+     "doubled_ratio_ceiling_gap_share": 0.24021058295967623
+    },
+    "2": {
+     "whole_tier": 2,
+     "delivered_product": 4,
+     "encode_decode_share_ratio": 0.07260711159581605,
+     "doubled_cap": 4,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 4,
+     "doubled_encode_decode_share_ratio": 0.07260711159581605,
+     "ratio_change_factor": 1.0,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.7597894170403238,
+     "doubled_ratio_ceiling_gap_share": 0.24021058295967623
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_product": 5,
+     "encode_decode_share_ratio": 0.05808568927665284,
+     "doubled_cap": 10,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 10,
+     "doubled_encode_decode_share_ratio": 0.02904284463832642,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.30391576681612953,
+     "doubled_ratio_ceiling_gap_share": 0.6960842331838705
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_product": 10,
+     "encode_decode_share_ratio": 0.02904284463832642,
+     "doubled_cap": 20,
+     "doubled_whole_tier": 1,
+     "doubled_delivered_product": 20,
+     "doubled_encode_decode_share_ratio": 0.01452142231916321,
+     "ratio_change_factor": 0.5,
+     "ratio_ceiling": 0.0955621517849631,
+     "doubled_ratio_ceiling_attainment": 0.15195788340806476,
+     "doubled_ratio_ceiling_gap_share": 0.8480421165919352
+    }
+   }
+  }
+ },
+ "g0_approved": false
+}

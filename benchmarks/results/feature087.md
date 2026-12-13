@@ -1,0 +1,56 @@
+# Feature 087 results (G0 feasibility frontier)
+
+Fit (078) x decode rate (086); frontier needs fit and >=1 tok/s; analytic only; does NOT approve G0.
+
+- counts: {'fits_and_rate': 0, 'fits_only': 51, 'does_not_fit': 3}
+- 512 MB ctx1024 fp16: 0.71 tok/s fits_only
+- 512 MB ctx1024 per_token_int8: 0.71 tok/s fits_only
+- 512 MB ctx1024 per_token_int4: 0.71 tok/s fits_only
+- 512 MB ctx1024 grouped_int4_g128: 0.71 tok/s fits_only
+- 512 MB ctx1024 grouped_int4_g32: 0.71 tok/s fits_only
+- 512 MB ctx1024 outlier_split_int4_keep2pct: 0.71 tok/s fits_only
+- 512 MB ctx2048 per_token_int8: 0.71 tok/s fits_only
+- 512 MB ctx2048 per_token_int4: 0.71 tok/s fits_only
+- 512 MB ctx2048 grouped_int4_g128: 0.71 tok/s fits_only
+- 512 MB ctx2048 grouped_int4_g32: 0.71 tok/s fits_only
+- 512 MB ctx2048 outlier_split_int4_keep2pct: 0.71 tok/s fits_only
+- 512 MB ctx4096 per_token_int4: 0.71 tok/s fits_only
+- 512 MB ctx4096 grouped_int4_g128: 0.71 tok/s fits_only
+- 512 MB ctx4096 grouped_int4_g32: 0.71 tok/s fits_only
+- 512 MB ctx4096 outlier_split_int4_keep2pct: 0.71 tok/s fits_only
+- 768 MB ctx1024 fp16: 0.71 tok/s fits_only
+- 768 MB ctx1024 per_token_int8: 0.71 tok/s fits_only
+- 768 MB ctx1024 per_token_int4: 0.71 tok/s fits_only
+- 768 MB ctx1024 grouped_int4_g128: 0.71 tok/s fits_only
+- 768 MB ctx1024 grouped_int4_g32: 0.71 tok/s fits_only
+- 768 MB ctx1024 outlier_split_int4_keep2pct: 0.71 tok/s fits_only
+- 768 MB ctx2048 fp16: 0.71 tok/s fits_only
+- 768 MB ctx2048 per_token_int8: 0.71 tok/s fits_only
+- 768 MB ctx2048 per_token_int4: 0.71 tok/s fits_only
+- 768 MB ctx2048 grouped_int4_g128: 0.71 tok/s fits_only
+- 768 MB ctx2048 grouped_int4_g32: 0.71 tok/s fits_only
+- 768 MB ctx2048 outlier_split_int4_keep2pct: 0.71 tok/s fits_only
+- 768 MB ctx4096 fp16: 0.71 tok/s fits_only
+- 768 MB ctx4096 per_token_int8: 0.71 tok/s fits_only
+- 768 MB ctx4096 per_token_int4: 0.71 tok/s fits_only
+- 768 MB ctx4096 grouped_int4_g128: 0.71 tok/s fits_only
+- 768 MB ctx4096 grouped_int4_g32: 0.71 tok/s fits_only
+- 768 MB ctx4096 outlier_split_int4_keep2pct: 0.71 tok/s fits_only
+- 1024 MB ctx1024 fp16: 0.71 tok/s fits_only
+- 1024 MB ctx1024 per_token_int8: 0.71 tok/s fits_only
+- 1024 MB ctx1024 per_token_int4: 0.71 tok/s fits_only
+- 1024 MB ctx1024 grouped_int4_g128: 0.71 tok/s fits_only
+- 1024 MB ctx1024 grouped_int4_g32: 0.71 tok/s fits_only
+- 1024 MB ctx1024 outlier_split_int4_keep2pct: 0.71 tok/s fits_only
+- 1024 MB ctx2048 fp16: 0.71 tok/s fits_only
+- 1024 MB ctx2048 per_token_int8: 0.71 tok/s fits_only
+- 1024 MB ctx2048 per_token_int4: 0.71 tok/s fits_only
+- 1024 MB ctx2048 grouped_int4_g128: 0.71 tok/s fits_only
+- 1024 MB ctx2048 grouped_int4_g32: 0.71 tok/s fits_only
+- 1024 MB ctx2048 outlier_split_int4_keep2pct: 0.71 tok/s fits_only
+- 1024 MB ctx4096 fp16: 0.71 tok/s fits_only
+- 1024 MB ctx4096 per_token_int8: 0.71 tok/s fits_only
+- 1024 MB ctx4096 per_token_int4: 0.71 tok/s fits_only
+- 1024 MB ctx4096 grouped_int4_g128: 0.71 tok/s fits_only
+- 1024 MB ctx4096 grouped_int4_g32: 0.71 tok/s fits_only
+- 1024 MB ctx4096 outlier_split_int4_keep2pct: 0.71 tok/s fits_only

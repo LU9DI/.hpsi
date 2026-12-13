@@ -1,0 +1,37 @@
+{
+ "shape": [
+  2048,
+  1024
+ ],
+ "results": [
+  {
+   "scheme": "per_token_int4",
+   "group": null,
+   "bytes_per_elem": 0.5,
+   "rel_l2": 0.15289853168453946,
+   "cosine": 0.9884948369409913
+  },
+  {
+   "scheme": "grouped_int4_g128",
+   "group": 128,
+   "bytes_per_elem": 0.515625,
+   "rel_l2": 0.2809433609240226,
+   "cosine": 0.9617934328134707
+  },
+  {
+   "scheme": "grouped_int4_g64",
+   "group": 64,
+   "bytes_per_elem": 0.53125,
+   "rel_l2": 0.2148315064033186,
+   "cosine": 0.9774059957692892
+  },
+  {
+   "scheme": "grouped_int4_g32",
+   "group": 32,
+   "bytes_per_elem": 0.5625,
+   "rel_l2": 0.15992539063446337,
+   "cosine": 0.9873776615568846
+  }
+ ],
+ "g0_approved": false
+}

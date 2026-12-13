@@ -1,0 +1,35 @@
+{
+ "prefill16_s": 2.281665290985984,
+ "decode1_s": 1.4042667829980928,
+ "prompts": [
+  {
+   "prompt_tokens": 16,
+   "ttft_s": 3.685932073984077
+  },
+  {
+   "prompt_tokens": 128,
+   "ttft_s": 19.657589110885965
+  },
+  {
+   "prompt_tokens": 512,
+   "ttft_s": 74.41755609454958
+  },
+  {
+   "prompt_tokens": 1024,
+   "ttft_s": 147.43084540610107
+  },
+  {
+   "prompt_tokens": 2048,
+   "ttft_s": 293.45742402920405
+  },
+  {
+   "prompt_tokens": 4096,
+   "ttft_s": 585.51058127541
+  },
+  {
+   "prompt_tokens": 8192,
+   "ttft_s": 1169.616895767822
+  }
+ ],
+ "g0_approved": false
+}

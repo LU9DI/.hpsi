@@ -1,0 +1,49 @@
+{
+ "layers": 24,
+ "hidden": 1024,
+ "kv_fp16_bytes_per_token": 98304,
+ "weights_tied_bytes": 359321600,
+ "contexts": [
+  {
+   "context": 512,
+   "kv_fp16_bytes": 50331648,
+   "kv_int8_bytes": 25165824,
+   "resident_tied_fp16_kv_bytes": 409653248,
+   "resident_tied_int8_kv_bytes": 384487424,
+   "kv_fp16_over_weights": 0.14007409518381306
+  },
+  {
+   "context": 1024,
+   "kv_fp16_bytes": 100663296,
+   "kv_int8_bytes": 50331648,
+   "resident_tied_fp16_kv_bytes": 459984896,
+   "resident_tied_int8_kv_bytes": 409653248,
+   "kv_fp16_over_weights": 0.2801481903676261
+  },
+  {
+   "context": 2048,
+   "kv_fp16_bytes": 201326592,
+   "kv_int8_bytes": 100663296,
+   "resident_tied_fp16_kv_bytes": 560648192,
+   "resident_tied_int8_kv_bytes": 459984896,
+   "kv_fp16_over_weights": 0.5602963807352522
+  },
+  {
+   "context": 4096,
+   "kv_fp16_bytes": 402653184,
+   "kv_int8_bytes": 201326592,
+   "resident_tied_fp16_kv_bytes": 761974784,
+   "resident_tied_int8_kv_bytes": 560648192,
+   "kv_fp16_over_weights": 1.1205927614705045
+  },
+  {
+   "context": 8192,
+   "kv_fp16_bytes": 805306368,
+   "kv_int8_bytes": 402653184,
+   "resident_tied_fp16_kv_bytes": 1164627968,
+   "resident_tied_int8_kv_bytes": 761974784,
+   "kv_fp16_over_weights": 2.241185522941009
+  }
+ ],
+ "g0_approved": false
+}

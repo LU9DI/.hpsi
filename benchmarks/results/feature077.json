@@ -1,0 +1,114 @@
+{
+ "weights_bytes": 359321600,
+ "results": [
+  {
+   "budget_mb": 512,
+   "scheme": "fp16",
+   "bytes_per_elem": 2.0,
+   "max_context": 1553
+  },
+  {
+   "budget_mb": 512,
+   "scheme": "per_token_int8",
+   "bytes_per_elem": 1.001953125,
+   "max_context": 3100
+  },
+  {
+   "budget_mb": 512,
+   "scheme": "per_token_int4",
+   "bytes_per_elem": 0.501953125,
+   "max_context": 6188
+  },
+  {
+   "budget_mb": 512,
+   "scheme": "grouped_int4_g128",
+   "bytes_per_elem": 0.515625,
+   "max_context": 6024
+  },
+  {
+   "budget_mb": 512,
+   "scheme": "grouped_int4_g32",
+   "bytes_per_elem": 0.5625,
+   "max_context": 5522
+  },
+  {
+   "budget_mb": 512,
+   "scheme": "outlier_split_int4_keep2pct",
+   "bytes_per_elem": 0.5319140625,
+   "max_context": 5839
+  },
+  {
+   "budget_mb": 768,
+   "scheme": "fp16",
+   "bytes_per_elem": 2.0,
+   "max_context": 4157
+  },
+  {
+   "budget_mb": 768,
+   "scheme": "per_token_int8",
+   "bytes_per_elem": 1.001953125,
+   "max_context": 8298
+  },
+  {
+   "budget_mb": 768,
+   "scheme": "per_token_int4",
+   "bytes_per_elem": 0.501953125,
+   "max_context": 16564
+  },
+  {
+   "budget_mb": 768,
+   "scheme": "grouped_int4_g128",
+   "bytes_per_elem": 0.515625,
+   "max_context": 16125
+  },
+  {
+   "budget_mb": 768,
+   "scheme": "grouped_int4_g32",
+   "bytes_per_elem": 0.5625,
+   "max_context": 14781
+  },
+  {
+   "budget_mb": 768,
+   "scheme": "outlier_split_int4_keep2pct",
+   "bytes_per_elem": 0.5319140625,
+   "max_context": 15631
+  },
+  {
+   "budget_mb": 1024,
+   "scheme": "fp16",
+   "bytes_per_elem": 2.0,
+   "max_context": 6761
+  },
+  {
+   "budget_mb": 1024,
+   "scheme": "per_token_int8",
+   "bytes_per_elem": 1.001953125,
+   "max_context": 13496
+  },
+  {
+   "budget_mb": 1024,
+   "scheme": "per_token_int4",
+   "bytes_per_elem": 0.501953125,
+   "max_context": 26940
+  },
+  {
+   "budget_mb": 1024,
+   "scheme": "grouped_int4_g128",
+   "bytes_per_elem": 0.515625,
+   "max_context": 26226
+  },
+  {
+   "budget_mb": 1024,
+   "scheme": "grouped_int4_g32",
+   "bytes_per_elem": 0.5625,
+   "max_context": 24040
+  },
+  {
+   "budget_mb": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "bytes_per_elem": 0.5319140625,
+   "max_context": 25423
+  }
+ ],
+ "g0_approved": false
+}

@@ -1,0 +1,442 @@
+{
+ "answer_tokens": [
+  128,
+  512,
+  2048
+ ],
+ "results": [
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "fp16",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "fp16",
+   "answer_128tok_s": 155.41049701311414,
+   "answer_512tok_s": 621.6419880524566,
+   "answer_2048tok_s": 2486.567952209826
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "fp16",
+   "answer_128tok_s": 54.69938071224153,
+   "answer_512tok_s": 218.7975228489661,
+   "answer_2048tok_s": 875.1900913958644
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 155.213795614089,
+   "answer_512tok_s": 620.855182456356,
+   "answer_2048tok_s": 2483.420729825424
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "fp16",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "fp16",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "fp16",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "fp16",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "fp16",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "fp16",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "answer_128tok_s": 179.74614822375588,
+   "answer_512tok_s": 718.9845928950235,
+   "answer_2048tok_s": 2875.938371580094
+  }
+ ],
+ "g0_approved": false
+}

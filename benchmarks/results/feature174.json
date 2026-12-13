@@ -1,0 +1,463 @@
+{
+ "encode_s": 835.2543131520215,
+ "decode_s_per_token": 1.4042667829980928,
+ "reuse_capped_tier_decode_encode_share_ratio": {
+  "0.25": {
+   "128": {
+    "1": {
+     "whole_tier": 3,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 3,
+     "encode_share": 0.6076818581967425,
+     "decode_share": 0.3923181418032575,
+     "decode_encode_share_ratio": 0.6455979169222474,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 0.10460750473341995,
+     "ratio_factor": 1.1933629550109435,
+     "wall_s": 458.16425260776305
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 4,
+     "encode_share": 0.5374040695431795,
+     "decode_share": 0.46259593045682046,
+     "decode_encode_share_ratio": 0.8607972225629966,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 0.31980681037416914,
+     "ratio_factor": 1.591150606681258,
+     "wall_s": 388.55972651176126
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 5,
+     "encode_share": 0.4816963739651574,
+     "decode_share": 0.5183036260348426,
+     "decode_encode_share_ratio": 1.0759965282037458,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 0.5350061160149183,
+     "ratio_factor": 1.9889382583515725,
+     "wall_s": 346.7970108541602
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 10,
+     "encode_share": 0.31725958214506916,
+     "decode_share": 0.682740417854931,
+     "decode_encode_share_ratio": 2.1519930564074916,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 1.6110026442186642,
+     "ratio_factor": 3.977876516703145,
+     "wall_s": 263.271579538958
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 1,
+     "encode_share": 0.5374040695431795,
+     "decode_share": 0.46259593045682046,
+     "decode_encode_share_ratio": 0.8607972225629966,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 0.31980681037416914,
+     "ratio_factor": 1.591150606681258,
+     "wall_s": 1554.238906047045
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 2,
+     "encode_share": 0.3674316729264584,
+     "decode_share": 0.6325683270735416,
+     "decode_encode_share_ratio": 1.7215944451259932,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 1.1806040329371656,
+     "ratio_factor": 3.182301213362516,
+     "wall_s": 1136.6117494710343
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 5,
+     "encode_share": 0.1885374468805444,
+     "decode_share": 0.8114625531194557,
+     "decode_encode_share_ratio": 4.303986112814983,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 3.762995700626156,
+     "ratio_factor": 7.95575303340629,
+     "wall_s": 886.0354555254278
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 10,
+     "encode_share": 0.10408023425925683,
+     "decode_share": 0.8959197657407432,
+     "decode_encode_share_ratio": 8.607972225629966,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 8.066981813441139,
+     "ratio_factor": 15.91150606681258,
+     "wall_s": 802.5100242102257
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 1,
+     "encode_share": 0.22506358039243454,
+     "decode_share": 0.7749364196075654,
+     "decode_encode_share_ratio": 3.4431888902519865,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 2.902198478063159,
+     "ratio_factor": 6.364602426725032,
+     "wall_s": 3711.1926847321156
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 2,
+     "encode_share": 0.12680092532114226,
+     "decode_share": 0.8731990746788577,
+     "decode_encode_share_ratio": 6.886377780503973,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 6.345387368315145,
+     "ratio_factor": 12.729204853450064,
+     "wall_s": 3293.565528156105
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 5,
+     "encode_share": 0.054896961432643894,
+     "decode_share": 0.945103038567356,
+     "decode_encode_share_ratio": 17.215944451259933,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 16.674954039071107,
+     "ratio_factor": 31.82301213362516,
+     "wall_s": 3042.9892342104986
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 10,
+     "encode_share": 0.02822316368035579,
+     "decode_share": 0.9717768363196442,
+     "decode_encode_share_ratio": 34.431888902519866,
+     "ratio_floor": 0.5409904121888275,
+     "ratio_overshoot": 33.89089849033104,
+     "ratio_factor": 63.64602426725032,
+     "wall_s": 2959.4638028952963
+    }
+   }
+  },
+  "0.5": {
+   "128": {
+    "1": {
+     "whole_tier": 11,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 11,
+     "encode_share": 0.29698332987180653,
+     "decode_share": 0.7030166701281936,
+     "decode_encode_share_ratio": 2.367192362048241,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 0.0099849025326888,
+     "ratio_factor": 1.0042359031626096,
+     "wall_s": 255.67835851030327
+    },
+    "2": {
+     "whole_tier": 6,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 12,
+     "encode_share": 0.27914312357841725,
+     "decode_share": 0.7208568764215827,
+     "decode_encode_share_ratio": 2.5823916676889898,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 0.22518420817343765,
+     "ratio_factor": 1.095530076177392,
+     "wall_s": 249.35067431975767
+    },
+    "5": {
+     "whole_tier": 3,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 15,
+     "encode_share": 0.23651903108743108,
+     "decode_share": 0.763480968912569,
+     "decode_encode_share_ratio": 3.227989584611237,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 0.8707821250956851,
+     "ratio_factor": 1.3694125952217402,
+     "wall_s": 235.4297691005573
+    },
+    "10": {
+     "whole_tier": 2,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 20,
+     "encode_share": 0.1885374468805444,
+     "decode_share": 0.8114625531194557,
+     "decode_encode_share_ratio": 4.303986112814983,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 1.9467786532994311,
+     "ratio_factor": 1.8258834602956537,
+     "wall_s": 221.50886388135694
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 3,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 3,
+     "encode_share": 0.27914312357841725,
+     "decode_share": 0.7208568764215827,
+     "decode_encode_share_ratio": 2.5823916676889898,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 0.22518420817343765,
+     "ratio_factor": 1.095530076177392,
+     "wall_s": 997.4026972790307
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 4,
+     "encode_share": 0.22506358039243454,
+     "decode_share": 0.7749364196075654,
+     "decode_encode_share_ratio": 3.4431888902519865,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 1.0859814307364344,
+     "ratio_factor": 1.460706768236523,
+     "wall_s": 927.7981711830289
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 5,
+     "encode_share": 0.1885374468805444,
+     "decode_share": 0.8114625531194557,
+     "decode_encode_share_ratio": 4.303986112814983,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 1.9467786532994311,
+     "ratio_factor": 1.8258834602956537,
+     "wall_s": 886.0354555254278
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 10,
+     "encode_share": 0.10408023425925683,
+     "decode_share": 0.8959197657407432,
+     "decode_encode_share_ratio": 8.607972225629966,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 6.250764766114415,
+     "ratio_factor": 3.6517669205913075,
+     "wall_s": 802.5100242102257
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 1,
+     "encode_share": 0.22506358039243454,
+     "decode_share": 0.7749364196075654,
+     "decode_encode_share_ratio": 3.4431888902519865,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 1.0859814307364344,
+     "ratio_factor": 1.460706768236523,
+     "wall_s": 3711.1926847321156
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 2,
+     "encode_share": 0.12680092532114226,
+     "decode_share": 0.8731990746788577,
+     "decode_encode_share_ratio": 6.886377780503973,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 4.52917032098842,
+     "ratio_factor": 2.921413536473046,
+     "wall_s": 3293.565528156105
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 5,
+     "encode_share": 0.054896961432643894,
+     "decode_share": 0.945103038567356,
+     "decode_encode_share_ratio": 17.215944451259933,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 14.858736991744381,
+     "ratio_factor": 7.303533841182615,
+     "wall_s": 3042.9892342104986
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 10,
+     "encode_share": 0.02822316368035579,
+     "decode_share": 0.9717768363196442,
+     "decode_encode_share_ratio": 34.431888902519866,
+     "ratio_floor": 2.357207459515552,
+     "ratio_overshoot": 32.074681443004316,
+     "ratio_factor": 14.60706768236523,
+     "wall_s": 2959.4638028952963
+    }
+   }
+  },
+  "0.65": {
+   "128": {
+    "1": {
+     "whole_tier": 49,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 49,
+     "encode_share": 0.0866193391918469,
+     "decode_share": 0.9133806608081532,
+     "decode_encode_share_ratio": 10.54476597639671,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 0.08037205765960564,
+     "ratio_factor": 1.007680526773337,
+     "wall_s": 196.79215461461345
+    },
+    "2": {
+     "whole_tier": 25,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "encode_share": 0.08503426464425295,
+     "decode_share": 0.9149657353557471,
+     "decode_encode_share_ratio": 10.75996528203746,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 0.2955713633003558,
+     "ratio_factor": 1.028245435482997,
+     "wall_s": 196.4512344867963
+    },
+    "5": {
+     "whole_tier": 10,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "encode_share": 0.08503426464425295,
+     "decode_share": 0.9149657353557471,
+     "decode_encode_share_ratio": 10.75996528203746,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 0.2955713633003558,
+     "ratio_factor": 1.028245435482997,
+     "wall_s": 196.4512344867963
+    },
+    "10": {
+     "whole_tier": 5,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "encode_share": 0.08503426464425295,
+     "decode_share": 0.9149657353557471,
+     "decode_encode_share_ratio": 10.75996528203746,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 0.2955713633003558,
+     "ratio_factor": 1.028245435482997,
+     "wall_s": 196.4512344867963
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 13,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 13,
+     "encode_share": 0.08203200566867896,
+     "decode_share": 0.917967994331321,
+     "decode_encode_share_ratio": 11.190363893318956,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 0.7259699745818526,
+     "ratio_factor": 1.0693752529023168,
+     "wall_s": 783.2349246759483
+    },
+    "2": {
+     "whole_tier": 7,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 14,
+     "encode_share": 0.07662153513552908,
+     "decode_share": 0.9233784648644708,
+     "decode_encode_share_ratio": 12.051161115881953,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 1.5867671971448498,
+     "ratio_factor": 1.1516348877409566,
+     "wall_s": 778.6456152630251
+    },
+    "5": {
+     "whole_tier": 3,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 15,
+     "encode_share": 0.07188060628650345,
+     "decode_share": 0.9281193937134965,
+     "decode_encode_share_ratio": 12.911958338444949,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 2.447564419707845,
+     "ratio_factor": 1.2338945225795963,
+     "wall_s": 774.668213771825
+    },
+    "10": {
+     "whole_tier": 2,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 20,
+     "encode_share": 0.054896961432643894,
+     "decode_share": 0.945103038567356,
+     "decode_encode_share_ratio": 17.215944451259933,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 6.751550532522829,
+     "ratio_factor": 1.6451926967727952,
+     "wall_s": 760.7473085526246
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 4,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 4,
+     "encode_share": 0.06769217806862364,
+     "decode_share": 0.9323078219313764,
+     "decode_encode_share_ratio": 13.772755561007946,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 3.3083616422708424,
+     "ratio_factor": 1.316154157418236,
+     "wall_s": 3084.7519498680995
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 4,
+     "encode_share": 0.06769217806862364,
+     "decode_share": 0.9323078219313764,
+     "decode_encode_share_ratio": 13.772755561007946,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 3.3083616422708424,
+     "ratio_factor": 1.316154157418236,
+     "wall_s": 3084.7519498680995
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 5,
+     "encode_share": 0.054896961432643894,
+     "decode_share": 0.945103038567356,
+     "decode_encode_share_ratio": 17.215944451259933,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 6.751550532522829,
+     "ratio_factor": 1.6451926967727952,
+     "wall_s": 3042.9892342104986
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 10,
+     "encode_share": 0.02822316368035579,
+     "decode_share": 0.9717768363196442,
+     "decode_encode_share_ratio": 34.431888902519866,
+     "ratio_floor": 10.464393918737104,
+     "ratio_overshoot": 23.967494983782764,
+     "ratio_factor": 3.2903853935455905,
+     "wall_s": 2959.4638028952963
+    }
+   }
+  }
+ },
+ "g0_approved": false
+}

@@ -1,0 +1,39 @@
+{
+ "shape": [
+  2048,
+  1024
+ ],
+ "results": [
+  {
+   "scheme": "per_token_int4",
+   "bytes_per_elem": 0.5,
+   "rel_l2": 0.15289853168453946,
+   "cosine": 0.9884948369409913
+  },
+  {
+   "scheme": "outlier_split_int4_keep2pct",
+   "bytes_per_elem": 0.53,
+   "rel_l2": 0.1054871935916383,
+   "cosine": 0.9944816532645883
+  },
+  {
+   "scheme": "hadamard_int4",
+   "bytes_per_elem": 0.5,
+   "rel_l2": 0.1503486287825811,
+   "cosine": 0.9888887384008049
+  },
+  {
+   "scheme": "hadamard_int8",
+   "bytes_per_elem": 1.0,
+   "rel_l2": 0.008285395682510929,
+   "cosine": 0.999965677968483
+  },
+  {
+   "scheme": "per_token_int8",
+   "bytes_per_elem": 1.0,
+   "rel_l2": 0.008422109340311653,
+   "cosine": 0.9999645389768972
+  }
+ ],
+ "g0_approved": false
+}

@@ -1,0 +1,247 @@
+{
+ "encode_s": 835.2543131520215,
+ "decode_s_per_token": 1.4042667829980928,
+ "reuse_capped_tier_overshoot": {
+  "0.25": {
+   "128": {
+    "1": {
+     "whole_tier": 3,
+     "delivered_rate": 0.2793757899518658,
+     "overshoot_abs": 0.029375789951865794,
+     "overshoot_rel": 0.11750315980746318
+    },
+    "2": {
+     "whole_tier": 2,
+     "delivered_rate": 0.32942168543585687,
+     "overshoot_abs": 0.07942168543585687,
+     "overshoot_rel": 0.3176867417434275
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_rate": 0.36909199328084263,
+     "overshoot_abs": 0.11909199328084263,
+     "overshoot_rel": 0.47636797312337054
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_rate": 0.48618996484221344,
+     "overshoot_abs": 0.23618996484221344,
+     "overshoot_rel": 0.9447598593688538
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 1,
+     "delivered_rate": 0.32942168543585687,
+     "overshoot_abs": 0.07942168543585687,
+     "overshoot_rel": 0.3176867417434275
+    },
+    "2": {
+     "whole_tier": 1,
+     "delivered_rate": 0.4504616464138073,
+     "overshoot_abs": 0.20046164641380732,
+     "overshoot_rel": 0.8018465856552293
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_rate": 0.577854979512506,
+     "overshoot_abs": 0.327854979512506,
+     "overshoot_rel": 1.311419918050024
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6379982611480457,
+     "overshoot_abs": 0.3879982611480457,
+     "overshoot_rel": 1.5519930445921828
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "delivered_rate": 0.5518441573851697,
+     "overshoot_abs": 0.3018441573851697,
+     "overshoot_rel": 1.2073766295406787
+    },
+    "2": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6218185071746752,
+     "overshoot_abs": 0.37181850717467524,
+     "overshoot_rel": 1.487274028698701
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6730224270843838,
+     "overshoot_abs": 0.42302242708438376,
+     "overshoot_rel": 1.692089708337535
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6920172492045367,
+     "overshoot_abs": 0.44201724920453667,
+     "overshoot_rel": 1.7680689968181467
+    }
+   }
+  },
+  "0.5": {
+   "128": {
+    "1": {
+     "whole_tier": 11,
+     "delivered_rate": 0.5006289963131232,
+     "overshoot_abs": 0.0006289963131231868,
+     "overshoot_rel": 0.0012579926262463736
+    },
+    "2": {
+     "whole_tier": 6,
+     "delivered_rate": 0.5133332819299207,
+     "overshoot_abs": 0.01333328192992067,
+     "overshoot_rel": 0.02666656385984134
+    },
+    "5": {
+     "whole_tier": 3,
+     "delivered_rate": 0.5436865545466697,
+     "overshoot_abs": 0.0436865545466697,
+     "overshoot_rel": 0.0873731090933394
+    },
+    "10": {
+     "whole_tier": 2,
+     "delivered_rate": 0.577854979512506,
+     "overshoot_abs": 0.07785497951250597,
+     "overshoot_rel": 0.15570995902501195
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 3,
+     "delivered_rate": 0.5133332819299207,
+     "overshoot_abs": 0.01333328192992067,
+     "overshoot_rel": 0.02666656385984134
+    },
+    "2": {
+     "whole_tier": 2,
+     "delivered_rate": 0.5518441573851697,
+     "overshoot_abs": 0.051844157385169676,
+     "overshoot_rel": 0.10368831477033935
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_rate": 0.577854979512506,
+     "overshoot_abs": 0.07785497951250597,
+     "overshoot_rel": 0.15570995902501195
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6379982611480457,
+     "overshoot_abs": 0.1379982611480457,
+     "overshoot_rel": 0.2759965222960914
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "delivered_rate": 0.5518441573851697,
+     "overshoot_abs": 0.051844157385169676,
+     "overshoot_rel": 0.10368831477033935
+    },
+    "2": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6218185071746752,
+     "overshoot_abs": 0.12181850717467524,
+     "overshoot_rel": 0.24363701434935048
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6730224270843838,
+     "overshoot_abs": 0.17302242708438376,
+     "overshoot_rel": 0.3460448541687675
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6920172492045367,
+     "overshoot_abs": 0.19201724920453667,
+     "overshoot_rel": 0.38403449840907333
+    }
+   }
+  },
+  "0.65": {
+   "128": {
+    "1": {
+     "whole_tier": 49,
+     "delivered_rate": 0.6504324333999387,
+     "overshoot_abs": 0.0004324333999387031,
+     "overshoot_rel": 0.0006652821537518339
+    },
+    "2": {
+     "whole_tier": 25,
+     "delivered_rate": 0.6515611893933048,
+     "overshoot_abs": 0.0015611893933047405,
+     "overshoot_rel": 0.002401829835853464
+    },
+    "5": {
+     "whole_tier": 10,
+     "delivered_rate": 0.6515611893933048,
+     "overshoot_abs": 0.0015611893933047405,
+     "overshoot_rel": 0.002401829835853464
+    },
+    "10": {
+     "whole_tier": 5,
+     "delivered_rate": 0.6515611893933048,
+     "overshoot_abs": 0.0015611893933047405,
+     "overshoot_rel": 0.002401829835853464
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 13,
+     "delivered_rate": 0.6536991442405767,
+     "overshoot_abs": 0.0036991442405767128,
+     "overshoot_rel": 0.005690991139348789
+    },
+    "2": {
+     "whole_tier": 7,
+     "delivered_rate": 0.6575520236212302,
+     "overshoot_abs": 0.007552023621230197,
+     "overshoot_rel": 0.011618497878815637
+    },
+    "5": {
+     "whole_tier": 3,
+     "delivered_rate": 0.6609281120585738,
+     "overshoot_abs": 0.010928112058573802,
+     "overshoot_rel": 0.01681248009011349
+    },
+    "10": {
+     "whole_tier": 2,
+     "delivered_rate": 0.6730224270843838,
+     "overshoot_abs": 0.023022427084383734,
+     "overshoot_rel": 0.03541911859135949
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 4,
+     "delivered_rate": 0.6639107562887091,
+     "overshoot_abs": 0.01391075628870908,
+     "overshoot_rel": 0.021401163521090893
+    },
+    "2": {
+     "whole_tier": 2,
+     "delivered_rate": 0.6639107562887091,
+     "overshoot_abs": 0.01391075628870908,
+     "overshoot_rel": 0.021401163521090893
+    },
+    "5": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6730224270843838,
+     "overshoot_abs": 0.023022427084383734,
+     "overshoot_rel": 0.03541911859135949
+    },
+    "10": {
+     "whole_tier": 1,
+     "delivered_rate": 0.6920172492045367,
+     "overshoot_abs": 0.042017249204536644,
+     "overshoot_rel": 0.06464192185313333
+    }
+   }
+  }
+ },
+ "g0_approved": false
+}
