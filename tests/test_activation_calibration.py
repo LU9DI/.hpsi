@@ -308,3 +308,17 @@ class ErrorMetricsTinyReferenceTest(unittest.TestCase):
         self.assertEqual(got["max_abs"], 1e308)
         orth = codec.error_metrics(np.array([0.0, 1e308]), ref)
         self.assertAlmostEqual(orth["cosine"], 0.0)
+
+
+class ErrorMetricsRelativeNormTest(unittest.TestCase):
+    """Feature 060: representable relative_l2 must not report inf."""
+
+    def test_huge_y_unit_reference(self):
+        got = codec.error_metrics(
+            np.array([1e308, 1e308]), np.array([1.0, 0.0]))
+        self.assertAlmostEqual(
+            got["relative_l2"] / 1e308, 2 ** 0.5, places=12)
+        # Truly unrepresentable magnitude still reports inf.
+        got = codec.error_metrics(
+            np.array([1e308, 0.0]), np.array([1e-320, 0.0]))
+        self.assertEqual(got["relative_l2"], float("inf"))
