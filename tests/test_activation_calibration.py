@@ -173,6 +173,16 @@ class ActivationCalibrationTests(unittest.TestCase):
             codec._check_moments(np.array([1e-320, 1e-320]), 2)
         with self.assertRaises(ValueError):
             codec._check_moments(np.array([1e300, 1.0]), 2)
+        # Partial underflow: one positive column cast to 0 (054).
+        with self.assertRaises(ValueError):
+            codec._check_moments(np.array([1.0, 1e-320]), 2)
+        # Non-zero column whose square underflows beside a normal
+        # column must fail closed, not get zero weight (055).
+        with self.assertRaises(ValueError):
+            codec.diagonal_moments(np.array([[1.0, 1e-200], [1.0, 1e-200]]))
+        # A genuinely zero column stays allowed (weight 0 by data).
+        zero_col = codec.diagonal_moments(np.array([[1.0, 0.0], [3.0, 0.0]]))
+        np.testing.assert_allclose(zero_col, [2.0, 0.0])
         good = codec.diagonal_moments(self.x_cal)
         for bad in (np.ones(self.n + 1), -good, np.zeros(self.n),
                     np.full(self.n, np.inf)):
