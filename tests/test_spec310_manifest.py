@@ -109,4 +109,9 @@ class TestSpec310(unittest.TestCase):
         for bad in ("./w","a/./w","a//w","a/","C:/w","a\\w"," w"):
             self.assertTrue(v.validate({**GOOD,"tensor_inventory":[bad]}),bad)
         self.assertEqual(v.validate({**GOOD,"tensor_inventory":["a/w.bin"]}),[])
+    def test_non_nfc_fields_rejected(self):
+        for b in ({**GOOD,"baseline":"cafe\u0301"},{**GOOD,"prompts":["cafe\u0301"]},
+                  {**GOOD,"tensor_inventory":["we\u0301"]}):
+            self.assertTrue(v.validate(b),b)
+        self.assertEqual(v.validate({**GOOD,"baseline":"caf\u00e9"}),[])
 if __name__=="__main__": unittest.main()
