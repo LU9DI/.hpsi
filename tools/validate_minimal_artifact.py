@@ -5,7 +5,10 @@ missing, hashes are not sha256 hex, thresholds/hardware/prompts/seeds are
 not declared up front, or the artifact is flagged synthetic/analytic.
 Strict types: thresholds finite positive numbers (no bool/NaN/inf),
 seeds ints (no bool), prompts/tensor_inventory non-empty lists of
-non-empty strings, unknown keys rejected (typo cannot hide a flag).
+non-empty strings, unknown keys rejected (typo cannot hide a flag). Rodada 15: string
+fields must be non-empty strings, hashes strings (not 64-digit ints),
+thresholds reject unknown keys, prompts/inventory/seeds reject
+duplicates, synthetic/analytic must be bool if present.
 """
 from __future__ import annotations
 import math, re
@@ -20,19 +23,34 @@ def validate(m):
     for k in REQUIRED:
         if k not in m or m[k] in (None,"",[],{}): errors.append(f"missing {k}")
     for k in ("source_checkpoint_hash","container_hash"):
-        if k in m and not re.fullmatch(r"[0-9a-f]{64}",str(m[k])): errors.append(f"{k} not sha256")
-    if m.get("synthetic") or m.get("analytic"): errors.append("synthetic/analytic artifact")
+        if k in m and not (isinstance(m[k],str) and re.fullmatch(r"[0-9a-f]{64}",m[k])):
+            errors.append(f"{k} not sha256")
+    for k in ("conversion_command","baseline","hardware"):
+        if k in m and not (isinstance(m[k],str) and m[k].strip()):
+            errors.append(f"{k} must be non-empty string")
+    for k in ("synthetic","analytic"):
+        if k in m and not isinstance(m[k],bool):
+            errors.append(f"{k} must be bool")
+    if m.get("synthetic") is True or m.get("analytic") is True:
+        errors.append("synthetic/analytic artifact")
     for k in ("prompts","tensor_inventory"):
         v=m.get(k)
         if v is not None and not (isinstance(v,list) and v and
                 all(isinstance(x,str) and x.strip() for x in v)):
             errors.append(f"{k} must be non-empty list of non-empty strings")
+        elif isinstance(v,list) and len({x.strip() for x in v})!=len(v):
+            errors.append(f"{k} must not contain duplicates")
     seeds=m.get("seeds")
     if seeds is not None and not (isinstance(seeds,list) and seeds and
             all(isinstance(x,int) and not isinstance(x,bool) for x in seeds)):
         errors.append("seeds must be non-empty list of ints")
+    elif isinstance(seeds,list) and len(set(seeds))!=len(seeds):
+        errors.append("seeds must not contain duplicates")
     t=m.get("thresholds") or {}
     if not isinstance(t,dict): errors.append("thresholds must be an object"); t={}
+    for k in t:
+        if k not in ("perplexity_tolerance","throughput_budget","memory_budget"):
+            errors.append(f"unknown thresholds.{k}")
     for k in ("perplexity_tolerance","throughput_budget","memory_budget"):
         if k not in t: errors.append(f"missing thresholds.{k}")
         elif isinstance(t[k],bool) or not isinstance(t[k],(int,float)) \

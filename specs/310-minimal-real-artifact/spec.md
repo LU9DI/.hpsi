@@ -25,3 +25,11 @@ tensor_inventory, empty prompt and unknown key (`syntetic` typo hiding
 the synthetic flag) were all accepted (`validate()==[]`). Validator now
 rejects each fail-closed; covered in tests/test_spec310_manifest.py.
 Still spec/validator only: no real artifact, G0 NOT approved.
+
+## Validator evidence (rodada 15)
+Pre-registered probe: non-string baseline/hardware, whitespace-only
+conversion_command, 64-digit-int container_hash, unknown thresholds key,
+duplicate tensor_inventory/prompts/seeds, and non-bool synthetic/analytic
+were all accepted (`validate()==[]`). Validator now rejects each
+fail-closed; covered in tests/test_spec310_manifest.py.
+Still spec/validator only: no real artifact, G0 NOT approved.

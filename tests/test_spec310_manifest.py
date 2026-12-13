@@ -20,4 +20,15 @@ class TestSpec310(unittest.TestCase):
               {**GOOD,"seeds":[True]},{**GOOD,"tensor_inventory":"w"},
               {**GOOD,"prompts":[""]},{**GOOD,"syntetic":True}]
         for b in bads: self.assertTrue(v.validate(b),b)
+    def test_strict_string_fields_and_duplicates_rejected(self):
+        # Rodada 15 pre-registered: all accepted before the fix.
+        bads=[{**GOOD,"baseline":123},{**GOOD,"hardware":True},
+              {**GOOD,"conversion_command":"   "},
+              {**GOOD,"container_hash":int("1"*64)},
+              {**GOOD,"thresholds":{**GOOD["thresholds"],"perplexity_tolerence":999}},
+              {**GOOD,"tensor_inventory":["w","w"]},
+              {**GOOD,"prompts":["p"," p "]},{**GOOD,"seeds":[0,0]},
+              {**GOOD,"synthetic":0},{**GOOD,"analytic":[]}]
+        for b in bads: self.assertTrue(v.validate(b),b)
+        self.assertEqual(v.validate({**GOOD,"synthetic":False,"analytic":False}),[])
 if __name__=="__main__": unittest.main()
