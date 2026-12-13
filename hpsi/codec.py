@@ -3179,19 +3179,34 @@ def error_metrics(y: np.ndarray, y_ref: np.ndarray) -> dict[str, float]:
     # finite inputs overflowed the norms to inf and NaN cosine was
     # clamped to a perfect-looking 1.0 (orthogonal 1e308 vectors).
     # Scale by the peak first; max_abs rescales back.
-    peak = max(float(np.abs(y64).max()), float(np.abs(ref).max()))
+    peak_y = float(np.abs(y64).max())
+    peak_ref = float(np.abs(ref).max())
+    peak = max(peak_y, peak_ref)
     if peak == 0.0:
         return {"relative_l2": 0.0, "cosine": 1.0, "max_abs": 0.0}
-    y64 = y64 / peak
-    ref = ref / peak
-    diff = y64 - ref
-    denom = float(np.linalg.norm(ref))
-    y_norm = float(np.linalg.norm(y64))
-    if denom == 0.0:
+    if peak_ref == 0.0:
         raise ValueError("relative error is undefined for a zero reference")
-    cos = float((y64 * ref).sum() / (y_norm * denom)) if y_norm else 0.0
+    # Feature 059: scaling both by the joint peak underflowed a tiny
+    # nonzero reference to exactly zero next to a huge y (1e308 vs
+    # 1e-320), raising "zero reference" for a defined metric. Cosine
+    # scales each vector by its own peak; relative_l2 scales by the
+    # reference peak (overflow to inf there is the true magnitude).
+    ref_unit = ref / peak_ref
+    denom = float(np.linalg.norm(ref_unit))
+    if peak_y == 0.0:
+        cos = 0.0
+    else:
+        y_unit = y64 / peak_y
+        cos = float(
+            (y_unit * ref_unit).sum()
+            / (float(np.linalg.norm(y_unit)) * denom)
+        )
+    with np.errstate(over="ignore", invalid="ignore"):
+        rel_diff = y64 / peak_ref - ref_unit
+        relative = float(np.linalg.norm(rel_diff) / denom)
+    diff = y64 / peak - ref / peak
     return {
-        "relative_l2": float(np.linalg.norm(diff) / denom),
+        "relative_l2": relative,
         "cosine": max(-1.0, min(1.0, cos)),
         "max_abs": float(np.abs(diff).max() * peak),
     }
