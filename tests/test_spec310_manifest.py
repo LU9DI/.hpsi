@@ -90,6 +90,11 @@ class TestSpec310(unittest.TestCase):
                   {**GOOD,"tensor_inventory":["w"*1001]},{**GOOD,"hardware":"h"*10001}):
             self.assertTrue(v.validate(b))
         self.assertEqual(v.validate({**GOOD,"prompts":["p"*10000]}),[])
+    def test_zero_width_controls_rejected(self):
+        for b in ({**GOOD,"baseline":"int\u200b4"},{**GOOD,"prompts":["p\u2060q"]},
+                  {**GOOD,"tensor_inventory":["w\u200d"]}):
+            self.assertTrue(v.validate(b),b)
+        self.assertEqual(v.validate(GOOD),[])
     def test_inventory_path_traversal_rejected(self):
         for b in ({**GOOD,"tensor_inventory":["../w"]},{**GOOD,"tensor_inventory":["/etc/w"]},
                   {**GOOD,"tensor_inventory":["a/../../w"]}):
