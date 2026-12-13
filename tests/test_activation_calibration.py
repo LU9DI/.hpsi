@@ -294,3 +294,17 @@ class ErrorMetricsOverflowTest(unittest.TestCase):
         same = codec.error_metrics(y, y)
         self.assertEqual(same, {"relative_l2": 0.0, "cosine": 1.0,
                                 "max_abs": 0.0})
+
+
+class ErrorMetricsTinyReferenceTest(unittest.TestCase):
+    """Feature 059: tiny nonzero reference next to huge y is defined."""
+
+    def test_tiny_reference_not_zero(self):
+        y = np.array([1e308, 0.0])
+        ref = np.array([1e-320, 0.0])
+        got = codec.error_metrics(y, ref)
+        self.assertAlmostEqual(got["cosine"], 1.0)
+        self.assertEqual(got["relative_l2"], float("inf"))
+        self.assertEqual(got["max_abs"], 1e308)
+        orth = codec.error_metrics(np.array([0.0, 1e308]), ref)
+        self.assertAlmostEqual(orth["cosine"], 0.0)
