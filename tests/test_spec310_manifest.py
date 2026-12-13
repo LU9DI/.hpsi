@@ -66,4 +66,8 @@ class TestSpec310(unittest.TestCase):
             big.write_text(json.dumps(GOOD)+" "*1_000_001)
             self.assertEqual(v.main([str(big)]),1)
             self.assertEqual(v.main([str(f)]),0)
+    def test_control_chars_rejected(self):
+        for b in ({**GOOD,"baseline":"int4\x1b[31m"},{**GOOD,"prompts":["p\nq"]},
+                  {**GOOD,"tensor_inventory":["w\x00"]},{**GOOD,"hardware":"cpu\t"}):
+            self.assertTrue(v.validate(b),b)
 if __name__=="__main__": unittest.main()
