@@ -118,4 +118,8 @@ class TestSpec310(unittest.TestCase):
         for bad in (" p","p "," p "):
             self.assertTrue(v.validate({**GOOD,"prompts":[bad]}),bad)
         self.assertEqual(v.validate(GOOD),[])
+    def test_string_fields_canonical_whitespace_rejected(self):
+        for k in ("conversion_command","baseline","hardware"):
+            self.assertTrue(v.validate({**GOOD,k:" "+GOOD[k]}),k)
+        self.assertEqual(v.validate(GOOD),[])
 if __name__=="__main__": unittest.main()
