@@ -1,0 +1,26 @@
+{
+ "shapes": {
+  "(1024, 1024)": {
+   "count": 96,
+   "encode_s": 4.670385004999844,
+   "rel_err": 0.01321191806346178,
+   "artifact_bytes": 1067008
+  },
+  "(4096, 1024)": {
+   "count": 24,
+   "encode_s": 8.050463855000999,
+   "rel_err": 0.01303920242935419,
+   "artifact_bytes": 4261888
+  },
+  "(1024, 4096)": {
+   "count": 24,
+   "encode_s": 8.070259173000522,
+   "rel_err": 0.012963834218680859,
+   "artifact_bytes": 4261888
+  }
+ },
+ "extrapolated_encode_s": 835.2543131520215,
+ "extrapolated_bytes": 307003392,
+ "peak_rss_mb": 220.0703125,
+ "g0_approved": false
+}
