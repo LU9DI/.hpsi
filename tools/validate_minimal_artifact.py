@@ -10,7 +10,7 @@ fields must be non-empty strings, hashes strings (not 64-digit ints),
 thresholds reject unknown keys, prompts/inventory/seeds reject
 duplicates, synthetic/analytic must be bool if present. Rodada 17: container_hash
 must differ from source_checkpoint_hash (identical bytes = no conversion).
-Rodada 21: seeds must be in [0, 2**31) (portable RNG range). Rodada 22: unicode bidi/format controls (U+202A-202E, U+2066-2069, U+FEFF) in string/list fields rejected (log spoofing).
+Rodada 21: seeds must be in [0, 2**31) (portable RNG range). Rodada 23: prompts/seeds <=10000, tensor_inventory <=100000 entries (validate() direct, not only 1MB CLI). Rodada 22: unicode bidi/format controls (U+202A-202E, U+2066-2069, U+FEFF) in string/list fields rejected (log spoofing).
 Rodada 20: control characters in string/list fields rejected
 (terminal/log injection via manifest). Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
 (a later "synthetic":false hiding an earlier true) and NaN/Infinity
@@ -49,7 +49,10 @@ def validate(m):
             errors.append(f"{k} must be non-empty list of non-empty strings")
         elif isinstance(v,list) and len({x.strip() for x in v})!=len(v):
             errors.append(f"{k} must not contain duplicates")
+    for k,cap in (("prompts",10000),("tensor_inventory",100000)):
+        if isinstance(m.get(k),list) and len(m[k])>cap: errors.append(f"{k} exceeds {cap} entries")
     seeds=m.get("seeds")
+    if isinstance(seeds,list) and len(seeds)>10000: errors.append("seeds exceeds 10000 entries")
     if seeds is not None and not (isinstance(seeds,list) and seeds and
             all(isinstance(x,int) and not isinstance(x,bool) and 0<=x<2**31 for x in seeds)):
         errors.append("seeds must be non-empty list of ints in [0, 2**31)")
