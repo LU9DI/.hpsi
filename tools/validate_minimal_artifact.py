@@ -10,7 +10,7 @@ fields must be non-empty strings, hashes strings (not 64-digit ints),
 thresholds reject unknown keys, prompts/inventory/seeds reject
 duplicates, synthetic/analytic must be bool if present. Rodada 17: container_hash
 must differ from source_checkpoint_hash (identical bytes = no conversion).
-Rodada 21: seeds must be in [0, 2**31) (portable RNG range). Rodada 23: prompts/seeds <=10000, tensor_inventory <=100000 entries (validate() direct, not only 1MB CLI). Rodada 22: unicode bidi/format controls (U+202A-202E, U+2066-2069, U+FEFF) in string/list fields rejected (log spoofing).
+Rodada 21: seeds must be in [0, 2**31) (portable RNG range). Rodada 23: prompts/seeds <=10000, tensor_inventory <=100000 entries (validate() direct, not only 1MB CLI). Rodada 24: string fields/entries length-capped (command/baseline/hardware/prompts <=10000 chars, inventory <=1000). Rodada 22: unicode bidi/format controls (U+202A-202E, U+2066-2069, U+FEFF) in string/list fields rejected (log spoofing).
 Rodada 20: control characters in string/list fields rejected
 (terminal/log injection via manifest). Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
 (a later "synthetic":false hiding an earlier true) and NaN/Infinity
@@ -51,6 +51,11 @@ def validate(m):
             errors.append(f"{k} must not contain duplicates")
     for k,cap in (("prompts",10000),("tensor_inventory",100000)):
         if isinstance(m.get(k),list) and len(m[k])>cap: errors.append(f"{k} exceeds {cap} entries")
+    for k in ("conversion_command","baseline","hardware"):
+        if isinstance(m.get(k),str) and len(m[k])>10000: errors.append(f"{k} exceeds 10000 chars")
+    for k,cap in (("prompts",10000),("tensor_inventory",1000)):
+        if isinstance(m.get(k),list) and any(isinstance(x,str) and len(x)>cap for x in m[k]):
+            errors.append(f"{k} entry exceeds {cap} chars")
     seeds=m.get("seeds")
     if isinstance(seeds,list) and len(seeds)>10000: errors.append("seeds exceeds 10000 entries")
     if seeds is not None and not (isinstance(seeds,list) and seeds and
