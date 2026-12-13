@@ -42,6 +42,11 @@ MAX_TRIALS = 100
 
 def _bounded_int(name: str, lo: int, hi: int):
     def parse(text: str) -> int:
+        # Strict ASCII decimal (mirrors hpsi.cli._positive_int): int()
+        # would also accept "+5", " 5 ", "5_0", "05" and non-ASCII digits.
+        if not text.isascii() or not text.isdigit() or (len(text) > 1 and text[0] == "0"):
+            raise argparse.ArgumentTypeError(
+                f"--{name} must be a plain decimal integer, got {text!r}")
         value = int(text)
         if not lo <= value <= hi:
             raise argparse.ArgumentTypeError(
