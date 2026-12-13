@@ -54,4 +54,16 @@ class TestSpec310(unittest.TestCase):
             f.write_text(json.dumps(GOOD)); self.assertEqual(v.main([str(f)]),0)
             self.assertEqual(v.main([str(pathlib.Path(d)/"nope.json")]),1)
             self.assertEqual(v.main([]),2)
+    def test_manifest_symlink_and_oversized_rejected(self):
+        # Rodada 19 pre-registered: symlink to a valid manifest and a
+        # >1MB manifest were both accepted before the fix.
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            f=pathlib.Path(d)/"m.json"; f.write_text(json.dumps(GOOD))
+            link=pathlib.Path(d)/"link.json"; os.symlink(f,link)
+            self.assertEqual(v.main([str(link)]),1)
+            big=pathlib.Path(d)/"big.json"
+            big.write_text(json.dumps(GOOD)+" "*1_000_001)
+            self.assertEqual(v.main([str(big)]),1)
+            self.assertEqual(v.main([str(f)]),0)
 if __name__=="__main__": unittest.main()

@@ -15,7 +15,7 @@ Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
 constants are rejected; CLI exits non-zero on any error (fail-closed).
 """
 from __future__ import annotations
-import json, math, re, sys
+import json, math, os, re, sys
 REQUIRED=("source_checkpoint_hash","conversion_command","container_hash",
  "tensor_inventory","baseline","thresholds","hardware","prompts","seeds")
 ALLOWED=set(REQUIRED)|{"synthetic","analytic"}
@@ -79,8 +79,15 @@ def main(argv=None):
     if len(argv)!=1:
         print("usage: validate_minimal_artifact.py MANIFEST.json",file=sys.stderr); return 2
     try:
-        with open(argv[0],encoding="utf-8") as f: manifest=loads(f.read())
-    except (OSError,ValueError) as e:
+        # Rodada 19: manifest read is bounded + no-follow; a planted
+        # symlink/oversized file fails closed instead of being followed.
+        fd=os.open(argv[0],os.O_RDONLY|getattr(os,"O_NOFOLLOW",0))
+        try:
+            raw=os.read(fd,1_000_001)
+            if len(raw)>1_000_000: raise ValueError("manifest too large")
+        finally: os.close(fd)
+        manifest=loads(raw.decode("utf-8"))
+    except (OSError,ValueError,UnicodeDecodeError) as e:
         print(f"invalid manifest: {e}",file=sys.stderr); return 1
     errors=validate(manifest)
     for e in errors: print(e,file=sys.stderr)
