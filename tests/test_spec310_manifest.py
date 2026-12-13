@@ -114,4 +114,8 @@ class TestSpec310(unittest.TestCase):
                   {**GOOD,"tensor_inventory":["we\u0301"]}):
             self.assertTrue(v.validate(b),b)
         self.assertEqual(v.validate({**GOOD,"baseline":"caf\u00e9"}),[])
+    def test_prompts_canonical_whitespace_rejected(self):
+        for bad in (" p","p "," p "):
+            self.assertTrue(v.validate({**GOOD,"prompts":[bad]}),bad)
+        self.assertEqual(v.validate(GOOD),[])
 if __name__=="__main__": unittest.main()
