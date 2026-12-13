@@ -653,8 +653,10 @@ def diagonal_moments(x_cal: np.ndarray) -> np.ndarray:
     # Feature 050: reuse the column-sum buffer and normalise in place;
     # identical arithmetic and summation order, bit-identical result.
     col_sum = np.empty(x_cal.shape[1], dtype=np.float64)
+    col_nonzero = np.zeros(x_cal.shape[1], dtype=bool)
     for start in range(0, x_cal.shape[0], 1024):
         chunk = x_cal[start:start + 1024].astype(np.float64) / scale
+        col_nonzero |= (chunk != 0).any(axis=0)
         # Feature 049: square in place on the float64 copy; identical
         # arithmetic and summation order, one less chunk allocation.
         np.multiply(chunk, chunk, out=chunk)
@@ -664,6 +666,11 @@ def diagonal_moments(x_cal: np.ndarray) -> np.ndarray:
     mean = float(total.mean())
     if mean == 0.0:
         raise ValueError("calibration inputs are all zero; moments undefined")
+    if bool((col_nonzero & (total == 0)).any()):
+        # Feature 055: a non-zero column whose square underflows
+        # (e.g. 1e-200 beside 1.0) silently got zero weight while
+        # other columns survived; fail closed like 054.
+        raise ValueError("calibration column moment underflows float64; rescale inputs")
     if not np.isfinite(total).all() or not np.isfinite(mean):
         # Finite inputs can still overflow float64 when squared
         # (e.g. 1e200): fail closed instead of returning NaN moments.
@@ -688,7 +695,10 @@ def _check_moments(moments: np.ndarray, n: int) -> np.ndarray:
     # zero (1e-320) or overflow to inf (1e300) in the float32 cast;
     # fail closed instead of silently returning useless weights.
     cast = moments.astype(np.float32)
-    if not np.isfinite(cast).all() or not bool((cast > 0).any()):
+    # Feature 054: a single positive moment underflowing to 0 in
+    # float32 (e.g. [1.0, 1e-320]) silently dropped that column's
+    # weight even though other columns survived; fail closed too.
+    if not np.isfinite(cast).all() or bool(((moments > 0) & (cast == 0)).any()):
         raise ValueError("moments are not representable in float32; rescale")
     return cast
 
