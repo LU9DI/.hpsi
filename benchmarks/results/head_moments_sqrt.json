@@ -1,0 +1,34 @@
+{
+  "experiment": "embed_in INT4 + embed_out scaled+calib5 head moments_power=0.5 in v2 experimental pipeline, pythia-70m, not G0, no maturity claim",
+  "head_moments_power": 0.5,
+  "pr101_ppl_degradation": 0.1654855679626992,
+  "thresholds": {
+    "max_ppl_degradation": 0.05,
+    "min_whole_container_compression": 3.0,
+    "max_embeddings_fraction": 0.3,
+    "no_dense": "dense_bytes==0"
+  },
+  "calibration": "CAL 512 tokens (head moments only), disjoint from EVAL",
+  "fp16_ppl": 5.05008183919333,
+  "ppl": 5.302633762359619,
+  "nll": 1.668203592300415,
+  "ppl_degradation": 0.05000947137257272,
+  "v1_container_bytes": 122026758,
+  "container_bytes": 48789458,
+  "fixture_bytes": 166029852,
+  "whole_model_compression": 3.4029861942717217,
+  "embeddings_payload_bytes": 29800448,
+  "fp16_embeddings_bytes": 103022592,
+  "embeddings_fraction": 0.2892612913486005,
+  "linears_payload_bytes": 18874368,
+  "dense_bytes_materialized": 0,
+  "quantize_s": 475.59918414699996,
+  "inference_s_512_tokens": 29.61712461000002,
+  "checks": {
+    "ppl_ok": false,
+    "whole_compression_ok": true,
+    "embeddings_ok": true,
+    "no_dense_ok": true
+  },
+  "verdict": "FALHOU"
+}
