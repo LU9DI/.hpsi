@@ -31,4 +31,8 @@ class TestSpec310(unittest.TestCase):
               {**GOOD,"synthetic":0},{**GOOD,"analytic":[]}]
         for b in bads: self.assertTrue(v.validate(b),b)
         self.assertEqual(v.validate({**GOOD,"synthetic":False,"analytic":False}),[])
+    def test_container_identical_to_source_rejected(self):
+        # Rodada 17 pre-registered: identical hash accepted before fix;
+        # same bytes as source checkpoint means no .hpsi conversion happened.
+        self.assertTrue(v.validate({**GOOD,"container_hash":GOOD["source_checkpoint_hash"]}))
 if __name__=="__main__": unittest.main()
