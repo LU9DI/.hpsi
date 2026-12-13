@@ -40,7 +40,10 @@ def _extract(reader: HpsiReader, tensor: str, output: Path,
     except KeyError:
         print(f"error: unknown tensor {tensor!r}", file=sys.stderr)
         return 1
-    flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if force else os.O_EXCL)
+    # O_NOFOLLOW: --force must not follow a pre-planted symlink and
+    # truncate its target (mirrors the writer/reader symlink policy).
+    flags = (os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+             | (os.O_TRUNC if force else os.O_EXCL))
     try:
         fd = os.open(output, flags, 0o666)
     except OSError as exc:

@@ -161,3 +161,18 @@ class CliExtractTests(unittest.TestCase):
             self.assertEqual(
                 cli_main(["extract", str(path), "w", str(out)]), 1)
             self.assertFalse(out.exists())
+    @unittest.skipUnless(hasattr(os, "symlink"), "POSIX only")
+    def test_extract_force_refuses_symlink_output(self):
+        # --force must not follow a pre-planted symlink and truncate
+        # whatever file it points at.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS,
+                                   block_size=4)
+            victim = Path(tmp) / "victim.bin"
+            victim.write_bytes(b"keep me")
+            out = Path(tmp) / "w.bin"
+            out.symlink_to(victim)
+            self.assertEqual(
+                cli_main(["extract", "--force", str(path), "w",
+                          str(out)]), 1)
+            self.assertEqual(victim.read_bytes(), b"keep me")
