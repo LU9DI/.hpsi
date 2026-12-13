@@ -3175,18 +3175,25 @@ def error_metrics(y: np.ndarray, y_ref: np.ndarray) -> dict[str, float]:
         _check_finite(arr, name)
     y64 = y.astype(np.float64)
     ref = y_ref.astype(np.float64)
+    # Feature 058: relative_l2/cosine are scale-invariant, but huge
+    # finite inputs overflowed the norms to inf and NaN cosine was
+    # clamped to a perfect-looking 1.0 (orthogonal 1e308 vectors).
+    # Scale by the peak first; max_abs rescales back.
+    peak = max(float(np.abs(y64).max()), float(np.abs(ref).max()))
+    if peak == 0.0:
+        return {"relative_l2": 0.0, "cosine": 1.0, "max_abs": 0.0}
+    y64 = y64 / peak
+    ref = ref / peak
     diff = y64 - ref
     denom = float(np.linalg.norm(ref))
     y_norm = float(np.linalg.norm(y64))
     if denom == 0.0:
-        if y_norm != 0.0:
-            raise ValueError("relative error is undefined for a zero reference")
-        return {"relative_l2": 0.0, "cosine": 1.0, "max_abs": 0.0}
+        raise ValueError("relative error is undefined for a zero reference")
     cos = float((y64 * ref).sum() / (y_norm * denom)) if y_norm else 0.0
     return {
         "relative_l2": float(np.linalg.norm(diff) / denom),
         "cosine": max(-1.0, min(1.0, cos)),
-        "max_abs": float(np.abs(diff).max()),
+        "max_abs": float(np.abs(diff).max() * peak),
     }
 
 
