@@ -279,3 +279,18 @@ class CodebookDimZeroTest(unittest.TestCase):
         cb = np.zeros((3, 0), dtype=np.float16)
         with self.assertRaises(ValueError):
             codec.encode_codebook(w, cb, dim=0)
+
+
+class ErrorMetricsOverflowTest(unittest.TestCase):
+    """Feature 058: huge finite vectors must not report cosine 1.0."""
+
+    def test_orthogonal_huge_vectors(self):
+        y = np.array([1e308, 0.0])
+        ref = np.array([0.0, 1e308])
+        got = codec.error_metrics(y, ref)
+        self.assertAlmostEqual(got["cosine"], 0.0)
+        self.assertAlmostEqual(got["relative_l2"], 2 ** 0.5)
+        self.assertEqual(got["max_abs"], 1e308)
+        same = codec.error_metrics(y, y)
+        self.assertEqual(same, {"relative_l2": 0.0, "cosine": 1.0,
+                                "max_abs": 0.0})
