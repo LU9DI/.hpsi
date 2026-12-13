@@ -10,7 +10,8 @@ fields must be non-empty strings, hashes strings (not 64-digit ints),
 thresholds reject unknown keys, prompts/inventory/seeds reject
 duplicates, synthetic/analytic must be bool if present. Rodada 17: container_hash
 must differ from source_checkpoint_hash (identical bytes = no conversion).
-Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
+Rodada 20: control characters in string/list fields rejected
+(terminal/log injection via manifest). Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
 (a later "synthetic":false hiding an earlier true) and NaN/Infinity
 constants are rejected; CLI exits non-zero on any error (fail-closed).
 """
@@ -32,8 +33,9 @@ def validate(m):
     if isinstance(m.get("source_checkpoint_hash"),str) and m.get("source_checkpoint_hash")==m.get("container_hash"):
         errors.append("container_hash equals source_checkpoint_hash (no conversion)")
     for k in ("conversion_command","baseline","hardware"):
-        if k in m and not (isinstance(m[k],str) and m[k].strip()):
-            errors.append(f"{k} must be non-empty string")
+        if k in m and not (isinstance(m[k],str) and m[k].strip()
+                and not any(ord(c)<32 or ord(c)==127 for c in m[k])):
+            errors.append(f"{k} must be non-empty string without control chars")
     for k in ("synthetic","analytic"):
         if k in m and not isinstance(m[k],bool):
             errors.append(f"{k} must be bool")
@@ -42,7 +44,7 @@ def validate(m):
     for k in ("prompts","tensor_inventory"):
         v=m.get(k)
         if v is not None and not (isinstance(v,list) and v and
-                all(isinstance(x,str) and x.strip() for x in v)):
+                all(isinstance(x,str) and x.strip() and not any(ord(c)<32 or ord(c)==127 for c in x) for x in v)):
             errors.append(f"{k} must be non-empty list of non-empty strings")
         elif isinstance(v,list) and len({x.strip() for x in v})!=len(v):
             errors.append(f"{k} must not contain duplicates")
