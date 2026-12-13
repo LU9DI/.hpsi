@@ -79,4 +79,10 @@ class TestSpec310(unittest.TestCase):
                   {**GOOD,"hardware":"\ufeffcpu"}, {**GOOD,"tensor_inventory":["w\u202a"]}):
             self.assertTrue(v.validate(b),b)
         self.assertEqual(v.validate(GOOD),[])
+    def test_list_caps_rejected(self):
+        for b in ({**GOOD,"prompts":[f"p{i}" for i in range(10001)]},
+                  {**GOOD,"seeds":list(range(10001))},
+                  {**GOOD,"tensor_inventory":[f"w{i}" for i in range(100001)]}):
+            self.assertTrue(v.validate(b))
+        self.assertEqual(v.validate(GOOD),[])
 if __name__=="__main__": unittest.main()
