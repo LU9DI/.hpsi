@@ -1,0 +1,100 @@
+import sys, tempfile, unittest
+from pathlib import Path
+import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from hpsi import codec
+from hpsi.experimental_pipeline import (
+    STAGES, GROUP, encode_model, load_encoded, residual_names,
+    write_encoded)
+
+
+def synthetic_weights(seed=7):
+    rng = np.random.default_rng(seed)
+    w = {}
+    def mat(*shape):
+        return (rng.standard_normal(shape) * 0.02).astype(np.float32)
+    w["gpt_neox.embed_in.weight"] = mat(64, 512)
+    w["embed_out.weight"] = mat(64, 512)
+    p = "gpt_neox.layers.0."
+    for norm in ("input_layernorm", "post_attention_layernorm"):
+        w[p + norm + ".weight"] = np.ones(512, np.float32)
+        w[p + norm + ".bias"] = np.zeros(512, np.float32)
+    w[p + "attention.query_key_value.weight"] = mat(1536, 512)
+    w[p + "attention.query_key_value.bias"] = np.zeros(1536, np.float32)
+    w[p + "attention.dense.weight"] = mat(512, 512)
+    w[p + "attention.dense.bias"] = np.zeros(512, np.float32)
+    w[p + "mlp.dense_h_to_4h.weight"] = mat(2048, 512)
+    w[p + "mlp.dense_h_to_4h.bias"] = np.zeros(2048, np.float32)
+    w[p + "mlp.dense_4h_to_h.weight"] = mat(512, 2048)
+    w[p + "mlp.dense_4h_to_h.bias"] = np.zeros(512, np.float32)
+    w["gpt_neox.final_layer_norm.weight"] = np.ones(512, np.float32)
+    w["gpt_neox.final_layer_norm.bias"] = np.zeros(512, np.float32)
+    return w
+
+
+class TestExperimentalPipeline(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.weights = synthetic_weights()
+        cls.encoded = encode_model(
+            cls.weights, np.arange(32) % 64, stages=2, group=128,
+            sample_size=4096, iterations=3)
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.path = Path(cls.tmp.name) / "model.hpsi"
+        write_encoded(cls.path, cls.encoded)
+        cls.model = load_encoded(cls.path)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_approved_defaults(self):
+        self.assertEqual((STAGES, GROUP), (5, 128))
+        self.assertEqual(residual_names(6), [
+            f"gpt_neox.layers.{i}.attention.query_key_value.weight"
+            for i in range(6)])
+
+    def test_qkv_residual_rest_coded(self):
+        qkv = "gpt_neox.layers.0.attention.query_key_value.weight"
+        self.assertIn(qkv, self.model.raw)
+        self.assertNotIn(qkv, self.model.reps)
+        self.assertEqual(len(self.model.reps), 3)
+        np.testing.assert_array_equal(
+            self.model.raw[qkv],
+            self.weights[qkv].astype(np.float16).astype(np.float32))
+
+    def test_container_roundtrip_reps_exact(self):
+        for name, rep in self.encoded.reps.items():
+            got = self.model.reps[name]
+            np.testing.assert_array_equal(got.codes, rep.codes)
+            np.testing.assert_array_equal(got.codebooks, rep.codebooks)
+            np.testing.assert_array_equal(got.scales, rep.scales)
+        self.assertEqual(self.model.linears_payload_bytes,
+                         self.encoded.linears_payload_bytes)
+        self.assertGreater(self.model.container_bytes,
+                           self.model.linears_payload_bytes)
+
+    def test_kernel_linear_matches_dense_decode_no_dense_materialised(self):
+        rng = np.random.default_rng(1)
+        for name, rep in self.model.reps.items():
+            x = rng.standard_normal((4, rep.shape[1])).astype(np.float32)
+            y = self.model.linear(name, x)
+            ref = x @ codec.decode_scaled_additive_reference(rep).T
+            np.testing.assert_allclose(y, ref, rtol=1e-4, atol=1e-4)
+        self.assertEqual(
+            int(self.model.stats.dense_weight_bytes_materialized), 0)
+
+    def test_inference_end_to_end(self):
+        ids = np.arange(16) % 64
+        logits = self.model.forward(ids)
+        self.assertEqual(logits.shape, (16, 64))
+        self.assertTrue(np.isfinite(logits).all())
+        ppl, nll = self.model.perplexity(ids)
+        self.assertTrue(np.isfinite(ppl) and ppl > 1)
+        # Deterministic: same container, same logits.
+        again = load_encoded(self.path).forward(ids)
+        np.testing.assert_array_equal(logits, again)
+
+
+if __name__ == "__main__":
+    unittest.main()
