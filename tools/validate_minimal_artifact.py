@@ -10,6 +10,7 @@ fields must be non-empty strings, hashes strings (not 64-digit ints),
 thresholds reject unknown keys, prompts/inventory/seeds reject
 duplicates, synthetic/analytic must be bool if present. Rodada 17: container_hash
 must differ from source_checkpoint_hash (identical bytes = no conversion).
+Rodada 21: seeds must be in [0, 2**31) (portable RNG range).
 Rodada 20: control characters in string/list fields rejected
 (terminal/log injection via manifest). Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
 (a later "synthetic":false hiding an earlier true) and NaN/Infinity
@@ -50,8 +51,8 @@ def validate(m):
             errors.append(f"{k} must not contain duplicates")
     seeds=m.get("seeds")
     if seeds is not None and not (isinstance(seeds,list) and seeds and
-            all(isinstance(x,int) and not isinstance(x,bool) for x in seeds)):
-        errors.append("seeds must be non-empty list of ints")
+            all(isinstance(x,int) and not isinstance(x,bool) and 0<=x<2**31 for x in seeds)):
+        errors.append("seeds must be non-empty list of ints in [0, 2**31)")
     elif isinstance(seeds,list) and len(set(seeds))!=len(seeds):
         errors.append("seeds must not contain duplicates")
     t=m.get("thresholds") or {}
