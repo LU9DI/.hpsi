@@ -40,3 +40,12 @@ accepted (`validate()==[]`) -- identical bytes to the source checkpoint
 mean no .hpsi conversion happened. Validator now rejects it fail-closed;
 covered in tests/test_spec310_manifest.py.
 Still spec/validator only: no real artifact, G0 NOT approved.
+
+## Validator evidence (rodada 18)
+Pre-registered probe: manifest JSON `{"synthetic":true,"synthetic":false}`
+parsed last-wins and was accepted (`validate()==[]`) -- a duplicate key
+hid the synthetic flag (same for nested thresholds keys). Manifests are
+now parsed strict (duplicate keys at any level and NaN/Infinity constants
+rejected) via `loads()`/CLI, exiting non-zero on any error; covered in
+tests/test_spec310_manifest.py.
+Still spec/validator only: no real artifact, G0 NOT approved.

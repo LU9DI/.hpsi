@@ -10,9 +10,12 @@ fields must be non-empty strings, hashes strings (not 64-digit ints),
 thresholds reject unknown keys, prompts/inventory/seeds reject
 duplicates, synthetic/analytic must be bool if present. Rodada 17: container_hash
 must differ from source_checkpoint_hash (identical bytes = no conversion).
+Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
+(a later "synthetic":false hiding an earlier true) and NaN/Infinity
+constants are rejected; CLI exits non-zero on any error (fail-closed).
 """
 from __future__ import annotations
-import math, re
+import json, math, re, sys
 REQUIRED=("source_checkpoint_hash","conversion_command","container_hash",
  "tensor_inventory","baseline","thresholds","hardware","prompts","seeds")
 ALLOWED=set(REQUIRED)|{"synthetic","analytic"}
@@ -60,3 +63,27 @@ def validate(m):
                 or not math.isfinite(t[k]) or t[k]<=0:
             errors.append(f"thresholds.{k} must be finite positive number")
     return errors
+
+def _no_dup(pairs):
+    out={}
+    for k,val in pairs:
+        if k in out: raise ValueError(f"duplicate key {k!r}")
+        out[k]=val
+    return out
+def loads(text):
+    """Strict JSON: duplicate keys / NaN / Infinity raise ValueError."""
+    def bad_const(c): raise ValueError(f"invalid constant {c}")
+    return json.loads(text,object_pairs_hook=_no_dup,parse_constant=bad_const)
+def main(argv=None):
+    argv=sys.argv[1:] if argv is None else argv
+    if len(argv)!=1:
+        print("usage: validate_minimal_artifact.py MANIFEST.json",file=sys.stderr); return 2
+    try:
+        with open(argv[0],encoding="utf-8") as f: manifest=loads(f.read())
+    except (OSError,ValueError) as e:
+        print(f"invalid manifest: {e}",file=sys.stderr); return 1
+    errors=validate(manifest)
+    for e in errors: print(e,file=sys.stderr)
+    if errors: return 1
+    print("manifest valid (spec 310 only; G0 NOT approved)"); return 0
+if __name__=="__main__": raise SystemExit(main())
