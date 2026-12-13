@@ -1,0 +1,387 @@
+{
+ "targets_s": [
+  60,
+  30
+ ],
+ "results": [
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 10.360699800874276,
+   "speedup_512tok_30s": 20.72139960174855
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 3.646625380816102,
+   "speedup_512tok_30s": 7.293250761632204
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 10.3475863742726,
+   "speedup_512tok_30s": 20.6951727485452
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "fp16",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "speedup_512tok_60s": 11.983076548250391,
+   "speedup_512tok_30s": 23.966153096500783
+  }
+ ],
+ "g0_approved": false
+}

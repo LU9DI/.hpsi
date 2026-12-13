@@ -1,0 +1,33 @@
+{
+ "dominant_s": 448.356960479985,
+ "rest_s": 386.8973526720365,
+ "total_s": 835.2543131520215,
+ "by_target_s": {
+  "600": {
+   "minimax_speedup": 1.392090521920036,
+   "dominant_speedup": 1.392090521920036,
+   "rest_speedup": 1.392090521920036
+  },
+  "450": {
+   "minimax_speedup": 1.8561206958933811,
+   "dominant_speedup": 1.8561206958933811,
+   "rest_speedup": 1.8561206958933811
+  },
+  "300": {
+   "minimax_speedup": 2.784181043840072,
+   "dominant_speedup": 2.784181043840072,
+   "rest_speedup": 2.784181043840072
+  },
+  "150": {
+   "minimax_speedup": 5.568362087680144,
+   "dominant_speedup": 5.568362087680144,
+   "rest_speedup": 5.568362087680144
+  },
+  "60": {
+   "minimax_speedup": 13.920905219200359,
+   "dominant_speedup": 13.920905219200359,
+   "rest_speedup": 13.920905219200359
+  }
+ },
+ "g0_approved": false
+}

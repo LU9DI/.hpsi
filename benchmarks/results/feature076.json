@@ -1,0 +1,40 @@
+{
+ "results": [
+  {
+   "scheme": "per_token_int8",
+   "bytes_per_elem": 1.001953125,
+   "kv_mb_ctx2048": 100.859904
+  },
+  {
+   "scheme": "per_token_int4",
+   "bytes_per_elem": 0.501953125,
+   "kv_mb_ctx2048": 50.528256
+  },
+  {
+   "scheme": "per_channel_int4",
+   "bytes_per_elem": 0.5009765625,
+   "kv_mb_ctx2048": 50.429952
+  },
+  {
+   "scheme": "grouped_int4_g128",
+   "bytes_per_elem": 0.515625,
+   "kv_mb_ctx2048": 51.904512
+  },
+  {
+   "scheme": "grouped_int4_g32",
+   "bytes_per_elem": 0.5625,
+   "kv_mb_ctx2048": 56.623104
+  },
+  {
+   "scheme": "outlier_split_int4_keep2pct",
+   "bytes_per_elem": 0.5319140625,
+   "kv_mb_ctx2048": 53.54422272
+  },
+  {
+   "scheme": "hadamard_int4",
+   "bytes_per_elem": 0.501953125,
+   "kv_mb_ctx2048": 50.528256
+  }
+ ],
+ "g0_approved": false
+}

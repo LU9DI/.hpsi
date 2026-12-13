@@ -1,0 +1,21 @@
+{
+ "total_encode_s": 835.2543131520215,
+ "by_target_s": {
+  "600": {
+   "required_uniform_speedup": 1.392090521920036
+  },
+  "450": {
+   "required_uniform_speedup": 1.8561206958933811
+  },
+  "400": {
+   "required_uniform_speedup": 2.0881357828800535
+  },
+  "300": {
+   "required_uniform_speedup": 2.784181043840072
+  },
+  "60": {
+   "required_uniform_speedup": 13.920905219200359
+  }
+ },
+ "g0_approved": false
+}

@@ -1,0 +1,385 @@
+{
+ "params": 353501184,
+ "current_bytes_per_param": 1.0164650537634408,
+ "results": [
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 1.1636077122728958,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 1.3057100482017057,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 1.3769002595476456,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 1.374953652206155,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 1.368279569892473,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 1.3726344086021505,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 0.878846866889136,
+   "current_fits": false
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 1.1630515387467557,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 1.3054319614386356,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 1.3015387467556545,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 1.2881905821282906,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 1.2969002595476455,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 0.3093251761216166,
+   "current_fits": false
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 0.8777345198368558,
+   "current_fits": false
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 1.1624953652206156,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 1.1547089358546534,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 1.1280126065999259,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 1.1454319614386355,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 1.8877919911012235,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 2.0298943270300334,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 2.1010845383759733,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 2.0991379310344827,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 2.0924638487208007,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 2.096818687430478,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 1.6030311457174637,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 1.8872358175750834,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 2.029616240266963,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 2.025723025583982,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 2.0123748609566183,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 2.0210845383759732,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 1.0335094549499444,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 1.6019187986651835,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 1.8866796440489433,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 1.878893214682981,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 1.8521968854282536,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 1.8696162402669632,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 2.6119762699295515,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 2.754078605858361,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 2.825268817204301,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 2.8233222098628104,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 2.816648127549129,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 2.821002966258806,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 2.3272154245457917,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 2.6114200964034113,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 2.753800519095291,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 2.74990730441231,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 2.736559139784946,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 2.745268817204301,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "fp16",
+   "max_weights_bytes_per_param": 1.757693733778272,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "per_token_int8",
+   "max_weights_bytes_per_param": 2.3261030774935114,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "per_token_int4",
+   "max_weights_bytes_per_param": 2.610863922877271,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "grouped_int4_g128",
+   "max_weights_bytes_per_param": 2.603077493511309,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "grouped_int4_g32",
+   "max_weights_bytes_per_param": 2.5763811642565813,
+   "current_fits": true
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "scheme": "outlier_split_int4_keep2pct",
+   "max_weights_bytes_per_param": 2.593800519095291,
+   "current_fits": true
+  }
+ ],
+ "g0_approved": false
+}

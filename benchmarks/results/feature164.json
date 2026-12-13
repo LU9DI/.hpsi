@@ -1,0 +1,247 @@
+{
+ "encode_s": 835.2543131520215,
+ "decode_s_per_token": 1.4042667829980928,
+ "reuse_capped_tier_slack": {
+  "0.25": {
+   "128": {
+    "1": {
+     "whole_tier": 3,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 3,
+     "product_slack": 0.48609592127611423
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 4,
+     "product_slack": 1.4860959212761142
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 5,
+     "product_slack": 2.4860959212761142
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 2.5139040787238858,
+     "delivered_product": 10,
+     "product_slack": 7.486095921276114
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 1,
+     "product_slack": 0.37152398031902856
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 2,
+     "product_slack": 1.3715239803190284
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 5,
+     "product_slack": 4.3715239803190284
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.6284760196809714,
+     "delivered_product": 10,
+     "product_slack": 9.37152398031903
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 1,
+     "product_slack": 0.8428809950797571
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 2,
+     "product_slack": 1.8428809950797571
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 5,
+     "product_slack": 4.842880995079757
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.15711900492024286,
+     "delivered_product": 10,
+     "product_slack": 9.842880995079756
+    }
+   }
+  },
+  "0.5": {
+   "128": {
+    "1": {
+     "whole_tier": 11,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 11,
+     "product_slack": 0.046398395677712756
+    },
+    "2": {
+     "whole_tier": 6,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 12,
+     "product_slack": 1.0463983956777128
+    },
+    "5": {
+     "whole_tier": 3,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 15,
+     "product_slack": 4.046398395677713
+    },
+    "10": {
+     "whole_tier": 2,
+     "exact_product": 10.953601604322287,
+     "delivered_product": 20,
+     "product_slack": 9.046398395677713
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 3,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 3,
+     "product_slack": 0.2615995989194282
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 4,
+     "product_slack": 1.2615995989194282
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 5,
+     "product_slack": 2.261599598919428
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 2.738400401080572,
+     "delivered_product": 10,
+     "product_slack": 7.261599598919428
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 1,
+     "product_slack": 0.31539989972985705
+    },
+    "2": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 2,
+     "product_slack": 1.315399899729857
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 5,
+     "product_slack": 4.315399899729857
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 0.684600100270143,
+     "delivered_product": 10,
+     "product_slack": 9.315399899729858
+    }
+   }
+  },
+  "0.65": {
+   "128": {
+    "1": {
+     "whole_tier": 49,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 49,
+     "product_slack": 0.37347730941928603
+    },
+    "2": {
+     "whole_tier": 25,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "product_slack": 1.373477309419286
+    },
+    "5": {
+     "whole_tier": 10,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "product_slack": 1.373477309419286
+    },
+    "10": {
+     "whole_tier": 5,
+     "exact_product": 48.626522690580714,
+     "delivered_product": 50,
+     "product_slack": 1.373477309419286
+    }
+   },
+   "512": {
+    "1": {
+     "whole_tier": 13,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 13,
+     "product_slack": 0.8433693273548215
+    },
+    "2": {
+     "whole_tier": 7,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 14,
+     "product_slack": 1.8433693273548215
+    },
+    "5": {
+     "whole_tier": 3,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 15,
+     "product_slack": 2.8433693273548215
+    },
+    "10": {
+     "whole_tier": 2,
+     "exact_product": 12.156630672645178,
+     "delivered_product": 20,
+     "product_slack": 7.8433693273548215
+    }
+   },
+   "2048": {
+    "1": {
+     "whole_tier": 4,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 4,
+     "product_slack": 0.9608423318387054
+    },
+    "2": {
+     "whole_tier": 2,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 4,
+     "product_slack": 0.9608423318387054
+    },
+    "5": {
+     "whole_tier": 1,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 5,
+     "product_slack": 1.9608423318387054
+    },
+    "10": {
+     "whole_tier": 1,
+     "exact_product": 3.0391576681612946,
+     "delivered_product": 10,
+     "product_slack": 6.960842331838705
+    }
+   }
+  }
+ },
+ "g0_approved": false
+}

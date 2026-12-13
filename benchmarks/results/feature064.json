@@ -1,0 +1,16 @@
+{
+ "vocab": 50304,
+ "hidden": 1024,
+ "rel_err": 0.0,
+ "lm_head_batch1_s": 0.10732934299994668,
+ "row_decode_s": 0.00014443666668739752,
+ "encoded_bytes": 52318208,
+ "fp16_bytes": 103022592,
+ "compression": 1.9691536835512409,
+ "whole_model_tied_bytes": 359321600,
+ "whole_model_untied_bytes": 411639808,
+ "whole_model_fp16_bytes": 707002368,
+ "decode_batch1_with_head_s": 1.4042667829980928,
+ "peak_rss_mb": 136.97265625,
+ "g0_approved": false
+}

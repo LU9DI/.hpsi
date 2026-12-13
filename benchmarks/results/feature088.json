@@ -1,0 +1,13 @@
+{
+ "fitting_points": 51,
+ "best_fitting_tokps": 0.712115398660226,
+ "speedup_to_1_tokps": 1.4042667829980928,
+ "reach": {
+  "0.25": 51,
+  "0.5": 51,
+  "1.0": 0,
+  "2.0": 0,
+  "5.0": 0
+ },
+ "g0_approved": false
+}

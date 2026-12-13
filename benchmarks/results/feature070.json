@@ -1,0 +1,69 @@
+{
+ "weights_tied_bytes": 359321600,
+ "budgets": [
+  {
+   "budget_mb": 512,
+   "context": 1024,
+   "max_weights_fp16_kv_bytes": 411336704,
+   "current_weights_fit": true,
+   "max_weights_int8_kv_bytes": 461668352
+  },
+  {
+   "budget_mb": 512,
+   "context": 2048,
+   "max_weights_fp16_kv_bytes": 310673408,
+   "current_weights_fit": false,
+   "max_weights_int8_kv_bytes": 411336704
+  },
+  {
+   "budget_mb": 512,
+   "context": 4096,
+   "max_weights_fp16_kv_bytes": 109346816,
+   "current_weights_fit": false,
+   "max_weights_int8_kv_bytes": 310673408
+  },
+  {
+   "budget_mb": 768,
+   "context": 1024,
+   "max_weights_fp16_kv_bytes": 667336704,
+   "current_weights_fit": true,
+   "max_weights_int8_kv_bytes": 717668352
+  },
+  {
+   "budget_mb": 768,
+   "context": 2048,
+   "max_weights_fp16_kv_bytes": 566673408,
+   "current_weights_fit": true,
+   "max_weights_int8_kv_bytes": 667336704
+  },
+  {
+   "budget_mb": 768,
+   "context": 4096,
+   "max_weights_fp16_kv_bytes": 365346816,
+   "current_weights_fit": true,
+   "max_weights_int8_kv_bytes": 566673408
+  },
+  {
+   "budget_mb": 1024,
+   "context": 1024,
+   "max_weights_fp16_kv_bytes": 923336704,
+   "current_weights_fit": true,
+   "max_weights_int8_kv_bytes": 973668352
+  },
+  {
+   "budget_mb": 1024,
+   "context": 2048,
+   "max_weights_fp16_kv_bytes": 822673408,
+   "current_weights_fit": true,
+   "max_weights_int8_kv_bytes": 923336704
+  },
+  {
+   "budget_mb": 1024,
+   "context": 4096,
+   "max_weights_fp16_kv_bytes": 621346816,
+   "current_weights_fit": true,
+   "max_weights_int8_kv_bytes": 822673408
+  }
+ ],
+ "g0_approved": false
+}

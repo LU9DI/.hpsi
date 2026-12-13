@@ -1,0 +1,247 @@
+{
+ "encode_s": 835.2543131520215,
+ "decode_s_per_token": 1.4042667829980928,
+ "reuse_product_slack": {
+  "0.25": {
+   "128": {
+    "1": {
+     "sessions": 3,
+     "required_product": 2.5139040787238858,
+     "rounded_product": 3,
+     "slack": 0.48609592127611423
+    },
+    "2": {
+     "sessions": 2,
+     "required_product": 2.5139040787238858,
+     "rounded_product": 4,
+     "slack": 1.4860959212761142
+    },
+    "5": {
+     "sessions": 1,
+     "required_product": 2.5139040787238858,
+     "rounded_product": 5,
+     "slack": 2.4860959212761142
+    },
+    "10": {
+     "sessions": 1,
+     "required_product": 2.5139040787238858,
+     "rounded_product": 10,
+     "slack": 7.486095921276114
+    }
+   },
+   "512": {
+    "1": {
+     "sessions": 1,
+     "required_product": 0.6284760196809714,
+     "rounded_product": 1,
+     "slack": 0.37152398031902856
+    },
+    "2": {
+     "sessions": 1,
+     "required_product": 0.6284760196809714,
+     "rounded_product": 2,
+     "slack": 1.3715239803190284
+    },
+    "5": {
+     "sessions": 1,
+     "required_product": 0.6284760196809714,
+     "rounded_product": 5,
+     "slack": 4.3715239803190284
+    },
+    "10": {
+     "sessions": 1,
+     "required_product": 0.6284760196809714,
+     "rounded_product": 10,
+     "slack": 9.37152398031903
+    }
+   },
+   "2048": {
+    "1": {
+     "sessions": 1,
+     "required_product": 0.15711900492024286,
+     "rounded_product": 1,
+     "slack": 0.8428809950797571
+    },
+    "2": {
+     "sessions": 1,
+     "required_product": 0.15711900492024286,
+     "rounded_product": 2,
+     "slack": 1.8428809950797571
+    },
+    "5": {
+     "sessions": 1,
+     "required_product": 0.15711900492024286,
+     "rounded_product": 5,
+     "slack": 4.842880995079757
+    },
+    "10": {
+     "sessions": 1,
+     "required_product": 0.15711900492024286,
+     "rounded_product": 10,
+     "slack": 9.842880995079756
+    }
+   }
+  },
+  "0.5": {
+   "128": {
+    "1": {
+     "sessions": 11,
+     "required_product": 10.953601604322287,
+     "rounded_product": 11,
+     "slack": 0.046398395677712756
+    },
+    "2": {
+     "sessions": 6,
+     "required_product": 10.953601604322287,
+     "rounded_product": 12,
+     "slack": 1.0463983956777128
+    },
+    "5": {
+     "sessions": 3,
+     "required_product": 10.953601604322287,
+     "rounded_product": 15,
+     "slack": 4.046398395677713
+    },
+    "10": {
+     "sessions": 2,
+     "required_product": 10.953601604322287,
+     "rounded_product": 20,
+     "slack": 9.046398395677713
+    }
+   },
+   "512": {
+    "1": {
+     "sessions": 3,
+     "required_product": 2.738400401080572,
+     "rounded_product": 3,
+     "slack": 0.2615995989194282
+    },
+    "2": {
+     "sessions": 2,
+     "required_product": 2.738400401080572,
+     "rounded_product": 4,
+     "slack": 1.2615995989194282
+    },
+    "5": {
+     "sessions": 1,
+     "required_product": 2.738400401080572,
+     "rounded_product": 5,
+     "slack": 2.261599598919428
+    },
+    "10": {
+     "sessions": 1,
+     "required_product": 2.738400401080572,
+     "rounded_product": 10,
+     "slack": 7.261599598919428
+    }
+   },
+   "2048": {
+    "1": {
+     "sessions": 1,
+     "required_product": 0.684600100270143,
+     "rounded_product": 1,
+     "slack": 0.31539989972985705
+    },
+    "2": {
+     "sessions": 1,
+     "required_product": 0.684600100270143,
+     "rounded_product": 2,
+     "slack": 1.315399899729857
+    },
+    "5": {
+     "sessions": 1,
+     "required_product": 0.684600100270143,
+     "rounded_product": 5,
+     "slack": 4.315399899729857
+    },
+    "10": {
+     "sessions": 1,
+     "required_product": 0.684600100270143,
+     "rounded_product": 10,
+     "slack": 9.315399899729858
+    }
+   }
+  },
+  "0.65": {
+   "128": {
+    "1": {
+     "sessions": 49,
+     "required_product": 48.626522690580714,
+     "rounded_product": 49,
+     "slack": 0.37347730941928603
+    },
+    "2": {
+     "sessions": 25,
+     "required_product": 48.626522690580714,
+     "rounded_product": 50,
+     "slack": 1.373477309419286
+    },
+    "5": {
+     "sessions": 10,
+     "required_product": 48.626522690580714,
+     "rounded_product": 50,
+     "slack": 1.373477309419286
+    },
+    "10": {
+     "sessions": 5,
+     "required_product": 48.626522690580714,
+     "rounded_product": 50,
+     "slack": 1.373477309419286
+    }
+   },
+   "512": {
+    "1": {
+     "sessions": 13,
+     "required_product": 12.156630672645178,
+     "rounded_product": 13,
+     "slack": 0.8433693273548215
+    },
+    "2": {
+     "sessions": 7,
+     "required_product": 12.156630672645178,
+     "rounded_product": 14,
+     "slack": 1.8433693273548215
+    },
+    "5": {
+     "sessions": 3,
+     "required_product": 12.156630672645178,
+     "rounded_product": 15,
+     "slack": 2.8433693273548215
+    },
+    "10": {
+     "sessions": 2,
+     "required_product": 12.156630672645178,
+     "rounded_product": 20,
+     "slack": 7.8433693273548215
+    }
+   },
+   "2048": {
+    "1": {
+     "sessions": 4,
+     "required_product": 3.0391576681612946,
+     "rounded_product": 4,
+     "slack": 0.9608423318387054
+    },
+    "2": {
+     "sessions": 2,
+     "required_product": 3.0391576681612946,
+     "rounded_product": 4,
+     "slack": 0.9608423318387054
+    },
+    "5": {
+     "sessions": 1,
+     "required_product": 3.0391576681612946,
+     "rounded_product": 5,
+     "slack": 1.9608423318387054
+    },
+    "10": {
+     "sessions": 1,
+     "required_product": 3.0391576681612946,
+     "rounded_product": 10,
+     "slack": 6.960842331838705
+    }
+   }
+  }
+ },
+ "g0_approved": false
+}

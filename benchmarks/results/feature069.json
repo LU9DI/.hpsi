@@ -1,0 +1,26 @@
+{
+ "weights_tied_bytes": 359321600,
+ "budgets": [
+  {
+   "budget_mb": 512,
+   "max_context_fp16_kv": 1553,
+   "max_context_int8_kv": 3106
+  },
+  {
+   "budget_mb": 768,
+   "max_context_fp16_kv": 4157,
+   "max_context_int8_kv": 8314
+  },
+  {
+   "budget_mb": 1024,
+   "max_context_fp16_kv": 6761,
+   "max_context_int8_kv": 13522
+  },
+  {
+   "budget_mb": 2048,
+   "max_context_fp16_kv": 17178,
+   "max_context_int8_kv": 34356
+  }
+ ],
+ "g0_approved": false
+}
