@@ -70,4 +70,8 @@ class TestSpec310(unittest.TestCase):
         for b in ({**GOOD,"baseline":"int4\x1b[31m"},{**GOOD,"prompts":["p\nq"]},
                   {**GOOD,"tensor_inventory":["w\x00"]},{**GOOD,"hardware":"cpu\t"}):
             self.assertTrue(v.validate(b),b)
+    def test_seed_range_rejected(self):
+        for b in ({**GOOD,"seeds":[-1]},{**GOOD,"seeds":[2**31]}):
+            self.assertTrue(v.validate(b),b)
+        self.assertEqual(v.validate({**GOOD,"seeds":[0,2**31-1]}),[])
 if __name__=="__main__": unittest.main()
