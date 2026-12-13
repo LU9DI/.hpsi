@@ -1,0 +1,22 @@
+{
+  "experiment": "all-6 QKV fp16 residual + scaled+calib5, pythia-70m, not G0",
+  "thresholds": {
+    "max_ppl_degradation": 0.05,
+    "min_compression": 1.9
+  },
+  "residual": [
+    "gpt_neox.layers.0.attention.query_key_value.weight",
+    "gpt_neox.layers.1.attention.query_key_value.weight",
+    "gpt_neox.layers.2.attention.query_key_value.weight",
+    "gpt_neox.layers.3.attention.query_key_value.weight",
+    "gpt_neox.layers.4.attention.query_key_value.weight",
+    "gpt_neox.layers.5.attention.query_key_value.weight"
+  ],
+  "fp16_ppl": 5.05008180366653,
+  "ppl": 5.122074578924096,
+  "nll": 1.6335595481797442,
+  "ppl_degradation": 0.014255764175007402,
+  "compression": 2.0,
+  "encode_s": 117.31309752599964,
+  "verdict": "PASSOU"
+}
