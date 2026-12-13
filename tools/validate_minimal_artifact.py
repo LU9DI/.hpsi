@@ -10,14 +10,14 @@ fields must be non-empty strings, hashes strings (not 64-digit ints),
 thresholds reject unknown keys, prompts/inventory/seeds reject
 duplicates, synthetic/analytic must be bool if present. Rodada 17: container_hash
 must differ from source_checkpoint_hash (identical bytes = no conversion).
-Rodada 21: seeds must be in [0, 2**31) (portable RNG range). Rodada 23: prompts/seeds <=10000, tensor_inventory <=100000 entries (validate() direct, not only 1MB CLI). Rodada 24: string fields/entries length-capped (command/baseline/hardware/prompts <=10000 chars, inventory <=1000). Rodada 22: unicode bidi/format controls (U+202A-202E, U+2066-2069, U+FEFF) in string/list fields rejected (log spoofing).
+Rodada 21: seeds must be in [0, 2**31) (portable RNG range). Rodada 23: prompts/seeds <=10000, tensor_inventory <=100000 entries (validate() direct, not only 1MB CLI). Rodada 24: string fields/entries length-capped (command/baseline/hardware/prompts <=10000 chars, inventory <=1000). Rodada 25: prompts/inventory duplicates judged after NFC normalization. Rodada 22: unicode bidi/format controls (U+202A-202E, U+2066-2069, U+FEFF) in string/list fields rejected (log spoofing).
 Rodada 20: control characters in string/list fields rejected
 (terminal/log injection via manifest). Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
 (a later "synthetic":false hiding an earlier true) and NaN/Infinity
 constants are rejected; CLI exits non-zero on any error (fail-closed).
 """
 from __future__ import annotations
-import json, math, os, re, sys
+import json, math, os, re, sys, unicodedata
 REQUIRED=("source_checkpoint_hash","conversion_command","container_hash",
  "tensor_inventory","baseline","thresholds","hardware","prompts","seeds")
 ALLOWED=set(REQUIRED)|{"synthetic","analytic"}
@@ -47,7 +47,7 @@ def validate(m):
         if v is not None and not (isinstance(v,list) and v and
                 all(isinstance(x,str) and x.strip() and not any(ord(c)<32 or ord(c)==127 or 0x202a<=ord(c)<=0x202e or 0x2066<=ord(c)<=0x2069 or ord(c)==0xfeff for c in x) for x in v)):
             errors.append(f"{k} must be non-empty list of non-empty strings")
-        elif isinstance(v,list) and len({x.strip() for x in v})!=len(v):
+        elif isinstance(v,list) and len({unicodedata.normalize("NFC",x.strip()) for x in v})!=len(v):
             errors.append(f"{k} must not contain duplicates")
     for k,cap in (("prompts",10000),("tensor_inventory",100000)):
         if isinstance(m.get(k),list) and len(m[k])>cap: errors.append(f"{k} exceeds {cap} entries")
