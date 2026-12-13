@@ -30,7 +30,7 @@ def check(model, tokenizer):
     if not isinstance(tok.get("model",{}).get("vocab"),dict) or not tok["model"]["vocab"]:
         rep["error"]="tokenizer vocab missing"; return False,rep
     rep["vocab_size"]=len(tok["model"]["vocab"])
-    rep["command"]=(f"python3 benchmarks/layer_error_probe.py --model-file {m} "
+    rep["command"]=(f"python3 benchmarks/run_layer_error.py --model-file {m} "
                     f"--tokenizer-file {t}")
     return True,rep
 def main():
