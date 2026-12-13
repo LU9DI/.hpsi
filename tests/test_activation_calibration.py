@@ -180,6 +180,10 @@ class ActivationCalibrationTests(unittest.TestCase):
         # column must fail closed, not get zero weight (055).
         with self.assertRaises(ValueError):
             codec.diagonal_moments(np.array([[1.0, 1e-200], [1.0, 1e-200]]))
+        # Non-zero column underflowing only after mean normalisation
+        # must fail closed too (056).
+        with self.assertRaises(ValueError):
+            codec.diagonal_moments(np.array([[1e154, 1e-10]]))
         # A genuinely zero column stays allowed (weight 0 by data).
         zero_col = codec.diagonal_moments(np.array([[1.0, 0.0], [3.0, 0.0]]))
         np.testing.assert_allclose(zero_col, [2.0, 0.0])
