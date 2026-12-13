@@ -85,4 +85,9 @@ class TestSpec310(unittest.TestCase):
                   {**GOOD,"tensor_inventory":[f"w{i}" for i in range(100001)]}):
             self.assertTrue(v.validate(b))
         self.assertEqual(v.validate(GOOD),[])
+    def test_string_length_caps_rejected(self):
+        for b in ({**GOOD,"baseline":"x"*10001},{**GOOD,"prompts":["p"*10001]},
+                  {**GOOD,"tensor_inventory":["w"*1001]},{**GOOD,"hardware":"h"*10001}):
+            self.assertTrue(v.validate(b))
+        self.assertEqual(v.validate({**GOOD,"prompts":["p"*10000]}),[])
 if __name__=="__main__": unittest.main()
