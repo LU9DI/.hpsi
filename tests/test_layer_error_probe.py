@@ -2,6 +2,7 @@
 Synthetic only; no fixture, no download, no G0 claim."""
 import importlib.util
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -48,6 +49,30 @@ class LayerErrorProbeTests(unittest.TestCase):
         v = P.verdict(rows)
         self.assertFalse(v["dense_ok"]); self.assertFalse(v["targeting_justified"])
         self.assertFalse(P.verdict([])["targeting_justified"])
+
+    def test_strict_rows_fail_closed(self):
+        P = _load()
+        for rows in ([dict(delta_nll=math.inf, dense_bytes=0)],
+                     [dict(delta_nll=math.nan, dense_bytes=0)],
+                     [dict(delta_nll=True, dense_bytes=0)],
+                     [dict(delta_nll=1.0, dense_bytes=False)],
+                     [dict(delta_nll=1.0, dense_bytes=-1)],
+                     [dict(delta_nll=1.0, dense_bytes=0.0)]):
+            with self.assertRaises(ValueError):
+                P.verdict(rows)
+        W = {"a": np.ones((2, 2), np.float32)}
+        ev = lambda w: 0.0 if w["a"].mean() == 1 else 1.0
+        ok = lambda n, w: (np.zeros_like(w), dict(dense_bytes=0))
+        # Repeating one tensor must not forge the top-3 share.
+        for names, evaluate, compress in (
+                (["a", "a", "a"], ev, ok), ([], ev, ok), (["b"], ev, ok),
+                (["a"], lambda w: math.nan, ok),
+                (["a"], ev, lambda n, w: (np.full_like(w, math.inf),
+                                          dict(dense_bytes=0))),
+                (["a"], ev, lambda n, w: (np.zeros_like(w),
+                                          dict(dense_bytes=0, delta_nll=9.0)))):
+            with self.assertRaises(ValueError):
+                P.probe(W, names, evaluate, compress)
 
     def test_smoke_no_fixture(self):
         with tempfile.TemporaryDirectory() as tmp:

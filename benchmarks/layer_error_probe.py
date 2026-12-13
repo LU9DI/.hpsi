@@ -13,6 +13,10 @@ for >=50% of the summed positive single-tensor delta-NLL. Otherwise
 the hypothesis FAILS and uniform allocation stands. Any kernel run
 materialising dense weight bytes also fails the probe.
 
+Integrity (rodada 14, pre-registered): duplicate/empty tensor names,
+bool or non-finite delta_nll/rel_mse, and bool/negative/non-integer
+dense_bytes are rejected fail-closed -- repeating one tensor must not
+forge the top-3 share, and no NaN/Infinity may reach the JSON report.
 Fixture (model+tokenizer) stays outside Git and is never downloaded:
 pass --model-file/--tokenizer-file, or --smoke for a synthetic check.
 Usage: python3 benchmarks/layer_error_probe.py --smoke [--out-dir DIR]
@@ -20,7 +24,7 @@ Usage: python3 benchmarks/layer_error_probe.py --smoke [--out-dir DIR]
            --tokenizer-file PATH [--out-dir DIR]
 """
 from __future__ import annotations
-import argparse, json, sys, tracemalloc
+import argparse, json, math, sys, tracemalloc
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -31,9 +35,20 @@ from hpsi import codec
 TOP_K, MIN_TOP_SHARE = 3, 0.5
 
 
+def _finite(x):
+    return isinstance(x, (int, float, np.integer, np.floating)) \
+        and not isinstance(x, (bool, np.bool_)) and math.isfinite(float(x))
+
+
 def verdict(rows):
     """rows: dicts with delta_nll and dense_bytes. Pure; unit-tested."""
-    pos = sorted((max(r["delta_nll"], 0.0) for r in rows), reverse=True)
+    for r in rows:
+        if not _finite(r["delta_nll"]):
+            raise ValueError(f"delta_nll must be finite number: {r!r}")
+        d = r["dense_bytes"]
+        if not isinstance(d, (int, np.integer)) or isinstance(d, (bool, np.bool_)) or d < 0:
+            raise ValueError(f"dense_bytes must be non-negative int: {r!r}")
+    pos = sorted((max(float(r["delta_nll"]), 0.0) for r in rows), reverse=True)
     total = sum(pos)
     share = sum(pos[:TOP_K]) / total if total > 0 else 0.0
     dense_ok = all(r["dense_bytes"] == 0 for r in rows)
@@ -45,16 +60,25 @@ def verdict(rows):
 
 def probe(weights, names, evaluate, compress):
     """evaluate(weights)->nll; compress(name,w)->(decoded,extra dict)."""
+    names = list(names)
+    if not names or len(set(names)) != len(names) \
+            or not all(isinstance(n, str) and n and n in weights for n in names):
+        raise ValueError("names must be non-empty unique tensors in weights")
     base = evaluate(weights)
+    if not _finite(base):
+        raise ValueError("base NLL must be finite")
     rows = []
     for name in names:
         dec, extra = compress(name, weights[name])
+        if not isinstance(extra, dict) or {"tensor", "delta_nll", "rel_mse"} & extra.keys():
+            raise ValueError("compress extra must not override measured fields")
         w2 = dict(weights); w2[name] = dec
         w = weights[name]
-        rows.append(dict(tensor=name, delta_nll=evaluate(w2) - base,
-                         rel_mse=float(((dec - w) ** 2).mean()
-                                       / max(float((w ** 2).mean()), 1e-30)),
-                         **extra))
+        delta = evaluate(w2) - base
+        rel = float(((dec - w) ** 2).mean() / max(float((w ** 2).mean()), 1e-30))
+        if not (_finite(delta) and _finite(rel)):
+            raise ValueError(f"non-finite measurement for {name}")
+        rows.append(dict(tensor=name, delta_nll=float(delta), rel_mse=rel, **extra))
     rows.sort(key=lambda r: -r["delta_nll"])
     return base, rows, verdict(rows)
 
@@ -113,7 +137,7 @@ def main():
         for r in rows:
             print(r["tensor"], round(r["delta_nll"], 4), flush=True)
         print("verdict", v)
-    (out / "layer_error_probe.json").write_text(json.dumps(result, indent=2))
+    (out / "layer_error_probe.json").write_text(json.dumps(result, indent=2, allow_nan=False))
     print("wrote", out / "layer_error_probe.json")
     return 0
 
