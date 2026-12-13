@@ -676,6 +676,11 @@ def diagonal_moments(x_cal: np.ndarray) -> np.ndarray:
         # (e.g. 1e200): fail closed instead of returning NaN moments.
         raise ValueError("calibration moments overflow float64; rescale inputs")
     total /= mean
+    if bool((col_nonzero & (total == 0)).any()):
+        # Feature 056: normalising by a huge mean can underflow a
+        # non-zero column's moment to 0 (e.g. [1e154, 1e-10] ->
+        # [2, 0]), silently dropping its weight; fail closed.
+        raise ValueError("calibration column moment underflows float64; rescale inputs")
     return total
 
 
