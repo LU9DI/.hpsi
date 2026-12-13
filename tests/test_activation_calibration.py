@@ -269,3 +269,13 @@ class MomentsNormalizeInplaceTest(unittest.TestCase):
         expected = moments / moments.mean()
         self.assertTrue(bool((got == expected).all()))
         self.assertAlmostEqual(float(got.mean()), 1.0, places=12)
+
+
+class CodebookDimZeroTest(unittest.TestCase):
+    """Feature 057: dim=0 fails closed with ValueError, not a crash."""
+
+    def test_dim_zero_rejected(self):
+        w = np.zeros((2, 4), dtype=np.float32)
+        cb = np.zeros((3, 0), dtype=np.float16)
+        with self.assertRaises(ValueError):
+            codec.encode_codebook(w, cb, dim=0)
