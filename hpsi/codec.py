@@ -3203,7 +3203,19 @@ def error_metrics(y: np.ndarray, y_ref: np.ndarray) -> dict[str, float]:
         )
     with np.errstate(over="ignore", invalid="ignore"):
         rel_diff = y64 / peak_ref - ref_unit
-        relative = float(np.linalg.norm(rel_diff) / denom)
+        # Feature 060: the norm squares rel_diff, overflowing to inf
+        # even when relative_l2 itself is representable (y ~1e308
+        # against ref ~1 gives ~1.4e308, not inf). Scale by the peak
+        # of rel_diff first; overflow after rescaling is the true
+        # magnitude.
+        rel_peak = float(np.abs(rel_diff).max())
+        if rel_peak == 0.0:
+            relative = 0.0
+        elif np.isinf(rel_peak):
+            relative = float("inf")
+        else:
+            relative = float(
+                np.linalg.norm(rel_diff / rel_peak) * rel_peak / denom)
     diff = y64 / peak - ref / peak
     return {
         "relative_l2": relative,
