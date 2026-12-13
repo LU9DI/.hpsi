@@ -17,6 +17,12 @@ Integrity (rodada 14, pre-registered): duplicate/empty tensor names,
 bool or non-finite delta_nll/rel_mse, and bool/negative/non-integer
 dense_bytes are rejected fail-closed -- repeating one tensor must not
 forge the top-3 share, and no NaN/Infinity may reach the JSON report.
+Integrity (rodada 16, pre-registered): wrong-shape (broadcast) decoded
+tensor, NaN/bool bpw, negative kernel_peak_bytes were accepted and a
+missing dense_bytes crashed with KeyError. compress output must now be
+a finite same-shape array; extra is allowlisted (dense_bytes required,
+bpw/kernel_peak_bytes optional), finite non-bool numbers >= 0, byte
+counts integral -- else ValueError before any measurement is recorded.
 Fixture (model+tokenizer) stays outside Git and is never downloaded:
 pass --model-file/--tokenizer-file, or --smoke for a synthetic check.
 Usage: python3 benchmarks/layer_error_probe.py --smoke [--out-dir DIR]
@@ -70,8 +76,17 @@ def probe(weights, names, evaluate, compress):
     rows = []
     for name in names:
         dec, extra = compress(name, weights[name])
-        if not isinstance(extra, dict) or {"tensor", "delta_nll", "rel_mse"} & extra.keys():
-            raise ValueError("compress extra must not override measured fields")
+        if not isinstance(dec, np.ndarray) or dec.shape != weights[name].shape \
+                or dec.dtype.kind not in "fiu" or not np.isfinite(dec).all():
+            raise ValueError(f"decoded tensor must be finite same-shape array: {name}")
+        if not isinstance(extra, dict) \
+                or not {"dense_bytes"} <= extra.keys() \
+                <= {"dense_bytes", "bpw", "kernel_peak_bytes"} \
+                or not all(_finite(v) and v >= 0 for v in extra.values()) \
+                or any(k != "bpw" and not isinstance(v, (int, np.integer))
+                       for k, v in extra.items()):
+            raise ValueError("compress extra must be allowlisted finite >=0 "
+                             "numbers with dense_bytes, byte counts integral")
         w2 = dict(weights); w2[name] = dec
         w = weights[name]
         delta = evaluate(w2) - base

@@ -70,7 +70,13 @@ class LayerErrorProbeTests(unittest.TestCase):
                 (["a"], ev, lambda n, w: (np.full_like(w, math.inf),
                                           dict(dense_bytes=0))),
                 (["a"], ev, lambda n, w: (np.zeros_like(w),
-                                          dict(dense_bytes=0, delta_nll=9.0)))):
+                                          dict(dense_bytes=0, delta_nll=9.0))),
+                # Rodada 16 pre-registered: accepted / KeyError before fix.
+                (["a"], ev, lambda n, w: (np.zeros((2,), np.float32), dict(dense_bytes=0))),
+                (["a"], ev, lambda n, w: (np.zeros_like(w), dict(dense_bytes=0, bpw=math.nan))),
+                (["a"], ev, lambda n, w: (np.zeros_like(w), dict(dense_bytes=0, bpw=True))),
+                (["a"], ev, lambda n, w: (np.zeros_like(w), dict(dense_bytes=0, kernel_peak_bytes=-5))),
+                (["a"], ev, lambda n, w: (np.zeros_like(w), dict()))):
             with self.assertRaises(ValueError):
                 P.probe(W, names, evaluate, compress)
 
