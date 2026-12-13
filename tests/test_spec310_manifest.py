@@ -1,4 +1,4 @@
-import importlib.util, pathlib, unittest
+import importlib.util, json, pathlib, tempfile, unittest
 spec=importlib.util.spec_from_file_location("v",pathlib.Path(__file__).parent.parent/"tools/validate_minimal_artifact.py")
 v=importlib.util.module_from_spec(spec); spec.loader.exec_module(v)
 GOOD={"source_checkpoint_hash":"a"*64,"conversion_command":"convert x","container_hash":"b"*64,
@@ -35,4 +35,23 @@ class TestSpec310(unittest.TestCase):
         # Rodada 17 pre-registered: identical hash accepted before fix;
         # same bytes as source checkpoint means no .hpsi conversion happened.
         self.assertTrue(v.validate({**GOOD,"container_hash":GOOD["source_checkpoint_hash"]}))
+    def test_duplicate_json_keys_and_constants_rejected(self):
+        # Rodada 18 pre-registered: {"synthetic":true,"synthetic":false}
+        # parsed last-wins and validate()==[] before the fix.
+        raw=json.dumps(GOOD)[:-1]+',"synthetic":true,"synthetic":false}'
+        self.assertEqual(v.validate(json.loads(raw)),[])  # the hole
+        with self.assertRaises(ValueError): v.loads(raw)
+        nested=json.dumps(GOOD).replace('"perplexity_tolerance": 0.1',
+            '"perplexity_tolerance": 999, "perplexity_tolerance": 0.1')
+        with self.assertRaises(ValueError): v.loads(nested)
+        for const in ("NaN","Infinity","-Infinity"):
+            with self.assertRaises(ValueError):
+                v.loads(json.dumps(GOOD).replace("0.1",const))
+        self.assertEqual(v.validate(v.loads(json.dumps(GOOD))),[])
+        with tempfile.TemporaryDirectory() as d:
+            f=pathlib.Path(d)/"m.json"; f.write_text(raw)
+            self.assertEqual(v.main([str(f)]),1)
+            f.write_text(json.dumps(GOOD)); self.assertEqual(v.main([str(f)]),0)
+            self.assertEqual(v.main([str(pathlib.Path(d)/"nope.json")]),1)
+            self.assertEqual(v.main([]),2)
 if __name__=="__main__": unittest.main()
