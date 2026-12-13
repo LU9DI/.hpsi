@@ -10,7 +10,7 @@ fields must be non-empty strings, hashes strings (not 64-digit ints),
 thresholds reject unknown keys, prompts/inventory/seeds reject
 duplicates, synthetic/analytic must be bool if present. Rodada 17: container_hash
 must differ from source_checkpoint_hash (identical bytes = no conversion).
-Rodada 21: seeds must be in [0, 2**31) (portable RNG range). Rodada 23: prompts/seeds <=10000, tensor_inventory <=100000 entries (validate() direct, not only 1MB CLI). Rodada 24: string fields/entries length-capped (command/baseline/hardware/prompts <=10000 chars, inventory <=1000). Rodada 25: prompts/inventory duplicates judged after NFC normalization. Rodada 26: tensor_inventory entries must be relative, no .. (path traversal). Rodada 27: zero-width/format chars (U+200B-200F, U+2060) rejected. Rodada 28: inventory entries canonical relative paths (no empty/./drive/backslash segments). Rodada 29: string/list fields must be NFC (decomposed forms spoof canonical identity). Rodada 30: prompts canonical, no surrounding whitespace. Rodada 31: string fields canonical likewise. Rodada 22: unicode bidi/format controls (U+202A-202E, U+2066-2069, U+FEFF) in string/list fields rejected (log spoofing).
+Rodada 21: seeds must be in [0, 2**31) (portable RNG range). Rodada 23: prompts/seeds <=10000, tensor_inventory <=100000 entries (validate() direct, not only 1MB CLI). Rodada 24: string fields/entries length-capped (command/baseline/hardware/prompts <=10000 chars, inventory <=1000). Rodada 25: prompts/inventory duplicates judged after NFC normalization. Rodada 26: tensor_inventory entries must be relative, no .. (path traversal). Rodada 27: zero-width/format chars (U+200B-200F, U+2060) rejected. Rodada 28: inventory entries canonical relative paths (no empty/./drive/backslash segments). Rodada 29: string/list fields must be NFC (decomposed forms spoof canonical identity). Rodada 30: prompts canonical, no surrounding whitespace. Rodada 31: string fields canonical likewise. Rodada 32: lone surrogates rejected (not Unicode scalars; unencodable identity). Rodada 22: unicode bidi/format controls (U+202A-202E, U+2066-2069, U+FEFF) in string/list fields rejected (log spoofing).
 Rodada 20: control characters in string/list fields rejected
 (terminal/log injection via manifest). Rodada 18: manifest JSON is parsed strict -- duplicate keys at any level
 (a later "synthetic":false hiding an earlier true) and NaN/Infinity
@@ -35,7 +35,7 @@ def validate(m):
         errors.append("container_hash equals source_checkpoint_hash (no conversion)")
     for k in ("conversion_command","baseline","hardware"):
         if k in m and not (isinstance(m[k],str) and m[k].strip() and m[k]==m[k].strip()
-                and unicodedata.is_normalized("NFC",m[k]) and not any(ord(c)<32 or ord(c)==127 or 0x202a<=ord(c)<=0x202e or 0x2066<=ord(c)<=0x2069 or ord(c)==0xfeff or 0x200b<=ord(c)<=0x200f or ord(c)==0x2060 for c in m[k])):
+                and unicodedata.is_normalized("NFC",m[k]) and not any(ord(c)<32 or ord(c)==127 or 0x202a<=ord(c)<=0x202e or 0x2066<=ord(c)<=0x2069 or ord(c)==0xfeff or 0x200b<=ord(c)<=0x200f or ord(c)==0x2060 or 0xd800<=ord(c)<=0xdfff for c in m[k])):
             errors.append(f"{k} must be non-empty string without control chars")
     for k in ("synthetic","analytic"):
         if k in m and not isinstance(m[k],bool):
@@ -45,7 +45,7 @@ def validate(m):
     for k in ("prompts","tensor_inventory"):
         v=m.get(k)
         if v is not None and not (isinstance(v,list) and v and
-                all(isinstance(x,str) and x.strip() and (k!="prompts" or x==x.strip()) and unicodedata.is_normalized("NFC",x) and not any(ord(c)<32 or ord(c)==127 or 0x202a<=ord(c)<=0x202e or 0x2066<=ord(c)<=0x2069 or ord(c)==0xfeff or 0x200b<=ord(c)<=0x200f or ord(c)==0x2060 for c in x) for x in v)):
+                all(isinstance(x,str) and x.strip() and (k!="prompts" or x==x.strip()) and unicodedata.is_normalized("NFC",x) and not any(ord(c)<32 or ord(c)==127 or 0x202a<=ord(c)<=0x202e or 0x2066<=ord(c)<=0x2069 or ord(c)==0xfeff or 0x200b<=ord(c)<=0x200f or ord(c)==0x2060 or 0xd800<=ord(c)<=0xdfff for c in x) for x in v)):
             errors.append(f"{k} must be non-empty list of non-empty strings")
         elif isinstance(v,list) and len({unicodedata.normalize("NFC",x.strip()) for x in v})!=len(v):
             errors.append(f"{k} must not contain duplicates")

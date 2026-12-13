@@ -122,4 +122,9 @@ class TestSpec310(unittest.TestCase):
         for k in ("conversion_command","baseline","hardware"):
             self.assertTrue(v.validate({**GOOD,k:" "+GOOD[k]}),k)
         self.assertEqual(v.validate(GOOD),[])
+    def test_lone_surrogates_rejected(self):
+        for b in ({**GOOD,"baseline":"int\ud8004"},{**GOOD,"prompts":["p\udfff"]},
+                  {**GOOD,"tensor_inventory":["w\ud800"]}):
+            self.assertTrue(v.validate(b),b)
+        self.assertEqual(v.validate(GOOD),[])
 if __name__=="__main__": unittest.main()
