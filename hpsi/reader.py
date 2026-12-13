@@ -61,6 +61,11 @@ def _overlaps(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
 
 class HpsiReader:
     def __init__(self, handle: BinaryIO, limits: Limits = DEFAULT_LIMITS):
+        # Mirror writer/kernel: a duck-typed limits object bypasses
+        # Limits.__post_init__, so inf/bool caps could silently
+        # disable the allocation limits (FR-009).
+        if not isinstance(limits, Limits):
+            raise TypeError("limits must be a Limits instance")
         self._handle = handle
         self._limits = limits
         self._padding_ranges: list[tuple[int, int]] = []
