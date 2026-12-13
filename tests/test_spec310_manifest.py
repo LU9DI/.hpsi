@@ -90,4 +90,9 @@ class TestSpec310(unittest.TestCase):
                   {**GOOD,"tensor_inventory":["w"*1001]},{**GOOD,"hardware":"h"*10001}):
             self.assertTrue(v.validate(b))
         self.assertEqual(v.validate({**GOOD,"prompts":["p"*10000]}),[])
+    def test_nfc_duplicate_entries_rejected(self):
+        for b in ({**GOOD,"prompts":["caf\u00e9","cafe\u0301"]},
+                  {**GOOD,"tensor_inventory":["w\u00e9","we\u0301"]}):
+            self.assertTrue(v.validate(b),b)
+        self.assertEqual(v.validate(GOOD),[])
 if __name__=="__main__": unittest.main()
