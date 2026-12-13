@@ -108,6 +108,17 @@ class Limits:
     max_dimension: int = 2**31
     max_name_bytes: int = 128
 
+    def __post_init__(self) -> None:
+        # Mirror KernelLimits: a bool/float/inf cap would silently
+        # disable or distort the allocation limits these fields enforce.
+        for name in ("max_file_bytes", "max_tensors", "max_blocks",
+                     "max_directory_bytes", "max_block_bytes",
+                     "max_tensor_bytes", "max_rank", "max_dimension",
+                     "max_name_bytes"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be a positive integer")
+
 
 DEFAULT_LIMITS = Limits()
 

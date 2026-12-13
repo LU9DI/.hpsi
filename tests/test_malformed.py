@@ -163,6 +163,13 @@ class LimitTests(unittest.TestCase):
         with self.assertRaises(LimitExceededError):
             open_bytes(bytes(base()), limits=Limits(max_directory_bytes=8))
 
+    def test_limits_reject_non_positive_int_caps(self):
+        for kwargs in ({"max_tensors": True}, {"max_tensors": 0},
+                       {"max_file_bytes": float("inf")},
+                       {"max_blocks": 1.5}, {"max_rank": "8"}):
+            with self.assertRaises(ValueError):
+                Limits(**kwargs)
+
     def test_block_size_limit(self):
         with self.assertRaises(LimitExceededError):
             open_bytes(bytes(base()), limits=Limits(max_block_bytes=4))
