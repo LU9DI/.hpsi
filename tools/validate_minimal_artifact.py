@@ -8,7 +8,8 @@ seeds ints (no bool), prompts/tensor_inventory non-empty lists of
 non-empty strings, unknown keys rejected (typo cannot hide a flag). Rodada 15: string
 fields must be non-empty strings, hashes strings (not 64-digit ints),
 thresholds reject unknown keys, prompts/inventory/seeds reject
-duplicates, synthetic/analytic must be bool if present.
+duplicates, synthetic/analytic must be bool if present. Rodada 17: container_hash
+must differ from source_checkpoint_hash (identical bytes = no conversion).
 """
 from __future__ import annotations
 import math, re
@@ -25,6 +26,8 @@ def validate(m):
     for k in ("source_checkpoint_hash","container_hash"):
         if k in m and not (isinstance(m[k],str) and re.fullmatch(r"[0-9a-f]{64}",m[k])):
             errors.append(f"{k} not sha256")
+    if isinstance(m.get("source_checkpoint_hash"),str) and m.get("source_checkpoint_hash")==m.get("container_hash"):
+        errors.append("container_hash equals source_checkpoint_hash (no conversion)")
     for k in ("conversion_command","baseline","hardware"):
         if k in m and not (isinstance(m[k],str) and m[k].strip()):
             errors.append(f"{k} must be non-empty string")

@@ -33,3 +33,10 @@ duplicate tensor_inventory/prompts/seeds, and non-bool synthetic/analytic
 were all accepted (`validate()==[]`). Validator now rejects each
 fail-closed; covered in tests/test_spec310_manifest.py.
 Still spec/validator only: no real artifact, G0 NOT approved.
+
+## Validator evidence (rodada 17)
+Pre-registered probe: `container_hash == source_checkpoint_hash` was
+accepted (`validate()==[]`) -- identical bytes to the source checkpoint
+mean no .hpsi conversion happened. Validator now rejects it fail-closed;
+covered in tests/test_spec310_manifest.py.
+Still spec/validator only: no real artifact, G0 NOT approved.
