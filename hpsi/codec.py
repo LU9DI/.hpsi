@@ -3217,10 +3217,15 @@ def error_metrics(y: np.ndarray, y_ref: np.ndarray) -> dict[str, float]:
             relative = float(
                 np.linalg.norm(rel_diff / rel_peak) * rel_peak / denom)
     diff = y64 / peak - ref / peak
+    # Feature 061: opposite-sign huge inputs make the true max_abs
+    # unrepresentable (2e308); that overflow is the true magnitude
+    # (inf), but it leaked a RuntimeWarning to callers.
+    with np.errstate(over="ignore"):
+        max_abs = float(np.abs(diff).max() * peak)
     return {
         "relative_l2": relative,
         "cosine": max(-1.0, min(1.0, cos)),
-        "max_abs": float(np.abs(diff).max() * peak),
+        "max_abs": max_abs,
     }
 
 

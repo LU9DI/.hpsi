@@ -8,6 +8,7 @@ só do split de calibração, erro no held-out disjunto.
 from __future__ import annotations
 
 import unittest
+import warnings
 
 try:
     import numpy as np
@@ -322,3 +323,18 @@ class ErrorMetricsRelativeNormTest(unittest.TestCase):
         got = codec.error_metrics(
             np.array([1e308, 0.0]), np.array([1e-320, 0.0]))
         self.assertEqual(got["relative_l2"], float("inf"))
+
+
+class ErrorMetricsMaxAbsOverflowTest(unittest.TestCase):
+    """Feature 061: unrepresentable max_abs is inf, without warning."""
+
+    def test_opposite_sign_huge(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            got = codec.error_metrics(
+                np.array([1e308, -1e308]), np.array([1e308, 1e308]))
+        self.assertEqual(got["max_abs"], float("inf"))
+        self.assertAlmostEqual(got["cosine"], 0.0)
+        # Representable near-max difference stays exact-ish.
+        got = codec.error_metrics(np.array([8e307]), np.array([-8e307]))
+        self.assertAlmostEqual(got["max_abs"] / 1e308, 1.6, places=12)
