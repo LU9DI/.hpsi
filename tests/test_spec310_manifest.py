@@ -105,4 +105,8 @@ class TestSpec310(unittest.TestCase):
                   {**GOOD,"tensor_inventory":["w\u00e9","we\u0301"]}):
             self.assertTrue(v.validate(b),b)
         self.assertEqual(v.validate(GOOD),[])
+    def test_inventory_canonical_path_rejected(self):
+        for bad in ("./w","a/./w","a//w","a/","C:/w","a\\w"," w"):
+            self.assertTrue(v.validate({**GOOD,"tensor_inventory":[bad]}),bad)
+        self.assertEqual(v.validate({**GOOD,"tensor_inventory":["a/w.bin"]}),[])
 if __name__=="__main__": unittest.main()
