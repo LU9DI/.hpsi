@@ -1,0 +1,217 @@
+{
+  "synthetic": false,
+  "scale": "pythia-70m only, not G0",
+  "eval_tokens": 512,
+  "fp16_nll": 1.6194044489368138,
+  "variant": "dim2-sqrt single-tensor",
+  "rows": [
+    {
+      "tensor": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "delta_nll": 0.060916338974840833,
+      "rel_mse": 0.00865077787448388,
+      "bpw": 4.135416666666667,
+      "kernel_peak_bytes": 61680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "delta_nll": 0.02582293844455541,
+      "rel_mse": 0.011831029818001259,
+      "bpw": 4.135416666666667,
+      "kernel_peak_bytes": 61680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "delta_nll": 0.016476592538246848,
+      "rel_mse": 0.018469966486617084,
+      "bpw": 4.135416666666667,
+      "kernel_peak_bytes": 61680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "delta_nll": 0.010537036857925175,
+      "rel_mse": 0.00831913742697424,
+      "bpw": 4.135416666666667,
+      "kernel_peak_bytes": 61680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "delta_nll": 0.009982553534694905,
+      "rel_mse": 0.008473517815117808,
+      "bpw": 4.135416666666667,
+      "kernel_peak_bytes": 61680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+      "delta_nll": 0.007925594459435636,
+      "rel_mse": 0.008267291561151502,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 80112,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "delta_nll": 0.006864234919699008,
+      "rel_mse": 0.008299312071243587,
+      "bpw": 4.135416666666667,
+      "kernel_peak_bytes": 61680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+      "delta_nll": 0.006730514241228169,
+      "rel_mse": 0.008475523623194453,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 80112,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+      "delta_nll": 0.0060248088671046585,
+      "rel_mse": 0.010848098943933833,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 1679752,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+      "delta_nll": 0.004097584615399219,
+      "rel_mse": 0.008715140721042212,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 80112,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+      "delta_nll": 0.003209701560472844,
+      "rel_mse": 0.010862482394780708,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 1679752,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+      "delta_nll": 0.00296175051643055,
+      "rel_mse": 0.009648351283904073,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 1679752,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+      "delta_nll": 0.0025757353471647093,
+      "rel_mse": 0.011271824260030833,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 1679752,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+      "delta_nll": 0.00246378549835935,
+      "rel_mse": 0.0084493954267104,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 80112,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+      "delta_nll": 0.0024235386392887914,
+      "rel_mse": 0.008256106263920497,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 80112,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.2.attention.dense.weight",
+      "delta_nll": 0.0016751109418107202,
+      "rel_mse": 0.008599113694104803,
+      "bpw": 4.15625,
+      "kernel_peak_bytes": 868680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.0.attention.dense.weight",
+      "delta_nll": 0.0012540991926015543,
+      "rel_mse": 0.008790654913127954,
+      "bpw": 4.15625,
+      "kernel_peak_bytes": 868736,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.3.attention.dense.weight",
+      "delta_nll": 0.0008057174216216101,
+      "rel_mse": 0.008641789933709216,
+      "bpw": 4.15625,
+      "kernel_peak_bytes": 868680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.4.attention.dense.weight",
+      "delta_nll": 0.0006549143268048674,
+      "rel_mse": 0.008346899583931006,
+      "bpw": 4.15625,
+      "kernel_peak_bytes": 868680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.1.attention.dense.weight",
+      "delta_nll": 0.0006246049364575512,
+      "rel_mse": 0.008480408701839215,
+      "bpw": 4.15625,
+      "kernel_peak_bytes": 868680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.5.attention.dense.weight",
+      "delta_nll": -0.00042707262884911223,
+      "rel_mse": 0.009298172971245664,
+      "bpw": 4.15625,
+      "kernel_peak_bytes": 868680,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+      "delta_nll": -0.0006538151800610237,
+      "rel_mse": 0.010978988959983168,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 1679752,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+      "delta_nll": -0.0016015452645101735,
+      "rel_mse": 0.008690044853719232,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 1679752,
+      "dense_bytes": 0
+    },
+    {
+      "tensor": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+      "delta_nll": -0.001864228781760735,
+      "rel_mse": 0.008283714991650148,
+      "bpw": 4.1328125,
+      "kernel_peak_bytes": 80112,
+      "dense_bytes": 0
+    }
+  ],
+  "verdict": {
+    "top_k": 3,
+    "top_share": 0.5931020906645947,
+    "min_top_share": 0.5,
+    "dense_ok": true,
+    "targeting_justified": true
+  },
+  "fixture": {
+    "model": "EleutherAI/pythia-70m-deduped@e93a9faa9c77e5d09219f6c868bfc7a1bd65593c/model.safetensors (outside Git)",
+    "tokenizer": "EleutherAI/pythia-70m-deduped@e93a9faa9c77e5d09219f6c868bfc7a1bd65593c/tokenizer.json (outside Git)",
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd",
+    "vocab_rows": 50304,
+    "vocab_size": 50254,
+    "tensors": 94
+  }
+}

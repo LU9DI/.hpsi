@@ -27,6 +27,11 @@ def _fixture(R, d, mutate=None):
               for k, v in R.expected_shapes(**ARCH).items()}
     blobs = {k: (rng.standard_normal(s) * 0.1).astype("<f2").tobytes()
              for k, s in shapes.items()}
+    aux = R.expected_aux(ARCH["layers"], ARCH["hidden"])
+    for k, (dt, s) in aux.items():
+        blobs[k] = (np.zeros(s, dtype=np.uint8) if dt == "U8" else
+                    np.full(s, -np.inf, dtype="<f2") if k.endswith("masked_bias")
+                    else (rng.standard_normal(s) * 0.1).astype("<f2")).tobytes()
     tok = {"model": {"vocab": {f"t{i}": i for i in range(VOCAB)},
                      "merges": ["t0 t1"]}}
     header, off = {}, 0
@@ -34,11 +39,15 @@ def _fixture(R, d, mutate=None):
         header[k] = {"dtype": "F16", "shape": list(s),
                      "data_offsets": [off, off + len(blobs[k])]}
         off += len(blobs[k])
+    for k, (dt, s) in aux.items():
+        header[k] = {"dtype": dt, "shape": list(s),
+                     "data_offsets": [off, off + len(blobs[k])]}
+        off += len(blobs[k])
     if mutate:
         mutate(header, blobs, tok)
     hb = json.dumps(header).encode()
     data = struct.pack("<Q", len(hb)) + hb + b"".join(
-        blobs[k] for k in shapes if k in blobs)
+        blobs[k] for k in list(shapes) + list(aux) if k in blobs)
     m, t = Path(d) / "m.bin", Path(d) / "t.json"
     m.write_bytes(data); t.write_text(json.dumps(tok))
     return m, t, len(data), hashlib.sha256(data).hexdigest()
