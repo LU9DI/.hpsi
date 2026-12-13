@@ -170,6 +170,17 @@ class LimitTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Limits(**kwargs)
 
+    def test_reader_rejects_non_limits_instance(self):
+        # A duck-typed limits object bypasses Limits.__post_init__, so
+        # inf/bool caps would silently disable allocation limits
+        # (FR-009); None must fail deterministically, not AttributeError.
+        import types
+        fake = types.SimpleNamespace(
+            **{name: float("inf") for name in Limits().__dict__})
+        for limits in (fake, None, True):
+            with self.assertRaises(TypeError):
+                HpsiReader(io.BytesIO(bytes(base())), limits=limits)
+
     def test_block_size_limit(self):
         with self.assertRaises(LimitExceededError):
             open_bytes(bytes(base()), limits=Limits(max_block_bytes=4))
