@@ -34,6 +34,11 @@ MANIFEST_KIND = "experimental-pipeline-v1"
 MANIFEST_KIND_V2 = "experimental-pipeline-v2"
 EMBED_NAMES = ("gpt_neox.embed_in.weight", "embed_out.weight")
 EMBED_BITS = 4  # group=GROUP; head scales weighted by CAL moments
+# PR #101 head with moments_power=1.0 FALHOU (PPL +16.55% at 3.40x whole);
+# embed_in INT4 alone was not the damage. Candidate: smoothed CAL
+# moments (Feature 028 measured power 0.5 better), same rate/thresholds.
+# Experimental, not approved, not G0.
+HEAD_MOMENTS_POWER = 0.5
 # Approved configuration (PR #98). Changing these invalidates the
 # measured numbers; they are defaults, not tuned knobs.
 STAGES, GROUP, SAMPLE_SIZE, ITERATIONS = 5, 128, 32768, 10
@@ -208,6 +213,7 @@ def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
             np.asarray(weights[EMBED_NAMES[1]], np.float32), STAGES,
             group=group,
             moments=codec.diagonal_moments(capture["embed_out.weight"]),
+            moments_power=HEAD_MOMENTS_POWER,
             sample_size=sample_size, iterations=iterations, init="kmeans++")
         for name in EMBED_NAMES:
             del raw[name]
@@ -216,7 +222,8 @@ def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
 
 
 def quantize_model_embeddings(model, head_moments, *, bits=EMBED_BITS,
-                              group=GROUP):
+                              group=GROUP,
+                              head_moments_power=HEAD_MOMENTS_POWER):
     """Upgrade a loaded v1 model to v2 EncodedModel: INT-quantize the
     fp16 embeddings (head weighted by CAL ``head_moments``), keep the
     already-coded linears and remaining raw tensors untouched."""
@@ -226,7 +233,8 @@ def quantize_model_embeddings(model, head_moments, *, bits=EMBED_BITS,
         model.raw[EMBED_NAMES[0]], bits, group=group)
     encoded.embed_reps[EMBED_NAMES[1]] = codec.train_scaled_additive(
         model.raw[EMBED_NAMES[1]], STAGES, group=group,
-        moments=head_moments, sample_size=SAMPLE_SIZE,
+        moments=head_moments, moments_power=head_moments_power,
+        sample_size=SAMPLE_SIZE,
         iterations=ITERATIONS, init="kmeans++")
     encoded.raw = {n: a.astype(np.float16) for n, a in model.raw.items()
                    if n not in EMBED_NAMES}
