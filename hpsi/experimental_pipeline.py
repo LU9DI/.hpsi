@@ -1,0 +1,300 @@
+"""EXPERIMENTAL inference pipeline: encode -> .hpsi container -> decode
+-> inference. Not a maturity claim and not G0 approval.
+
+Integrates the one measured configuration that passed its pre-fixed
+thresholds on pythia-70m (PR #98: all 6 query_key_value tensors kept as
+fp16 residual, remaining linears scaled+calibration additive, 5 stages,
+group 128; PPL +1.43%, linears compression 2.00x, 512 eval tokens).
+The greedy 2.2x allocation failed (+11.57% PPL) and is NOT used here.
+
+Encode side may materialise dense weights (it starts from them).
+Inference side never decodes a coded linear to a dense tensor: coded
+linears run through ``codec.scaled_additive_kernel``; only fp16
+residual / passthrough tensors (embeddings, norms, biases, QKV) are
+stored and used raw, exactly as measured. Container is the existing
+v0 format (raw codec tensors + a JSON manifest tensor); no format
+change. NumPy required, like ``hpsi.codec``; not imported by
+``hpsi/__init__`` so the stdlib-only container core stays stdlib-only.
+"""
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from . import codec
+from .reader import HpsiReader
+from .writer import TensorInput, write_container
+
+MANIFEST_NAME = "hpsi.experimental.manifest"
+MANIFEST_KIND = "experimental-pipeline-v1"
+# Approved configuration (PR #98). Changing these invalidates the
+# measured numbers; they are defaults, not tuned knobs.
+STAGES, GROUP, SAMPLE_SIZE, ITERATIONS = 5, 128, 32768, 10
+HEAD_DIM, ROTARY_DIM = 64, 16
+
+
+def linear_names(layers: int) -> list[str]:
+    return [f"gpt_neox.layers.{layer}.{suffix}.weight"
+            for layer in range(layers)
+            for suffix in ("attention.query_key_value", "attention.dense",
+                           "mlp.dense_h_to_4h", "mlp.dense_4h_to_h")]
+
+
+def residual_names(layers: int) -> list[str]:
+    return [f"gpt_neox.layers.{layer}.attention.query_key_value.weight"
+            for layer in range(layers)]
+
+
+def _layers(weights) -> int:
+    layers = 0
+    while f"gpt_neox.layers.{layers}.attention.query_key_value.weight" in weights:
+        layers += 1
+    if layers == 0:
+        raise ValueError("no gpt_neox layers found in weights")
+    return layers
+
+
+@dataclass
+class EncodedModel:
+    """Encode output: coded reps + fp16 raw tensors, pre-container."""
+    reps: dict = field(default_factory=dict)   # name -> ScaledAdditiveRepresentation
+    raw: dict = field(default_factory=dict)    # name -> float16 ndarray
+    layers: int = 0
+    stages: int = STAGES
+    group: int = GROUP
+
+    @property
+    def linears_payload_bytes(self) -> int:
+        coded = sum(rep.artifact_bytes for rep in self.reps.values())
+        residual = sum(arr.nbytes for name, arr in self.raw.items()
+                       if name in residual_names(self.layers))
+        return int(coded + residual)
+
+
+def _ln(x, w, b):
+    mu = x.mean(-1, keepdims=True)
+    var = x.var(-1, keepdims=True)
+    return (x - mu) / np.sqrt(var + 1e-5) * w + b
+
+
+_erf = np.vectorize(math.erf)
+
+
+def _gelu(x):
+    return 0.5 * x * (1 + _erf(x / math.sqrt(2)))
+
+
+def _rotary(x, cos, sin):
+    xr, xp = x[..., :ROTARY_DIM], x[..., ROTARY_DIM:]
+    half = ROTARY_DIM // 2
+    rot = np.concatenate([-xr[..., half:], xr[..., :half]], axis=-1)
+    return np.concatenate([xr * cos + rot * sin, xp], axis=-1)
+
+
+def _forward(linear, raw, layers, ids, capture=None):
+    """GPT-NeoX forward. ``linear(name, x) -> x @ W.T`` abstracts dense
+    (encode/calibration) vs kernel (inference) execution."""
+    ids = np.asarray(ids)
+    seq = len(ids)
+    hidden = raw["gpt_neox.embed_in.weight"].shape[1]
+    heads = hidden // HEAD_DIM
+    h = raw["gpt_neox.embed_in.weight"][ids].astype(np.float32).copy()
+    pos = np.arange(seq)
+    inv_freq = 1.0 / (10000 ** (np.arange(0, ROTARY_DIM, 2) / ROTARY_DIM))
+    ang = np.outer(pos, inv_freq)
+    emb = np.concatenate([ang, ang], axis=-1)
+    cos, sin = np.cos(emb)[None], np.sin(emb)[None]
+    mask = np.triu(np.ones((seq, seq), bool), 1)
+    for layer in range(layers):
+        p = f"gpt_neox.layers.{layer}."
+        a = _ln(h, raw[p + "input_layernorm.weight"],
+                raw[p + "input_layernorm.bias"])
+        if capture is not None:
+            capture[p + "attention.query_key_value.weight"] = a
+        qkv = linear(p + "attention.query_key_value.weight", a)
+        qkv = qkv + raw[p + "attention.query_key_value.bias"]
+        qkv = qkv.reshape(seq, heads, 3 * HEAD_DIM)
+        q = _rotary(qkv[:, :, :HEAD_DIM].transpose(1, 0, 2), cos, sin)
+        k = _rotary(qkv[:, :, HEAD_DIM:2 * HEAD_DIM].transpose(1, 0, 2),
+                    cos, sin)
+        v = qkv[:, :, 2 * HEAD_DIM:].transpose(1, 0, 2)
+        att = q @ k.transpose(0, 2, 1) / math.sqrt(HEAD_DIM)
+        att = np.where(mask, -1e30, att)
+        att -= att.max(-1, keepdims=True)
+        att = np.exp(att)
+        att /= att.sum(-1, keepdims=True)
+        ao = (att @ v).transpose(1, 0, 2).reshape(seq, hidden)
+        if capture is not None:
+            capture[p + "attention.dense.weight"] = ao
+        ao = linear(p + "attention.dense.weight", ao)
+        ao = ao + raw[p + "attention.dense.bias"]
+        m = _ln(h, raw[p + "post_attention_layernorm.weight"],
+                raw[p + "post_attention_layernorm.bias"])
+        if capture is not None:
+            capture[p + "mlp.dense_h_to_4h.weight"] = m
+        g = _gelu(linear(p + "mlp.dense_h_to_4h.weight", m)
+                  + raw[p + "mlp.dense_h_to_4h.bias"])
+        if capture is not None:
+            capture[p + "mlp.dense_4h_to_h.weight"] = g
+        m = linear(p + "mlp.dense_4h_to_h.weight", g) \
+            + raw[p + "mlp.dense_4h_to_h.bias"]
+        h = h + ao + m
+    h = _ln(h, raw["gpt_neox.final_layer_norm.weight"],
+            raw["gpt_neox.final_layer_norm.bias"])
+    return h @ raw["embed_out.weight"].astype(np.float32).T
+
+
+def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
+                 sample_size=SAMPLE_SIZE, iterations=ITERATIONS):
+    """Encode fp32/fp16 ``weights`` with the approved configuration.
+
+    Calibration moments come from a dense forward over ``cal_ids``
+    (disjoint from any eval text; caller's responsibility, as in the
+    measured experiment). QKV tensors stay fp16 residual; every other
+    linear is scaled+calibration additive; all non-linear tensors are
+    stored fp16 raw (exact for an fp16 source model).
+    """
+    layers = _layers(weights)
+    raw = {name: np.asarray(w).astype(np.float16)
+           for name, w in weights.items()}
+    capture: dict = {}
+    _forward(lambda name, x: x @ np.asarray(weights[name], np.float32).T,
+             {n: a.astype(np.float32) for n, a in raw.items()},
+             layers, cal_ids, capture=capture)
+    moments = {k: codec.diagonal_moments(v) for k, v in capture.items()}
+    encoded = EncodedModel(layers=layers, stages=stages, group=group)
+    residual = set(residual_names(layers))
+    for name in linear_names(layers):
+        if name in residual:
+            continue  # stays in raw as fp16 residual
+        encoded.reps[name] = codec.train_scaled_additive(
+            np.asarray(weights[name], np.float32), stages, group=group,
+            moments=moments.get(name), sample_size=sample_size,
+            iterations=iterations, init="kmeans++")
+        del raw[name]
+    encoded.raw = raw
+    return encoded
+
+
+def _manifest(encoded: EncodedModel) -> dict:
+    return {
+        "kind": MANIFEST_KIND, "layers": encoded.layers,
+        "stages": encoded.stages, "group": encoded.group,
+        "residual": residual_names(encoded.layers),
+        "coded": {name: {"shape": list(rep.shape), "dim": rep.dim,
+                         "group": rep.group, "stages": rep.stages}
+                  for name, rep in sorted(encoded.reps.items())},
+        "raw": {name: list(arr.shape)
+                for name, arr in sorted(encoded.raw.items())},
+    }
+
+
+def write_encoded(path, encoded: EncodedModel) -> Path:
+    """Write ``encoded`` as a v0 .hpsi container (manifest + raw tensors)."""
+    tensors = []
+    manifest = json.dumps(_manifest(encoded), sort_keys=True).encode()
+    tensors.append(TensorInput(MANIFEST_NAME, (len(manifest),), "u8",
+                               manifest))
+    for name, rep in sorted(encoded.reps.items()):
+        tensors.append(TensorInput(f"{name}.codes", rep.codes.shape, "u8",
+                                   np.ascontiguousarray(rep.codes).tobytes()))
+        tensors.append(TensorInput(f"{name}.codebooks", rep.codebooks.shape,
+                                   "f16", rep.codebooks.tobytes()))
+        tensors.append(TensorInput(f"{name}.scales", rep.scales.shape,
+                                   "f16", rep.scales.tobytes()))
+    for name, arr in sorted(encoded.raw.items()):
+        tensors.append(TensorInput(name, arr.shape, "f16",
+                                   np.ascontiguousarray(arr).tobytes()))
+    return write_container(path, tensors)
+
+
+@dataclass
+class ExperimentalModel:
+    """Decoded container, ready for kernel inference. Experimental."""
+    reps: dict
+    raw: dict          # name -> float32 ndarray (fp16 source, widened)
+    layers: int
+    manifest: dict
+    container_bytes: int = 0
+    stats: object = field(default_factory=codec.KernelStats)
+
+    @property
+    def linears_payload_bytes(self) -> int:
+        coded = sum(rep.artifact_bytes for rep in self.reps.values())
+        residual = sum(self.raw[n].size * 2
+                       for n in residual_names(self.layers))
+        return int(coded + residual)
+
+    def linear(self, name, x):
+        rep = self.reps.get(name)
+        if rep is not None:
+            return codec.scaled_additive_kernel(
+                np.ascontiguousarray(x, np.float32), rep, self.stats)
+        return x @ self.raw[name].T
+
+    def forward(self, ids):
+        return _forward(self.linear, self.raw, self.layers, ids)
+
+    def perplexity(self, ids):
+        ids = np.asarray(ids)
+        logits = self.forward(ids)
+        lp = logits[:-1] - logits[:-1].max(-1, keepdims=True)
+        lp = lp - np.log(np.exp(lp).sum(-1, keepdims=True))
+        nll = -lp[np.arange(len(ids) - 1), ids[1:]].mean()
+        return float(np.exp(nll)), float(nll)
+
+
+def load_encoded(path) -> ExperimentalModel:
+    """Open + verify a container written by :func:`write_encoded` and
+    decode it into reps/raw tensors. Raises ValueError on a manifest
+    that does not describe the container exactly."""
+    path = Path(path)
+    with HpsiReader.open(path) as reader:
+        reader.verify()
+        names = {t.name for t in reader.tensors}
+        if MANIFEST_NAME not in names:
+            raise ValueError("container has no experimental manifest")
+        manifest = json.loads(reader.read_tensor(MANIFEST_NAME))
+        if manifest.get("kind") != MANIFEST_KIND:
+            raise ValueError(f"unknown manifest kind {manifest.get('kind')!r}")
+        expected = {MANIFEST_NAME}
+        reps = {}
+        for name, spec in manifest["coded"].items():
+            parts = {}
+            for suffix, dtype in (("codes", np.uint8),
+                                  ("codebooks", np.float16),
+                                  ("scales", np.float16)):
+                tensor_name = f"{name}.{suffix}"
+                expected.add(tensor_name)
+                desc = reader.tensor(tensor_name)
+                parts[suffix] = np.frombuffer(
+                    reader.read_tensor(tensor_name), dtype=dtype
+                ).reshape(desc.shape).copy()
+            rep = codec.ScaledAdditiveRepresentation(
+                parts["codes"], parts["codebooks"], parts["scales"],
+                tuple(spec["shape"]), dim=spec["dim"], group=spec["group"])
+            if rep.stages != spec["stages"]:
+                raise ValueError(f"{name}: stages mismatch with manifest")
+            reps[name] = rep
+        raw = {}
+        for name, shape in manifest["raw"].items():
+            expected.add(name)
+            desc = reader.tensor(name)
+            if list(desc.shape) != list(shape) or desc.dtype != "f16":
+                raise ValueError(f"{name}: shape/dtype mismatch with manifest")
+            raw[name] = np.frombuffer(
+                reader.read_tensor(name), dtype=np.float16
+            ).reshape(desc.shape).copy().astype(np.float32)
+        if names != expected:
+            raise ValueError(
+                f"container tensors != manifest: {sorted(names ^ expected)}")
+        if set(manifest["residual"]) != set(residual_names(manifest["layers"])):
+            raise ValueError("manifest residual set is not all QKV tensors")
+        return ExperimentalModel(reps=reps, raw=raw,
+                                 layers=manifest["layers"],
+                                 manifest=manifest,
+                                 container_bytes=path.stat().st_size)

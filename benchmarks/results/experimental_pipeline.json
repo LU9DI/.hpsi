@@ -1,0 +1,28 @@
+{
+  "experiment": "experimental pipeline encode->container->decode->kernel inference, QKV6 residual+calib5, pythia-70m, not G0, no maturity claim",
+  "thresholds": {
+    "max_ppl_degradation": 0.05,
+    "min_linears_compression": 1.9,
+    "no_dense": "dense_bytes==0"
+  },
+  "fp16_ppl": 5.05008183919333,
+  "ppl": 5.0864129066467285,
+  "nll": 1.626572847366333,
+  "ppl_degradation": 0.007194154195964808,
+  "linears_compression": 2.0,
+  "linears_payload_bytes": 18874368,
+  "container_bytes": 122026740,
+  "fixture_bytes": 166029852,
+  "whole_model_compression": 1.3606022089912424,
+  "dense_bytes_materialized": 0,
+  "encode_s": 383.20801224800016,
+  "write_s": 0.2657223559999693,
+  "load_s": 1.0058734379999805,
+  "inference_s_512_tokens": 27.660966902999462,
+  "checks": {
+    "ppl_ok": true,
+    "compression_ok": true,
+    "no_dense_ok": true
+  },
+  "verdict": "PASSOU"
+}
