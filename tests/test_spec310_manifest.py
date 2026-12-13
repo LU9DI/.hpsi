@@ -127,4 +127,9 @@ class TestSpec310(unittest.TestCase):
                   {**GOOD,"tensor_inventory":["w\ud800"]}):
             self.assertTrue(v.validate(b),b)
         self.assertEqual(v.validate(GOOD),[])
+    def test_unicode_noncharacters_rejected(self):
+        for b in ({**GOOD,"baseline":"int\ufffe4"},{**GOOD,"prompts":["p\ufdd0"]},
+                  {**GOOD,"tensor_inventory":["w\uffff"]}):
+            self.assertTrue(v.validate(b),b)
+        self.assertEqual(v.validate(GOOD),[])
 if __name__=="__main__": unittest.main()
