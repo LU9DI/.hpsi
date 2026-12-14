@@ -3207,6 +3207,327 @@ def rd_reassign_scaled(w, rep, moments=None, rate_weight=0.0, passes=2,
         group=rep.group, moments=moments)
 
 
+def _check_cal_inputs(x, n):
+    _require_array(x, "x_cal")
+    if x.ndim != 2 or x.shape[0] < 1 or x.shape[1] != n:
+        raise ValueError(f"x_cal must have shape (batch, {n})")
+    if x.dtype not in (np.float16, np.float32, np.float64):
+        raise ValueError(f"x_cal must be a float array, got {x.dtype}")
+    _check_finite(x, "x_cal")
+    return np.ascontiguousarray(x, np.float32)
+
+
+def _check_nonneg_number(value, name):
+    if isinstance(value, bool) or not isinstance(
+            value, (int, float, np.integer, np.floating)):
+        raise TypeError(f"{name} must be a number")
+    value = float(value)
+    if not np.isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be finite and >= 0")
+    return value
+
+
+def scaled_output_mse(w, rep, x) -> float:
+    """Mean squared layer-output error ``E||(W - What) x||^2 / m``.
+
+    Exact empirical output matching on the supplied inputs (dense
+    target vs coded kernel, same inputs, bias cancels). Fit on a
+    calibration split and gate on a disjoint split; encoder-side.
+    """
+    m, n = _check_weight_matrix(w)
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    x = _check_cal_inputs(x, n)
+    yh = scaled_additive_kernel(x, rep)
+    y = x @ w.T
+    return float(((y - yh).astype(np.float64) ** 2).mean())
+
+
+def scaled_hessian_distortion(w, rep, x) -> float:
+    """Output MSE per weight, Hessian-normalised (mean diag = 1).
+
+    ``E||(W-What)x||^2 / (m * n * mean_j E[x_j^2])``: comparable in
+    magnitude to a per-weight MSE, but priced by the full input
+    second-moment matrix, not its diagonal.
+    """
+    x = _check_cal_inputs(x, rep.shape[1])
+    mean_diag = float((x.astype(np.float64) ** 2).mean())
+    if mean_diag <= 0:
+        raise ValueError("calibration inputs are all zero")
+    return scaled_output_mse(w, rep, x) / (rep.shape[1] * mean_diag)
+
+
+def fit_scales_output_matching(w, rep, x, ridge=0.01):
+    """Per-row joint least-squares group scales on calibration inputs.
+
+    For each row the group scales ``s_g`` minimise the exact layer
+    output error ``||y - sum_g s_g A_g||^2`` with
+    ``A_g[t] = <decode_g, x_t[g]>`` and ``y[t] = <w_row, x_t>`` --
+    full-Hessian output matching, jointly across groups, instead of
+    the diagonal-moment per-group fit. ``ridge`` shrinks toward the
+    stored scales (``ridge * mean-diag(A^T A / T) * ||s - s0||^2``).
+    Non-positive/non-finite solutions keep the stored scale. Codes,
+    codebooks and byte counts are unchanged. Encoder-side only.
+    """
+    ridge = _check_nonneg_number(ridge, "ridge")
+    m, n = _check_weight_matrix(w)
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    x = _check_cal_inputs(x, n)
+    groups = n // rep.group
+    xg = x.reshape(-1, groups, rep.group)
+    centers = [rep.codebooks[s].astype(np.float32)
+               for s in range(rep.stages)]
+    old = rep.scales.astype(np.float64)
+    scales = old.copy()
+    for start in range(0, m, 128):
+        rows = slice(start, min(start + 128, m))
+        r = rows.stop - rows.start
+        dec = np.zeros((r, n // rep.dim, rep.dim), np.float32)
+        for s in range(rep.stages):
+            dec += centers[s][rep.codes[s][rows]]
+        decg = dec.reshape(r, groups, rep.group)
+        a = np.empty((r, x.shape[0], groups), np.float64)
+        for g in range(groups):
+            a[:, :, g] = decg[:, g] @ xg[:, g].T
+        y = (x @ w[rows].T).T.astype(np.float64)
+        gram = np.einsum("rtg,rth->rgh", a, a) / x.shape[0]
+        vec = np.einsum("rtg,rt->rg", a, y) / x.shape[0]
+        lam = ridge * np.trace(gram, axis1=1, axis2=2) / groups
+        lam = np.maximum(lam, 1e-12)
+        reg = gram + lam[:, None, None] * np.eye(groups)[None]
+        rhs = vec + lam[:, None] * old[rows]
+        try:
+            sol = np.linalg.solve(reg, rhs[:, :, None])[:, :, 0]
+        except np.linalg.LinAlgError:
+            continue
+        ok = np.isfinite(sol) & (sol > 0)
+        scales[rows] = np.where(ok, sol, old[rows])
+    return ScaledAdditiveRepresentation(
+        rep.codes, rep.codebooks, scales.astype(np.float16), (m, n),
+        dim=rep.dim, group=rep.group)
+
+
+def affine_output_calibration(w, rep, x, bias, shrinkage=0.5):
+    """Per-output-row alpha/beta matching dense output on ``x``.
+
+    Least squares ``y ~ alpha * yhat + beta`` per row (same inputs
+    for dense and coded outputs), shrunk toward identity by
+    ``shrinkage`` in [0, 1]. Alpha folds into stored scales, beta
+    into the stored bias; neither changes byte counts. Returns
+    ``(alpha, beta)`` float32 arrays of length ``m``.
+    """
+    shrinkage = _check_nonneg_number(shrinkage, "shrinkage")
+    if shrinkage > 1:
+        raise ValueError("shrinkage must be <= 1")
+    m, n = _check_weight_matrix(w)
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    x = _check_cal_inputs(x, n)
+    _require_array(bias, "bias")
+    if bias.shape != (m,):
+        raise ValueError(f"bias must have shape ({m},)")
+    b = bias.astype(np.float32)
+    y = x @ w.T + b
+    yh = scaled_additive_kernel(x, rep) + b
+    ym, hm = y.mean(0), yh.mean(0)
+    cov = ((yh - hm) * (y - ym)).mean(0)
+    var = ((yh - hm) ** 2).mean(0)
+    alpha = np.where(var > 0, cov / np.maximum(var, 1e-30), 1.0)
+    beta = ym - alpha * hm
+    alpha = 1.0 + shrinkage * (alpha - 1.0)
+    beta = shrinkage * beta
+    return alpha.astype(np.float32), beta.astype(np.float32)
+
+
+def _hessian_blocks(x, dim, damping):
+    """Dim-sized diagonal blocks of normalised ``E[x x^T]`` + damping.
+
+    The assignment/refit objective prices a subvector error ``e`` by
+    ``e^T H_block e`` with the full (off-diagonal included) block of
+    the input second-moment matrix, normalised to mean diagonal 1.
+    Cross-subvector coupling is ignored here and priced exactly by
+    the held-out output-MSE gate in the benchmark.
+    """
+    n = x.shape[1]
+    p = n // dim
+    h = x.astype(np.float64).T @ x.astype(np.float64) / x.shape[0]
+    mean_diag = float(np.diag(h).mean())
+    if mean_diag <= 0:
+        raise ValueError("calibration inputs are all zero")
+    h /= mean_diag
+    blocks = h.reshape(p, dim, p, dim).diagonal(
+        axis1=0, axis2=2).transpose(2, 0, 1).copy()
+    blocks += damping * np.eye(dim)[None]
+    return blocks
+
+
+def _scaled_target(w, rep):
+    """Normalised target ``t = w / scale`` per subvector, or None."""
+    m, n = rep.shape
+    scales = rep.scales.astype(np.float32)
+    if not np.isfinite(scales).all() or (scales == 0).any():
+        return None
+    per_group = rep.group // rep.dim
+    scale_sub = np.repeat(scales, per_group, axis=1)  # (m, n/dim)
+    t = w.reshape(m, n // rep.dim, rep.dim) / scale_sub[:, :, None]
+    return np.ascontiguousarray(t, np.float32), scale_sub
+
+
+def rd_reassign_scaled_hessian(w, rep, x, rate_weight=0.0, passes=1,
+                               prox_weight=0.0, damping=0.05,
+                               scale_ridge=0.01):
+    """Entropy-constrained reassignment under block-Hessian distortion.
+
+    Like ``rd_reassign_scaled`` but each subvector choice minimises
+    ``scale^2 (t-c)^T H_block (t-c) + rate_weight*(-log2 p(code))``
+    (+ ``prox_weight`` per flip vs the trained code), with
+    ``H_block`` the full dim x dim block of ``E[x x^T]`` on the
+    calibration inputs -- not the diagonal-moment proxy whose
+    optimisation measured catastrophic on whole-model PPL
+    (alloc41/42). Scales are re-fitted by exact output matching.
+    Deterministic, encoder-side only.
+    """
+    rate_weight = _check_nonneg_number(rate_weight, "rate_weight")
+    prox_weight = _check_nonneg_number(prox_weight, "prox_weight")
+    damping = _check_nonneg_number(damping, "damping")
+    passes = _require_int(passes, "passes")
+    if passes < 1:
+        raise ValueError("passes must be >= 1")
+    m, n = _check_weight_matrix(w)
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    x = _check_cal_inputs(x, n)
+    setup = _scaled_target(w, rep)
+    if setup is None:
+        return rep
+    t, scale_sub = setup
+    blocks = _hessian_blocks(x, rep.dim, damping)
+    chol_t = np.linalg.cholesky(blocks).transpose(0, 2, 1)  # L^T
+    centers = [rep.codebooks[s].astype(np.float32)
+               for s in range(rep.stages)]
+    codes = np.ascontiguousarray(rep.codes).copy()
+    anchor = codes.copy()
+    approx = np.zeros_like(t)
+    for s in range(rep.stages):
+        approx += centers[s][codes[s]]
+    positions = n // rep.dim
+    for _ in range(passes):
+        for s in range(rep.stages):
+            k = centers[s].shape[0]
+            counts = np.bincount(codes[s].ravel(),
+                                 minlength=k).astype(np.float64)
+            p = (counts + 1.0) / (counts.sum() + k)
+            extra = (rate_weight * -np.log2(p)).astype(np.float32)
+            target = t - (approx - centers[s][codes[s]])
+            new = np.empty_like(codes[s])
+            for start in range(0, positions, 16):
+                pc = slice(start, min(start + 16, positions))
+                lt = chol_t[pc].astype(np.float32)
+                tw = target[:, pc].transpose(1, 0, 2) @ lt
+                cw = np.einsum("kd,pde->pke", centers[s], lt)
+                dist = (-2.0 * (tw @ cw.transpose(0, 2, 1))
+                        + (cw ** 2).sum(axis=2)[:, None, :]
+                        + (tw ** 2).sum(axis=2)[:, :, None])
+                dist = dist * (scale_sub[:, pc].T ** 2)[:, :, None]
+                dist = dist + extra[None, None, :]
+                if prox_weight:
+                    dist = dist + prox_weight * (
+                        np.arange(k)[None, None, :]
+                        != anchor[s][:, pc].T[:, :, None])
+                new[:, pc] = np.argmin(dist, axis=2).T.astype(np.uint8)
+            codes[s] = new
+            approx = t - target + centers[s][codes[s]]
+    candidate = ScaledAdditiveRepresentation(
+        codes, rep.codebooks, rep.scales, (m, n),
+        dim=rep.dim, group=rep.group)
+    return fit_scales_output_matching(w, candidate, x, ridge=scale_ridge)
+
+
+def refine_codebooks_hessian(w, rep, x, passes=1, damping=0.05,
+                             center_shrinkage=0.05, reassign=False,
+                             prox_weight=0.0, scale_ridge=0.01):
+    """Hessian-weighted codebook refit (codes fixed, then optional
+    distortion-only reassignment), scales by output matching.
+
+    Each center is the exact minimiser of
+    ``sum scale^2 (r-c)^T H_block (r-c)`` over its assigned residual
+    targets ``r``, shrunk toward the trained center by
+    ``center_shrinkage`` (relative ridge). Byte counts unchanged.
+    Deterministic, encoder-side only.
+    """
+    damping = _check_nonneg_number(damping, "damping")
+    center_shrinkage = _check_nonneg_number(
+        center_shrinkage, "center_shrinkage")
+    prox_weight = _check_nonneg_number(prox_weight, "prox_weight")
+    passes = _require_int(passes, "passes")
+    if passes < 1:
+        raise ValueError("passes must be >= 1")
+    m, n = _check_weight_matrix(w)
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    x = _check_cal_inputs(x, n)
+    cur = rep
+    for _ in range(passes):
+        setup = _scaled_target(w, cur)
+        if setup is None:
+            return cur
+        t, scale_sub = setup
+        blocks = _hessian_blocks(x, cur.dim, damping)
+        centers = [cur.codebooks[s].astype(np.float32)
+                   for s in range(cur.stages)]
+        codes = np.ascontiguousarray(cur.codes)
+        approx = np.zeros_like(t)
+        for s in range(cur.stages):
+            approx += centers[s][codes[s]]
+        positions = n // cur.dim
+        for s in range(cur.stages):
+            k = centers[s].shape[0]
+            residual = t - (approx - centers[s][codes[s]])
+            gram = np.zeros((k, cur.dim, cur.dim))
+            vec = np.zeros((k, cur.dim))
+            for pos in range(positions):
+                u = scale_sub[:, pos].astype(np.float64) ** 2
+                coeff = np.bincount(codes[s][:, pos], weights=u,
+                                    minlength=k)
+                gram += coeff[:, None, None] * blocks[pos][None]
+                q = residual[:, pos].astype(np.float64) @ blocks[pos].T
+                for j in range(cur.dim):
+                    vec[:, j] += np.bincount(
+                        codes[s][:, pos], weights=u * q[:, j],
+                        minlength=k)
+            trace = np.trace(gram, axis1=1, axis2=2) / cur.dim
+            lam = center_shrinkage * np.maximum(
+                trace, float(trace[trace > 0].mean())
+                if bool((trace > 0).any()) else 1.0)
+            lam = np.maximum(lam, 1e-12)
+            reg = gram + lam[:, None, None] * np.eye(cur.dim)[None]
+            rhs = vec + lam[:, None] * centers[s].astype(np.float64)
+            try:
+                new = np.linalg.solve(
+                    reg, rhs[:, :, None])[:, :, 0].astype(np.float32)
+            except np.linalg.LinAlgError:
+                new = centers[s]
+            centers[s] = new
+            approx = t - residual + new[codes[s]]
+        candidate = ScaledAdditiveRepresentation(
+            cur.codes, np.stack(centers).astype(np.float16),
+            cur.scales, (m, n), dim=cur.dim, group=cur.group)
+        cur = fit_scales_output_matching(
+            w, candidate, x, ridge=scale_ridge)
+    if reassign:
+        cur = rd_reassign_scaled_hessian(
+            w, cur, x, rate_weight=0.0, passes=1,
+            prox_weight=prox_weight, damping=damping,
+            scale_ridge=scale_ridge)
+    return cur
+
+
 def scaled_additive_lookup_kernel(
         x: np.ndarray, rep: ScaledAdditiveRepresentation,
         stats: KernelStats | None = None,

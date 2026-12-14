@@ -1,0 +1,57 @@
+{
+  "experiment": "provenance hybrid Ed25519+ML-DSA-65 envelope on .hpsi containers + alloc39 artifact, not G0",
+  "g0_approved": false,
+  "thresholds": {
+    "roundtrips": 100,
+    "tamper_trials_per_category": 25,
+    "max_overhead_bytes": 8192,
+    "min_signed_compression": 3.44,
+    "max_sign_s": 10.0,
+    "max_verify_s": 10.0
+  },
+  "backend": {
+    "library": "cryptography",
+    "version": "51.0.1",
+    "algorithm": "ed25519+mldsa65",
+    "official_test_vectors": "not used: none vendored, no unverified download"
+  },
+  "roundtrip_ok": 100,
+  "roundtrips": 100,
+  "tamper_rejected": {
+    "container_tensor": 25,
+    "manifest": 25,
+    "signature": 25,
+    "downgrade_ed25519_only": 25,
+    "downgrade_mldsa65_only": 25,
+    "unsigned": 25,
+    "wrong_key": 25
+  },
+  "tamper_trials_per_category": 25,
+  "small_sign_median_s": 0.0007478879999780474,
+  "small_verify_median_s": 0.00045766200014440983,
+  "alloc39": {
+    "unsigned_container_bytes": 114098716,
+    "signed_container_bytes": 114104014,
+    "overhead_bytes": 5298,
+    "overhead_layout_bytes": 5298,
+    "envelope_tensor_bytes": 5186,
+    "tensor_count": 159,
+    "payload_bytes_unsigned": 10938534,
+    "payload_bytes_signed": 10943832,
+    "fp16_linears_bytes": 37748736,
+    "compression_unsigned": 3.450986759286025,
+    "compression_signed": 3.4493161079227095,
+    "sign_s": 1.4926657930000147,
+    "verify_s": 0.7003121190000456
+  },
+  "checks": {
+    "roundtrip_ok": true,
+    "tamper_all_rejected": true,
+    "alloc39_verifies": true,
+    "overhead_ok": true,
+    "signed_compression_ok": true,
+    "sign_time_ok": true,
+    "verify_time_ok": true
+  },
+  "verdict": "PASSOU"
+}
