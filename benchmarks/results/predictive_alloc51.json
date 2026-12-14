@@ -1,0 +1,79 @@
+{
+  "experiment": "alloc51 robustez alloc50 fatias novas EVAL_B/C 512+512 tokens, signed, not G0",
+  "g0_approved": false,
+  "cycle": 51,
+  "thresholds": {
+    "max_each_slice_degradation": 0.05,
+    "max_pooled_degradation": 0.05,
+    "max_spread_pp": 0.03,
+    "min_linears_compression": 3.5
+  },
+  "inputs": {
+    "eval_b_ports": {
+      "text_sha256": "3e91b389c89a73338f656ec10ba1b72e8c2678bf5bc2c847f7ccb16dee99c798",
+      "token_ids_sha256": "35feca85b047d5b5e81916b39517194fa184502765dd1a9631a8db5e07b3b8a7",
+      "tokens": 512
+    },
+    "eval_c_leaves_code": {
+      "text_sha256": "1acc9e38a35625d60b774be79953a21f6b97d3e95a7c158d5589c7d2636d76fb",
+      "token_ids_sha256": "be13323fd259afdb49620fc583555e7cf639f9ef84809c6b114ec60c88b507ac",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "slices": {
+    "eval_b_ports": {
+      "tokens": 512,
+      "fp16_ppl": 3.306849098604821,
+      "fp16_nll": 1.1959958020558494,
+      "ppl": 3.496084213256836,
+      "nll": 1.2516435384750366,
+      "degradation": 0.05722520411707155,
+      "inference_s": 198.48165723500097
+    },
+    "eval_c_leaves_code": {
+      "tokens": 512,
+      "fp16_ppl": 3.2248399331576576,
+      "fp16_nll": 1.1708833158865628,
+      "ppl": 3.3665504455566406,
+      "nll": 1.2138886451721191,
+      "degradation": 0.043943425204433284,
+      "inference_s": 251.19501763300104
+    }
+  },
+  "pooled_degradation": 0.05056333818206049,
+  "spread": 0.013281778912638265,
+  "compression": 3.5092206815013904,
+  "linears_payload_bytes": 10757014,
+  "margin_bytes": 28339.142857143655,
+  "provenance_overhead_bytes": 5292,
+  "container_bytes": 113917187,
+  "dense_bytes_materialized": 0,
+  "allocation_probe": {
+    "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+    "kernel_peak_bytes": 635096,
+    "whole_fp16_bytes": 2097152,
+    "dense_bytes": 0
+  },
+  "timings_s": {
+    "write_s": 22.92472743700091,
+    "sign_s": 3.7318679929994687,
+    "load_verify_s": 20.780438013000094
+  },
+  "checks": {
+    "compression_ok": true,
+    "no_dense_ok": true,
+    "allocation_ok": true,
+    "exact_roundtrip_ok": true,
+    "provenance_verified_ok": true,
+    "zero_churn_ok": true,
+    "each_slice_ppl_ok": false,
+    "pooled_ppl_ok": false,
+    "spread_ok": true,
+    "cal_eval_distinct_ok": true
+  },
+  "verdict": "FALHOU"
+}

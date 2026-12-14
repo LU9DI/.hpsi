@@ -1,0 +1,133 @@
+{
+  "experiment": "alloc52 sensibilidade margem snap aninhado 1 bit mais grosso (scales5/cb6 e scales6/cb5) sobre alloc50, gate CAL_B, signed, not G0",
+  "g0_approved": false,
+  "cycle": 52,
+  "thresholds": {
+    "min_linears_compression": 3.5,
+    "cal_b_max_nll_delta_vs_base": 0.006
+  },
+  "inputs": {
+    "calibration_b": {
+      "text_sha256": "d4532cd9a62246e0f3903e7b7c1c90d65dff4631450c096631821212208f7e1f",
+      "token_ids_sha256": "db750c207d12979022dc77b0a980358b2c806fa78d42b98119a956539f2150ac",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "alloc50_margin_bytes": 28339.142857143655,
+  "variants": {
+    "scales5_codebooks6": {
+      "snap_scales_keep": 5,
+      "snap_codebooks_keep": 6,
+      "snap": {
+        "scales": {
+          "keep_bits": 5,
+          "aux_bytes_before": 138996,
+          "aux_bytes_after": 120606,
+          "aux_saving_bytes": 18390,
+          "rel_rms": 0.008058921433985233,
+          "rel_max": 0.015384615398943424,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        },
+        "codebooks": {
+          "keep_bits": 6,
+          "aux_bytes_before": 290909,
+          "aux_bytes_after": 290909,
+          "aux_saving_bytes": 0,
+          "rel_rms": 0.0,
+          "rel_max": 0.0,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        }
+      },
+      "compression": 3.5152240371525525,
+      "linears_payload_bytes": 10738643,
+      "margin_bytes": 46710.142857143655,
+      "provenance_overhead_bytes": 5311,
+      "cal_b": {
+        "base_nll": 1.3453803062438965,
+        "candidate_nll": 1.3438117504119873,
+        "delta_vs_base": -0.0015685558319091797
+      },
+      "dense_bytes_materialized": 0,
+      "allocation_probe": {
+        "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+        "kernel_peak_bytes": 635040,
+        "whole_fp16_bytes": 2097152,
+        "dense_bytes": 0
+      },
+      "checks": {
+        "compression_ok": true,
+        "no_dense_ok": true,
+        "allocation_ok": true,
+        "exact_roundtrip_ok": true,
+        "provenance_verified_ok": true,
+        "zero_churn_ok": true,
+        "cal_b_gate_ok": true,
+        "snap_grid_ok": true
+      },
+      "passed": true
+    },
+    "scales6_codebooks5": {
+      "snap_scales_keep": 6,
+      "snap_codebooks_keep": 5,
+      "snap": {
+        "scales": {
+          "keep_bits": 6,
+          "aux_bytes_before": 138996,
+          "aux_bytes_after": 138996,
+          "aux_saving_bytes": 0,
+          "rel_rms": 0.0,
+          "rel_max": 0.0,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        },
+        "codebooks": {
+          "keep_bits": 5,
+          "aux_bytes_before": 290909,
+          "aux_bytes_after": 262583,
+          "aux_saving_bytes": 28326,
+          "rel_rms": 0.008215767331421375,
+          "rel_max": 0.3333333432674408,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        }
+      },
+      "compression": 3.5184795334610217,
+      "linears_payload_bytes": 10728707,
+      "margin_bytes": 56646.142857143655,
+      "provenance_overhead_bytes": 5311,
+      "cal_b": {
+        "base_nll": 1.3453803062438965,
+        "candidate_nll": 1.3473399877548218,
+        "delta_vs_base": 0.001959681510925293
+      },
+      "dense_bytes_materialized": 0,
+      "allocation_probe": {
+        "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+        "kernel_peak_bytes": 635040,
+        "whole_fp16_bytes": 2097152,
+        "dense_bytes": 0
+      },
+      "checks": {
+        "compression_ok": true,
+        "no_dense_ok": true,
+        "allocation_ok": true,
+        "exact_roundtrip_ok": true,
+        "provenance_verified_ok": true,
+        "zero_churn_ok": true,
+        "cal_b_gate_ok": true,
+        "snap_grid_ok": true
+      },
+      "passed": true
+    }
+  },
+  "checks": {
+    "both_variants_ok": true
+  },
+  "verdict": "PASSOU"
+}
