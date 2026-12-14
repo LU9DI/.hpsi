@@ -1,0 +1,81 @@
+{
+  "experiment": "alloc53 custo encode/decode container alloc50 medianas de 3, inferencia128 vs fp16 mesma sessao, signed, not G0",
+  "g0_approved": false,
+  "cycle": 53,
+  "thresholds": {
+    "write_s": 120.0,
+    "sign_s": 30.0,
+    "load_verify_s": 60.0,
+    "inference128_s": 90.0,
+    "ratio_vs_fp16": 25.0
+  },
+  "loadavg": [
+    1.72802734375,
+    3.3466796875,
+    4.1142578125
+  ],
+  "runs": [
+    {
+      "write_s": 11.858048226000392,
+      "sign_s": 1.9282627070006129,
+      "load_verify_s": 15.095415912001044,
+      "inference128_s": 5.806294320998859
+    },
+    {
+      "write_s": 12.485426727998856,
+      "sign_s": 1.7092018250004912,
+      "load_verify_s": 14.906521709001026,
+      "inference128_s": 6.611910405999879
+    },
+    {
+      "write_s": 12.001190979999592,
+      "sign_s": 2.3120008149999194,
+      "load_verify_s": 13.326541639000425,
+      "inference128_s": 4.804239356000835
+    }
+  ],
+  "medians_s": {
+    "write_s": 12.001190979999592,
+    "sign_s": 1.9282627070006129,
+    "load_verify_s": 14.906521709001026,
+    "inference128_s": 5.806294320998859
+  },
+  "fp16_forward128_runs_s": [
+    4.538670640000419,
+    4.771982838999975,
+    6.131509716000437
+  ],
+  "fp16_forward128_median_s": 4.771982838999975,
+  "ratio_candidate_vs_fp16": 1.2167466893522267,
+  "prior_alloc50_encode_phases_s": {
+    "refit_s": 355.9,
+    "calibration_s": 656.9,
+    "note": "registrado alloc50, nao rerodado"
+  },
+  "compression": 3.5092206815013904,
+  "linears_payload_bytes": 10757014,
+  "margin_bytes": 28339.142857143655,
+  "provenance_overhead_bytes": 5292,
+  "container_bytes": 113917187,
+  "dense_bytes_materialized": 0,
+  "allocation_probe": {
+    "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+    "kernel_peak_bytes": 635096,
+    "whole_fp16_bytes": 2097152,
+    "dense_bytes": 0
+  },
+  "checks": {
+    "compression_ok": true,
+    "no_dense_ok": true,
+    "allocation_ok": true,
+    "exact_roundtrip_ok": true,
+    "provenance_verified_ok": true,
+    "zero_churn_ok": true,
+    "write_budget_ok": true,
+    "sign_budget_ok": true,
+    "load_verify_budget_ok": true,
+    "inference_budget_ok": true,
+    "ratio_budget_ok": true
+  },
+  "verdict": "PASSOU"
+}
