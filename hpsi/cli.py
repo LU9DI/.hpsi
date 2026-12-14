@@ -67,6 +67,122 @@ def _extract(reader: HpsiReader, tensor: str, output: Path,
     return 0
 
 
+# Provenance key files are small JSON (hybrid public ~2.7 KB b64);
+# cap reads so a hostile path cannot make the CLI slurp gigabytes.
+_MAX_KEY_FILE_BYTES = 64 * 1024
+
+
+def _read_key_file(path: str, *, private: bool) -> dict:
+    p = Path(path)
+    if private and os.name == "posix":
+        mode = p.stat().st_mode & 0o777
+        if mode & 0o077:
+            raise ValueError(
+                f"private key file {path} is group/other accessible "
+                f"(mode {mode:03o}); chmod 600 it first")
+    with open(p, "rb") as handle:
+        raw = handle.read(_MAX_KEY_FILE_BYTES + 1)
+    if len(raw) > _MAX_KEY_FILE_BYTES:
+        raise ValueError(f"key file {path} exceeds "
+                         f"{_MAX_KEY_FILE_BYTES} bytes")
+    return json.loads(raw)
+
+
+def _write_new_file(path: Path, data: bytes, mode: int) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(path, flags, mode)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _provenance_command(args) -> int:
+    """keygen/sign/verify-provenance; provenance imported lazily so
+    the inspection CLI stays stdlib-only without the extra."""
+    from . import provenance
+    from .provenance import ProvenanceError
+    try:
+        if args.command == "provenance-keygen":
+            private_out, public_out = (Path(args.private_key_out),
+                                       Path(args.public_key_out))
+            if private_out == public_out:
+                print("error: private/public key paths must differ",
+                      file=sys.stderr)
+                return 1
+            for p in (private_out, public_out):
+                if p.exists() or p.is_symlink():
+                    print(f"error: {p} already exists; refusing to "
+                          "overwrite key material", file=sys.stderr)
+                    return 1
+            keys = provenance.generate_signing_keys(args.algorithm)
+            private_doc = provenance.export_private_keys(keys)
+            public_doc = provenance.export_public_keys(
+                provenance.public_keys(keys))
+            _write_new_file(private_out,
+                            json.dumps(private_doc, indent=2).encode()
+                            + b"\n", 0o600)
+            try:
+                _write_new_file(public_out,
+                                json.dumps(public_doc, indent=2).encode()
+                                + b"\n", 0o644)
+            except BaseException:
+                private_out.unlink(missing_ok=True)
+                raise
+            for entry in public_doc["keys"]:
+                print(f"{entry['algorithm']} fingerprint "
+                      f"{entry['key_fingerprint']}")
+            print(f"OK: private keys {private_out} (0600), "
+                  f"public keys {public_out}")
+            return 0
+        if args.command == "sign":
+            if Path(args.path).resolve() == Path(args.output).resolve():
+                print("error: sign output must differ from input",
+                      file=sys.stderr)
+                return 1
+            if Path(args.output).exists():
+                print(f"error: {args.output} already exists; "
+                      "refusing to overwrite", file=sys.stderr)
+                return 1
+            claims = {}
+            for item in args.claim or []:
+                key, sep, value = item.partition("=")
+                if not sep or not key:
+                    print(f"error: --claim must be KEY=VALUE, got "
+                          f"{item!r}", file=sys.stderr)
+                    return 1
+                claims[key] = value
+            keys = provenance.load_private_keys(
+                _read_key_file(args.private_key, private=True))
+            provenance.sign_container_file(args.path, args.output, keys,
+                                           claims=claims or None)
+            print(f"OK: signed container written to {args.output}")
+            return 0
+        # verify-provenance
+        trusted = provenance.load_public_keys(
+            _read_key_file(args.public_key, private=False))
+        manifest = provenance.verify_container_file(args.path, trusted)
+        if args.json:
+            print(json.dumps(manifest, indent=2, sort_keys=True))
+        else:
+            print(f"OK: provenance verified "
+                  f"({manifest['tensor_count']} tensors, root "
+                  f"{manifest['tensors_root_sha512'][:16]}...)")
+        return 0
+    except (ProvenanceError, HpsiError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="hpsi", description="HPSI container tools")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -114,7 +230,30 @@ def main(argv: list[str] | None = None) -> int:
         "--force", action="store_true",
         help="overwrite the output file if it exists",
     )
+    keygen = sub.add_parser(
+        "provenance-keygen",
+        help="generate hybrid Ed25519+ML-DSA-65 provenance keys")
+    keygen.add_argument("--private-key-out", required=True)
+    keygen.add_argument("--public-key-out", required=True)
+    keygen.add_argument("--algorithm", default="ed25519+mldsa65")
+    sign = sub.add_parser(
+        "sign", help="write a copy with a provenance envelope added")
+    sign.add_argument("path")
+    sign.add_argument("output")
+    sign.add_argument("--private-key", required=True)
+    sign.add_argument("--claim", action="append", metavar="KEY=VALUE",
+                      help="signed producer claim (repeatable)")
+    vprov = sub.add_parser(
+        "verify-provenance",
+        help="verify provenance against pinned public keys")
+    vprov.add_argument("path")
+    vprov.add_argument("--public-key", required=True)
+    vprov.add_argument("--json", action="store_true",
+                       help="emit the verified manifest as JSON")
     args = parser.parse_args(argv)
+
+    if args.command in ("provenance-keygen", "sign", "verify-provenance"):
+        return _provenance_command(args)
 
     try:
         limits = STRICT_LIMITS if args.strict_limits else DEFAULT_LIMITS
