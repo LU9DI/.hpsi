@@ -1,0 +1,187 @@
+{
+  "experiment": "alloc54 snap fino financiado pela margem (7/6,6/7,5/7) pos refit0.50+afim0.25, gate CAL_B, signed, not G0",
+  "g0_approved": false,
+  "cycle": 54,
+  "thresholds": {
+    "min_linears_compression": 3.5,
+    "cal_b_max_delta_vs_alloc50": 0.0006926059722900391,
+    "cal_b_gate_delta": 0.006
+  },
+  "inputs": {
+    "calibration_b": {
+      "text_sha256": "d4532cd9a62246e0f3903e7b7c1c90d65dff4631450c096631821212208f7e1f",
+      "token_ids_sha256": "db750c207d12979022dc77b0a980358b2c806fa78d42b98119a956539f2150ac",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "repro_alloc50_exact": true,
+  "variants": {
+    "alloc54-scales7_cb6": {
+      "tag": "alloc54-scales7_cb6",
+      "compression": 3.503218939583273,
+      "margin_bytes": 9910.142857143655,
+      "linears_payload_bytes": 10775443,
+      "provenance_overhead_bytes": 5304,
+      "cal_b": {
+        "base_nll": 1.3453803062438965,
+        "candidate_nll": 1.3443297147750854,
+        "delta_vs_base": -0.0010505914688110352
+      },
+      "container_unsigned": "/home/hatch/workspace/.hpsi-checkpoint/hpsi-predictive-alloc54-scales7_cb6.unsigned.hpsi",
+      "dense_bytes_materialized": 0,
+      "allocation_probe": {
+        "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+        "kernel_peak_bytes": 635040,
+        "whole_fp16_bytes": 2097152,
+        "dense_bytes": 0
+      },
+      "checks": {
+        "compression_ok": true,
+        "no_dense_ok": true,
+        "allocation_ok": true,
+        "exact_roundtrip_ok": true,
+        "provenance_verified_ok": true,
+        "zero_churn_ok": true
+      },
+      "eligible": true,
+      "snap_scales_keep": 7,
+      "snap_codebooks_keep": 6,
+      "snap": {
+        "scales": {
+          "keep_bits": 7,
+          "aux_bytes_before": 212678,
+          "aux_bytes_after": 157413,
+          "aux_saving_bytes": 55265,
+          "rel_rms": 0.0016721364809200168,
+          "rel_max": 0.0038910505827516317,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        },
+        "codebooks": {
+          "keep_bits": 6,
+          "aux_bytes_before": 404493,
+          "aux_bytes_after": 290909,
+          "aux_saving_bytes": 113584,
+          "rel_rms": 0.0033719365019351244,
+          "rel_max": 0.20000000298023224,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        }
+      }
+    },
+    "alloc54-scales6_cb7": {
+      "tag": "alloc54-scales6_cb7",
+      "compression": 3.499981873659126,
+      "margin_bytes": -55.85714285634458,
+      "linears_payload_bytes": 10785409,
+      "provenance_overhead_bytes": 5304,
+      "cal_b": {
+        "base_nll": 1.3453803062438965,
+        "candidate_nll": 1.3440258502960205,
+        "delta_vs_base": -0.0013544559478759766
+      },
+      "container_unsigned": "/home/hatch/workspace/.hpsi-checkpoint/hpsi-predictive-alloc54-scales6_cb7.unsigned.hpsi",
+      "dense_bytes_materialized": 0,
+      "allocation_probe": {
+        "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+        "kernel_peak_bytes": 635040,
+        "whole_fp16_bytes": 2097152,
+        "dense_bytes": 0
+      },
+      "checks": {
+        "compression_ok": false,
+        "no_dense_ok": true,
+        "allocation_ok": true,
+        "exact_roundtrip_ok": true,
+        "provenance_verified_ok": true,
+        "zero_churn_ok": true
+      },
+      "eligible": false,
+      "snap_scales_keep": 6,
+      "snap_codebooks_keep": 7,
+      "snap": {
+        "scales": {
+          "keep_bits": 6,
+          "aux_bytes_before": 212678,
+          "aux_bytes_after": 138996,
+          "aux_saving_bytes": 73682,
+          "rel_rms": 0.003304067999124527,
+          "rel_max": 0.007751937955617905,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        },
+        "codebooks": {
+          "keep_bits": 7,
+          "aux_bytes_before": 404493,
+          "aux_bytes_after": 319292,
+          "aux_saving_bytes": 85201,
+          "rel_rms": 0.0016921117203310132,
+          "rel_max": 0.03030303120613098,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        }
+      }
+    },
+    "alloc54-scales5_cb7": {
+      "tag": "alloc54-scales5_cb7",
+      "compression": 3.5059647047590956,
+      "margin_bytes": 18349.142857143655,
+      "linears_payload_bytes": 10767004,
+      "provenance_overhead_bytes": 5304,
+      "cal_b": {
+        "base_nll": 1.3453803062438965,
+        "candidate_nll": 1.345000147819519,
+        "delta_vs_base": -0.0003801584243774414
+      },
+      "container_unsigned": "/home/hatch/workspace/.hpsi-checkpoint/hpsi-predictive-alloc54-scales5_cb7.unsigned.hpsi",
+      "dense_bytes_materialized": 0,
+      "allocation_probe": {
+        "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+        "kernel_peak_bytes": 635040,
+        "whole_fp16_bytes": 2097152,
+        "dense_bytes": 0
+      },
+      "checks": {
+        "compression_ok": true,
+        "no_dense_ok": true,
+        "allocation_ok": true,
+        "exact_roundtrip_ok": true,
+        "provenance_verified_ok": true,
+        "zero_churn_ok": true
+      },
+      "eligible": true,
+      "snap_scales_keep": 5,
+      "snap_codebooks_keep": 7,
+      "snap": {
+        "scales": {
+          "keep_bits": 5,
+          "aux_bytes_before": 212678,
+          "aux_bytes_after": 120591,
+          "aux_saving_bytes": 92087,
+          "rel_rms": 0.006580700166523457,
+          "rel_max": 0.015384615398943424,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        },
+        "codebooks": {
+          "keep_bits": 7,
+          "aux_bytes_before": 404493,
+          "aux_bytes_after": 319292,
+          "aux_saving_bytes": 85201,
+          "rel_rms": 0.0016921117203310132,
+          "rel_max": 0.03030303120613098,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        }
+      }
+    }
+  },
+  "checks": {
+    "any_variant_not_worse_than_alloc50": true
+  },
+  "verdict": "PASSOU"
+}
