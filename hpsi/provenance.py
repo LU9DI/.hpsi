@@ -1,0 +1,462 @@
+"""Opt-in artifact provenance signatures (hybrid Ed25519 + ML-DSA).
+
+Provenance/integrity for ``.hpsi`` containers: a signed manifest
+binding every tensor (name, shape, dtype, codec, length and SHA-512
+of its logical bytes, folded into one root digest) is stored as an
+extra ``hpsi.provenance.envelope`` tensor. Signing is opt-in; the
+unsigned container format and defaults are unchanged, and this
+module is not imported by ``hpsi/__init__`` (the container core
+stays stdlib-only).
+
+Cryptography comes from the ``cryptography`` library only -- no
+home-grown algorithm. Feature detection is fail-closed: if the
+library or its ML-DSA support is absent, signing/verifying raise
+:class:`ProvenanceUnavailableError` instead of silently downgrading
+to a classical-only signature.
+
+Hybrid means both signatures over the same domain-separated
+manifest bytes, with the algorithm string itself inside the signed
+bytes: stripping the ML-DSA signature (or the Ed25519 one) and
+relabelling the envelope invalidates the remaining signature, and a
+hybrid policy additionally rejects single-algorithm envelopes
+outright. Public keys are never trusted from the artifact: the
+envelope carries only key fingerprints, and verification requires
+caller-pinned trusted public keys matching those fingerprints, so
+re-signing with an attacker's own key does not verify.
+
+This proves *who signed these exact bytes* under the pinned keys.
+It does not prove the model is safe, correct, or honestly trained.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from .format import (
+    BLOCK_STRUCT,
+    CODEC_RAW,
+    FORMAT_MAJOR,
+    FORMAT_MINOR,
+    HEADER_SIZE,
+    TENSOR_FIXED_STRUCT,
+    TENSOR_TAIL_STRUCT,
+    HpsiError,
+)
+from .reader import HpsiReader
+from .writer import TensorInput, write_container
+
+PROVENANCE_TENSOR_NAME = "hpsi.provenance.envelope"
+ENVELOPE_KIND = "hpsi-provenance-envelope"
+MANIFEST_KIND = "hpsi-container-provenance-v1"
+_DOMAIN = b"HPSI-PROVENANCE-V1\x00"
+_ROOT_DOMAIN = b"HPSI-TENSOR-ROOT-V1\x00"
+
+# Exact signature lengths per algorithm (FIPS 204 for ML-DSA).
+_SIGNATURE_BYTES = {
+    "ed25519": 64,
+    "mldsa44": 2420,
+    "mldsa65": 3309,
+    "mldsa87": 4627,
+}
+_MLDSA_LEVELS = (44, 65, 87)
+DEFAULT_ALGORITHM = "ed25519+mldsa65"
+
+
+class ProvenanceError(HpsiError):
+    """Provenance envelope missing, malformed, or does not verify."""
+
+
+class ProvenanceUnavailableError(ProvenanceError):
+    """``cryptography`` with ML-DSA support is not available.
+
+    Raised instead of falling back to a weaker signature scheme.
+    """
+
+
+def _load_crypto():
+    """Import the crypto backend, fail-closed (no silent downgrade)."""
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import (
+            ed25519,
+            mldsa,
+        )
+    except Exception as exc:  # ImportError or broken backend
+        raise ProvenanceUnavailableError(
+            "cryptography with ML-DSA support is required for "
+            "provenance signing/verification; refusing to downgrade"
+        ) from exc
+    for level in _MLDSA_LEVELS:
+        if not hasattr(mldsa, f"MLDSA{level}PrivateKey") or not hasattr(
+                mldsa, f"MLDSA{level}PublicKey"):
+            raise ProvenanceUnavailableError(
+                f"cryptography build lacks ML-DSA-{level}; "
+                "refusing to downgrade")
+    return ed25519, mldsa, serialization, InvalidSignature
+
+
+def _algorithm_components(algorithm) -> tuple:
+    """Validate an algorithm string; return its component tuple."""
+    if not isinstance(algorithm, str) or not algorithm:
+        raise ProvenanceError(f"invalid algorithm {algorithm!r}")
+    parts = tuple(algorithm.split("+"))
+    if len(parts) > 2 or len(set(parts)) != len(parts):
+        raise ProvenanceError(f"invalid algorithm {algorithm!r}")
+    for part in parts:
+        if part not in _SIGNATURE_BYTES:
+            raise ProvenanceError(f"unknown algorithm {part!r}")
+    if len(parts) == 2 and parts[0] != "ed25519":
+        raise ProvenanceError(
+            "hybrid algorithm must be 'ed25519+mldsa<level>'")
+    if len(parts) == 2 and not parts[1].startswith("mldsa"):
+        raise ProvenanceError(
+            "hybrid algorithm must be 'ed25519+mldsa<level>'")
+    return parts
+
+
+@dataclass(frozen=True)
+class ProvenancePolicy:
+    """What a verifier accepts. Default: hybrid Ed25519+ML-DSA-65 only.
+
+    ``allowed_algorithms`` is an exact allow-list (no negotiation);
+    ``require_hybrid`` additionally rejects any single-algorithm
+    envelope even if listed, so a downgrade cannot be configured
+    away by accident.
+    """
+
+    allowed_algorithms: tuple = (DEFAULT_ALGORITHM,)
+    require_hybrid: bool = True
+
+    def __post_init__(self):
+        if not self.allowed_algorithms:
+            raise ValueError("allowed_algorithms must be non-empty")
+        for algorithm in self.allowed_algorithms:
+            parts = _algorithm_components(algorithm)
+            if self.require_hybrid and len(parts) != 2:
+                raise ValueError(
+                    "require_hybrid policy cannot allow "
+                    f"single-algorithm {algorithm!r}")
+
+    def check(self, algorithm: str) -> tuple:
+        parts = _algorithm_components(algorithm)
+        if algorithm not in self.allowed_algorithms:
+            raise ProvenanceError(
+                f"algorithm {algorithm!r} not allowed by policy "
+                f"{self.allowed_algorithms!r} (downgrade rejected)")
+        if self.require_hybrid and len(parts) != 2:
+            raise ProvenanceError(
+                f"single-algorithm envelope {algorithm!r} rejected "
+                "under hybrid policy (downgrade rejected)")
+        return parts
+
+
+def _key_algorithm(key) -> str:
+    name = type(key).__name__
+    if name in ("Ed25519PrivateKey", "Ed25519PublicKey"):
+        return "ed25519"
+    for level in _MLDSA_LEVELS:
+        if name in (f"MLDSA{level}PrivateKey",
+                    f"MLDSA{level}PublicKey"):
+            return f"mldsa{level}"
+    raise ProvenanceError(f"unsupported key type {name!r}")
+
+
+def _public_raw_bytes(public_key) -> bytes:
+    _, _, serialization, _ = _load_crypto()
+    return public_key.public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+
+
+def key_fingerprint(public_key) -> str:
+    """SHA-256 fingerprint (hex) of a public key's raw encoding."""
+    _key_algorithm(public_key)
+    return hashlib.sha256(_public_raw_bytes(public_key)).hexdigest()
+
+
+def generate_signing_keys(algorithm: str = DEFAULT_ALGORITHM) -> tuple:
+    """Generate fresh private keys for *algorithm* (hybrid by default)."""
+    ed25519, mldsa, _, _ = _load_crypto()
+    keys = []
+    for part in _algorithm_components(algorithm):
+        if part == "ed25519":
+            keys.append(ed25519.Ed25519PrivateKey.generate())
+        else:
+            level = part[len("mldsa"):]
+            keys.append(getattr(mldsa, f"MLDSA{level}PrivateKey").generate())
+    return tuple(keys)
+
+
+def public_keys(private_keys) -> tuple:
+    return tuple(key.public_key() for key in private_keys)
+
+
+def _canonical_json(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False).encode("utf-8")
+
+
+def _signed_bytes(algorithm: str, manifest: dict) -> bytes:
+    # Algorithm inside the signed bytes: relabelling a hybrid
+    # envelope as single-algorithm invalidates the kept signature.
+    return (_DOMAIN + algorithm.encode("ascii") + b"\x00"
+            + _canonical_json(manifest))
+
+
+def sign_manifest(manifest: dict, private_keys) -> dict:
+    """Sign *manifest* with every key in *private_keys*; return envelope."""
+    _load_crypto()
+    if not isinstance(manifest, dict):
+        raise ProvenanceError("manifest must be a dict")
+    # Round-trip check: only plain JSON values may be signed, so the
+    # verifier recomputes byte-identical canonical form.
+    try:
+        manifest = json.loads(_canonical_json(manifest))
+    except (TypeError, ValueError) as exc:
+        raise ProvenanceError(f"manifest is not JSON data: {exc}") from exc
+    private_keys = tuple(private_keys)
+    if not private_keys:
+        raise ProvenanceError("at least one signing key is required")
+    algorithms = [_key_algorithm(key) for key in private_keys]
+    if len(set(algorithms)) != len(algorithms):
+        raise ProvenanceError("duplicate signing algorithm")
+    ordered = sorted(zip(algorithms, private_keys),
+                     key=lambda pair: pair[0] != "ed25519")
+    algorithm = "+".join(part for part, _ in ordered)
+    _algorithm_components(algorithm)
+    message = _signed_bytes(algorithm, manifest)
+    signatures = [{
+        "algorithm": part,
+        "key_fingerprint": key_fingerprint(key.public_key()),
+        "signature": base64.b64encode(key.sign(message)).decode("ascii"),
+    } for part, key in ordered]
+    return {
+        "kind": ENVELOPE_KIND,
+        "version": 1,
+        "algorithm": algorithm,
+        "manifest": manifest,
+        "signatures": signatures,
+    }
+
+
+def verify_envelope(envelope, trusted_public_keys,
+                    policy: ProvenancePolicy | None = None) -> dict:
+    """Verify *envelope* against pinned *trusted_public_keys*.
+
+    Fail-closed on every deviation: malformed schema, unknown or
+    policy-disallowed algorithm, missing/extra signature component,
+    unpinned fingerprint, wrong key, or invalid signature. Returns
+    the verified manifest.
+    """
+    _, _, _, invalid_signature = _load_crypto()
+    policy = policy if policy is not None else ProvenancePolicy()
+    if not isinstance(envelope, dict) or set(envelope) != {
+            "kind", "version", "algorithm", "manifest", "signatures"}:
+        raise ProvenanceError("malformed provenance envelope")
+    if envelope["kind"] != ENVELOPE_KIND or envelope["version"] != 1:
+        raise ProvenanceError("unknown provenance envelope kind/version")
+    algorithm = envelope["algorithm"]
+    parts = policy.check(algorithm)
+    manifest = envelope["manifest"]
+    if not isinstance(manifest, dict):
+        raise ProvenanceError("envelope manifest must be an object")
+    signatures = envelope["signatures"]
+    if not isinstance(signatures, list) or len(signatures) != len(parts):
+        raise ProvenanceError(
+            "signature components do not match envelope algorithm")
+    trusted = {}
+    for key in trusted_public_keys or ():
+        trusted[(_key_algorithm(key), key_fingerprint(key))] = key
+    if not trusted:
+        raise ProvenanceError(
+            "no trusted public keys pinned; refusing to verify "
+            "against artifact-supplied keys")
+    message = _signed_bytes(algorithm, manifest)
+    seen = set()
+    for entry in signatures:
+        if not isinstance(entry, dict) or set(entry) != {
+                "algorithm", "key_fingerprint", "signature"}:
+            raise ProvenanceError("malformed signature entry")
+        part = entry["algorithm"]
+        if part not in parts or part in seen:
+            raise ProvenanceError(
+                "signature components do not match envelope algorithm")
+        seen.add(part)
+        fingerprint = entry["key_fingerprint"]
+        key = trusted.get((part, fingerprint))
+        if key is None:
+            raise ProvenanceError(
+                f"signing key {part}/{fingerprint} is not pinned "
+                "as trusted")
+        try:
+            signature = base64.b64decode(entry["signature"],
+                                         validate=True)
+        except Exception as exc:
+            raise ProvenanceError("signature is not valid base64") from exc
+        if len(signature) != _SIGNATURE_BYTES[part]:
+            raise ProvenanceError(
+                f"{part} signature length {len(signature)} != "
+                f"{_SIGNATURE_BYTES[part]}")
+        try:
+            key.verify(signature, message)
+        except invalid_signature as exc:
+            raise ProvenanceError(
+                f"{part} signature does not verify") from exc
+    if seen != set(parts):
+        raise ProvenanceError(
+            "signature components do not match envelope algorithm")
+    return manifest
+
+
+def _tensor_entry(name, shape, dtype, codec, logical_bytes, digest):
+    return {
+        "name": name,
+        "shape": [int(dim) for dim in shape],
+        "dtype": dtype,
+        "codec": int(codec),
+        "logical_bytes": int(logical_bytes),
+        "sha512": digest,
+    }
+
+
+def _root_digest(entries) -> str:
+    hasher = hashlib.sha512(_ROOT_DOMAIN)
+    for entry in sorted(entries, key=lambda e: e["name"]):
+        hasher.update(_canonical_json(entry))
+        hasher.update(b"\x00")
+    return hasher.hexdigest()
+
+
+def _manifest_from_entries(entries, claims) -> dict:
+    return {
+        "kind": MANIFEST_KIND,
+        "format": {"major": FORMAT_MAJOR, "minor": FORMAT_MINOR},
+        "tensor_count": len(entries),
+        "total_logical_bytes": sum(e["logical_bytes"] for e in entries),
+        "tensors_root_sha512": _root_digest(entries),
+        "claims": claims or {},
+    }
+
+
+def sign_container_tensors(tensors, private_keys, claims=None) -> list:
+    """Return *tensors* plus a signed provenance envelope tensor.
+
+    The signed manifest binds every other tensor by name, shape,
+    dtype, codec, length and SHA-512 root digest, plus optional
+    producer *claims* (plain JSON; signed, therefore attributable,
+    but still only as true as the signer). Input list is not mutated.
+    """
+    tensors = list(tensors)
+    if any(t.name == PROVENANCE_TENSOR_NAME for t in tensors):
+        raise ProvenanceError("container already carries provenance")
+    entries = [
+        _tensor_entry(t.name, t.shape, t.dtype, CODEC_RAW, len(t.data),
+                      hashlib.sha512(bytes(t.data)).hexdigest())
+        for t in tensors
+    ]
+    envelope = sign_manifest(_manifest_from_entries(entries, claims),
+                             private_keys)
+    encoded = _canonical_json(envelope)
+    return tensors + [TensorInput(PROVENANCE_TENSOR_NAME,
+                                  (len(encoded),), "u8", encoded)]
+
+
+def _reader_entries(reader: HpsiReader):
+    entries = []
+    for tensor in reader.tensors:
+        if tensor.name == PROVENANCE_TENSOR_NAME:
+            continue
+        hasher = hashlib.sha512()
+        for block in reader.iter_tensor_blocks(tensor.name):
+            hasher.update(block)
+        entries.append(_tensor_entry(
+            tensor.name, tensor.shape, tensor.dtype, tensor.codec,
+            tensor.logical_bytes, hasher.hexdigest()))
+    return entries
+
+
+def verify_container_reader(reader: HpsiReader, trusted_public_keys,
+                            policy: ProvenancePolicy | None = None) -> dict:
+    """Verify a container's provenance envelope; return its manifest.
+
+    Recomputes the tensor root digest from the actual payload bytes
+    (CRC-verified per block by the reader) and requires an exact
+    manifest match plus policy-conformant signatures from pinned
+    keys. Any tampering with a tensor, the manifest, or a signature
+    is rejected.
+    """
+    names = [t.name for t in reader.tensors]
+    if names.count(PROVENANCE_TENSOR_NAME) != 1:
+        raise ProvenanceError(
+            "container has no provenance envelope (unsigned artifact "
+            "rejected under provenance policy)")
+    raw = reader.read_tensor(PROVENANCE_TENSOR_NAME)
+    try:
+        envelope = json.loads(raw)
+    except (TypeError, ValueError) as exc:
+        raise ProvenanceError("provenance envelope is not JSON") from exc
+    manifest = verify_envelope(envelope, trusted_public_keys, policy)
+    expected = _manifest_from_entries(_reader_entries(reader),
+                                      manifest.get("claims"))
+    if manifest != expected:
+        raise ProvenanceError(
+            "container tensors do not match signed provenance "
+            "manifest (tampered artifact rejected)")
+    return manifest
+
+
+def sign_container_file(in_path, out_path, private_keys, claims=None):
+    """Copy a container to *out_path* with a provenance envelope added."""
+    with HpsiReader.open(in_path) as reader:
+        reader.verify()
+        tensors = [
+            TensorInput(t.name, t.shape, t.dtype,
+                        reader.read_tensor(t.name))
+            for t in reader.tensors
+        ]
+    return write_container(
+        out_path, sign_container_tensors(tensors, private_keys, claims))
+
+
+def verify_container_file(path, trusted_public_keys,
+                          policy: ProvenancePolicy | None = None) -> dict:
+    """Open, CRC-verify and provenance-verify a container file."""
+    with HpsiReader.open(path) as reader:
+        reader.verify()
+        return verify_container_reader(reader, trusted_public_keys, policy)
+
+
+def provenance_overhead_bytes(reader: HpsiReader) -> int:
+    """Exact file-size delta the envelope tensor adds to this container.
+
+    Recomputes the deterministic writer layout with and without the
+    provenance tensor (directories, block entries and alignment
+    padding included), so payload accounting stays honest.
+    """
+    descriptors = list(reader.tensors)
+    if PROVENANCE_TENSOR_NAME not in {t.name for t in descriptors}:
+        return 0
+
+    def layout(items) -> int:
+        tensor_dir = 4 + sum(
+            TENSOR_FIXED_STRUCT.size + len(t.name.encode("ascii"))
+            + len(t.shape) * 8 + TENSOR_TAIL_STRUCT.size for t in items)
+        blocks = sum(t.block_count for t in items)
+        block_dir = 4 + blocks * BLOCK_STRUCT.size
+        directories_end = HEADER_SIZE + tensor_dir + block_dir
+        payload_offset = ((directories_end + 7) // 8 * 8
+                          if items else directories_end)
+        return payload_offset + sum(t.logical_bytes for t in items)
+
+    unsigned = [t for t in descriptors
+                if t.name != PROVENANCE_TENSOR_NAME]
+    return layout(descriptors) - layout(unsigned)
+
+
+def envelope_tensor_bytes(envelope: dict) -> int:
+    """Stored size of an envelope as a container tensor (logical bytes)."""
+    return len(_canonical_json(envelope))

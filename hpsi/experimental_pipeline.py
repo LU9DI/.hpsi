@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from . import codec, entropy
+from . import provenance as _provenance
 from .reader import HpsiReader
 from .writer import TensorInput, write_container
 
@@ -84,6 +85,7 @@ class EncodedModel:
     entropy_codes: bool = False  # rANS-code code planes in container
     entropy_aux: bool = False  # + byte-split rANS scales/codebooks (v4)
     _entropy_cache: dict = field(default_factory=dict, repr=False)
+    provenance_overhead_bytes: int = 0  # set by signed write_encoded
 
     @property
     def effective_residual(self) -> tuple:
@@ -132,7 +134,7 @@ class EncodedModel:
             coded = sum(rep.artifact_bytes for rep in self.reps.values())
         residual = sum(arr.nbytes for name, arr in self.raw.items()
                        if name in self.effective_residual)
-        return int(coded + residual)
+        return int(coded + residual + self.provenance_overhead_bytes)
 
     @property
     def embeddings_payload_bytes(self) -> int:
@@ -333,8 +335,16 @@ def _manifest(encoded: EncodedModel) -> dict:
     }
 
 
-def write_encoded(path, encoded: EncodedModel) -> Path:
-    """Write ``encoded`` as a v0 .hpsi container (manifest + raw tensors)."""
+def write_encoded(path, encoded: EncodedModel, *,
+                  provenance_private_keys=None,
+                  provenance_claims=None) -> Path:
+    """Write ``encoded`` as a v0 .hpsi container (manifest + raw tensors).
+
+    Opt-in provenance: with ``provenance_private_keys`` (hybrid
+    Ed25519+ML-DSA by default, see ``hpsi.provenance``) a signed
+    envelope tensor binding every other tensor is added; without it
+    the written bytes are exactly the unsigned container as before.
+    """
     tensors = []
     manifest = json.dumps(_manifest(encoded), sort_keys=True).encode()
     tensors.append(TensorInput(MANIFEST_NAME, (len(manifest),), "u8",
@@ -384,6 +394,15 @@ def write_encoded(path, encoded: EncodedModel) -> Path:
     for name, arr in sorted(encoded.raw.items()):
         tensors.append(TensorInput(name, arr.shape, "f16",
                                    np.ascontiguousarray(arr).tobytes()))
+    if provenance_private_keys is not None:
+        tensors = _provenance.sign_container_tensors(
+            tensors, provenance_private_keys, provenance_claims)
+        written = write_container(path, tensors)
+        with HpsiReader.open(written) as reader:
+            encoded.provenance_overhead_bytes = (
+                _provenance.provenance_overhead_bytes(reader))
+        return written
+    encoded.provenance_overhead_bytes = 0
     return write_container(path, tensors)
 
 
@@ -422,17 +441,20 @@ class ExperimentalModel:
     embed_reps: dict = field(default_factory=dict)
     residual: tuple | None = None  # fp16 QKV names; None = all QKV
     stored_linears_payload_bytes: int | None = None  # entropy containers
+    provenance_manifest: dict | None = None  # set only when verified
+    provenance_overhead_bytes: int = 0  # envelope+directory delta
 
     @property
     def linears_payload_bytes(self) -> int:
         if self.stored_linears_payload_bytes is not None:
-            return int(self.stored_linears_payload_bytes)
+            return int(self.stored_linears_payload_bytes
+                       + self.provenance_overhead_bytes)
         coded = sum(rep.artifact_bytes for rep in self.reps.values())
         residual = sum(self.raw[n].size * 2
                        for n in (residual_names(self.layers)
                                  if self.residual is None
                                  else self.residual))
-        return int(coded + residual)
+        return int(coded + residual + self.provenance_overhead_bytes)
 
     @property
     def embeddings_payload_bytes(self) -> int:
@@ -464,14 +486,33 @@ class ExperimentalModel:
         return float(np.exp(nll)), float(nll)
 
 
-def load_encoded(path) -> ExperimentalModel:
+def load_encoded(path, *, provenance_policy=None,
+                 trusted_public_keys=None) -> ExperimentalModel:
     """Open + verify a container written by :func:`write_encoded` and
     decode it into reps/raw tensors. Raises ValueError on a manifest
-    that does not describe the container exactly."""
+    that does not describe the container exactly.
+
+    Opt-in provenance: with ``provenance_policy`` the signed envelope
+    must verify against pinned ``trusted_public_keys`` before any
+    tensor is decoded (unsigned/downgraded/tampered artifacts are
+    rejected); the verified manifest is exposed on the model and the
+    envelope overhead is counted in ``linears_payload_bytes``.
+    Without a policy, behaviour is as before except that a present
+    envelope tensor is tolerated and its overhead counted -- it is
+    NOT verified and ``provenance_manifest`` stays None.
+    """
+    if trusted_public_keys is not None and provenance_policy is None:
+        raise ValueError(
+            "trusted_public_keys requires an explicit provenance_policy")
     path = Path(path)
     with HpsiReader.open(path) as reader:
         reader.verify()
         names = {t.name for t in reader.tensors}
+        provenance_manifest = None
+        provenance_overhead = _provenance.provenance_overhead_bytes(reader)
+        if provenance_policy is not None:
+            provenance_manifest = _provenance.verify_container_reader(
+                reader, trusted_public_keys, provenance_policy)
         if MANIFEST_NAME not in names:
             raise ValueError("container has no experimental manifest")
         manifest = json.loads(reader.read_tensor(MANIFEST_NAME))
@@ -479,6 +520,8 @@ def load_encoded(path) -> ExperimentalModel:
                                         MANIFEST_KIND_V3, MANIFEST_KIND_V4):
             raise ValueError(f"unknown manifest kind {manifest.get('kind')!r}")
         expected = {MANIFEST_NAME}
+        if _provenance.PROVENANCE_TENSOR_NAME in names:
+            expected.add(_provenance.PROVENANCE_TENSOR_NAME)
         reps = {}
         stored_payload = 0
         aux_freqs = None
@@ -597,7 +640,9 @@ def load_encoded(path) -> ExperimentalModel:
             stored_linears_payload_bytes=(stored_payload
                                           if manifest["kind"] in
                                           (MANIFEST_KIND_V3, MANIFEST_KIND_V4)
-                                          else None))
+                                          else None),
+            provenance_manifest=provenance_manifest,
+            provenance_overhead_bytes=provenance_overhead)
 
 
 def input_fingerprint(text: str, ids) -> dict:
