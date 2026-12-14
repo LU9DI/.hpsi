@@ -1,0 +1,132 @@
+{
+  "experiment": "pipeline stability 2 calibrations x 3 evaluations, QKV6 residual+calib5, pythia-70m, not G0",
+  "thresholds": {
+    "max_degradation": 0.05,
+    "max_eval_spread": 0.03,
+    "max_cal_sensitivity": 0.02,
+    "min_linears_compression": 1.9,
+    "no_dense": "dense_bytes==0"
+  },
+  "inputs": {
+    "cal_a_cooking_city": {
+      "text_sha256": "85eeb23de88b9be5bcd296121bbfa721f55a09142dbc28aa11ec88ed1b167b42",
+      "token_ids_sha256": "3f2f52ed85937b6fa4d6f4541fbc83a4ac90b3d8752f2af15ba51672da0a45d7",
+      "tokens": 512
+    },
+    "cal_b_bakery_river": {
+      "text_sha256": "d4532cd9a62246e0f3903e7b7c1c90d65dff4631450c096631821212208f7e1f",
+      "token_ids_sha256": "db750c207d12979022dc77b0a980358b2c806fa78d42b98119a956539f2150ac",
+      "tokens": 512
+    },
+    "eval_a_steam": {
+      "text_sha256": "62d0635b3e25d2d15d4cf07d86659a1ae0f141bf4ad2e69c7d8687bdc8644b4a",
+      "token_ids_sha256": "500b2a3964e1efc56460d2b9dd7276b3d167a3a32620a148b37b9b8a86ca5520",
+      "tokens": 512
+    },
+    "eval_b_ports": {
+      "text_sha256": "3e91b389c89a73338f656ec10ba1b72e8c2678bf5bc2c847f7ccb16dee99c798",
+      "token_ids_sha256": "35feca85b047d5b5e81916b39517194fa184502765dd1a9631a8db5e07b3b8a7",
+      "tokens": 512
+    },
+    "eval_c_leaves_code": {
+      "text_sha256": "1acc9e38a35625d60b774be79953a21f6b97d3e95a7c158d5589c7d2636d76fb",
+      "token_ids_sha256": "be13323fd259afdb49620fc583555e7cf639f9ef84809c6b114ec60c88b507ac",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "cells": [
+    {
+      "calibration": "cal_a_cooking_city",
+      "evaluation": "eval_a_steam",
+      "fp16_ppl": 5.05008183919333,
+      "ppl": 5.0864129066467285,
+      "nll": 1.626572847366333,
+      "ppl_degradation": 0.007194154195964808,
+      "compression": 2.0,
+      "container_bytes": 122026758,
+      "dense_bytes": 0,
+      "encode_s": 314.261420629,
+      "inference_s": 38.975228138000034
+    },
+    {
+      "calibration": "cal_a_cooking_city",
+      "evaluation": "eval_b_ports",
+      "fp16_ppl": 3.3068491234092874,
+      "ppl": 3.333108425140381,
+      "nll": 1.2039053440093994,
+      "ppl_degradation": 0.007940882922417902,
+      "compression": 2.0,
+      "container_bytes": 122026758,
+      "dense_bytes": 0,
+      "encode_s": 314.261420629,
+      "inference_s": 38.25587228699999
+    },
+    {
+      "calibration": "cal_a_cooking_city",
+      "evaluation": "eval_c_leaves_code",
+      "fp16_ppl": 3.224839957870781,
+      "ppl": 3.3046698570251465,
+      "nll": 1.1953365802764893,
+      "ppl_degradation": 0.02475468556494609,
+      "compression": 2.0,
+      "container_bytes": 122026758,
+      "dense_bytes": 0,
+      "encode_s": 314.261420629,
+      "inference_s": 37.594981809000046
+    },
+    {
+      "calibration": "cal_b_bakery_river",
+      "evaluation": "eval_a_steam",
+      "fp16_ppl": 5.05008183919333,
+      "ppl": 5.097846508026123,
+      "nll": 1.628818154335022,
+      "ppl_degradation": 0.009458196986451561,
+      "compression": 2.0,
+      "container_bytes": 122026758,
+      "dense_bytes": 0,
+      "encode_s": 315.686228239,
+      "inference_s": 34.90754850199994
+    },
+    {
+      "calibration": "cal_b_bakery_river",
+      "evaluation": "eval_b_ports",
+      "fp16_ppl": 3.3068491234092874,
+      "ppl": 3.388152837753296,
+      "nll": 1.2202849388122559,
+      "ppl_degradation": 0.024586460195131776,
+      "compression": 2.0,
+      "container_bytes": 122026758,
+      "dense_bytes": 0,
+      "encode_s": 315.686228239,
+      "inference_s": 38.266570632000025
+    },
+    {
+      "calibration": "cal_b_bakery_river",
+      "evaluation": "eval_c_leaves_code",
+      "fp16_ppl": 3.224839957870781,
+      "ppl": 3.290278911590576,
+      "nll": 1.1909723281860352,
+      "ppl_degradation": 0.020292155447925397,
+      "compression": 2.0,
+      "container_bytes": 122026758,
+      "dense_bytes": 0,
+      "encode_s": 315.686228239,
+      "inference_s": 55.803439317000084
+    }
+  ],
+  "worst_degradation": 0.02475468556494609,
+  "eval_spread": 0.01756053136898128,
+  "cal_sensitivity": 0.016645577272713874,
+  "checks": {
+    "worst_cell_ok": true,
+    "eval_spread_ok": true,
+    "cal_sensitivity_ok": true,
+    "compression_ok": true,
+    "no_dense_ok": true
+  },
+  "verdict": "PASSOU"
+}

@@ -75,12 +75,18 @@ class EncodedModel:
     layers: int = 0
     stages: int = STAGES
     group: int = GROUP
+    residual: tuple | None = None  # fp16 QKV names; None = all QKV
+
+    @property
+    def effective_residual(self) -> tuple:
+        return (residual_names(self.layers) if self.residual is None
+                else tuple(self.residual))
 
     @property
     def linears_payload_bytes(self) -> int:
         coded = sum(rep.artifact_bytes for rep in self.reps.values())
         residual = sum(arr.nbytes for name, arr in self.raw.items()
-                       if name in residual_names(self.layers))
+                       if name in self.effective_residual)
         return int(coded + residual)
 
     @property
@@ -173,7 +179,7 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
 
 def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
                  sample_size=SAMPLE_SIZE, iterations=ITERATIONS,
-                 embedding_bits=0):
+                 embedding_bits=0, coded_qkv_layers=(), qkv_stages=6):
     """Encode fp32/fp16 ``weights`` with the approved configuration.
 
     Calibration moments come from a dense forward over ``cal_ids``
@@ -190,13 +196,16 @@ def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
              {n: a.astype(np.float32) for n, a in raw.items()},
              layers, cal_ids, capture=capture)
     moments = {k: codec.diagonal_moments(v) for k, v in capture.items()}
-    encoded = EncodedModel(layers=layers, stages=stages, group=group)
-    residual = set(residual_names(layers))
+    coded_qkv = {residual_names(layers)[i] for i in coded_qkv_layers}
+    residual = set(residual_names(layers)) - coded_qkv
+    encoded = EncodedModel(layers=layers, stages=stages, group=group,
+                           residual=tuple(sorted(residual)))
     for name in linear_names(layers):
         if name in residual:
             continue  # stays in raw as fp16 residual
         encoded.reps[name] = codec.train_scaled_additive(
-            np.asarray(weights[name], np.float32), stages, group=group,
+            np.asarray(weights[name], np.float32),
+            qkv_stages if name in coded_qkv else stages, group=group,
             moments=moments.get(name), sample_size=sample_size,
             iterations=iterations, init="kmeans++")
         del raw[name]
@@ -228,7 +237,8 @@ def quantize_model_embeddings(model, head_moments, *, bits=EMBED_BITS,
     fp16 embeddings (head weighted by CAL ``head_moments``), keep the
     already-coded linears and remaining raw tensors untouched."""
     encoded = EncodedModel(reps=dict(model.reps), layers=model.layers,
-                           stages=model.manifest["stages"], group=group)
+                           stages=model.manifest["stages"], group=group,
+                           residual=tuple(model.manifest["residual"]))
     encoded.embed_reps[EMBED_NAMES[0]] = codec.quantize_int(
         model.raw[EMBED_NAMES[0]], bits, group=group)
     encoded.embed_reps[EMBED_NAMES[1]] = codec.train_scaled_additive(
@@ -254,7 +264,7 @@ def _manifest(encoded: EncodedModel) -> dict:
         "kind": MANIFEST_KIND_V2 if encoded.embed_reps else MANIFEST_KIND,
         "layers": encoded.layers,
         "stages": encoded.stages, "group": encoded.group,
-        "residual": residual_names(encoded.layers),
+        "residual": list(encoded.effective_residual),
         "coded": {name: {"shape": list(rep.shape), "dim": rep.dim,
                          "group": rep.group, "stages": rep.stages}
                   for name, rep in sorted(encoded.reps.items())},
@@ -331,12 +341,15 @@ class ExperimentalModel:
     container_bytes: int = 0
     stats: object = field(default_factory=codec.KernelStats)
     embed_reps: dict = field(default_factory=dict)
+    residual: tuple | None = None  # fp16 QKV names; None = all QKV
 
     @property
     def linears_payload_bytes(self) -> int:
         coded = sum(rep.artifact_bytes for rep in self.reps.values())
         residual = sum(self.raw[n].size * 2
-                       for n in residual_names(self.layers))
+                       for n in (residual_names(self.layers)
+                                 if self.residual is None
+                                 else self.residual))
         return int(coded + residual)
 
     @property
@@ -441,9 +454,92 @@ def load_encoded(path) -> ExperimentalModel:
         if names != expected:
             raise ValueError(
                 f"container tensors != manifest: {sorted(names ^ expected)}")
-        if set(manifest["residual"]) != set(residual_names(manifest["layers"])):
-            raise ValueError("manifest residual set is not all QKV tensors")
+        qkv = set(residual_names(manifest["layers"]))
+        residual = set(manifest["residual"])
+        if not residual <= qkv or residual & set(reps) or \
+                residual | (qkv & set(reps)) != qkv:
+            raise ValueError("manifest residual/coded QKV partition invalid")
         return ExperimentalModel(reps=reps, raw=raw, embed_reps=embed_reps,
                                  layers=manifest["layers"],
                                  manifest=manifest,
-                                 container_bytes=path.stat().st_size)
+                                 container_bytes=path.stat().st_size,
+                                 residual=tuple(sorted(residual)))
+
+
+def input_fingerprint(text: str, ids) -> dict:
+    """SHA-256 of source text and of the exact token-id sequence used,
+    so calibration/evaluation disjointness is auditable, not asserted."""
+    import hashlib
+    ids = np.asarray(ids, dtype=np.int64)
+    return {"text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+            "token_ids_sha256": hashlib.sha256(ids.tobytes()).hexdigest(),
+            "tokens": int(len(ids))}
+
+
+def stability_verdict(cells, *, max_degradation=0.05, max_eval_spread=0.03,
+                      max_cal_sensitivity=0.02, min_compression=1.9):
+    """Verdict for a calibration x evaluation stability grid.
+
+    ``cells``: iterable of dicts with ``calibration``, ``evaluation``,
+    ``ppl_degradation``, ``compression``, ``dense_bytes``. PASSOU iff
+    every cell degrades <= ``max_degradation``, the degradation spread
+    across evaluations (per calibration) <= ``max_eval_spread``, the
+    spread across calibrations (per evaluation) <=
+    ``max_cal_sensitivity``, and compression/dense hold in every cell.
+    Pure function; thresholds are the caller's pre-fixed contract.
+    """
+    cells = list(cells)
+    if not cells:
+        raise ValueError("stability grid is empty")
+    def spread(key, group):
+        vals = {}
+        for c in cells:
+            vals.setdefault(c[group], []).append(c[key])
+        return max(max(v) - min(v) for v in vals.values())
+    eval_spread = spread("ppl_degradation", "calibration")
+    cal_sens = spread("ppl_degradation", "evaluation")
+    worst = max(c["ppl_degradation"] for c in cells)
+    checks = dict(
+        worst_cell_ok=worst <= max_degradation,
+        eval_spread_ok=eval_spread <= max_eval_spread,
+        cal_sensitivity_ok=cal_sens <= max_cal_sensitivity,
+        compression_ok=all(c["compression"] >= min_compression
+                           for c in cells),
+        no_dense_ok=all(c["dense_bytes"] == 0 for c in cells))
+    return dict(worst_degradation=worst, eval_spread=eval_spread,
+                cal_sensitivity=cal_sens, checks=checks,
+                passed=all(checks.values()))
+
+
+def select_coded_subset(candidates, needed_saving):
+    """Exact predictive selection (not greedy): choose the subset of
+    ``candidates`` (dicts with ``name``, ``saving_bytes``,
+    ``predicted_delta``) minimising total predicted delta subject to
+    total saving >= ``needed_saving``; ties break to the smallest
+    saving (minimal downgrade from the proven configuration, extra
+    compression is not rewarded). Exact DP over subsets; raises
+    ValueError if the saving is unreachable."""
+    # dp[saving] = (predicted, names tuple); prune dominated states
+    dp = {0: (0.0, ())}
+    for cand in candidates:
+        for saving, (pred, names) in list(dp.items()):
+            ns = saving + int(cand["saving_bytes"])
+            npred = pred + float(cand["predicted_delta"])
+            cur = dp.get(ns)
+            if cur is None or npred < cur[0]:
+                dp[ns] = (npred, names + (cand["name"],))
+        # keep only Pareto-optimal (saving, predicted) states
+        best, keep = None, {}
+        for saving in sorted(dp, reverse=True):
+            pred, names = dp[saving]
+            if best is None or pred <= best:
+                keep[saving] = (pred, names)
+                best = pred
+        dp = keep
+    feasible = [(pred, saving, names) for saving, (pred, names)
+                in dp.items() if saving >= needed_saving]
+    if not feasible:
+        raise ValueError("needed saving unreachable from candidates")
+    pred, saving, names = min(feasible)
+    return dict(selected=list(names), saving_bytes=int(saving),
+                predicted_delta=float(pred))
