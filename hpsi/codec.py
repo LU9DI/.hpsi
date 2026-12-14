@@ -3310,6 +3310,39 @@ def fit_scales_output_matching(w, rep, x, ridge=0.01):
         dim=rep.dim, group=rep.group)
 
 
+def snap_scales_mantissa(rep, keep_bits=6):
+    """Round stored scales to a coarser fp16 mantissa grid.
+
+    Keeps ``keep_bits`` of the 10 fp16 mantissa bits (round-to-nearest
+    on the magnitude bits, so sign is preserved); the dropped low
+    bits become zero, which collapses the low-byte alphabet of the
+    byte-split rANS aux stream (scales aux economy) at a bounded
+    relative scale error of ``2**-(keep_bits+1)``. Codes and
+    codebooks are untouched and the snapped values are exactly what
+    the container stores, so roundtrip stays exact. Elements whose
+    snap would become zero or non-finite keep their stored value.
+    Encoder-side only; byte saving must be measured on the actual
+    aux stream by the caller.
+    """
+    keep_bits = _require_int(keep_bits, "keep_bits")
+    if not 1 <= keep_bits <= 10:
+        raise ValueError("keep_bits must be in [1, 10]")
+    rep._validate()
+    if keep_bits == 10:
+        return rep
+    drop = 10 - keep_bits
+    bits = rep.scales.view(np.uint16).astype(np.uint32)
+    snapped = ((bits + (1 << (drop - 1)))
+               & ~np.uint32((1 << drop) - 1)).astype(np.uint16)
+    scales = snapped.view(np.float16)
+    bad = ~np.isfinite(scales) | (scales == 0)
+    if bad.any():
+        scales = np.where(bad, rep.scales, scales).astype(np.float16)
+    return ScaledAdditiveRepresentation(
+        rep.codes, rep.codebooks, np.ascontiguousarray(scales),
+        rep.shape, dim=rep.dim, group=rep.group)
+
+
 def affine_output_calibration(w, rep, x, bias, shrinkage=0.5):
     """Per-output-row alpha/beta matching dense output on ``x``.
 
