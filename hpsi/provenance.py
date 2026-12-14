@@ -195,6 +195,144 @@ def public_keys(private_keys) -> tuple:
     return tuple(key.public_key() for key in private_keys)
 
 
+# Key-file format (CLI keygen/sign/verify-provenance). Private keys
+# are 32-byte raw seeds for both Ed25519 and ML-DSA (FIPS 204 seed);
+# public keys are the raw encodings. Loading is strict/fail-closed:
+# exact schema, algorithm consistent with entries, exact lengths,
+# base64 validated, public fingerprints recomputed and matched.
+PRIVATE_KEY_FILE_KIND = "hpsi-provenance-private-keys"
+PUBLIC_KEY_FILE_KIND = "hpsi-provenance-public-keys"
+_PRIVATE_KEY_BYTES = {"ed25519": 32, "mldsa44": 32, "mldsa65": 32,
+                      "mldsa87": 32}
+_PUBLIC_KEY_BYTES = {"ed25519": 32, "mldsa44": 1312, "mldsa65": 1952,
+                     "mldsa87": 2592}
+
+
+def _ordered_keys(keys):
+    algorithms = [_key_algorithm(key) for key in keys]
+    if not algorithms or len(set(algorithms)) != len(algorithms):
+        raise ProvenanceError("keys must be non-empty, one per algorithm")
+    ordered = sorted(zip(algorithms, keys),
+                     key=lambda pair: pair[0] != "ed25519")
+    algorithm = "+".join(part for part, _ in ordered)
+    _algorithm_components(algorithm)
+    return algorithm, ordered
+
+
+def export_private_keys(private_keys) -> dict:
+    """Serialise private keys to the key-file dict (contains secrets).
+
+    The caller owns protecting the result (CLI writes it 0600,
+    refusing to overwrite). Never embed this in an artifact.
+    """
+    _, _, serialization, _ = _load_crypto()
+    algorithm, ordered = _ordered_keys(tuple(private_keys))
+    return {
+        "kind": PRIVATE_KEY_FILE_KIND, "version": 1,
+        "algorithm": algorithm,
+        "keys": [{
+            "algorithm": part,
+            "private_key": base64.b64encode(key.private_bytes(
+                serialization.Encoding.Raw,
+                serialization.PrivateFormat.Raw,
+                serialization.NoEncryption())).decode("ascii"),
+            "key_fingerprint": key_fingerprint(key.public_key()),
+        } for part, key in ordered],
+    }
+
+
+def export_public_keys(public) -> dict:
+    """Serialise trusted public keys to the key-file dict."""
+    algorithm, ordered = _ordered_keys(tuple(public))
+    return {
+        "kind": PUBLIC_KEY_FILE_KIND, "version": 1,
+        "algorithm": algorithm,
+        "keys": [{
+            "algorithm": part,
+            "public_key": base64.b64encode(
+                _public_raw_bytes(key)).decode("ascii"),
+            "key_fingerprint": key_fingerprint(key),
+        } for part, key in ordered],
+    }
+
+
+def _load_key_file(data, kind, field, lengths):
+    if not isinstance(data, dict) or set(data) != {
+            "kind", "version", "algorithm", "keys"}:
+        raise ProvenanceError("malformed key file")
+    if data["kind"] != kind or data["version"] != 1:
+        raise ProvenanceError("unknown key file kind/version")
+    parts = _algorithm_components(data["algorithm"])
+    entries = data["keys"]
+    if not isinstance(entries, list) or len(entries) != len(parts):
+        raise ProvenanceError("key file entries do not match algorithm")
+    decoded = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != {
+                "algorithm", field, "key_fingerprint"}:
+            raise ProvenanceError("malformed key file entry")
+        part = entry["algorithm"]
+        if part not in parts or part in decoded:
+            raise ProvenanceError(
+                "key file entries do not match algorithm")
+        try:
+            raw = base64.b64decode(entry[field], validate=True)
+        except Exception as exc:
+            raise ProvenanceError(
+                "key material is not valid base64") from exc
+        if len(raw) != lengths[part]:
+            raise ProvenanceError(
+                f"{part} key length {len(raw)} != {lengths[part]}")
+        decoded[part] = (raw, entry["key_fingerprint"])
+    return parts, decoded
+
+
+def load_private_keys(data) -> tuple:
+    """Load private keys from an :func:`export_private_keys` dict.
+
+    Fingerprints are recomputed from the derived public keys and
+    must match the file, so a corrupted/mixed key file fails here
+    rather than producing an unverifiable signature.
+    """
+    ed25519, mldsa, _, _ = _load_crypto()
+    parts, decoded = _load_key_file(
+        data, PRIVATE_KEY_FILE_KIND, "private_key", _PRIVATE_KEY_BYTES)
+    keys = []
+    for part in parts:
+        raw, fingerprint = decoded[part]
+        if part == "ed25519":
+            key = ed25519.Ed25519PrivateKey.from_private_bytes(raw)
+        else:
+            level = part[len("mldsa"):]
+            key = getattr(mldsa, f"MLDSA{level}PrivateKey"
+                          ).from_seed_bytes(raw)
+        if key_fingerprint(key.public_key()) != fingerprint:
+            raise ProvenanceError(
+                f"{part} private key fingerprint mismatch")
+        keys.append(key)
+    return tuple(keys)
+
+
+def load_public_keys(data) -> tuple:
+    """Load trusted public keys from an :func:`export_public_keys` dict."""
+    ed25519, mldsa, _, _ = _load_crypto()
+    parts, decoded = _load_key_file(
+        data, PUBLIC_KEY_FILE_KIND, "public_key", _PUBLIC_KEY_BYTES)
+    keys = []
+    for part in parts:
+        raw, fingerprint = decoded[part]
+        if part == "ed25519":
+            key = ed25519.Ed25519PublicKey.from_public_bytes(raw)
+        else:
+            level = part[len("mldsa"):]
+            key = getattr(mldsa, f"MLDSA{level}PublicKey"
+                          ).from_public_bytes(raw)
+        if key_fingerprint(key) != fingerprint:
+            raise ProvenanceError(f"{part} public key fingerprint mismatch")
+        keys.append(key)
+    return tuple(keys)
+
+
 def _canonical_json(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
                       ensure_ascii=False).encode("utf-8")
