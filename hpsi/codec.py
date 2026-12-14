@@ -3310,6 +3310,25 @@ def fit_scales_output_matching(w, rep, x, ridge=0.01):
         dim=rep.dim, group=rep.group)
 
 
+def _snap_fp16_mantissa(values, keep_bits):
+    drop = 10 - keep_bits
+    bits = values.view(np.uint16).astype(np.uint32)
+    snapped = ((bits + (1 << (drop - 1)))
+               & ~np.uint32((1 << drop) - 1)).astype(np.uint16)
+    out = snapped.view(np.float16)
+    bad = (~np.isfinite(out) | (out == 0)) & (values != 0)
+    if bad.any():
+        out = np.where(bad, values, out).astype(np.float16)
+    return np.ascontiguousarray(out)
+
+
+def _check_snap_keep_bits(keep_bits):
+    keep_bits = _require_int(keep_bits, "keep_bits")
+    if not 1 <= keep_bits <= 10:
+        raise ValueError("keep_bits must be in [1, 10]")
+    return keep_bits
+
+
 def snap_scales_mantissa(rep, keep_bits=6):
     """Round stored scales to a coarser fp16 mantissa grid.
 
@@ -3324,23 +3343,34 @@ def snap_scales_mantissa(rep, keep_bits=6):
     Encoder-side only; byte saving must be measured on the actual
     aux stream by the caller.
     """
-    keep_bits = _require_int(keep_bits, "keep_bits")
-    if not 1 <= keep_bits <= 10:
-        raise ValueError("keep_bits must be in [1, 10]")
+    keep_bits = _check_snap_keep_bits(keep_bits)
     rep._validate()
     if keep_bits == 10:
         return rep
-    drop = 10 - keep_bits
-    bits = rep.scales.view(np.uint16).astype(np.uint32)
-    snapped = ((bits + (1 << (drop - 1)))
-               & ~np.uint32((1 << drop) - 1)).astype(np.uint16)
-    scales = snapped.view(np.float16)
-    bad = ~np.isfinite(scales) | (scales == 0)
-    if bad.any():
-        scales = np.where(bad, rep.scales, scales).astype(np.float16)
     return ScaledAdditiveRepresentation(
-        rep.codes, rep.codebooks, np.ascontiguousarray(scales),
+        rep.codes, rep.codebooks,
+        _snap_fp16_mantissa(rep.scales, keep_bits),
         rep.shape, dim=rep.dim, group=rep.group)
+
+
+def snap_codebooks_mantissa(rep, keep_bits=7):
+    """Round stored codebook centers to a coarser fp16 mantissa grid.
+
+    Same grid/bound contract as ``snap_scales_mantissa`` (relative
+    center error <= ``2**-(keep_bits+1)``), applied to codebooks:
+    codes and scales are untouched, snapped centers are exactly what
+    the container stores (roundtrip exact), and elements whose snap
+    would become zero or non-finite keep their stored value.
+    Encoder-side only; byte saving must be measured on the actual
+    aux stream by the caller.
+    """
+    keep_bits = _check_snap_keep_bits(keep_bits)
+    rep._validate()
+    if keep_bits == 10:
+        return rep
+    return ScaledAdditiveRepresentation(
+        rep.codes, _snap_fp16_mantissa(rep.codebooks, keep_bits),
+        rep.scales, rep.shape, dim=rep.dim, group=rep.group)
 
 
 def affine_output_calibration(w, rep, x, bias, shrinkage=0.5):

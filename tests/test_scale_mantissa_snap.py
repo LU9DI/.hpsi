@@ -58,5 +58,33 @@ class ScaleMantissaSnapTests(unittest.TestCase):
         self.assertTrue(np.isfinite(out.scales).all())
 
 
+@unittest.skipIf(np is None, "numpy not installed")
+class CodebookMantissaSnapTests(unittest.TestCase):
+    def test_grid_bound_and_untouched_codes_scales(self):
+        rng = np.random.default_rng(11)
+        rep = _rep(np.exp(rng.standard_normal((64, 4)) - 3.0))
+        out = codec.snap_codebooks_mantissa(rep, keep_bits=7)
+        bits = out.codebooks.view(np.uint16)
+        on_grid = (bits & 0x7) == 0
+        kept = out.codebooks == rep.codebooks  # zero/non-finite guard
+        self.assertTrue((on_grid | kept).all())
+        nz = rep.codebooks != 0
+        rel = np.abs(out.codebooks[nz].astype(np.float32)
+                     - rep.codebooks[nz].astype(np.float32)) \
+            / np.abs(rep.codebooks[nz].astype(np.float32))
+        self.assertLessEqual(float(rel.max()), 2.0 ** -8 + 1e-6)
+        self.assertTrue(np.array_equal(out.codes, rep.codes))
+        self.assertTrue(np.array_equal(out.scales, rep.scales))
+        self.assertEqual(out.artifact_bytes, rep.artifact_bytes)
+
+    def test_keep10_identity_and_validation(self):
+        rng = np.random.default_rng(12)
+        rep = _rep(np.exp(rng.standard_normal((64, 4)) - 3.0))
+        self.assertIs(codec.snap_codebooks_mantissa(rep, 10), rep)
+        for bad in (0, 11):
+            with self.assertRaises(ValueError):
+                codec.snap_codebooks_mantissa(rep, bad)
+
+
 if __name__ == "__main__":
     unittest.main()
