@@ -2999,6 +2999,214 @@ def train_scaled_additive(
     return fit_additive_group_scales(w, rep, group=group, moments=moments)
 
 
+def _scaled_subvector_setup(w, rep, moments):
+    """Normalized target + per-subvector weights for scaled BCD/RD.
+
+    Distortion is measured in original weight space:
+    ``sum_j a_j (w_j - scale * approx_j)^2`` equals, per subvector,
+    ``scale^2 * sum_j a_j (t_j - approx_j)^2`` with ``t = w / scale``,
+    so subvector weights carry the ``scale^2`` factor. Returns
+    ``(t, weights)`` flattened to ``(m * n / dim, dim)`` float32, or
+    ``None`` when a stored scale is zero (normalization undefined).
+    """
+    m, n = rep.shape
+    scales = rep.scales.astype(np.float32)
+    if not np.isfinite(scales).all() or (scales == 0).any():
+        return None
+    per_group = rep.group // rep.dim
+    scale_sub = np.repeat(scales, per_group, axis=1)  # (m, n/dim)
+    t = (w.reshape(m, n // rep.dim, rep.dim)
+         / scale_sub[:, :, None]).reshape(-1, rep.dim)
+    a = (np.ones(n, np.float32) if moments is None
+         else _check_moments(moments, n)).reshape(n // rep.dim, rep.dim)
+    weights = (a[None] * (scale_sub ** 2)[:, :, None]).reshape(-1, rep.dim)
+    return (np.ascontiguousarray(t, np.float32),
+            np.ascontiguousarray(weights, np.float32))
+
+
+def _assign_subvectors(target, weights, centers, extra_cost=None,
+                       anchor=None, prox_weight=0.0):
+    """argmin_k sum_j weights_j (target_j - centers_kj)^2 + extra_k,
+    plus ``prox_weight`` whenever k differs from ``anchor`` (the
+    originally trained code): flips must pay for themselves."""
+    centers_sq_t = np.ascontiguousarray((centers ** 2).T)
+    labels = np.empty(target.shape[0], dtype=np.uint8)
+    k = centers.shape[0]
+    for s in range(0, target.shape[0], 32768):
+        chunk, a = target[s:s + 32768], weights[s:s + 32768]
+        dist = a @ centers_sq_t - 2.0 * (a * chunk) @ centers.T
+        if extra_cost is not None:
+            dist = dist + extra_cost[None, :]
+        if anchor is not None and prox_weight:
+            dist = dist + prox_weight * (
+                np.arange(k)[None, :] != anchor[s:s + 32768][:, None])
+        labels[s:s + 32768] = np.argmin(dist, axis=1).astype(np.uint8)
+    return labels
+
+
+def _scaled_weighted_distortion(w, rep, moments) -> float:
+    """Mean moment-weighted squared error of *rep* vs *w* (chunked)."""
+    m, n = rep.shape
+    a = (np.ones(n, np.float64) if moments is None
+         else _check_moments(moments, n).astype(np.float64))
+    centers = [rep.codebooks[s].astype(np.float32)
+               for s in range(rep.stages)]
+    total = 0.0
+    for start in range(0, m, 256):
+        rows = slice(start, min(start + 256, m))
+        approx = np.zeros((rows.stop - rows.start, n // rep.dim, rep.dim),
+                          dtype=np.float32)
+        for s in range(rep.stages):
+            approx += centers[s][rep.codes[s][rows]]
+        grouped = approx.reshape(-1, n // rep.group, rep.group)
+        grouped *= rep.scales[rows].astype(np.float32)[:, :, None]
+        diff = grouped.reshape(-1, n).astype(np.float64) - w[rows]
+        total += float((a * diff ** 2).sum())
+    return total / float(m * n)
+
+
+def refine_scaled_additive_joint(w, rep, moments=None, passes=2):
+    """Joint BCD over codes, codebooks AND scales of a scaled rep.
+
+    ``train_scaled_additive`` trains codebooks greedily on the
+    RMS-normalized matrix, refines only codes, then fits scales once;
+    the three blocks never see each other again. Here each pass
+    re-fits every stage's centers as the weighted mean of the
+    residual target left by the other stages, reassigns that stage's
+    codes, and finally re-fits the per-group scales by least squares
+    -- all minimising the same moment-weighted distortion in
+    original weight space (subvector weights carry ``scale^2``).
+    Rate is unchanged (same stages/K/dim/group, same byte counts).
+    The best pass is kept and the input is returned unchanged if no
+    pass beats its measured distortion, so the result is never
+    worse than the input under the stated objective. Deterministic,
+    encoder-side only.
+    """
+    passes = _require_int(passes, "passes")
+    if passes < 1:
+        raise ValueError("passes must be >= 1")
+    m, n = _check_weight_matrix(w)
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    if moments is not None:
+        _check_moments(moments, n)
+    best, best_dist = rep, _scaled_weighted_distortion(w, rep, moments)
+    cur = rep
+    for _ in range(passes):
+        setup = _scaled_subvector_setup(w, cur, moments)
+        if setup is None:
+            break
+        t, weights = setup
+        centers = [cur.codebooks[s].astype(np.float32)
+                   for s in range(cur.stages)]
+        codes = np.ascontiguousarray(
+            cur.codes.reshape(cur.stages, -1)).copy()
+        approx = np.zeros_like(t)
+        for s in range(cur.stages):
+            approx += centers[s][codes[s]]
+        for s in range(cur.stages):
+            target = t - (approx - centers[s][codes[s]])
+            k = centers[s].shape[0]
+            new = centers[s].copy()
+            for j in range(rep.dim):
+                denom = np.bincount(codes[s], weights=weights[:, j],
+                                    minlength=k)
+                numer = np.bincount(
+                    codes[s], weights=weights[:, j] * target[:, j],
+                    minlength=k)
+                nz = denom > 0
+                new[nz, j] = (numer[nz] / denom[nz]).astype(np.float32)
+            centers[s] = new
+            codes[s] = _assign_subvectors(target, weights, new)
+            approx = t - target + new[codes[s]]
+        candidate = fit_additive_group_scales(
+            w,
+            AdditiveRepresentation(
+                codes.reshape(cur.stages, m, n // rep.dim),
+                np.stack(centers).astype(np.float16), (m, n), dim=rep.dim),
+            group=rep.group, moments=moments)
+        dist = _scaled_weighted_distortion(w, candidate, moments)
+        cur = candidate
+        if dist < best_dist:
+            best, best_dist = candidate, dist
+        else:
+            break
+    return best
+
+
+def rd_reassign_scaled(w, rep, moments=None, rate_weight=0.0, passes=2,
+                       prox_weight=0.0):
+    """Entropy-constrained code reassignment (rate-distortion).
+
+    Coordinate descent over stages where each code choice minimises
+    ``weighted distortion + rate_weight * (-log2 p_s(code))`` with
+    ``p_s`` the stage plane's empirical code distribution (smoothed,
+    refreshed after each pass) -- the same distribution the rANS
+    coder prices. ``rate_weight`` is in per-subvector distortion
+    units per bit; 0 reproduces distortion-only reassignment.
+    Codebooks stay frozen; scales are re-fitted at the end. Rate in
+    stages/K/dim is unchanged, but the code histogram skews toward
+    cheap symbols, so entropy-coded payload shrinks at a controlled
+    distortion cost. ``prox_weight`` (same distortion units) is
+    charged for every code that differs from the originally trained
+    one: the diagonal-moment objective is only a proxy for model
+    loss, and unanchored reassignment churns codes for proxy gains
+    that measured catastrophic on whole-model PPL (alloc41); the
+    proximal term makes flips pay for themselves in entropy.
+    Deterministic, encoder-side only.
+    """
+    passes = _require_int(passes, "passes")
+    if passes < 1:
+        raise ValueError("passes must be >= 1")
+    if isinstance(rate_weight, bool) or not isinstance(
+            rate_weight, (int, float, np.integer, np.floating)):
+        raise TypeError("rate_weight must be a number")
+    rate_weight = float(rate_weight)
+    if not np.isfinite(rate_weight) or rate_weight < 0:
+        raise ValueError("rate_weight must be finite and >= 0")
+    if isinstance(prox_weight, bool) or not isinstance(
+            prox_weight, (int, float, np.integer, np.floating)):
+        raise TypeError("prox_weight must be a number")
+    prox_weight = float(prox_weight)
+    if not np.isfinite(prox_weight) or prox_weight < 0:
+        raise ValueError("prox_weight must be finite and >= 0")
+    m, n = _check_weight_matrix(w)
+    rep._validate()
+    if rep.shape != (m, n):
+        raise ValueError(f"rep shape {rep.shape} != w shape {(m, n)}")
+    if moments is not None:
+        _check_moments(moments, n)
+    setup = _scaled_subvector_setup(w, rep, moments)
+    if setup is None:
+        return rep
+    t, weights = setup
+    centers = [rep.codebooks[s].astype(np.float32)
+               for s in range(rep.stages)]
+    codes = np.ascontiguousarray(rep.codes.reshape(rep.stages, -1)).copy()
+    anchor = codes.copy()
+    approx = np.zeros_like(t)
+    for s in range(rep.stages):
+        approx += centers[s][codes[s]]
+    for _ in range(passes):
+        for s in range(rep.stages):
+            k = centers[s].shape[0]
+            counts = np.bincount(codes[s], minlength=k).astype(np.float64)
+            p = (counts + 1.0) / (counts.sum() + k)
+            extra = (rate_weight * -np.log2(p)).astype(np.float32)
+            target = t - (approx - centers[s][codes[s]])
+            codes[s] = _assign_subvectors(
+                target, weights, centers[s], extra_cost=extra,
+                anchor=anchor[s], prox_weight=prox_weight)
+            approx = t - target + centers[s][codes[s]]
+    return fit_additive_group_scales(
+        w,
+        AdditiveRepresentation(
+            codes.reshape(rep.stages, m, n // rep.dim),
+            rep.codebooks, (m, n), dim=rep.dim),
+        group=rep.group, moments=moments)
+
+
 def scaled_additive_lookup_kernel(
         x: np.ndarray, rep: ScaledAdditiveRepresentation,
         stats: KernelStats | None = None,
