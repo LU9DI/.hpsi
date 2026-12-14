@@ -1,0 +1,79 @@
+{
+  "experiment": "alloc59 veredito candidato multi-dominio selecionado por CAL_B em fatias novas intocadas EVAL_F/G 512+512, signed, not G0",
+  "g0_approved": false,
+  "cycle": 59,
+  "selected": {
+    "tag": "alloc58-multical-shrink2.0",
+    "cal_b_delta": -0.003895401954650879,
+    "source": "min CAL_B delta entre elegiveis 57/58"
+  },
+  "thresholds": {
+    "max_each_slice_degradation": 0.05,
+    "max_pooled_degradation": 0.05,
+    "max_spread_pp": 0.03,
+    "min_linears_compression": 3.5
+  },
+  "inputs": {
+    "eval_f_theatre": {
+      "text_sha256": "be6dc966c1a2ec8927646736b9fc4a087cea7a7e764a50721124bf66f69fcc37",
+      "token_ids_sha256": "3250850fdfb5e93150193f44c871e680514ede82a42427ac4aa405477685ff22",
+      "tokens": 512
+    },
+    "eval_g_aviation": {
+      "text_sha256": "dd55cbbd9911b84c8517e7f1d99ba08215390ea73c62037a3d24c80aa8b463b8",
+      "token_ids_sha256": "0541ad27ae6486b455cb031257bd47c484a8008f3d93a224f088ec7f34826c6a",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "slices": {
+    "eval_f_theatre": {
+      "tokens": 512,
+      "fp16_ppl": 2.7825722164602484,
+      "fp16_nll": 1.023375757634991,
+      "ppl": 2.8659019470214844,
+      "nll": 1.0528831481933594,
+      "degradation": 0.029947014517107906
+    },
+    "eval_g_aviation": {
+      "tokens": 512,
+      "fp16_ppl": 2.864440676802001,
+      "fp16_nll": 1.0523731048604585,
+      "ppl": 3.02215838432312,
+      "nll": 1.105971336364746,
+      "degradation": 0.05506055991957304
+    }
+  },
+  "pooled_degradation": 0.04242821210679715,
+  "spread": 0.02511354540246513,
+  "compression": 3.503252426373553,
+  "margin_bytes": 10013.142857143655,
+  "provenance_overhead_bytes": 5292,
+  "alloc54_diagnostic_degradation": {
+    "eval_f_theatre": 0.036603882625681816,
+    "eval_g_aviation": 0.05730554476691396
+  },
+  "dense_bytes_materialized": 0,
+  "allocation_probe": {
+    "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+    "kernel_peak_bytes": 635040,
+    "whole_fp16_bytes": 2097152,
+    "dense_bytes": 0
+  },
+  "checks": {
+    "compression_ok": true,
+    "no_dense_ok": true,
+    "allocation_ok": true,
+    "exact_roundtrip_ok": true,
+    "provenance_verified_ok": true,
+    "zero_churn_ok": true,
+    "each_slice_ppl_ok": false,
+    "pooled_ppl_ok": true,
+    "spread_ok": true,
+    "cal_eval_distinct_ok": true
+  },
+  "verdict": "FALHOU"
+}
