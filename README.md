@@ -566,3 +566,32 @@ Official references:
 - Reporting theoretical storage estimates as measured model-quality results.
 
 The first release succeeds when it proves one carefully scoped operation, from a real HPSI artifact, with validated random access, bounded memory, no full source-tensor reconstruction, and independently reproducible quality/performance measurements.
+
+## 12. Authorship, ownership, and licensing
+
+HPSI is an open-source project authored and owned by **Lucas**. The
+full legal name and CNPJ of the owner are to be recorded here as
+provided by Lucas; they are intentionally not stated until he
+supplies them. All rights in the project are reserved to Lucas.
+
+A compatible open-source license is **pending Lucas's decision**,
+to be made at the end. **AGPL is the probable choice, but it is
+not applied yet**: no license is selected or granted by this
+notice, and no license file is added until Lucas decides. The
+license will be recorded here (and in a dedicated license file)
+once he does.
+
+### Monetization direction (recorded, not implemented)
+
+The intent is to earn revenue **without necessarily charging the
+end user**. Candidate routes to evaluate later — none implemented,
+no billing built:
+
+- **Services for companies:** support, integration, deployment,
+  and custom engineering for organizations running HPSI.
+- **Hosted network / infrastructure:** paid hosted conversion,
+  registry, distribution, or serving infrastructure around the
+  open format and runtime.
+- **Brand:** trademark and certification marks (e.g. an official
+  "HPSI certified" designation), keeping the code open while the
+  name and trust marks remain Lucas's.
