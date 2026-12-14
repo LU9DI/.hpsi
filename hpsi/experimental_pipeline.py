@@ -25,13 +25,18 @@ from pathlib import Path
 
 import numpy as np
 
-from . import codec
+from . import codec, entropy
 from .reader import HpsiReader
 from .writer import TensorInput, write_container
 
 MANIFEST_NAME = "hpsi.experimental.manifest"
 MANIFEST_KIND = "experimental-pipeline-v1"
 MANIFEST_KIND_V2 = "experimental-pipeline-v2"
+MANIFEST_KIND_V3 = "experimental-pipeline-v3"  # + rANS entropy-coded codes
+MANIFEST_KIND_V4 = "experimental-pipeline-v4"  # + byte-split rANS scales/codebooks
+AUX_FREQ_NAMES = ("hpsi.entropy.freq.scales_lo", "hpsi.entropy.freq.scales_hi",
+                  "hpsi.entropy.freq.codebooks_lo",
+                  "hpsi.entropy.freq.codebooks_hi")
 EMBED_NAMES = ("gpt_neox.embed_in.weight", "embed_out.weight")
 EMBED_BITS = 4  # group=GROUP; head scales weighted by CAL moments
 # PR #101 head with moments_power=1.0 FALHOU (PPL +16.55% at 3.40x whole);
@@ -76,15 +81,55 @@ class EncodedModel:
     stages: int = STAGES
     group: int = GROUP
     residual: tuple | None = None  # fp16 QKV names; None = all QKV
+    entropy_codes: bool = False  # rANS-code code planes in container
+    entropy_aux: bool = False  # + byte-split rANS scales/codebooks (v4)
+    _entropy_cache: dict = field(default_factory=dict, repr=False)
 
     @property
     def effective_residual(self) -> tuple:
         return (residual_names(self.layers) if self.residual is None
                 else tuple(self.residual))
 
+    def entropy_stream(self, name):
+        if name not in self._entropy_cache:
+            self._entropy_cache[name] = entropy.encode_codes(
+                self.reps[name].codes)
+        return self._entropy_cache[name]
+
+    def aux_freqs(self):
+        if "_aux_freqs" not in self._entropy_cache:
+            self._entropy_cache["_aux_freqs"] = (
+                entropy.pooled_fp16_freq([r.scales for r in self.reps.values()])
+                + entropy.pooled_fp16_freq(
+                    [r.codebooks for r in self.reps.values()]))
+        return self._entropy_cache["_aux_freqs"]
+
+    def aux_stream(self, name, kind):
+        key = (name, kind)
+        if key not in self._entropy_cache:
+            flo, fhi = self.aux_freqs()[0:2] if kind == "scales" \
+                else self.aux_freqs()[2:4]
+            self._entropy_cache[key] = entropy.encode_fp16_split(
+                getattr(self.reps[name], kind), flo, fhi)
+        return self._entropy_cache[key]
+
     @property
     def linears_payload_bytes(self) -> int:
-        coded = sum(rep.artifact_bytes for rep in self.reps.values())
+        if self.entropy_codes or self.entropy_aux:
+            coded = 0
+            for name, rep in self.reps.items():
+                stream, freq, lengths = self.entropy_stream(name)
+                coded += len(stream) + freq.nbytes + 4 * len(lengths)
+                if self.entropy_aux:
+                    for kind in ("scales", "codebooks"):
+                        aux, aux_lengths = self.aux_stream(name, kind)
+                        coded += len(aux) + 4 * len(aux_lengths)
+                else:
+                    coded += rep.codebooks.nbytes + rep.scales.nbytes
+            if self.entropy_aux:
+                coded += sum(f.nbytes for f in self.aux_freqs())
+        else:
+            coded = sum(rep.artifact_bytes for rep in self.reps.values())
         residual = sum(arr.nbytes for name, arr in self.raw.items()
                        if name in self.effective_residual)
         return int(coded + residual)
@@ -261,12 +306,25 @@ def _embed_spec(rep) -> dict:
 
 def _manifest(encoded: EncodedModel) -> dict:
     return {
-        "kind": MANIFEST_KIND_V2 if encoded.embed_reps else MANIFEST_KIND,
+        "kind": (MANIFEST_KIND_V4 if encoded.entropy_aux else
+                 MANIFEST_KIND_V3 if encoded.entropy_codes else
+                 MANIFEST_KIND_V2 if encoded.embed_reps else MANIFEST_KIND),
         "layers": encoded.layers,
         "stages": encoded.stages, "group": encoded.group,
         "residual": list(encoded.effective_residual),
         "coded": {name: {"shape": list(rep.shape), "dim": rep.dim,
-                         "group": rep.group, "stages": rep.stages}
+                         "group": rep.group, "stages": rep.stages,
+                         **({"entropy_lengths":
+                             encoded.entropy_stream(name)[2],
+                             "codes_shape": list(rep.codes.shape)}
+                            if encoded.entropy_codes
+                            or encoded.entropy_aux else {}),
+                         **({"aux_lengths": {
+                                 kind: encoded.aux_stream(name, kind)[1]
+                                 for kind in ("scales", "codebooks")},
+                             "scales_shape": list(rep.scales.shape),
+                             "codebooks_shape": list(rep.codebooks.shape)}
+                            if encoded.entropy_aux else {})}
                   for name, rep in sorted(encoded.reps.items())},
         "embeddings": {name: _embed_spec(rep)
                        for name, rep in sorted(encoded.embed_reps.items())},
@@ -281,13 +339,34 @@ def write_encoded(path, encoded: EncodedModel) -> Path:
     manifest = json.dumps(_manifest(encoded), sort_keys=True).encode()
     tensors.append(TensorInput(MANIFEST_NAME, (len(manifest),), "u8",
                                manifest))
+    if encoded.entropy_aux:
+        for freq_name, freq in zip(AUX_FREQ_NAMES, encoded.aux_freqs()):
+            tensors.append(TensorInput(freq_name, (freq.nbytes,), "u8",
+                                       freq.tobytes()))
     for name, rep in sorted(encoded.reps.items()):
-        tensors.append(TensorInput(f"{name}.codes", rep.codes.shape, "u8",
-                                   np.ascontiguousarray(rep.codes).tobytes()))
-        tensors.append(TensorInput(f"{name}.codebooks", rep.codebooks.shape,
-                                   "f16", rep.codebooks.tobytes()))
-        tensors.append(TensorInput(f"{name}.scales", rep.scales.shape,
-                                   "f16", rep.scales.tobytes()))
+        if encoded.entropy_codes or encoded.entropy_aux:
+            stream, freq, _ = encoded.entropy_stream(name)
+            tensors.append(TensorInput(f"{name}.codes_rans",
+                                       (len(stream),), "u8", stream))
+            # freq table stored as raw u8 bytes (v0 format has no u16)
+            tensors.append(TensorInput(f"{name}.codes_freq",
+                                       (freq.nbytes,), "u8",
+                                       freq.tobytes()))
+        else:
+            tensors.append(TensorInput(f"{name}.codes", rep.codes.shape,
+                                       "u8", np.ascontiguousarray(
+                                           rep.codes).tobytes()))
+        if encoded.entropy_aux:
+            for kind in ("codebooks", "scales"):
+                aux, _ = encoded.aux_stream(name, kind)
+                tensors.append(TensorInput(f"{name}.{kind}_rans",
+                                           (len(aux),), "u8", aux))
+        else:
+            tensors.append(TensorInput(f"{name}.codebooks",
+                                       rep.codebooks.shape, "f16",
+                                       rep.codebooks.tobytes()))
+            tensors.append(TensorInput(f"{name}.scales", rep.scales.shape,
+                                       "f16", rep.scales.tobytes()))
     for name, rep in sorted(encoded.embed_reps.items()):
         if isinstance(rep, codec.IntRepresentation):
             tensors.append(TensorInput(f"{name}.packed", rep.packed.shape,
@@ -342,9 +421,12 @@ class ExperimentalModel:
     stats: object = field(default_factory=codec.KernelStats)
     embed_reps: dict = field(default_factory=dict)
     residual: tuple | None = None  # fp16 QKV names; None = all QKV
+    stored_linears_payload_bytes: int | None = None  # entropy containers
 
     @property
     def linears_payload_bytes(self) -> int:
+        if self.stored_linears_payload_bytes is not None:
+            return int(self.stored_linears_payload_bytes)
         coded = sum(rep.artifact_bytes for rep in self.reps.values())
         residual = sum(self.raw[n].size * 2
                        for n in (residual_names(self.layers)
@@ -393,23 +475,69 @@ def load_encoded(path) -> ExperimentalModel:
         if MANIFEST_NAME not in names:
             raise ValueError("container has no experimental manifest")
         manifest = json.loads(reader.read_tensor(MANIFEST_NAME))
-        if manifest.get("kind") not in (MANIFEST_KIND, MANIFEST_KIND_V2):
+        if manifest.get("kind") not in (MANIFEST_KIND, MANIFEST_KIND_V2,
+                                        MANIFEST_KIND_V3, MANIFEST_KIND_V4):
             raise ValueError(f"unknown manifest kind {manifest.get('kind')!r}")
         expected = {MANIFEST_NAME}
         reps = {}
+        stored_payload = 0
+        aux_freqs = None
+        if manifest["kind"] == MANIFEST_KIND_V4:
+            aux_freqs = []
+            for freq_name in AUX_FREQ_NAMES:
+                expected.add(freq_name)
+                table = np.frombuffer(reader.read_tensor(freq_name),
+                                      dtype=np.uint8)
+                if table.nbytes != 512:
+                    raise ValueError(f"{freq_name}: bad freq table size")
+                aux_freqs.append(table.view(np.uint16).copy())
+                stored_payload += table.nbytes
         for name, spec in manifest["coded"].items():
             parts = {}
-            for suffix, dtype in (("codes", np.uint8),
-                                  ("codebooks", np.float16),
-                                  ("scales", np.float16)):
+            suffixes = ((("codes_rans", np.uint8), ("codes_freq", np.uint8))
+                        if "entropy_lengths" in spec
+                        else (("codes", np.uint8),))
+            aux = "aux_lengths" in spec
+            aux_suffixes = ((("codebooks_rans", np.uint8),
+                             ("scales_rans", np.uint8)) if aux else
+                            (("codebooks", np.float16),
+                             ("scales", np.float16)))
+            for suffix, dtype in suffixes + aux_suffixes:
                 tensor_name = f"{name}.{suffix}"
                 expected.add(tensor_name)
                 desc = reader.tensor(tensor_name)
                 parts[suffix] = np.frombuffer(
                     reader.read_tensor(tensor_name), dtype=dtype
                 ).reshape(desc.shape).copy()
+            if "entropy_lengths" in spec:
+                codes = entropy.decode_codes(
+                    parts["codes_rans"].tobytes(),
+                    parts["codes_freq"].view(np.uint16).reshape(
+                        spec["stages"], 256),
+                    spec["entropy_lengths"], spec["codes_shape"])
+                stored_payload += (len(parts["codes_rans"])
+                                   + parts["codes_freq"].nbytes
+                                   + 4 * len(spec["entropy_lengths"]))
+            else:
+                codes = parts["codes"]
+            if aux:
+                if aux_freqs is None:
+                    raise ValueError("aux_lengths without v4 freq tables")
+                decoded = {}
+                for i, kind in enumerate(("scales", "codebooks")):
+                    stream = parts[f"{kind}_rans"].tobytes()
+                    lengths = spec["aux_lengths"][kind]
+                    decoded[kind] = entropy.decode_fp16_split(
+                        stream, lengths, aux_freqs[2 * i],
+                        aux_freqs[2 * i + 1], spec[f"{kind}_shape"])
+                    stored_payload += len(stream) + 4 * len(lengths)
+                codebooks, scales = decoded["codebooks"], decoded["scales"]
+            else:
+                codebooks, scales = parts["codebooks"], parts["scales"]
+                if "entropy_lengths" in spec:
+                    stored_payload += codebooks.nbytes + scales.nbytes
             rep = codec.ScaledAdditiveRepresentation(
-                parts["codes"], parts["codebooks"], parts["scales"],
+                codes, codebooks, scales,
                 tuple(spec["shape"]), dim=spec["dim"], group=spec["group"])
             if rep.stages != spec["stages"]:
                 raise ValueError(f"{name}: stages mismatch with manifest")
@@ -459,11 +587,17 @@ def load_encoded(path) -> ExperimentalModel:
         if not residual <= qkv or residual & set(reps) or \
                 residual | (qkv & set(reps)) != qkv:
             raise ValueError("manifest residual/coded QKV partition invalid")
-        return ExperimentalModel(reps=reps, raw=raw, embed_reps=embed_reps,
-                                 layers=manifest["layers"],
-                                 manifest=manifest,
-                                 container_bytes=path.stat().st_size,
-                                 residual=tuple(sorted(residual)))
+        if manifest["kind"] in (MANIFEST_KIND_V3, MANIFEST_KIND_V4):
+            stored_payload += sum(raw[n].size * 2 for n in residual)
+        return ExperimentalModel(
+            reps=reps, raw=raw, embed_reps=embed_reps,
+            layers=manifest["layers"], manifest=manifest,
+            container_bytes=path.stat().st_size,
+            residual=tuple(sorted(residual)),
+            stored_linears_payload_bytes=(stored_payload
+                                          if manifest["kind"] in
+                                          (MANIFEST_KIND_V3, MANIFEST_KIND_V4)
+                                          else None))
 
 
 def input_fingerprint(text: str, ids) -> dict:

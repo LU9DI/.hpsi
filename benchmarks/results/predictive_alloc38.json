@@ -1,0 +1,86 @@
+{
+  "experiment": "alloc38 rANS entropy codes on alloc34 allocation >=3.4x lossless, CAL512, not G0",
+  "g0_approved": false,
+  "thresholds": {
+    "max_ppl_degradation": 0.05,
+    "min_linears_compression": 3.4,
+    "selection": "alloc34 CAL-selected allocation, lossless recoding",
+    "no_dense": "dense_bytes==0",
+    "allocation": "tracemalloc peak < whole fp16",
+    "exact_roundtrip": true
+  },
+  "inputs": {
+    "calibration": {
+      "text_sha256": "85eeb23de88b9be5bcd296121bbfa721f55a09142dbc28aa11ec88ed1b167b42",
+      "token_ids_sha256": "3f2f52ed85937b6fa4d6f4541fbc83a4ac90b3d8752f2af15ba51672da0a45d7",
+      "tokens": 512
+    },
+    "calibration_b": {
+      "text_sha256": "d4532cd9a62246e0f3903e7b7c1c90d65dff4631450c096631821212208f7e1f",
+      "token_ids_sha256": "db750c207d12979022dc77b0a980358b2c806fa78d42b98119a956539f2150ac",
+      "tokens": 512
+    },
+    "evaluation": {
+      "text_sha256": "62d0635b3e25d2d15d4cf07d86659a1ae0f141bf4ad2e69c7d8687bdc8644b4a",
+      "token_ids_sha256": "500b2a3964e1efc56460d2b9dd7276b3d167a3a32620a148b37b9b8a86ca5520",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "stages": {
+    "gpt_neox.layers.0.attention.dense.weight": 5,
+    "gpt_neox.layers.0.attention.query_key_value.weight": 4,
+    "gpt_neox.layers.0.mlp.dense_4h_to_h.weight": 4,
+    "gpt_neox.layers.0.mlp.dense_h_to_4h.weight": 4,
+    "gpt_neox.layers.1.attention.dense.weight": 5,
+    "gpt_neox.layers.1.attention.query_key_value.weight": 4,
+    "gpt_neox.layers.1.mlp.dense_4h_to_h.weight": 4,
+    "gpt_neox.layers.1.mlp.dense_h_to_4h.weight": 4,
+    "gpt_neox.layers.2.attention.dense.weight": 5,
+    "gpt_neox.layers.2.attention.query_key_value.weight": 5,
+    "gpt_neox.layers.2.mlp.dense_4h_to_h.weight": 4,
+    "gpt_neox.layers.2.mlp.dense_h_to_4h.weight": 4,
+    "gpt_neox.layers.3.attention.dense.weight": 5,
+    "gpt_neox.layers.3.attention.query_key_value.weight": 7,
+    "gpt_neox.layers.3.mlp.dense_4h_to_h.weight": 4,
+    "gpt_neox.layers.3.mlp.dense_h_to_4h.weight": 4,
+    "gpt_neox.layers.4.attention.dense.weight": 4,
+    "gpt_neox.layers.4.attention.query_key_value.weight": 7,
+    "gpt_neox.layers.4.mlp.dense_4h_to_h.weight": 4,
+    "gpt_neox.layers.4.mlp.dense_h_to_4h.weight": 4,
+    "gpt_neox.layers.5.attention.dense.weight": 4,
+    "gpt_neox.layers.5.attention.query_key_value.weight": 7,
+    "gpt_neox.layers.5.mlp.dense_4h_to_h.weight": 5,
+    "gpt_neox.layers.5.mlp.dense_h_to_4h.weight": 4
+  },
+  "raw_payload_bytes": 11431936,
+  "entropy_saving_bytes": 360551,
+  "fp16_linears_bytes": 37748736,
+  "fp16_ppl": 5.05008183919333,
+  "ppl": 5.283657073974609,
+  "nll": 1.6646184921264648,
+  "ppl_degradation": 0.04625177219278265,
+  "compression": 3.409576669946895,
+  "linears_payload_bytes": 11071385,
+  "container_bytes": 114228757,
+  "dense_bytes_materialized": 0,
+  "exact_roundtrip": true,
+  "allocation_probe": {
+    "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+    "kernel_peak_bytes": 635000,
+    "whole_fp16_bytes": 2097152,
+    "dense_bytes": 0
+  },
+  "inference_s_512_tokens": 56.39003073000001,
+  "checks": {
+    "ppl_ok": true,
+    "compression_ok": true,
+    "no_dense_ok": true,
+    "allocation_ok": true,
+    "exact_roundtrip_ok": true
+  },
+  "verdict": "PASSOU"
+}
