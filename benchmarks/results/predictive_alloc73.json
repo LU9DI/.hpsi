@@ -1,0 +1,96 @@
+{
+  "experiment": "alloc73 2a passagem refit sobre ativacoes quantizadas com damping3.0, 4x512 shrink2.0 afim0.25 snap7/6 gate CAL_B estrito vs alloc69, signed, not G0",
+  "g0_approved": false,
+  "cycle": 73,
+  "thresholds": {
+    "min_linears_compression": 3.5,
+    "cal_b_delta_strictly_below_alloc69": -0.0062487125396728516
+  },
+  "inputs": {
+    "cal_a": {
+      "text_sha256": "85eeb23de88b9be5bcd296121bbfa721f55a09142dbc28aa11ec88ed1b167b42",
+      "token_ids_sha256": "3f2f52ed85937b6fa4d6f4541fbc83a4ac90b3d8752f2af15ba51672da0a45d7",
+      "tokens": 512
+    },
+    "cal_rail": {
+      "text_sha256": "0da332ad122560f03dda10c578ad5ac064e60149a1feefcf6c8d68f6a899213f",
+      "token_ids_sha256": "c8abddd71a03ee1aa9d7084d1a1a2b50c1a5372d5ab1707b354f84d13abe91ed",
+      "tokens": 512
+    },
+    "cal_body": {
+      "text_sha256": "6f549887e469a4a2f3990df9d023eee046e3e1e28bfd6b05a31499b8f9ab667a",
+      "token_ids_sha256": "e44170d119d99177339a6cc57c6d6582f202eff86049fa0b7a3a015de31ad88d",
+      "tokens": 512
+    },
+    "cal_market": {
+      "text_sha256": "24ea5394c7d075ed36a7beb3fb6f2d48f13a5dd5a6c605bd676be342b36a79aa",
+      "token_ids_sha256": "592fbe213d25702ecdbe53b258077ca8070810c680b28362ecdcf6dc21c3e060",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "variants": {
+    "alloc73-secondpass-damping3.0": {
+      "tag": "alloc73-secondpass-damping3.0",
+      "compression": 3.5032784359727747,
+      "margin_bytes": 10093.142857143655,
+      "linears_payload_bytes": 10775260,
+      "provenance_overhead_bytes": 5314,
+      "cal_b": {
+        "base_nll": 1.3453803062438965,
+        "candidate_nll": 1.344322919845581,
+        "delta_vs_base": -0.0010573863983154297
+      },
+      "container_unsigned": "/home/hatch/workspace/.hpsi-checkpoint/hpsi-predictive-alloc73-secondpass-damping3.0.unsigned.hpsi",
+      "dense_bytes_materialized": 0,
+      "allocation_probe": {
+        "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+        "kernel_peak_bytes": 635040,
+        "whole_fp16_bytes": 2097152,
+        "dense_bytes": 0
+      },
+      "checks": {
+        "compression_ok": true,
+        "no_dense_ok": true,
+        "allocation_ok": true,
+        "exact_roundtrip_ok": true,
+        "provenance_verified_ok": true,
+        "zero_churn_ok": true
+      },
+      "eligible": true,
+      "snap_scales_keep": 7,
+      "snap_codebooks_keep": 6,
+      "snap": {
+        "scales": {
+          "keep_bits": 7,
+          "aux_bytes_before": 212625,
+          "aux_bytes_after": 157355,
+          "aux_saving_bytes": 55270,
+          "rel_rms": 0.001667187549173832,
+          "rel_max": 0.0038910505827516317,
+          "grid_exceptions_kept_original": 0,
+          "grid_violations": 0
+        },
+        "codebooks": {
+          "keep_bits": 6,
+          "aux_bytes_before": 404353,
+          "aux_bytes_after": 290774,
+          "aux_saving_bytes": 113579,
+          "rel_rms": 0.0033583147451281548,
+          "rel_max": 0.1428571492433548,
+          "grid_exceptions_kept_original": 1,
+          "grid_violations": 0
+        }
+      },
+      "damping": 3.0,
+      "second_pass": true
+    }
+  },
+  "checks": {
+    "any_variant_better_than_alloc69": false
+  },
+  "verdict": "FALHOU"
+}
