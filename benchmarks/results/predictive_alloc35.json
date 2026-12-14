@@ -1,0 +1,6241 @@
+{
+  "experiment": "CAL_A p1 top-48 joint CAL_A+CAL_B exact-DP QKV{4..7} non-QKV{3..6} veto L3<7 >=3.4x, CAL512, not G0",
+  "thresholds": {
+    "max_ppl_degradation": 0.05,
+    "min_linears_compression": 3.4,
+    "saving_window_bytes": 262144,
+    "top_k": 48,
+    "l3_min_stages": 7,
+    "non_qkv_stages": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "qkv_stages": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "selection": "min mean joint CAL_A+CAL_B NLL among top-K",
+    "no_dense": "dense_bytes==0",
+    "allocation": "tracemalloc peak < whole fp16"
+  },
+  "inputs": {
+    "calibration": {
+      "text_sha256": "85eeb23de88b9be5bcd296121bbfa721f55a09142dbc28aa11ec88ed1b167b42",
+      "token_ids_sha256": "3f2f52ed85937b6fa4d6f4541fbc83a4ac90b3d8752f2af15ba51672da0a45d7",
+      "tokens": 512
+    },
+    "calibration_b": {
+      "text_sha256": "d4532cd9a62246e0f3903e7b7c1c90d65dff4631450c096631821212208f7e1f",
+      "token_ids_sha256": "db750c207d12979022dc77b0a980358b2c806fa78d42b98119a956539f2150ac",
+      "tokens": 512
+    },
+    "evaluation": {
+      "text_sha256": "62d0635b3e25d2d15d4cf07d86659a1ae0f141bf4ad2e69c7d8687bdc8644b4a",
+      "token_ids_sha256": "500b2a3964e1efc56460d2b9dd7276b3d167a3a32620a148b37b9b8a86ca5520",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "candidates": [
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 4,
+      "predicted_delta": 0.0025424846448447447,
+      "saving_bytes": 1150976,
+      "artifact_bytes": 421888
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.0014543742988391006,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.0019008177112420643,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.00020074413417048298,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 4,
+      "predicted_delta": 0.0020316877939130507,
+      "saving_bytes": 1150976,
+      "artifact_bytes": 421888
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.0008343089450104646,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.0012243551643973394,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.0014412154719727344,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 4,
+      "predicted_delta": 0.007897271341341883,
+      "saving_bytes": 1150976,
+      "artifact_bytes": 421888
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": -0.0025543453274490258,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": -0.0015252975806336888,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.0009310557090747018,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.11569044614754165,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.0023970742989092297,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.0004247022792049915,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.016159784399062627,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.009687224421424556,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.00367906249662453,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.017026401764919763,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.008387919642611097,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.0009445123246034637,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.dense.weight",
+      "stages": 3,
+      "predicted_delta": 0.0004365816272364764,
+      "saving_bytes": 73728,
+      "artifact_bytes": 114688,
+      "delta_vs_fp16": 0.0012748885905569107
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.dense.weight",
+      "stages": 4,
+      "predicted_delta": -0.00016118465583869757,
+      "saving_bytes": 36864,
+      "artifact_bytes": 151552,
+      "delta_vs_fp16": 0.0006771223074817367
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.dense.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 188416,
+      "delta_vs_fp16": 0.0008383069633204343
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.dense.weight",
+      "stages": 6,
+      "predicted_delta": -0.0005200456619085525,
+      "saving_bytes": -36864,
+      "artifact_bytes": 225280,
+      "delta_vs_fp16": 0.0003182613014118818
+    },
+    {
+      "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+      "stages": 3,
+      "predicted_delta": 0.006009743221711217,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.004087395463985288
+    },
+    {
+      "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+      "stages": 4,
+      "predicted_delta": -0.0009283750502242505,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": -0.002850722807950179
+    },
+    {
+      "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": -0.0019223477577259285
+    },
+    {
+      "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+      "stages": 6,
+      "predicted_delta": 0.001082836341201432,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": -0.0008395114165244966
+    },
+    {
+      "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+      "stages": 3,
+      "predicted_delta": 0.00186691671099104,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.0034320895214350333
+    },
+    {
+      "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+      "stages": 4,
+      "predicted_delta": -0.001939205384654974,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": -0.0003740325742109807
+    },
+    {
+      "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": 0.0015651728104439933
+    },
+    {
+      "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+      "stages": 6,
+      "predicted_delta": -0.00045170120972781724,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.001113471600716176
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.dense.weight",
+      "stages": 3,
+      "predicted_delta": 0.0017312224130652254,
+      "saving_bytes": 73728,
+      "artifact_bytes": 114688,
+      "delta_vs_fp16": 0.0012543853632727142
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.dense.weight",
+      "stages": 4,
+      "predicted_delta": 0.0018626650410784595,
+      "saving_bytes": 36864,
+      "artifact_bytes": 151552,
+      "delta_vs_fp16": 0.0013858279912859484
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.dense.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 188416,
+      "delta_vs_fp16": -0.0004768370497925112
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.dense.weight",
+      "stages": 6,
+      "predicted_delta": 0.0015915950558071934,
+      "saving_bytes": -36864,
+      "artifact_bytes": 225280,
+      "delta_vs_fp16": 0.0011147580060146822
+    },
+    {
+      "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+      "stages": 3,
+      "predicted_delta": 0.006214837629591852,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.008317655612532615
+    },
+    {
+      "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+      "stages": 4,
+      "predicted_delta": -0.001574488430348353,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.0005283295525924103
+    },
+    {
+      "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": 0.0021028179829407634
+    },
+    {
+      "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+      "stages": 6,
+      "predicted_delta": -0.001855315766053689,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.0002475022168870744
+    },
+    {
+      "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+      "stages": 3,
+      "predicted_delta": 0.006711679079475896,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.008926598647702955
+    },
+    {
+      "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+      "stages": 4,
+      "predicted_delta": 0.004385383762323336,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.006600303330550394
+    },
+    {
+      "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": 0.0022149195682270584
+    },
+    {
+      "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+      "stages": 6,
+      "predicted_delta": 0.0014865902293772493,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.0037015097976043076
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.dense.weight",
+      "stages": 3,
+      "predicted_delta": 0.008691099914569289,
+      "saving_bytes": 73728,
+      "artifact_bytes": 114688,
+      "delta_vs_fp16": 0.0098520992738802
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.dense.weight",
+      "stages": 4,
+      "predicted_delta": 0.0012475077037776838,
+      "saving_bytes": 36864,
+      "artifact_bytes": 151552,
+      "delta_vs_fp16": 0.002408507063088594
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.dense.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 188416,
+      "delta_vs_fp16": 0.0011609993593109103
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.dense.weight",
+      "stages": 6,
+      "predicted_delta": -0.0017396791573671688,
+      "saving_bytes": -36864,
+      "artifact_bytes": 225280,
+      "delta_vs_fp16": -0.0005786797980562586
+    },
+    {
+      "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+      "stages": 3,
+      "predicted_delta": 0.007860952566265622,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.009854595562931445
+    },
+    {
+      "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+      "stages": 4,
+      "predicted_delta": -0.0009602093119018829,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.0010334336847639403
+    },
+    {
+      "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": 0.001993642996665823
+    },
+    {
+      "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+      "stages": 6,
+      "predicted_delta": -0.0005288167119630316,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.0014648262847027915
+    },
+    {
+      "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+      "stages": 3,
+      "predicted_delta": 0.006430112929230347,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.009525990072729362
+    },
+    {
+      "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+      "stages": 4,
+      "predicted_delta": 0.0022940322129398893,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.0053899093564389045
+    },
+    {
+      "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": 0.003095877143499015
+    },
+    {
+      "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+      "stages": 6,
+      "predicted_delta": 0.0008983621752738369,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.003994239318772852
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.dense.weight",
+      "stages": 3,
+      "predicted_delta": 0.004059371747453966,
+      "saving_bytes": 73728,
+      "artifact_bytes": 114688,
+      "delta_vs_fp16": 0.00393209513562276
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.dense.weight",
+      "stages": 4,
+      "predicted_delta": 0.003368974805422642,
+      "saving_bytes": 36864,
+      "artifact_bytes": 151552,
+      "delta_vs_fp16": 0.0032416981935914357
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.dense.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 188416,
+      "delta_vs_fp16": -0.0001272766118312063
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.dense.weight",
+      "stages": 6,
+      "predicted_delta": 0.0006439086516927262,
+      "saving_bytes": -36864,
+      "artifact_bytes": 225280,
+      "delta_vs_fp16": 0.0005166320398615198
+    },
+    {
+      "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+      "stages": 3,
+      "predicted_delta": 0.0007259898243356933,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.00047673951043814
+    },
+    {
+      "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+      "stages": 4,
+      "predicted_delta": 0.0013762030083381838,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.0011269526944406305
+    },
+    {
+      "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": -0.00024925031389755326
+    },
+    {
+      "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+      "stages": 6,
+      "predicted_delta": 0.0018140113553977155,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.0015647610415001623
+    },
+    {
+      "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+      "stages": 3,
+      "predicted_delta": 0.00928126200573609,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.0123815966509917
+    },
+    {
+      "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+      "stages": 4,
+      "predicted_delta": 0.0012148158861360336,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.004315150531391643
+    },
+    {
+      "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": 0.003100334645255609
+    },
+    {
+      "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+      "stages": 6,
+      "predicted_delta": -0.0013601064749924063,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.0017402281702632028
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.dense.weight",
+      "stages": 3,
+      "predicted_delta": 0.00019468733085692413,
+      "saving_bytes": 73728,
+      "artifact_bytes": 114688,
+      "delta_vs_fp16": 0.00039238330045088254
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.dense.weight",
+      "stages": 4,
+      "predicted_delta": -8.599422576516247e-05,
+      "saving_bytes": 36864,
+      "artifact_bytes": 151552,
+      "delta_vs_fp16": 0.00011170174382879594
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.dense.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 188416,
+      "delta_vs_fp16": 0.0001976959695939584
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.dense.weight",
+      "stages": 6,
+      "predicted_delta": -0.00018832196354390263,
+      "saving_bytes": -36864,
+      "artifact_bytes": 225280,
+      "delta_vs_fp16": 9.374006050055783e-06
+    },
+    {
+      "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+      "stages": 3,
+      "predicted_delta": 0.014248412888302253,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.012719986853010123
+    },
+    {
+      "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+      "stages": 4,
+      "predicted_delta": 0.002633473770854211,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.0011050477355620814
+    },
+    {
+      "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": -0.0015284260352921297
+    },
+    {
+      "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+      "stages": 6,
+      "predicted_delta": 0.0004545869004195513,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": -0.0010738391348725784
+    },
+    {
+      "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+      "stages": 3,
+      "predicted_delta": 0.00012790887677316398,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": -0.0030649213197300185
+    },
+    {
+      "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+      "stages": 4,
+      "predicted_delta": 0.0015299576145884064,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": -0.001662872581914776
+    },
+    {
+      "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": -0.0031928301965031824
+    },
+    {
+      "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+      "stages": 6,
+      "predicted_delta": 0.0028452089580244255,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": -0.0003476212384787569
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.dense.weight",
+      "stages": 3,
+      "predicted_delta": 0.0014518583494396164,
+      "saving_bytes": 73728,
+      "artifact_bytes": 114688,
+      "delta_vs_fp16": 0.0013087792043389168
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.dense.weight",
+      "stages": 4,
+      "predicted_delta": 0.0015722877565025328,
+      "saving_bytes": 36864,
+      "artifact_bytes": 151552,
+      "delta_vs_fp16": 0.0014292086114018332
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.dense.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 188416,
+      "delta_vs_fp16": -0.00014307914510069963
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.dense.weight",
+      "stages": 6,
+      "predicted_delta": 4.068837509896284e-05,
+      "saving_bytes": -36864,
+      "artifact_bytes": 225280,
+      "delta_vs_fp16": -0.0001023907700017368
+    },
+    {
+      "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+      "stages": 3,
+      "predicted_delta": 0.004064411835296378,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.005190143904503897
+    },
+    {
+      "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+      "stages": 4,
+      "predicted_delta": 0.004823499851343893,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.005949231920551412
+    },
+    {
+      "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": 0.001125732069207519
+    },
+    {
+      "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+      "stages": 6,
+      "predicted_delta": -0.0009571596916384539,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.00016857237756906507
+    },
+    {
+      "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+      "stages": 3,
+      "predicted_delta": 0.008290412137636816,
+      "saving_bytes": 270336,
+      "artifact_bytes": 421888,
+      "delta_vs_fp16": 0.01215733354455506
+    },
+    {
+      "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+      "stages": 4,
+      "predicted_delta": 0.009661211939161918,
+      "saving_bytes": 135168,
+      "artifact_bytes": 557056,
+      "delta_vs_fp16": 0.013528133346080162
+    },
+    {
+      "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+      "stages": 5,
+      "predicted_delta": 0.0,
+      "saving_bytes": 0,
+      "artifact_bytes": 692224,
+      "delta_vs_fp16": 0.0038669214069182445
+    },
+    {
+      "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+      "stages": 6,
+      "predicted_delta": -0.0036087840252849723,
+      "saving_bytes": -135168,
+      "artifact_bytes": 827392,
+      "delta_vs_fp16": 0.00025813738163327216
+    }
+  ],
+  "base_payload_bytes": 18874368,
+  "base_cal_nll": 1.2879725694656372,
+  "base_cal_b_nll": 1.3243417739868164,
+  "fp16_cal_nll": 1.2735147500071404,
+  "budget_bytes": 11102569,
+  "needed_saving_bytes": 7771799,
+  "top_k_joint_cal": [
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.012472140308038338,
+      "rank_additive": 0,
+      "joint_cal_ppl": 3.7408361434936523,
+      "joint_cal_nll": 1.319309115409851,
+      "joint_cal_b_ppl": 3.9166531562805176,
+      "joint_cal_b_nll": 1.3652374744415283,
+      "joint_mean_cal_nll": 1.3422732949256897,
+      "joint_delta_vs_base_cal": 0.03133654594421387,
+      "interaction_gap": 0.01886440563617553,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01266947837839938,
+      "rank_additive": 1,
+      "joint_cal_ppl": 3.733447313308716,
+      "joint_cal_nll": 1.3173320293426514,
+      "joint_cal_b_ppl": 3.9916059970855713,
+      "joint_cal_b_nll": 1.3841936588287354,
+      "joint_mean_cal_nll": 1.3507628440856934,
+      "joint_delta_vs_base_cal": 0.02935945987701416,
+      "interaction_gap": 0.01668998149861478,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.012751504371663946,
+      "rank_additive": 2,
+      "joint_cal_ppl": 3.74526309967041,
+      "joint_cal_nll": 1.320491909980774,
+      "joint_cal_b_ppl": 3.916548490524292,
+      "joint_cal_b_nll": 1.365210771560669,
+      "joint_mean_cal_nll": 1.3428513407707214,
+      "joint_delta_vs_base_cal": 0.03251934051513672,
+      "interaction_gap": 0.019767836143472772,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.012789225034491425,
+      "rank_additive": 3,
+      "joint_cal_ppl": 3.7426838874816895,
+      "joint_cal_nll": 1.31980299949646,
+      "joint_cal_b_ppl": 3.889333486557007,
+      "joint_cal_b_nll": 1.358237862586975,
+      "joint_mean_cal_nll": 1.3390204310417175,
+      "joint_delta_vs_base_cal": 0.031830430030822754,
+      "interaction_gap": 0.01904120499633133,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7798784,
+      "predicted_delta": 0.012932024136260933,
+      "rank_additive": 4,
+      "joint_cal_ppl": 3.729999542236328,
+      "joint_cal_nll": 1.3164081573486328,
+      "joint_cal_b_ppl": 3.919304132461548,
+      "joint_cal_b_nll": 1.3659141063690186,
+      "joint_mean_cal_nll": 1.3411611318588257,
+      "joint_delta_vs_base_cal": 0.028435587882995605,
+      "interaction_gap": 0.015503563746734672,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01294156159137505,
+      "rank_additive": 5,
+      "joint_cal_ppl": 3.7333762645721436,
+      "joint_cal_nll": 1.3173129558563232,
+      "joint_cal_b_ppl": 3.9124557971954346,
+      "joint_cal_b_nll": 1.364165186882019,
+      "joint_mean_cal_nll": 1.3407390713691711,
+      "joint_delta_vs_base_cal": 0.029340386390686035,
+      "interaction_gap": 0.016398824799310985,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.012948842442024988,
+      "rank_additive": 6,
+      "joint_cal_ppl": 3.734321117401123,
+      "joint_cal_nll": 1.3175660371780396,
+      "joint_cal_b_ppl": 3.9887869358062744,
+      "joint_cal_b_nll": 1.3834871053695679,
+      "joint_mean_cal_nll": 1.3505265712738037,
+      "joint_delta_vs_base_cal": 0.029593467712402344,
+      "interaction_gap": 0.016644625270377356,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.012986563104852467,
+      "rank_additive": 7,
+      "joint_cal_ppl": 3.7370405197143555,
+      "joint_cal_nll": 1.3182939291000366,
+      "joint_cal_b_ppl": 3.9677417278289795,
+      "joint_cal_b_nll": 1.3781970739364624,
+      "joint_mean_cal_nll": 1.3482455015182495,
+      "joint_delta_vs_base_cal": 0.030321359634399414,
+      "interaction_gap": 0.017334796529546947,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.012999436999043823,
+      "rank_additive": 8,
+      "joint_cal_ppl": 3.7290117740631104,
+      "joint_cal_nll": 1.316143274307251,
+      "joint_cal_b_ppl": 3.980409622192383,
+      "joint_cal_b_nll": 1.3813847303390503,
+      "joint_mean_cal_nll": 1.3487640023231506,
+      "joint_delta_vs_base_cal": 0.02817070484161377,
+      "interaction_gap": 0.015171267842569947,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013068589098117034,
+      "rank_additive": 9,
+      "joint_cal_ppl": 3.747124433517456,
+      "joint_cal_nll": 1.320988655090332,
+      "joint_cal_b_ppl": 3.8925888538360596,
+      "joint_cal_b_nll": 1.3590744733810425,
+      "joint_mean_cal_nll": 1.3400315642356873,
+      "joint_delta_vs_base_cal": 0.033016085624694824,
+      "interaction_gap": 0.01994749652657779,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7823360,
+      "predicted_delta": 0.013069906591113511,
+      "rank_additive": 10,
+      "joint_cal_ppl": 3.7410788536071777,
+      "joint_cal_nll": 1.3193739652633667,
+      "joint_cal_b_ppl": 3.8839821815490723,
+      "joint_cal_b_nll": 1.3568609952926636,
+      "joint_mean_cal_nll": 1.3381174802780151,
+      "joint_delta_vs_base_cal": 0.03140139579772949,
+      "interaction_gap": 0.01833148920661598,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013190335998176428,
+      "rank_additive": 11,
+      "joint_cal_ppl": 3.742882013320923,
+      "joint_cal_nll": 1.3198559284210205,
+      "joint_cal_b_ppl": 3.877556324005127,
+      "joint_cal_b_nll": 1.3552051782608032,
+      "joint_mean_cal_nll": 1.3375305533409119,
+      "joint_delta_vs_base_cal": 0.0318833589553833,
+      "interaction_gap": 0.018693022957206873,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01322092565500066,
+      "rank_additive": 12,
+      "joint_cal_ppl": 3.7412407398223877,
+      "joint_cal_nll": 1.3194173574447632,
+      "joint_cal_b_ppl": 3.92840313911438,
+      "joint_cal_b_nll": 1.3682329654693604,
+      "joint_mean_cal_nll": 1.3438251614570618,
+      "joint_delta_vs_base_cal": 0.03144478797912598,
+      "interaction_gap": 0.018223862324125317,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013248740045076701,
+      "rank_additive": 13,
+      "joint_cal_ppl": 3.732787609100342,
+      "joint_cal_nll": 1.3171552419662476,
+      "joint_cal_b_ppl": 3.9228484630584717,
+      "joint_cal_b_nll": 1.3668180704116821,
+      "joint_mean_cal_nll": 1.3419866561889648,
+      "joint_delta_vs_base_cal": 0.02918267250061035,
+      "interaction_gap": 0.01593393245553365,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013258646317828138,
+      "rank_additive": 14,
+      "joint_cal_ppl": 3.740936040878296,
+      "joint_cal_nll": 1.3193358182907104,
+      "joint_cal_b_ppl": 3.8871641159057617,
+      "joint_cal_b_nll": 1.357679843902588,
+      "joint_mean_cal_nll": 1.3385078310966492,
+      "joint_delta_vs_base_cal": 0.03136324882507324,
+      "interaction_gap": 0.018104602507245104,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013265927168478076,
+      "rank_additive": 15,
+      "joint_cal_ppl": 3.738840103149414,
+      "joint_cal_nll": 1.3187754154205322,
+      "joint_cal_b_ppl": 3.9665584564208984,
+      "joint_cal_b_nll": 1.3778988122940063,
+      "joint_mean_cal_nll": 1.3483371138572693,
+      "joint_delta_vs_base_cal": 0.03080284595489502,
+      "interaction_gap": 0.017536918786416944,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7823360,
+      "predicted_delta": 0.013267244661474553,
+      "rank_additive": 16,
+      "joint_cal_ppl": 3.7355732917785645,
+      "joint_cal_nll": 1.3179012537002563,
+      "joint_cal_b_ppl": 3.961566686630249,
+      "joint_cal_b_nll": 1.3766396045684814,
+      "joint_mean_cal_nll": 1.347270429134369,
+      "joint_delta_vs_base_cal": 0.02992868423461914,
+      "interaction_gap": 0.016661439573144587,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013278801062669432,
+      "rank_additive": 17,
+      "joint_cal_ppl": 3.7382972240448,
+      "joint_cal_nll": 1.3186302185058594,
+      "joint_cal_b_ppl": 3.9815032482147217,
+      "joint_cal_b_nll": 1.3816593885421753,
+      "joint_mean_cal_nll": 1.3501448035240173,
+      "joint_delta_vs_base_cal": 0.030657649040222168,
+      "interaction_gap": 0.017378847977552736,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013281003149289372,
+      "rank_additive": 18,
+      "joint_cal_ppl": 3.748494863510132,
+      "joint_cal_nll": 1.3213543891906738,
+      "joint_cal_b_ppl": 3.899374008178711,
+      "joint_cal_b_nll": 1.3608160018920898,
+      "joint_mean_cal_nll": 1.3410851955413818,
+      "joint_delta_vs_base_cal": 0.03338181972503662,
+      "interaction_gap": 0.02010081657574725,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01331652172549691,
+      "rank_additive": 19,
+      "joint_cal_ppl": 3.7364461421966553,
+      "joint_cal_nll": 1.3181349039077759,
+      "joint_cal_b_ppl": 3.9454543590545654,
+      "joint_cal_b_nll": 1.3725641965866089,
+      "joint_mean_cal_nll": 1.3453495502471924,
+      "joint_delta_vs_base_cal": 0.030162334442138672,
+      "interaction_gap": 0.01684581271664176,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7823360,
+      "predicted_delta": 0.01334927065473912,
+      "rank_additive": 20,
+      "joint_cal_ppl": 3.7438292503356934,
+      "joint_cal_nll": 1.3201090097427368,
+      "joint_cal_b_ppl": 3.887089967727661,
+      "joint_cal_b_nll": 1.3576607704162598,
+      "joint_mean_cal_nll": 1.3388848900794983,
+      "joint_delta_vs_base_cal": 0.03213644027709961,
+      "interaction_gap": 0.01878716962236049,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013357727399041064,
+      "rank_additive": 21,
+      "joint_cal_ppl": 3.740440607070923,
+      "joint_cal_nll": 1.3192033767700195,
+      "joint_cal_b_ppl": 3.889970302581787,
+      "joint_cal_b_nll": 1.3584015369415283,
+      "joint_mean_cal_nll": 1.338802456855774,
+      "joint_delta_vs_base_cal": 0.031230807304382324,
+      "interaction_gap": 0.01787307990534126,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01338767406853747,
+      "rank_additive": 22,
+      "joint_cal_ppl": 3.7372024059295654,
+      "joint_cal_nll": 1.318337321281433,
+      "joint_cal_b_ppl": 3.9544122219085693,
+      "joint_cal_b_nll": 1.3748319149017334,
+      "joint_mean_cal_nll": 1.3465846180915833,
+      "joint_delta_vs_base_cal": 0.0303647518157959,
+      "interaction_gap": 0.01697707774725843,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013389959029838083,
+      "rank_additive": 23,
+      "joint_cal_ppl": 3.742615222930908,
+      "joint_cal_nll": 1.3197846412658691,
+      "joint_cal_b_ppl": 3.888490676879883,
+      "joint_cal_b_nll": 1.3580211400985718,
+      "joint_mean_cal_nll": 1.3389028906822205,
+      "joint_delta_vs_base_cal": 0.031812071800231934,
+      "interaction_gap": 0.01842211277039385,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013480713282752355,
+      "rank_additive": 24,
+      "joint_cal_ppl": 3.7461655139923096,
+      "joint_cal_nll": 1.3207327127456665,
+      "joint_cal_b_ppl": 3.8981096744537354,
+      "joint_cal_b_nll": 1.3604917526245117,
+      "joint_mean_cal_nll": 1.3406122326850891,
+      "joint_delta_vs_base_cal": 0.0327601432800293,
+      "interaction_gap": 0.019279429997276942,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7782400,
+      "predicted_delta": 0.013523564446962233,
+      "rank_additive": 25,
+      "joint_cal_ppl": 3.7448668479919434,
+      "joint_cal_nll": 1.3203860521316528,
+      "joint_cal_b_ppl": 3.9002304077148438,
+      "joint_cal_b_nll": 1.361035704612732,
+      "joint_mean_cal_nll": 1.3407108783721924,
+      "joint_delta_vs_base_cal": 0.032413482666015625,
+      "interaction_gap": 0.018889918219053392,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01352810410870231,
+      "rank_additive": 26,
+      "joint_cal_ppl": 3.7399516105651855,
+      "joint_cal_nll": 1.3190727233886719,
+      "joint_cal_b_ppl": 3.9284908771514893,
+      "joint_cal_b_nll": 1.368255376815796,
+      "joint_mean_cal_nll": 1.3436640501022339,
+      "joint_delta_vs_base_cal": 0.031100153923034668,
+      "interaction_gap": 0.017572049814332358,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013538010381453747,
+      "rank_additive": 27,
+      "joint_cal_ppl": 3.7503881454467773,
+      "joint_cal_nll": 1.321859359741211,
+      "joint_cal_b_ppl": 3.8995020389556885,
+      "joint_cal_b_nll": 1.3608489036560059,
+      "joint_mean_cal_nll": 1.3413541316986084,
+      "joint_delta_vs_base_cal": 0.03388679027557373,
+      "interaction_gap": 0.020348779894119984,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7823360,
+      "predicted_delta": 0.013539327874450224,
+      "rank_additive": 28,
+      "joint_cal_ppl": 3.7400624752044678,
+      "joint_cal_nll": 1.3191022872924805,
+      "joint_cal_b_ppl": 3.8852102756500244,
+      "joint_cal_b_nll": 1.3571771383285522,
+      "joint_mean_cal_nll": 1.3381397128105164,
+      "joint_delta_vs_base_cal": 0.03112971782684326,
+      "interaction_gap": 0.017590389952393037,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7823360,
+      "predicted_delta": 0.013546608725100162,
+      "rank_additive": 29,
+      "joint_cal_ppl": 3.7353901863098145,
+      "joint_cal_nll": 1.317852258682251,
+      "joint_cal_b_ppl": 3.961322784423828,
+      "joint_cal_b_nll": 1.3765779733657837,
+      "joint_mean_cal_nll": 1.3472151160240173,
+      "joint_delta_vs_base_cal": 0.02987968921661377,
+      "interaction_gap": 0.016333080491513607,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013555065469402106,
+      "rank_additive": 30,
+      "joint_cal_ppl": 3.736234664916992,
+      "joint_cal_nll": 1.3180783987045288,
+      "joint_cal_b_ppl": 3.966121196746826,
+      "joint_cal_b_nll": 1.3777885437011719,
+      "joint_mean_cal_nll": 1.3479334712028503,
+      "joint_delta_vs_base_cal": 0.0301058292388916,
+      "interaction_gap": 0.016550763769489496,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013560367212914981,
+      "rank_additive": 31,
+      "joint_cal_ppl": 3.75500226020813,
+      "joint_cal_nll": 1.3230888843536377,
+      "joint_cal_b_ppl": 3.910207986831665,
+      "joint_cal_b_nll": 1.3635905981063843,
+      "joint_mean_cal_nll": 1.343339741230011,
+      "joint_delta_vs_base_cal": 0.03511631488800049,
+      "interaction_gap": 0.021555947675085507,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013565824771529789,
+      "rank_additive": 32,
+      "joint_cal_ppl": 3.7320621013641357,
+      "joint_cal_nll": 1.3169609308242798,
+      "joint_cal_b_ppl": 3.8990426063537598,
+      "joint_cal_b_nll": 1.3607310056686401,
+      "joint_mean_cal_nll": 1.33884596824646,
+      "joint_delta_vs_base_cal": 0.028988361358642578,
+      "interaction_gap": 0.01542253658711279,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7798784,
+      "predicted_delta": 0.013581765556963443,
+      "rank_additive": 33,
+      "joint_cal_ppl": 3.752643585205078,
+      "joint_cal_nll": 1.3224605321884155,
+      "joint_cal_b_ppl": 3.950195550918579,
+      "joint_cal_b_nll": 1.3737651109695435,
+      "joint_mean_cal_nll": 1.3481128215789795,
+      "joint_delta_vs_base_cal": 0.03448796272277832,
+      "interaction_gap": 0.020906197165814877,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013587297100199125,
+      "rank_additive": 34,
+      "joint_cal_ppl": 3.7343904972076416,
+      "joint_cal_nll": 1.3175846338272095,
+      "joint_cal_b_ppl": 3.962676763534546,
+      "joint_cal_b_nll": 1.3769197463989258,
+      "joint_mean_cal_nll": 1.3472521901130676,
+      "joint_delta_vs_base_cal": 0.029612064361572266,
+      "interaction_gap": 0.01602476726137314,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01359588578912252,
+      "rank_additive": 35,
+      "joint_cal_ppl": 3.7441771030426025,
+      "joint_cal_nll": 1.3202018737792969,
+      "joint_cal_b_ppl": 3.953446626663208,
+      "joint_cal_b_nll": 1.3745877742767334,
+      "joint_mean_cal_nll": 1.3473948240280151,
+      "joint_delta_vs_base_cal": 0.03222930431365967,
+      "interaction_gap": 0.01863341852453715,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7823360,
+      "predicted_delta": 0.013597203282118997,
+      "rank_additive": 36,
+      "joint_cal_ppl": 3.7313387393951416,
+      "joint_cal_nll": 1.3167670965194702,
+      "joint_cal_b_ppl": 3.9406778812408447,
+      "joint_cal_b_nll": 1.3713527917861938,
+      "joint_mean_cal_nll": 1.344059944152832,
+      "joint_delta_vs_base_cal": 0.028794527053833008,
+      "interaction_gap": 0.01519732377171401,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01359808787574246,
+      "rank_additive": 37,
+      "joint_cal_ppl": 3.7519099712371826,
+      "joint_cal_nll": 1.3222650289535522,
+      "joint_cal_b_ppl": 3.8722987174987793,
+      "joint_cal_b_nll": 1.3538483381271362,
+      "joint_mean_cal_nll": 1.3380566835403442,
+      "joint_delta_vs_base_cal": 0.03429245948791504,
+      "interaction_gap": 0.02069437161217258,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7794688,
+      "predicted_delta": 0.01360375015527615,
+      "rank_additive": 38,
+      "joint_cal_ppl": 3.742947816848755,
+      "joint_cal_nll": 1.3198734521865845,
+      "joint_cal_b_ppl": 3.911005973815918,
+      "joint_cal_b_nll": 1.3637946844100952,
+      "joint_mean_cal_nll": 1.3418340682983398,
+      "joint_delta_vs_base_cal": 0.031900882720947266,
+      "interaction_gap": 0.018297132565671115,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7782400,
+      "predicted_delta": 0.013632832949859175,
+      "rank_additive": 39,
+      "joint_cal_ppl": 3.7446041107177734,
+      "joint_cal_nll": 1.3203158378601074,
+      "joint_cal_b_ppl": 3.8700037002563477,
+      "joint_cal_b_nll": 1.3532555103302002,
+      "joint_mean_cal_nll": 1.3367856740951538,
+      "joint_delta_vs_base_cal": 0.032343268394470215,
+      "interaction_gap": 0.01871043544461104,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01364478863283014,
+      "rank_additive": 40,
+      "joint_cal_ppl": 3.7330641746520996,
+      "joint_cal_nll": 1.3172293901443481,
+      "joint_cal_b_ppl": 3.9809675216674805,
+      "joint_cal_b_nll": 1.381524920463562,
+      "joint_mean_cal_nll": 1.349377155303955,
+      "joint_delta_vs_base_cal": 0.029256820678710938,
+      "interaction_gap": 0.015612032045880797,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.01365975728151314,
+      "rank_additive": 41,
+      "joint_cal_ppl": 3.743750810623169,
+      "joint_cal_nll": 1.3200880289077759,
+      "joint_cal_b_ppl": 3.880051851272583,
+      "joint_cal_b_nll": 1.3558485507965088,
+      "joint_mean_cal_nll": 1.3379682898521423,
+      "joint_delta_vs_base_cal": 0.03211545944213867,
+      "interaction_gap": 0.01845570216062553,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013678051353113396,
+      "rank_additive": 42,
+      "joint_cal_ppl": 3.7364659309387207,
+      "joint_cal_nll": 1.3181402683258057,
+      "joint_cal_b_ppl": 3.9732513427734375,
+      "joint_cal_b_nll": 1.3795846700668335,
+      "joint_mean_cal_nll": 1.3488624691963196,
+      "joint_delta_vs_base_cal": 0.030167698860168457,
+      "interaction_gap": 0.01648964750705506,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7794688,
+      "predicted_delta": 0.013713018658173093,
+      "rank_additive": 43,
+      "joint_cal_ppl": 3.7332804203033447,
+      "joint_cal_nll": 1.3172873258590698,
+      "joint_cal_b_ppl": 3.8742496967315674,
+      "joint_cal_b_nll": 1.3543519973754883,
+      "joint_mean_cal_nll": 1.335819661617279,
+      "joint_delta_vs_base_cal": 0.029314756393432617,
+      "interaction_gap": 0.015601737735259524,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013713815242806238,
+      "rank_additive": 44,
+      "joint_cal_ppl": 3.744823455810547,
+      "joint_cal_nll": 1.3203744888305664,
+      "joint_cal_b_ppl": 3.8811256885528564,
+      "joint_cal_b_nll": 1.3561252355575562,
+      "joint_mean_cal_nll": 1.3382498621940613,
+      "joint_delta_vs_base_cal": 0.0324019193649292,
+      "interaction_gap": 0.01868810412212296,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7786496,
+      "predicted_delta": 0.013717632689181913,
+      "rank_additive": 45,
+      "joint_cal_ppl": 3.732832908630371,
+      "joint_cal_nll": 1.3171675205230713,
+      "joint_cal_b_ppl": 3.934260845184326,
+      "joint_cal_b_nll": 1.3697229623794556,
+      "joint_mean_cal_nll": 1.3434452414512634,
+      "joint_delta_vs_base_cal": 0.029194951057434082,
+      "interaction_gap": 0.015477318368252169,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7774208,
+      "predicted_delta": 0.01376431600671979,
+      "rank_additive": 46,
+      "joint_cal_ppl": 3.746826410293579,
+      "joint_cal_nll": 1.3209091424942017,
+      "joint_cal_b_ppl": 3.918792963027954,
+      "joint_cal_b_nll": 1.36578369140625,
+      "joint_mean_cal_nll": 1.3433464169502258,
+      "joint_delta_vs_base_cal": 0.03293657302856445,
+      "interaction_gap": 0.019172257021844663,
+      "joint_dense_bytes": 0
+    },
+    {
+      "selected": [
+        {
+          "name": "gpt_neox.layers.0.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.dense.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.dense.weight",
+          "stages": 5
+        },
+        {
+          "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+          "stages": 4
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.dense.weight",
+          "stages": 3
+        },
+        {
+          "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+          "stages": 7
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+          "stages": 6
+        },
+        {
+          "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+          "stages": 3
+        }
+      ],
+      "saving_bytes": 7794688,
+      "predicted_delta": 0.013801088225637193,
+      "rank_additive": 47,
+      "joint_cal_ppl": 3.7324984073638916,
+      "joint_cal_nll": 1.3170777559280396,
+      "joint_cal_b_ppl": 3.985485076904297,
+      "joint_cal_b_nll": 1.3826589584350586,
+      "joint_mean_cal_nll": 1.349868357181549,
+      "joint_delta_vs_base_cal": 0.029105186462402344,
+      "interaction_gap": 0.015304098236765151,
+      "joint_dense_bytes": 0
+    }
+  ],
+  "selection": {
+    "selected": [
+      {
+        "name": "gpt_neox.layers.0.attention.dense.weight",
+        "stages": 3
+      },
+      {
+        "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+        "stages": 5
+      },
+      {
+        "name": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+        "stages": 4
+      },
+      {
+        "name": "gpt_neox.layers.0.mlp.dense_h_to_4h.weight",
+        "stages": 4
+      },
+      {
+        "name": "gpt_neox.layers.1.attention.dense.weight",
+        "stages": 3
+      },
+      {
+        "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+        "stages": 4
+      },
+      {
+        "name": "gpt_neox.layers.1.mlp.dense_4h_to_h.weight",
+        "stages": 5
+      },
+      {
+        "name": "gpt_neox.layers.1.mlp.dense_h_to_4h.weight",
+        "stages": 4
+      },
+      {
+        "name": "gpt_neox.layers.2.attention.dense.weight",
+        "stages": 6
+      },
+      {
+        "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+        "stages": 5
+      },
+      {
+        "name": "gpt_neox.layers.2.mlp.dense_4h_to_h.weight",
+        "stages": 4
+      },
+      {
+        "name": "gpt_neox.layers.2.mlp.dense_h_to_4h.weight",
+        "stages": 4
+      },
+      {
+        "name": "gpt_neox.layers.3.attention.dense.weight",
+        "stages": 5
+      },
+      {
+        "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+        "stages": 7
+      },
+      {
+        "name": "gpt_neox.layers.3.mlp.dense_4h_to_h.weight",
+        "stages": 4
+      },
+      {
+        "name": "gpt_neox.layers.3.mlp.dense_h_to_4h.weight",
+        "stages": 3
+      },
+      {
+        "name": "gpt_neox.layers.4.attention.dense.weight",
+        "stages": 3
+      },
+      {
+        "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+        "stages": 7
+      },
+      {
+        "name": "gpt_neox.layers.4.mlp.dense_4h_to_h.weight",
+        "stages": 3
+      },
+      {
+        "name": "gpt_neox.layers.4.mlp.dense_h_to_4h.weight",
+        "stages": 4
+      },
+      {
+        "name": "gpt_neox.layers.5.attention.dense.weight",
+        "stages": 3
+      },
+      {
+        "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+        "stages": 7
+      },
+      {
+        "name": "gpt_neox.layers.5.mlp.dense_4h_to_h.weight",
+        "stages": 5
+      },
+      {
+        "name": "gpt_neox.layers.5.mlp.dense_h_to_4h.weight",
+        "stages": 3
+      }
+    ],
+    "saving_bytes": 7794688,
+    "predicted_delta": 0.013713018658173093,
+    "rank_additive": 43,
+    "joint_cal_ppl": 3.7332804203033447,
+    "joint_cal_nll": 1.3172873258590698,
+    "joint_cal_b_ppl": 3.8742496967315674,
+    "joint_cal_b_nll": 1.3543519973754883,
+    "joint_mean_cal_nll": 1.335819661617279,
+    "joint_delta_vs_base_cal": 0.029314756393432617,
+    "interaction_gap": 0.015601737735259524,
+    "joint_dense_bytes": 0
+  },
+  "residual": [],
+  "fp16_ppl": 5.05008183919333,
+  "ppl": 5.684255599975586,
+  "nll": 1.7377002239227295,
+  "ppl_degradation": 0.12557692745897264,
+  "compression": 3.4070240295748615,
+  "linears_payload_bytes": 11079680,
+  "container_bytes": 114232308,
+  "dense_bytes_materialized": 0,
+  "allocation_probe": {
+    "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+    "kernel_peak_bytes": 635000,
+    "whole_fp16_bytes": 2097152,
+    "dense_bytes": 0
+  },
+  "inference_s_512_tokens": 25.09969766300037,
+  "checks": {
+    "ppl_ok": false,
+    "compression_ok": true,
+    "no_dense_ok": true,
+    "allocation_ok": true
+  },
+  "verdict": "FALHOU"
+}

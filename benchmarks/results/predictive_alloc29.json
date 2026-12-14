@@ -1,0 +1,344 @@
+{
+  "experiment": "predictive exact-DP multi-stage {5,6,7,8,9,10} QKV allocation anchored on pipeline, CAL512 delta-NLL, pythia-70m, not G0",
+  "thresholds": {
+    "max_ppl_degradation": 0.05,
+    "min_linears_compression": 2.9,
+    "saving_window_bytes": 262144,
+    "stage_options": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "no_dense": "dense_bytes==0",
+    "allocation": "tracemalloc peak < whole fp16"
+  },
+  "inputs": {
+    "calibration": {
+      "text_sha256": "85eeb23de88b9be5bcd296121bbfa721f55a09142dbc28aa11ec88ed1b167b42",
+      "token_ids_sha256": "3f2f52ed85937b6fa4d6f4541fbc83a4ac90b3d8752f2af15ba51672da0a45d7",
+      "tokens": 512
+    },
+    "evaluation": {
+      "text_sha256": "62d0635b3e25d2d15d4cf07d86659a1ae0f141bf4ad2e69c7d8687bdc8644b4a",
+      "token_ids_sha256": "500b2a3964e1efc56460d2b9dd7276b3d167a3a32620a148b37b9b8a86ca5520",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "candidates": [
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.0014543742988391006,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.0019008177112420643,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.00020074413417048298,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 8,
+      "predicted_delta": -0.0007834605673651129,
+      "saving_bytes": 741376,
+      "artifact_bytes": 831488
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 9,
+      "predicted_delta": 0.0005013178985715516,
+      "saving_bytes": 638976,
+      "artifact_bytes": 933888
+    },
+    {
+      "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+      "stages": 10,
+      "predicted_delta": 9.04976579585437e-06,
+      "saving_bytes": 536576,
+      "artifact_bytes": 1036288
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.0008343089450104646,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.0012243551643973394,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.0014412154719727344,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 8,
+      "predicted_delta": 0.0008047039081107155,
+      "saving_bytes": 741376,
+      "artifact_bytes": 831488
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 9,
+      "predicted_delta": -0.00021601089311129584,
+      "saving_bytes": 638976,
+      "artifact_bytes": 933888
+    },
+    {
+      "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+      "stages": 10,
+      "predicted_delta": -2.4136585155876134e-05,
+      "saving_bytes": 536576,
+      "artifact_bytes": 1036288
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": -0.0025543453274490258,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": -0.0015252975806336888,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.0009310557090747018,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 8,
+      "predicted_delta": 0.0011078056761106847,
+      "saving_bytes": 741376,
+      "artifact_bytes": 831488
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 9,
+      "predicted_delta": 0.00026035093463727677,
+      "saving_bytes": 638976,
+      "artifact_bytes": 933888
+    },
+    {
+      "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+      "stages": 10,
+      "predicted_delta": 0.00013462843045886075,
+      "saving_bytes": 536576,
+      "artifact_bytes": 1036288
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.11569044614754165,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.0023970742989092297,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.0004247022792049915,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 8,
+      "predicted_delta": 0.00012177810550983992,
+      "saving_bytes": 741376,
+      "artifact_bytes": 831488
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 9,
+      "predicted_delta": -0.0015802244404725663,
+      "saving_bytes": 638976,
+      "artifact_bytes": 933888
+    },
+    {
+      "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+      "stages": 10,
+      "predicted_delta": -0.0008383154039861562,
+      "saving_bytes": 536576,
+      "artifact_bytes": 1036288
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.016159784399062627,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.009687224421424556,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.00367906249662453,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 8,
+      "predicted_delta": 0.0011027464008486199,
+      "saving_bytes": 741376,
+      "artifact_bytes": 831488
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 9,
+      "predicted_delta": -0.003041575940282648,
+      "saving_bytes": 638976,
+      "artifact_bytes": 933888
+    },
+    {
+      "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+      "stages": 10,
+      "predicted_delta": 0.0014249669512456098,
+      "saving_bytes": 536576,
+      "artifact_bytes": 1036288
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 5,
+      "predicted_delta": 0.017026401764919763,
+      "saving_bytes": 1048576,
+      "artifact_bytes": 524288
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 6,
+      "predicted_delta": 0.008387919642611097,
+      "saving_bytes": 946176,
+      "artifact_bytes": 626688
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 7,
+      "predicted_delta": 0.0009445123246034637,
+      "saving_bytes": 843776,
+      "artifact_bytes": 729088
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 8,
+      "predicted_delta": 0.0007310831152669284,
+      "saving_bytes": 741376,
+      "artifact_bytes": 831488
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 9,
+      "predicted_delta": -0.0005455431803225164,
+      "saving_bytes": 638976,
+      "artifact_bytes": 933888
+    },
+    {
+      "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+      "stages": 10,
+      "predicted_delta": 0.0002585264161762968,
+      "saving_bytes": 536576,
+      "artifact_bytes": 1036288
+    }
+  ],
+  "base_payload_bytes": 18874368,
+  "budget_bytes": 13016805,
+  "needed_saving_bytes": 5857563,
+  "selection": {
+    "selected": [
+      {
+        "name": "gpt_neox.layers.0.attention.query_key_value.weight",
+        "stages": 5
+      },
+      {
+        "name": "gpt_neox.layers.1.attention.query_key_value.weight",
+        "stages": 5
+      },
+      {
+        "name": "gpt_neox.layers.2.attention.query_key_value.weight",
+        "stages": 5
+      },
+      {
+        "name": "gpt_neox.layers.3.attention.query_key_value.weight",
+        "stages": 6
+      },
+      {
+        "name": "gpt_neox.layers.4.attention.query_key_value.weight",
+        "stages": 6
+      },
+      {
+        "name": "gpt_neox.layers.5.attention.query_key_value.weight",
+        "stages": 7
+      }
+    ],
+    "saving_bytes": 5881856,
+    "predicted_delta": 0.012763148961337789
+  },
+  "residual": [],
+  "fp16_ppl": 5.05008183919333,
+  "ppl": 5.546397686004639,
+  "nll": 1.7131487131118774,
+  "ppl_degradation": 0.09827877302095112,
+  "compression": 2.905422446406053,
+  "linears_payload_bytes": 12992512,
+  "container_bytes": 116145700,
+  "dense_bytes_materialized": 0,
+  "allocation_probe": {
+    "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+    "kernel_peak_bytes": 643352,
+    "whole_fp16_bytes": 2097152,
+    "dense_bytes": 0
+  },
+  "inference_s_512_tokens": 26.219160462999753,
+  "checks": {
+    "ppl_ok": false,
+    "compression_ok": true,
+    "no_dense_ok": true,
+    "allocation_ok": true
+  },
+  "verdict": "FALHOU"
+}
