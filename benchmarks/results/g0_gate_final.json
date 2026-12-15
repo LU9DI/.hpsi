@@ -1,0 +1,50 @@
+{
+  "experiment": "G0 gate T15/T15-C1/T18 on real candidate; T10=recorded unittests, T17=alloc83 verdict input",
+  "container": "/home/hatch/workspace/.hpsi-checkpoint/hpsi-predictive-alloc86.hpsi",
+  "container_bytes": 113935574,
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd",
+    "ok": true
+  },
+  "compression": 3.5032325943136593,
+  "fp16_linears_bytes": 37748736,
+  "linears_payload_bytes": 10775401,
+  "bits_per_weight": 4.567210303412543,
+  "t15": {
+    "max_rel_native": 9.349126912638894e-07,
+    "max_rel_python": 9.497405244474066e-07,
+    "dense_bytes": 0
+  },
+  "speed_median_s_all_linears": {
+    "1": {
+      "native": 0.024243195000053674,
+      "python": 0.08866021999983786,
+      "int4": 0.06793621399992844,
+      "fp16": 0.07127532199956477
+    },
+    "64": {
+      "native": 0.10644188199967175,
+      "python": 1.266785828999673,
+      "int4": 1.3353869410002517,
+      "fp16": 1.3156157829998847
+    }
+  },
+  "rounds": 7,
+  "omp_threads": "4",
+  "forward512_s": 25.255876911000087,
+  "peak_rss_kb": 1087860,
+  "rss_before_forward_kb": 875548,
+  "encode_seconds": 807.0,
+  "checks": {
+    "fixture_ok": true,
+    "compression_ok": true,
+    "t15_ok": true,
+    "t15c1_ok": true,
+    "t17_ok": true,
+    "t18_batch1_ok": true,
+    "t18_batch64_ok": true
+  },
+  "g0_approved": true,
+  "verdict": "PASSOU"
+}
