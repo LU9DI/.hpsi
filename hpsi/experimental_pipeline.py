@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import codec, entropy
+from . import codec, entropy, identity
 from . import provenance as _provenance
 from .reader import HpsiReader
 from .writer import TensorInput, write_container
@@ -539,10 +539,28 @@ def load_encoded(path, *, provenance_policy=None,
                 reader, trusted_public_keys, provenance_policy)
         if MANIFEST_NAME not in names:
             raise ValueError("container has no experimental manifest")
-        manifest = json.loads(reader.read_tensor(MANIFEST_NAME))
+        manifest = identity.strict_json_loads(
+            reader.read_tensor(MANIFEST_NAME))
         if manifest.get("kind") not in (MANIFEST_KIND, MANIFEST_KIND_V2,
                                         MANIFEST_KIND_V3, MANIFEST_KIND_V4):
             raise ValueError(f"unknown manifest kind {manifest.get('kind')!r}")
+        # R-2 (D-15AC G2): one logical name, one identity section;
+        # derived tensor names claimed by exactly one identity;
+        # reserved names never a logical identity. Order-invariant.
+        _claims = [(MANIFEST_NAME, "reserved:manifest"),
+                   (_provenance.PROVENANCE_TENSOR_NAME,
+                    "reserved:provenance")]
+        _suffixes = ("codes", "codes_rans", "codes_freq", "codebooks",
+                     "codebooks_rans", "scales", "scales_rans",
+                     "packed")
+        for _section in ("coded", "embeddings", "raw"):
+            for _name in manifest.get(_section, {}):
+                _claims.append((_name, f"{_section}:{_name}"))
+                if _section != "raw":
+                    for _suffix in _suffixes:
+                        _claims.append((f"{_name}.{_suffix}",
+                                        f"{_section}:{_name}"))
+        identity.check_identity_claims(_claims)
         expected = {MANIFEST_NAME}
         if _provenance.PROVENANCE_TENSOR_NAME in names:
             expected.add(_provenance.PROVENANCE_TENSOR_NAME)

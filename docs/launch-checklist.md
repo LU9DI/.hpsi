@@ -14,16 +14,20 @@
       (`.github/workflows/tests.yml` exists locally; push returns
       403 "Resource not accessible by integration" until the owner
       grants the GitHub App the Workflows permission)
-- [ ] Full local test suite green (see PR description for the run)
+- [x] Full local test suite run: 613 tests, 17 skipped, 0 failures,
+      2 loader errors only from missing pytest in this environment
+      (docs/decisions/2026-12-15-d15ac-g2-g7-validation.md)
 - [x] alloc81-86 executed with fixture + checkpoint (outside Git);
       fresh-slice verdicts recorded (alloc83 failed, alloc86 passed)
 - [x] G0-09 resolved and passed; G0 approved within stated scope
       (`docs/decisions/2026-12-15-g0-validation.md`)
-- [ ] G1-G9, R2/R2A/R2B/R2C, B3.6 defined in-repo and passed gate
-      by gate (historical D-15AC definitions found on
-      feat/hpsi-v0.2-p0-4-smollm2-t0, NOT adopted here; owner
-      re-adoption decision pending — see
-      docs/decisions/2026-12-15-g2-g9-historical-definitions-search.md)
+- [x] G1 approved with restrictions (block access;
+      docs/decisions/2026-12-15-g1-validation.md); not a general GO
+- [ ] G2-G9, R-2/R-2a/R-2b/R-2c, B3.6 passed gate by gate under
+      D-15AC adopted with changes
+      (docs/decisions/2026-12-15-d15ac-adoption-with-changes.md);
+      G8 independent audit and G9 owner decision outstanding,
+      B3.6 BLOCKED
 - [ ] Final license chosen and applied by the owner (AGPL probable,
       NOT applied yet; no LICENSE file until he decides)
 - [ ] Monetization route decided (none implemented; intent: earn

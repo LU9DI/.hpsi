@@ -11,6 +11,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import identity
 from .format import (
     BLOCK_STRUCT,
     CODEC_RAW,
@@ -119,9 +120,13 @@ def _plan_container(
             )
         normalized.append(
             (tensor.name, tuple(tensor.shape), tensor.dtype, data))
-    names = [t[0] for t in normalized]
-    if len(set(names)) != len(names):
-        raise WriterInputError("duplicate tensor name")
+    # R-2 (D-15AC G3): exact whole-message diagnostic, order-invariant
+    # (sorted scan, same message for either document order).
+    seen = set()
+    for name in sorted(t[0] for t in normalized):
+        if name in seen:
+            raise WriterInputError(identity.duplicate_name_message(name))
+        seen.add(name)
 
     ordered = tuple(sorted(normalized, key=lambda t: t[0]))
 

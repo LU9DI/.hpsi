@@ -8,6 +8,7 @@ import os
 import sys
 from pathlib import Path
 
+from . import identity
 from .format import DEFAULT_LIMITS, STRICT_LIMITS, HpsiError
 from .reader import HpsiReader
 
@@ -85,7 +86,7 @@ def _read_key_file(path: str, *, private: bool) -> dict:
     if len(raw) > _MAX_KEY_FILE_BYTES:
         raise ValueError(f"key file {path} exceeds "
                          f"{_MAX_KEY_FILE_BYTES} bytes")
-    return json.loads(raw)
+    return identity.strict_json_loads(raw)
 
 
 def _write_new_file(path: Path, data: bytes, mode: int) -> None:

@@ -46,6 +46,7 @@ from .format import (
     TENSOR_TAIL_STRUCT,
     HpsiError,
 )
+from . import identity
 from .reader import HpsiReader
 from .writer import TensorInput, write_container
 
@@ -534,7 +535,9 @@ def verify_container_reader(reader: HpsiReader, trusted_public_keys,
             "rejected under provenance policy)")
     raw = reader.read_tensor(PROVENANCE_TENSOR_NAME)
     try:
-        envelope = json.loads(raw)
+        envelope = identity.strict_json_loads(raw)
+    except identity.IdentityError as exc:
+        raise ProvenanceError(str(exc)) from exc
     except (TypeError, ValueError) as exc:
         raise ProvenanceError("provenance envelope is not JSON") from exc
     manifest = verify_envelope(envelope, trusted_public_keys, policy)

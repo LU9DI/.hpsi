@@ -22,4 +22,4 @@ Destino exato: `.github/workflows/tests.yml`
 - Se ficar vermelho, abrir o log do passo `python -m unittest discover -s tests` — falha de teste é resultado real, não declarar CI verde sem o check passar.
 - Depois de instalado, `docs/ci/` pode ser removido num commit futuro (opcional).
 
-Nota: a validação executável local do comando aguarda confirmação explícita do Lucas pós-aviso de segurança; nenhuma execução foi feita nesta rodada. Evidência prévia registrada no PR #120: `tests/test_alloc81_83.py` 4/4 OK e feature045+062+predictive_alloc 9/9 OK — isso não é CI verde.
+Nota: a execução local foi autorizada pelo Lucas e roda nesta branch (`python3 -m unittest discover -s tests`, resultados nos registros de gate em `docs/decisions/`); isso não é CI verde — o workflow ainda não foi instalado no GitHub (push 403) e nenhum check do Actions passou.

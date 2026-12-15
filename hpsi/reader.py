@@ -14,6 +14,7 @@ import zlib
 from pathlib import Path
 from typing import BinaryIO
 
+from . import identity
 from .format import (
     BLOCK_STRUCT,
     CODEC_RAW,
@@ -258,7 +259,7 @@ class HpsiReader:
             if tensor_id in seen_ids:
                 raise CorruptFileError(f"duplicate tensor id {tensor_id}")
             if name in seen_names:
-                raise CorruptFileError(f"duplicate tensor name {name!r}")
+                raise CorruptFileError(identity.duplicate_name_message(name))
             seen_ids.add(tensor_id)
             seen_names.add(name)
             tensors.append(TensorDescriptor(

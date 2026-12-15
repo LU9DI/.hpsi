@@ -49,7 +49,7 @@ class TestProposalDoc(unittest.TestCase):
         checklist = (ROOT / "docs" / "launch-checklist.md").read_text(
             encoding="utf-8")
         self.assertIn("- [x] G0-09 resolved and passed", checklist)
-        self.assertIn("- [ ] G1-G9, R2/R2A/R2B/R2C, B3.6", checklist)
+        self.assertIn("- [ ] G2-G9, R-2/R-2a/R-2b/R-2c, B3.6", checklist)
 
 
 class TestLaunchHonesty(unittest.TestCase):

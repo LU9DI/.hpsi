@@ -1,0 +1,225 @@
+"""D-15AC adopted with changes: R-2 identity matrix (G2-G7).
+
+Fixture: tests/fixtures/identity_uniqueness_cases.json (R2C01-R2C18,
+synthetic, never G0 evidence). T01-T20 adapted to current surfaces.
+"""
+import io, json, pathlib, struct, sys, tempfile, unittest
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from hpsi import identity
+from hpsi.format import CorruptFileError, WriterInputError
+from hpsi.reader import HpsiReader
+from hpsi.writer import TensorInput, build_container, write_container
+
+FIXTURE = pathlib.Path(__file__).parent / "fixtures" / \
+    "identity_uniqueness_cases.json"
+D4 = ('alias "a" of "raw:a" names the canonical tensor "coded:a"; '
+      'one name belongs to one parameter')
+
+
+def manifest_container(tmp, manifest_bytes):
+    path = pathlib.Path(tmp) / "m.hpsi"
+    write_container(path, [TensorInput(
+        "hpsi.experimental.manifest", (len(manifest_bytes),), "u8",
+        manifest_bytes)])
+    return path
+
+
+def load_manifest(tmp, manifest):
+    from hpsi.experimental_pipeline import load_encoded
+    raw = manifest if isinstance(manifest, bytes) else \
+        json.dumps(manifest).encode()
+    return load_encoded(manifest_container(tmp, raw))
+
+
+BASE = {"kind": "experimental-pipeline-v1", "layers": 0,
+        "coded": {}, "embeddings": {}, "raw": {}, "residual": []}
+
+
+class TestFixtureInventory(unittest.TestCase):
+    def test_r2_g1_fixture(self):
+        doc = json.loads(FIXTURE.read_text())
+        self.assertEqual(doc["format"], "hpsi-identity-uniqueness-cases")
+        self.assertTrue(doc["synthetic"])
+        self.assertEqual([c["id"] for c in doc["cases"]],
+                         [f"R2C{i:02d}" for i in range(1, 19)])
+
+
+class TestG2JsonManifest(unittest.TestCase):
+    def test_cross_section_both_orders_same_d4(self):  # R2C01/02 T01/02/13
+        for manifest in (
+                {**BASE, "coded": {"a": {}}, "raw": {"a": [1]}},
+                {**BASE, "raw": {"a": [1]}, "coded": {"a": {}}}):
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError) as cm:
+                    load_manifest(tmp, manifest)
+                self.assertEqual(str(cm.exception), D4)
+
+    def test_duplicate_keys_any_depth(self):  # R2C03/05/10 T03/20
+        for raw in (b'{"kind":"experimental-pipeline-v1",'
+                    b'"coded":{"a":{}},"coded":{}}',
+                    b'{"kind":"experimental-pipeline-v1",'
+                    b'"coded":{"a":{"x":1,"x":2}}}'):
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError) as cm:
+                    load_manifest(tmp, raw)
+                self.assertIn("duplicate JSON key", str(cm.exception))
+        with self.assertRaises(identity.IdentityError):
+            identity.strict_json_loads('{"a":1,"a":2}')
+        with self.assertRaises(identity.IdentityError):  # lone surrogate
+            identity.strict_json_loads('"\\ud800"')
+
+    def test_derived_and_embeddings_and_reserved(self):  # R2C06/08/09/12/13
+        cases = [
+            {**BASE, "coded": {"a": {}}, "raw": {"a.codes": [1]}},
+            {**BASE, "raw": {"a.codes": [1]}, "coded": {"a": {}}},
+            {**BASE, "coded": {"a": {}}, "embeddings": {"a": {}}},
+            {**BASE, "coded": {"hpsi.experimental.manifest": {}}},
+            {**BASE, "coded": {"hpsi.provenance.envelope": {}},
+             "raw": {"hpsi.provenance.envelope": [1]}},
+        ]
+        msgs = []
+        for manifest in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError) as cm:
+                    load_manifest(tmp, manifest)
+                self.assertIn("one name belongs to one parameter",
+                              str(cm.exception))
+                msgs.append(str(cm.exception))
+        self.assertEqual(msgs[0], msgs[1])  # order-invariant derived
+
+    def test_positive_companion_no_identity_error(self):  # R2C16 T07
+        # Disjoint names pass identity; failure (if any) is later
+        # container/manifest mismatch, never an identity diagnostic.
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises((ValueError, KeyError)) as cm:
+                load_manifest(tmp, {**BASE, "raw": {"a": [1], "b": [1]}})
+            self.assertNotIn("one name belongs", str(cm.exception))
+
+
+class TestG3WriterReader(unittest.TestCase):
+    MSG = 'duplicate tensor name "aa"; one name belongs to one parameter'
+
+    def test_writer_both_orders_exact(self):  # R2C11/14 T09/13
+        for tensors in (
+                [TensorInput("aa", (1,), "u8", b"x"),
+                 TensorInput("bb", (1,), "u8", b"y"),
+                 TensorInput("aa", (1,), "u8", b"z")],
+                [TensorInput("aa", (1,), "u8", b"z"),
+                 TensorInput("bb", (1,), "u8", b"y"),
+                 TensorInput("aa", (1,), "u8", b"x")]):
+            with self.assertRaises(WriterInputError) as cm:
+                build_container(tensors)
+            self.assertEqual(str(cm.exception), self.MSG)
+
+    def test_reader_same_exact_message(self):
+        data = bytearray(build_container(
+            [TensorInput("aa", (1,), "u8", b"x"),
+             TensorInput("bb", (1,), "u8", b"y")], block_size=32))
+        t_off = struct.unpack_from("<Q", data, 16)[0]
+        second = t_off + 4 + (10 + 2 + 8 + 16) + 10
+        data[second:second + 2] = b"aa"
+        with self.assertRaises(CorruptFileError) as cm:
+            HpsiReader(io.BytesIO(bytes(data)))
+        self.assertEqual(str(cm.exception), self.MSG)
+
+    def test_distinct_names_accepted_both_orders(self):  # R2C16
+        for names in (("aa", "bb"), ("bb", "aa")):
+            data = build_container([TensorInput(n, (1,), "u8", b"x")
+                                    for n in names])
+            with HpsiReader(io.BytesIO(data)) as r:
+                self.assertEqual(sorted(t.name for t in r.tensors),
+                                 ["aa", "bb"])
+
+
+class TestG4G6Characterization(unittest.TestCase):
+    def test_intra_asymmetry_documented(self):  # R2C04/17, R-2b open
+        doc = (pathlib.Path(__file__).parent.parent /
+               "docs/decisions/2026-12-15-d15ac-g4-g6-characterization.md"
+               ).read_text()
+        for needle in ("R-2b", "R-2a", "R-2c", "residual"):
+            self.assertIn(needle, doc)
+
+    def test_reserved_provenance_existing_text(self):  # R2C07
+        from hpsi.provenance import sign_container_tensors, ProvenanceError
+        with self.assertRaises(ProvenanceError):
+            sign_container_tensors(
+                [TensorInput("hpsi.provenance.envelope", (1,), "u8", b"x")],
+                [])
+
+
+class TestG5Oracle(unittest.TestCase):
+    """T15-C1 test-only oracle: writer-accepted identity sets are
+    exactly reader-accepted ones; outside conditions it refuses."""
+
+    def oracle(self, names):
+        if not names or len(names) > 64 or \
+                any(not isinstance(n, str) or not n.isascii()
+                    for n in names):
+            return "REFUSED_T15C1"
+        try:
+            data = build_container(
+                [TensorInput(n, (1,), "u8", b"x") for n in names])
+        except WriterInputError:
+            return "reject"
+        with HpsiReader(io.BytesIO(data)) as r:
+            assert sorted(t.name for t in r.tensors) == sorted(names)
+        return "accept"
+
+    def test_oracle_matrix(self):  # T15 C1-C8 adapted
+        self.assertEqual(self.oracle(["a", "b"]), "accept")
+        self.assertEqual(self.oracle(["a", "a"]), "reject")
+        self.assertEqual(self.oracle(["b", "a", "b"]), "reject")
+        for bad in ([], ["café"], [1], ["a"] * 65):
+            self.assertEqual(self.oracle(bad), "REFUSED_T15C1")
+
+
+class TestG7Matrix(unittest.TestCase):
+    def test_encoding_vectors_exact(self):  # R2C15
+        vectors = {
+            'he said "x"': '"he said \\"x\\""',
+            "a\\b": '"a\\\\b"',
+            "line\nbreak": '"line\\nbreak"',
+            "tab\there": '"tab\\there"',
+            "nul\x00x": '"nul\\u0000x"',
+            "del\x7fx": '"del\x7fx"',
+            "c1\x85x": '"c1\x85x"',
+            "café": '"café"',
+            "漢字": '"漢字"',
+            "\U0001f600": '"\U0001f600"',
+            "a\u2028b": '"a\u2028b"',
+        }
+        for value, expected in vectors.items():
+            self.assertEqual(identity.q(value), expected, repr(value))
+        # No normalization: combining != precomposed.
+        self.assertNotEqual(identity.q("e\u0301"), identity.q("é"))
+        identity.check_identity_claims(
+            [("café", "raw:café"), ("cafe\u0301", "coded:cafe\u0301")])
+
+    def test_non_mutation(self):  # R2C18
+        tensors = [TensorInput("aa", (1,), "u8", b"x"),
+                   TensorInput("aa", (1,), "u8", b"y")]
+        snapshot = list(tensors)
+        with self.assertRaises(WriterInputError):
+            build_container(tensors)
+        self.assertEqual(tensors, snapshot)
+        claims = [("a", "coded:a"), ("a", "raw:a")]
+        with self.assertRaises(identity.IdentityError):
+            identity.check_identity_claims(claims)
+        self.assertEqual(claims, [("a", "coded:a"), ("a", "raw:a")])
+
+    def test_cli_exit_codes(self):  # T16-T19 adapted: 0 accept, 1 reject
+        from hpsi.cli import main
+        with tempfile.TemporaryDirectory() as tmp:
+            good = pathlib.Path(tmp) / "good.hpsi"
+            write_container(good, [TensorInput("aa", (1,), "u8", b"x")])
+            self.assertEqual(main(["inspect", str(good)]), 0)
+            data = bytearray(good.read_bytes())
+            # Corrupt magic: CLI must reject nonzero, never 0.
+            data[0] ^= 0xFF
+            bad = pathlib.Path(tmp) / "bad.hpsi"
+            bad.write_bytes(bytes(data))
+            self.assertEqual(main(["inspect", str(bad)]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

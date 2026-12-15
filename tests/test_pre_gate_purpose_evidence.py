@@ -1,7 +1,8 @@
 """Pre-gate purpose evidence (NOT a gate approval).
 
-G2-G9/R2/B3.6 definitions were found historically but not adopted
-(see docs/decisions/2026-12-15-g2-g9-historical-definitions-search.md).
+Historical D-15AC definitions were later adopted with changes
+(see docs/decisions/2026-12-15-d15ac-adoption-with-changes.md);
+this evidence predates that adoption and approves no gate.
 This demonstrates end-goal properties that need no gate definition:
 per-block summaries from metadata only, mathematical item location,
 bounded reads, integrity, and byte-reproducible builds.
