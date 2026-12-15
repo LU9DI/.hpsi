@@ -4,7 +4,7 @@
 246 are `g0-*` micro-specs from the gate-evidence cycles.
 Nothing here is deleted, moved, or archived: marking specs as
 live/dead for launch is an owner decision (see
-`docs/launch-checklist.md`). G0 is not approved; presence in
+`docs/launch-checklist.md`). G0 is approved within its stated scope only (no general GO); presence in
 this index is not evidence of passing anything.
 
 Regenerate: `python3 tools/specs_index.py`

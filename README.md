@@ -5,10 +5,10 @@
 > **Status: alpha / research preview — not a release.** Early-stage
 > implementation project built around a measurable proof of concept.
 > The architecture and targets below are design goals, not claims of
-> already achieved performance or quality. **Gate G0 is not approved**;
-> the ~3.5x compression figure is a hypothesis under test (see
-> "Current status"), not an announced result, until G0 passes on fresh
-> real slices with the canonical fixture. Synthetic fixtures in this
+> already achieved performance or quality. **Gate G0 is approved within
+> its stated scope only** (Pythia-70m linears at 3.5032x, fresh-slice
+> quality, disclosed baselines; see
+> `docs/decisions/2026-12-15-g0-validation.md`); that is not a general GO — G1-G9, R2/R2A/R2B/R2C and B3.6 remain ahead. Synthetic fixtures in this
 > repo are for code tests only and are never G0 evidence. The full
 > objective is unchanged — direct computation on compressed weights
 > for running heavy models locally at very low memory/GPU cost, gated
@@ -277,7 +277,7 @@ for vulnerability disclosure.
 
 Measured so far (recorded in `benchmarks/results/`, Pythia-70m,
 512-token slices, selection only on calibration text CAL_B, verdicts
-only on fresh untouched slices): whole-model linears at **3.5033x**
+only on fresh untouched slices): whole-model linears at **3.5032x**
 honest compression including provenance overhead, dense bytes
 materialized = 0. Best calibration delta: alloc79 (MLP-only Hessian
 refit + attention-only affine correction) CAL_B delta
@@ -285,10 +285,12 @@ refit + attention-only affine correction) CAL_B delta
 slices +1.738% / +6.018% perplexity degradation, pooled +3.856%,
 spread 4.280pp (limits: each <= 5%, pooled <= 5%, spread <= 3pp).
 Earlier cycles passed fresh slices at the same compression
-(e.g. alloc77: +4.286% / +2.033%, pooled +3.151%). **Gate G0 is not
-approved** (see `docs/g0-09-status-2026-12-12.md` and
-`docs/decisions/2026-12-11-d15-g0-delegated-decision.md`); no
-general compression, speedup, or quality guarantee is claimed.
+(e.g. alloc77: +4.286% / +2.033%, pooled +3.151%). The alloc86
+candidate then passed T17 on untouched slices X/Y, T15/T15-C1,
+T18 and T10/CLI: **G0 approved within that stated scope**
+(`docs/decisions/2026-12-15-g0-validation.md`); no general
+compression, speedup, or quality guarantee is claimed, and no
+partial GO is final.
 
 Contributions should begin with or update the relevant specification, include tests, and provide benchmark evidence for performance-related changes. Avoid breaking format changes without a versioning and migration plan.
 

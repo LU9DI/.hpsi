@@ -35,17 +35,21 @@ class TestProposalDoc(unittest.TestCase):
         self.assertIn("PROPOSAL, owner decision required", self.text)
         self.assertIn("not reconstructions of the historical tests", self.text)
 
-    def test_does_not_approve_g0(self):
+    def test_g0_approved_only_within_stated_scope(self):
+        # Historical proposal still records its own non-approval; the
+        # later validation approves G0 within scope, never a general GO.
         self.assertIn("**G0 is not approved.**", self.text)
-        self.assertIn("T17 and T18 are not passed today", self.text)
-        for doc in ("docs/g0-09-status-2026-12-12.md", "README.md"):
-            text = " ".join((ROOT / doc).read_text(encoding="utf-8").lower().split())
-            self.assertIn("not approved", text, doc)
+        readme = " ".join((ROOT / "README.md").read_text(
+            encoding="utf-8").lower().split())
+        self.assertIn("gate g0 is approved within", readme)
+        self.assertIn("not a general go", readme)
+        self.assertIn("no partial go is final", readme)
 
-    def test_launch_checklist_g0_item_still_open(self):
+    def test_launch_checklist_g0_item_resolved_g1_open(self):
         checklist = (ROOT / "docs" / "launch-checklist.md").read_text(
             encoding="utf-8")
-        self.assertIn("- [ ] G0-09 resolved", checklist)
+        self.assertIn("- [x] G0-09 resolved and passed", checklist)
+        self.assertIn("- [ ] G1-G9, R2/R2A/R2B/R2C, B3.6", checklist)
 
 
 class TestLaunchHonesty(unittest.TestCase):
@@ -53,7 +57,8 @@ class TestLaunchHonesty(unittest.TestCase):
         text = " ".join((ROOT / "README.md").read_text(
             encoding="utf-8").lower().split())
         self.assertIn("alpha / research preview", text)
-        self.assertIn("hypothesis under test", text)
+        self.assertIn("approved within", text)
+        self.assertIn("not a release", text)
         self.assertIn("never g0 evidence", text)
 
     def test_threat_model_and_disclosure_exist(self):
@@ -72,7 +77,7 @@ class TestSpecsIndex(unittest.TestCase):
         self.assertGreater(len(specs), 300)
         for name in specs:
             self.assertIn(f"../specs/{name}/spec.md", index, name)
-        self.assertIn("G0 is not approved", index)
+        self.assertIn("G0 is approved within its stated scope only", index)
 
 
 class TestValidateIds(unittest.TestCase):

@@ -18,6 +18,7 @@ from .format import (
     BLOCK_STRUCT,
     CODEC_RAW,
     DEFAULT_LIMITS,
+    DTYPE_IDS,
     DTYPE_SIZES,
     FORMAT_MAJOR,
     FORMAT_MINOR,
@@ -498,6 +499,112 @@ class HpsiReader:
                     f"non-zero alignment padding at offset {start}"
                 )
         return len(self.blocks)
+
+    # -- mathematical location / exact-item access -----------------------
+    # Location is pure arithmetic on shape, dtype and the block
+    # directory: no payload byte is read to find where an item lives,
+    # and item/range reads touch only the overlapping block payloads.
+
+    def _tensor_blocks(self, tensor: TensorDescriptor) -> list[BlockDescriptor]:
+        return [self._block_by_position[(tensor.tensor_id, i)]
+                for i in range(tensor.block_count)]
+
+    def locate_flat(self, tensor_name: str, flat_index: int) -> dict:
+        """Locate one element by flat (row-major) index, metadata only."""
+        tensor = self.tensor(tensor_name)
+        if isinstance(flat_index, bool) or not isinstance(flat_index, int):
+            raise KeyError(f"flat index {flat_index!r} is not an int")
+        count = tensor.logical_bytes // DTYPE_SIZES[DTYPE_IDS[tensor.dtype]][1]
+        if not 0 <= flat_index < count:
+            raise KeyError(
+                f"flat index {flat_index} outside 0..{count - 1} "
+                f"for tensor {tensor_name!r}")
+        byte_offset = flat_index * DTYPE_SIZES[DTYPE_IDS[tensor.dtype]][1]
+        blocks = self._tensor_blocks(tensor)
+        # Binary search over logical offsets (directory arithmetic).
+        lo, hi = 0, len(blocks) - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if blocks[mid].logical_offset <= byte_offset:
+                lo = mid
+            else:
+                hi = mid - 1
+        block = blocks[lo]
+        within = byte_offset - block.logical_offset
+        return {
+            "tensor": tensor.name, "flat_index": flat_index,
+            "byte_offset": byte_offset, "block_id": block.block_id,
+            "block_index": block.block_index, "offset_in_block": within,
+            "payload_offset": block.payload_offset + within,
+            "element_bytes": DTYPE_SIZES[DTYPE_IDS[tensor.dtype]][1],
+        }
+
+    def locate(self, tensor_name: str, coords: tuple[int, ...]) -> dict:
+        """Locate one element by coordinates (row-major strides)."""
+        tensor = self.tensor(tensor_name)
+        if len(coords) != len(tensor.shape):
+            raise KeyError(
+                f"coords {coords!r} rank != shape {tensor.shape!r}")
+        flat = 0
+        for coord, dim in zip(coords, tensor.shape):
+            if isinstance(coord, bool) or not isinstance(coord, int) \
+                    or not 0 <= coord < dim:
+                raise KeyError(
+                    f"coord {coord!r} outside 0..{dim - 1} "
+                    f"for tensor {tensor_name!r}")
+            flat = flat * dim + coord
+        result = self.locate_flat(tensor_name, flat)
+        result["coords"] = list(coords)
+        return result
+
+    def read_range(self, tensor_name: str, start: int, length: int) -> bytes:
+        """Exact logical byte range; reads only overlapping blocks."""
+        tensor = self.tensor(tensor_name)
+        for value, what in ((start, "start"), (length, "length")):
+            if isinstance(value, bool) or not isinstance(value, int) \
+                    or value < 0:
+                raise KeyError(f"{what} {value!r} is not a non-negative int")
+        if start + length > tensor.logical_bytes:
+            raise KeyError(
+                f"range {start}+{length} exceeds {tensor.logical_bytes} "
+                f"logical bytes of {tensor_name!r}")
+        if length == 0:
+            return b""
+        out = bytearray()
+        for block in self._tensor_blocks(tensor):
+            b_start = block.logical_offset
+            b_end = b_start + block.logical_length
+            if b_end <= start or b_start >= start + length:
+                continue
+            data = self.read_block(block.block_id)  # CRC-verified
+            out += data[max(start, b_start) - b_start:
+                        min(start + length, b_end) - b_start]
+        return bytes(out)
+
+    def read_item(self, tensor_name: str, coords: tuple[int, ...]) -> bytes:
+        """Exact bytes of one element, from its block(s) only."""
+        loc = self.locate(tensor_name, coords)
+        return self.read_range(tensor_name, loc["byte_offset"],
+                               loc["element_bytes"])
+
+    def block_summary(self, tensor_name: str, block_index: int) -> dict:
+        """Per-block summary from the directory alone; no payload read."""
+        tensor = self.tensor(tensor_name)
+        block = self._block_by_position.get((tensor.tensor_id, block_index))
+        if block is None:
+            raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")
+        return {
+            "tensor": tensor.name, "block_id": block.block_id,
+            "block_index": block.block_index,
+            "logical_offset": block.logical_offset,
+            "logical_length": block.logical_length,
+            "payload_offset": block.payload_offset,
+            "stored_length": block.stored_length,
+            "stored_over_logical": (
+                block.stored_length / block.logical_length
+                if block.logical_length else None),
+            "crc32": f"{block.crc32:08x}", "codec": block.codec,
+        }
 
     def metadata(self) -> dict:
         """Metadata only; never touches payload bytes."""
