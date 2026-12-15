@@ -156,6 +156,85 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
             self.assertEqual(reader.read_item("w", (2, 4, 3)),
                              struct.pack("<f", 59 * 1.5))
 
+    def test_locate_payload_offset_points_at_real_bytes(self):
+        # Independent oracle: bytes at locate()'s payload_offset in the
+        # raw file must equal the element bytes (single-block elements).
+        data, weights = sample()
+        with HpsiReader(io.BytesIO(data)) as reader:
+            for i in range(16):
+                for j in range(16):
+                    loc = reader.locate("w", (i, j))
+                    off = loc["payload_offset"]
+                    self.assertEqual(data[off:off + 4],
+                                     weights[loc["byte_offset"]:
+                                             loc["byte_offset"] + 4])
+
+    def test_item_straddling_block_boundary_reads_two_blocks_only(self):
+        # block_size=6, f32 element 1 spans bytes 4..8 across blocks 0+1.
+        raw = struct.pack("<4f", *range(4))
+        data = build_container([TensorInput("a", (4,), "f32", raw)],
+                               block_size=6)
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            self.assertEqual(reader.read_item("a", (1,)), raw[4:8])
+            self.assertEqual(handle.bytes_read - after_open, 12)  # 2 blocks
+            self.assertEqual(reader.read_item("a", (3,)), raw[12:16])
+            self.assertEqual(handle.bytes_read - after_open, 16)  # +short blk
+
+    def test_iter_tensor_blocks_is_lazy_and_incremental(self):
+        data, weights = sample()
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            it = reader.iter_tensor_blocks("w")
+            self.assertEqual(handle.bytes_read, after_open)  # nothing yet
+            self.assertEqual(next(it), weights[:64])
+            self.assertEqual(handle.bytes_read - after_open, 64)
+            self.assertEqual(b"".join(it), weights[64:])
+            self.assertEqual(handle.bytes_read - after_open, len(weights))
+
+    def test_invalid_access_fails_closed_without_payload_read(self):
+        data, _ = sample()
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            for bad in (lambda: reader.locate("w", (16, 0)),
+                        lambda: reader.locate("w", (0,)),
+                        lambda: reader.locate_flat("w", 256),
+                        lambda: reader.locate_flat("w", True),
+                        lambda: reader.read_range("w", 1020, 8),
+                        lambda: reader.read_range("w", -1, 4),
+                        lambda: reader.read_tensor_block("w", 16),
+                        lambda: reader.block_summary("nope", 0)):
+                with self.assertRaises(KeyError):
+                    bad()
+            self.assertEqual(handle.bytes_read, after_open)
+            self.assertEqual(reader.read_range("w", 1024, 0), b"")
+            self.assertEqual(handle.bytes_read, after_open)
+
+    def test_metadata_consistent_and_payload_free(self):
+        a = TensorInput("a", (10,), "f32", struct.pack("<10f", *range(10)))
+        b = TensorInput("b", (7,), "i64", struct.pack("<7q", *range(7)))
+        data = build_container([b, a], block_size=16)
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            meta = reader.metadata()
+            self.assertEqual(handle.bytes_read, after_open)
+            self.assertEqual(meta["file_length"], len(data))
+            self.assertEqual([t["name"] for t in meta["tensors"]],
+                             ["a", "b"])  # sorted, order-invariant
+            self.assertEqual(sum(t["block_count"] for t in meta["tensors"]),
+                             len(meta["blocks"]))
+            for blk in meta["blocks"]:
+                name = meta["tensors"][blk["tensor_id"]]["name"]
+                summ = reader.block_summary(name, blk["index"])
+                self.assertEqual(blk["payload_offset"],
+                                 summ["payload_offset"])
+                self.assertEqual(blk["crc32"], summ["crc32"])
+            self.assertEqual(handle.bytes_read, after_open)
+
 
 if __name__ == "__main__":
     unittest.main()
