@@ -28,7 +28,8 @@ def lib():
     if _lib is None:
         out = Path.home() / "workspace/.hpsi-checkpoint/sa_kernel.so"
         out.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp",
+        subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math",
+                        "-fopenmp",
                         "-shared", "-fPIC",
                         str(Path(__file__).resolve().parent.parent
                             / "native/scaled_additive.c"),
@@ -39,6 +40,10 @@ def lib():
             if f is not None:
                 f.argtypes = [ctypes.c_void_p] * 6 + [ctypes.c_int] * 7
                 f.restype = None
+        f = getattr(_lib, "sa_dense_chunk", None)
+        if f is not None:
+            f.argtypes = [ctypes.c_void_p] * 6 + [ctypes.c_int] * 8
+            f.restype = None
     return _lib
 
 
@@ -59,17 +64,29 @@ class Native:
         x = np.ascontiguousarray(x, dtype=np.float32)
         y = np.empty((batch, m), np.float32)
         G, K = n // rep.dim, rep.codebooks.shape[1]
-        tiled = batch >= 8 and hasattr(lib(), "sa_kernel_tiled")
-        key = (batch, tiled)
+        # Pre-registered 2026-12-15 slice 2: batch>=8 uses the
+        # chunked-dense native kernel (Feature 041, transient
+        # 256-row slab, codes stay compressed); batch 1 keeps the
+        # lookup kernel. Tiled gather measured 2304ms vs ~1325ms
+        # baselines at batch64 in gate run 1.
+        if batch >= 8 and hasattr(lib(), "sa_dense_chunk"):
+            chunk = 256
+            if "wbuf" not in self._table:
+                self._table["wbuf"] = np.empty(chunk * n, np.float32)
+            lib().sa_dense_chunk(
+                x.ctypes.data, self.codes.ctypes.data,
+                self.cb.ctypes.data, self.scales.ctypes.data,
+                y.ctypes.data, self._table["wbuf"].ctypes.data,
+                batch, m, n, rep.dim, rep.group, rep.stages, K, chunk)
+            return y
+        key = (batch, False)
         if key not in self._table:
-            size = (rep.stages * G * K * 8 if tiled
-                    else batch * rep.stages * G * K)
-            self._table[key] = np.empty(size, np.float32)
-        fn = lib().sa_kernel_tiled if tiled else lib().sa_kernel
-        fn(x.ctypes.data, self.codes.ctypes.data, self.cb.ctypes.data,
-           self.scales.ctypes.data, y.ctypes.data,
-           self._table[key].ctypes.data, batch, m, n, rep.dim,
-           rep.group, rep.stages, K)
+            self._table[key] = np.empty(batch * rep.stages * G * K,
+                                        np.float32)
+        lib().sa_kernel(x.ctypes.data, self.codes.ctypes.data,
+                        self.cb.ctypes.data, self.scales.ctypes.data,
+                        y.ctypes.data, self._table[key].ctypes.data,
+                        batch, m, n, rep.dim, rep.group, rep.stages, K)
         return y
 
 
