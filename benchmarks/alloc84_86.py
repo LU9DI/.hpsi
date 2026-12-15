@@ -243,26 +243,28 @@ def main():
         print("missing inputs (outside Git, no download):", missing,
               file=sys.stderr)
         return 2
-    if a.cycle == 81:
-        return run_variants(a, 81, [
-            ("alloc81-mlpdamping3.0-affineattn0.25",
-             dict(damping=3.0, alpha=0.25)),
-            ("alloc81-mlpdamping2.5-affineattn0.15",
-             dict(damping=2.5, alpha=0.15)),
-            ("alloc81-mlpdamping2.5-affineattn0.35",
-             dict(damping=2.5, alpha=0.35))],
-            "alloc81 combinacao damping3.0+afim-atencao0.25 e "
-            "atenuacao alpha{0.15,0.35} 4x512 shrink2.0 snap7/6 "
-            "gate CAL_B estrito vs alloc81c, signed, not G0")
-    if a.cycle == 82:
-        return run_variants(a, 82, [
-            ("alloc82-shrink1.5-affineattn0.25",
-             dict(damping=2.5, alpha=0.25, shrink=1.5)),
-            ("alloc82-shrink2.5-affineattn0.25",
-             dict(damping=2.5, alpha=0.25, shrink=2.5))],
-            "alloc82 shrink{1.5,2.5} sobre refit MLP2.5+afim-"
-            "atencao0.25 4x512 snap7/6 gate CAL_B estrito vs "
+    if a.cycle == 84:
+        return run_variants(a, 84, [
+            ("alloc84-shrink1.5-damping2.5-affineattn0.35",
+             dict(damping=2.5, alpha=0.35, shrink=1.5)),
+            ("alloc84-shrink1.5-damping3.0-affineattn0.35",
+             dict(damping=3.0, alpha=0.35, shrink=1.5)),
+            ("alloc84-shrink2.0-damping2.5-affineattn0.45",
+             dict(damping=2.5, alpha=0.45, shrink=2.0))],
+            "alloc84 combinacao vencedores 81/82 shrink/damping/"
+            "afim-atencao 4x512 snap7/6 gate CAL_B estrito vs "
             "alloc81c, signed, not G0")
+    if a.cycle == 85:
+        return run_variants(a, 85, [
+            ("alloc85-cal8-damping2.5-affineattn0.35",
+             dict(damping=2.5, alpha=0.35, shrink=2.0,
+                  cal_texts=CAL8)),
+            ("alloc85-affineattn0.35-affinemlp0.25",
+             dict(damping=2.5, alpha=0.35, shrink=2.0,
+                  alpha_mlp=0.25))],
+            "alloc85 calibracao 8x512 e afim MLP+atencao sobre "
+            "receita 81c snap7/6 gate CAL_B estrito vs alloc81c, "
+            "signed, not G0")
     return cycle86(a)
 
 
