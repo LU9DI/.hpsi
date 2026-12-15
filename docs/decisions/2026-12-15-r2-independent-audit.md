@@ -121,3 +121,20 @@ adopts B3.6 scope+criterion for this branch or retires the mapping;
 (2) Lucas ratifies OD-01 + adoption-mandate resolutions, declares
 R-2 closed (or not) and reopens G9; (3) CI green needs Workflows
 permission. No GO.
+
+## Post-audit routine fixes (2026-12-15, implementer, pending re-audit)
+
+Restrictions 1-3 above addressed routinely, no threshold/criterion
+changed: (1) `sign_container_tensors` checks duplicates before the
+pre-existing-envelope check, so duplicate envelope tensors get the
+exact duplicate-name whole message (single envelope unchanged);
+(2) malformed residual/name lists (bare string, mixed/null/non-string
+entries) fail closed with the whole message `malformed tensor name
+list; one name belongs to one parameter` in both `load_encoded` and
+`write_encoded`; (3) `write_encoded` validates the residual partition
+(mirroring `load_encoded`, plus residual present in raw) before
+writing, so it cannot produce a container `load_encoded` rejects.
+Tests: `TestR2AuditRestrictions` in `tests/test_identity_uniqueness.py`.
+This does **not** declare R-2 closed and is not a GO: R-2 closure,
+B3.6 definition/closure and reopening G9 remain Lucas's decisions;
+G9 stays blocked; CI still needs Workflows permission.

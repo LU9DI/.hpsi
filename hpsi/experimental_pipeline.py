@@ -377,9 +377,27 @@ def _identity_claims(coded, embeddings, raw):
 def _validate_encoded_identity(encoded: EncodedModel) -> None:
     """R-2b/R-2c closure: write side validates the same identity
     rules admission enforces, before any file is written."""
-    identity.check_unique_names(encoded.effective_residual)
+    # Validate the raw residual value, not effective_residual: a bare
+    # string would otherwise be scanned per character and a
+    # non-iterable would raise TypeError (R-2 audit restriction 2).
+    if encoded.residual is not None:
+        identity.check_unique_names(encoded.residual)
     identity.check_identity_claims(_identity_claims(
         encoded.reps, encoded.embed_reps, encoded.raw))
+    # R-2 audit restriction 3: validate the residual partition itself,
+    # mirroring load_encoded, so write_encoded cannot produce a
+    # container load_encoded rejects (reserved/out-of-QKV residual,
+    # residual also coded, QKV neither residual nor coded, or
+    # residual tensor absent from raw).
+    if not isinstance(encoded.layers, int) or \
+            isinstance(encoded.layers, bool) or encoded.layers < 0:
+        raise ValueError("manifest residual/coded QKV partition invalid")
+    qkv = set(residual_names(encoded.layers))
+    residual = set(encoded.effective_residual)
+    if not residual <= qkv or residual & set(encoded.reps) or \
+            residual | (qkv & set(encoded.reps)) != qkv or \
+            not residual <= set(encoded.raw):
+        raise ValueError("manifest residual/coded QKV partition invalid")
 
 
 def write_encoded(path, encoded: EncodedModel, *,

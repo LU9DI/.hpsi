@@ -291,5 +291,91 @@ class TestResidualClosure(unittest.TestCase):
                 self.assertFalse(path.exists())
 
 
+class TestR2AuditRestrictions(unittest.TestCase):
+    """Routine fixes for the 3 non-blocking restrictions in
+    docs/decisions/2026-12-15-r2-independent-audit.md. Fixing them
+    does not declare R-2 closed; B3.6/G9 unchanged."""
+
+    QKV = "gpt_neox.layers.0.attention.query_key_value.weight"
+    MALFORMED = ("malformed tensor name list; "
+                 "one name belongs to one parameter")
+    PARTITION = "manifest residual/coded QKV partition invalid"
+
+    def test_r1_signer_duplicate_envelope_exact_message(self):
+        from hpsi.provenance import sign_container_tensors, ProvenanceError
+        env = "hpsi.provenance.envelope"
+        for tensors in (
+                [TensorInput(env, (1,), "u8", b"x"),
+                 TensorInput(env, (1,), "u8", b"y")],
+                [TensorInput(env, (1,), "u8", b"x"),
+                 TensorInput("aa", (1,), "u8", b"y"),
+                 TensorInput("aa", (1,), "u8", b"z")]):
+            with self.assertRaises(ProvenanceError) as cm:
+                sign_container_tensors(tensors, [])
+            self.assertIn("one name belongs to one parameter",
+                          str(cm.exception))
+            self.assertNotEqual(str(cm.exception),
+                                "container already carries provenance")
+        # Single pre-existing envelope keeps its existing message.
+        with self.assertRaises(ProvenanceError) as cm:
+            sign_container_tensors(
+                [TensorInput(env, (1,), "u8", b"x")], [])
+        self.assertEqual(str(cm.exception),
+                         "container already carries provenance")
+
+    def test_r2_malformed_residual_whole_message_load_and_write(self):
+        from hpsi.experimental_pipeline import EncodedModel, write_encoded
+        import numpy as np
+        for residual in ("abc", [self.QKV, None], [1, "a"], [None],
+                         {"a": 1}, 42):
+            manifest = {**BASE, "layers": 1, "residual": residual}
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError) as cm:
+                    load_manifest(tmp, manifest)
+                self.assertEqual(str(cm.exception), self.MALFORMED)
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "out.hpsi"
+                encoded = EncodedModel(
+                    layers=1, residual=residual,
+                    raw={self.QKV: np.zeros((1,), dtype=np.float16)})
+                with self.assertRaises(ValueError) as cm:
+                    write_encoded(path, encoded)
+                self.assertEqual(str(cm.exception), self.MALFORMED)
+                self.assertFalse(path.exists())
+
+    def test_r3_write_encoded_residual_partition_before_writing(self):
+        from hpsi.experimental_pipeline import EncodedModel, write_encoded
+        import numpy as np
+        raw = {self.QKV: np.zeros((1,), dtype=np.float16)}
+        cases = [
+            # reserved name as residual
+            EncodedModel(layers=1, raw=dict(raw),
+                         residual=("hpsi.provenance.envelope",)),
+            # residual outside the QKV set
+            EncodedModel(layers=1, raw=dict(raw), residual=("other",)),
+            # QKV neither residual nor coded
+            EncodedModel(layers=1, raw=dict(raw), residual=()),
+            # residual QKV absent from raw (unloadable container)
+            EncodedModel(layers=1, raw={}, residual=(self.QKV,)),
+            # malformed layers
+            EncodedModel(layers="1", raw=dict(raw),
+                         residual=(self.QKV,)),
+        ]
+        for encoded in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "out.hpsi"
+                with self.assertRaises(ValueError) as cm:
+                    write_encoded(path, encoded)
+                self.assertEqual(str(cm.exception), self.PARTITION)
+                self.assertFalse(path.exists())
+        # Valid partition still writes and loads back.
+        from hpsi.experimental_pipeline import load_encoded
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ok.hpsi"
+            write_encoded(path, EncodedModel(
+                layers=1, raw=dict(raw), residual=(self.QKV,)))
+            self.assertEqual(load_encoded(path).residual, (self.QKV,))
+
+
 if __name__ == "__main__":
     unittest.main()

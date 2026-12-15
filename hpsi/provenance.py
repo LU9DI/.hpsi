@@ -490,15 +490,18 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     but still only as true as the signer). Input list is not mutated.
     """
     tensors = list(tensors)
-    if any(t.name == PROVENANCE_TENSOR_NAME for t in tensors):
-        raise ProvenanceError("container already carries provenance")
     # R-2c closure: duplicate names rejected at this public entry
     # point, exact duplicate-name whole message, not only later at
-    # the writer.
+    # the writer. Checked before the pre-existing-envelope check so
+    # duplicate envelope tensors also get the exact duplicate-name
+    # message (R-2 audit restriction 1); a single envelope still
+    # fails with "container already carries provenance" below.
     try:
         identity.check_unique_names([t.name for t in tensors])
     except identity.IdentityError as exc:
         raise ProvenanceError(str(exc)) from exc
+    if any(t.name == PROVENANCE_TENSOR_NAME for t in tensors):
+        raise ProvenanceError("container already carries provenance")
     entries = [
         _tensor_entry(t.name, t.shape, t.dtype, CODEC_RAW, len(t.data),
                       hashlib.sha512(bytes(t.data)).hexdigest())

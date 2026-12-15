@@ -80,7 +80,15 @@ def strict_json_loads(raw):
 def check_unique_names(names) -> None:
     """Reject duplicate names (intra duplicates included, R-2b) with
     the exact duplicate-name whole message; sorted scan, so the
-    message is order-invariant."""
+    message is order-invariant. Malformed input (not a list/tuple of
+    strings -- e.g. a bare string, mixed types, null entries) fails
+    closed with a whole message, never a bare TypeError or a
+    per-character scan (R-2 audit restriction 2)."""
+    if not isinstance(names, (list, tuple)) or \
+            any(not isinstance(name, str) for name in names):
+        raise IdentityError("malformed tensor name list; "
+                            "one name belongs to one parameter")
+    _reject_surrogates(list(names))
     seen = set()
     for name in sorted(names):
         if name in seen:
