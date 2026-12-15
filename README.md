@@ -231,9 +231,41 @@ A milestone is complete only when its tests, acceptance criteria, and benchmark 
 - Benchmark against strong baselines; do not present known techniques as HPSI inventions.
 - Do not add model-specific assumptions, including MoE structure, without inspecting the actual model configuration.
 
+## Install and use
+
+Requires Python >= 3.10. The core container/CLI is stdlib-only;
+NumPy is needed only for the codec and benchmarks.
+
+```bash
+pip install .            # core + `hpsi` CLI
+pip install '.[codec]'   # + NumPy codec/benchmarks
+hpsi inspect model.hpsi          # metadata, no payload reads
+hpsi verify model.hpsi           # verify every block checksum
+hpsi extract model.hpsi <tensor> <output-file>
+python3 -m unittest discover -s tests
+```
+
+Model fixtures for the whole-model benchmarks (Pythia-70m weights,
+tokenizer, encoded checkpoints) stay outside Git; benchmark scripts
+take them via `--model-file`/`--tokenizer-file` and fail closed when
+they are absent. No download is performed by the alloc-cycle scripts.
+
 ## Current status and contribution
 
-This repository is at the project-foundation stage. The first deliverable is a tested HPSI Core and a matrix-level direct-compute proof of concept. No model compatibility, compression ratio, inference speedup, or quality guarantee is claimed yet.
+Measured so far (recorded in `benchmarks/results/`, Pythia-70m,
+512-token slices, selection only on calibration text CAL_B, verdicts
+only on fresh untouched slices): whole-model linears at **3.5033x**
+honest compression including provenance overhead, dense bytes
+materialized = 0. Best calibration delta: alloc79 (MLP-only Hessian
+refit + attention-only affine correction) CAL_B delta
+-0.018337 vs base; its fresh-slice verdict (alloc80) **failed**:
+slices +1.738% / +6.018% perplexity degradation, pooled +3.856%,
+spread 4.280pp (limits: each <= 5%, pooled <= 5%, spread <= 3pp).
+Earlier cycles passed fresh slices at the same compression
+(e.g. alloc77: +4.286% / +2.033%, pooled +3.151%). **Gate G0 is not
+approved** (see `docs/g0-09-status-2026-12-12.md` and
+`docs/decisions/2026-12-11-d15-g0-delegated-decision.md`); no
+general compression, speedup, or quality guarantee is claimed.
 
 Contributions should begin with or update the relevant specification, include tests, and provide benchmark evidence for performance-related changes. Avoid breaking format changes without a versioning and migration plan.
 
