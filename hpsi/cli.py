@@ -7,11 +7,13 @@ import json
 import os
 import stat
 import sys
+import tempfile
 from pathlib import Path
 
 from . import identity
 from .format import DEFAULT_LIMITS, STRICT_LIMITS, HpsiError
 from .reader import HpsiReader
+from .writer import _fsync_directory, _target_mode
 
 # Default cap on `inspect --json` output (audit M-06): metadata() lists
 # every tensor/block, so a hostile-but-valid file near the reader limits
@@ -34,70 +36,103 @@ def _extract(reader: HpsiReader, tensor: str, output: Path,
     """Stream one tensor to *output*; refuse to clobber by default.
 
     Blocks are CRC-verified as they stream (iter_tensor_blocks), so
-    a corrupt payload fails mid-write; the partial output is removed
-    on any error rather than left looking complete. The output path
-    is explicit user input -- the tensor name never becomes a path.
-    *output* must not be the source container itself (same path,
-    ``./`` alias or hardlink): truncating it would destroy the input
-    being read -- small containers were silently replaced by the raw
-    tensor, large ones failed mid-stream and the cleanup then
-    unlinked the container. ``sign`` already refuses in-place output;
-    extract now does too.
+    a corrupt payload fails mid-write. The tensor therefore streams
+    to a temp file in the output directory (fsynced, then published
+    by ``os.link`` without ``--force`` -- atomic no-clobber -- or
+    ``os.replace`` with it, plus a parent-directory fsync), mirroring
+    ``write_container``: before this, ``--force`` truncated the
+    existing output first, so a corrupt payload destroyed the
+    previous good file and the partial-output cleanup then unlinked
+    it, and a hardlinked output silently rewrote every other name
+    of the inode. Now any failure leaves the previous output (and
+    its other hardlinks) byte-identical and no partial file at the
+    destination. The output path is explicit user input -- the
+    tensor name never becomes a path. *output* must not be the
+    source container itself (same path, ``./`` alias or hardlink);
+    ``sign`` already refuses in-place output, extract does too.
+    An existing output must be a regular file (symlink/FIFO/device/
+    directory refused, never followed or replaced); if it changes
+    while the tensor streams, publishing is refused rather than
+    clobbering the newer content.
     """
     try:
         descriptor = reader.tensor(tensor)
     except KeyError:
         print(f"error: unknown tensor {tensor!r}", file=sys.stderr)
         return 1
-    # O_NOFOLLOW: --force must not follow a pre-planted symlink and
-    # truncate its target (mirrors the writer/reader symlink policy).
-    # O_NONBLOCK + fstat regular-file check: --force onto a FIFO
-    # otherwise blocks in open() until a reader appears (the reader's
-    # B-07 hang, on the CLI output side); devices are refused too.
-    # No O_TRUNC yet: identity vs the source is checked on the opened
-    # fd (dev+inode, so hardlink aliases count) before any truncation.
-    flags = (os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
-             | getattr(os, "O_NONBLOCK", 0)
-             | (0 if force else os.O_EXCL))
+
+    def snapshot() -> tuple | None:
+        try:
+            info = os.lstat(output)
+        except FileNotFoundError:
+            return None
+        return (info.st_dev, info.st_ino, info.st_mode,
+                info.st_size, info.st_mtime_ns)
+
     try:
-        fd = os.open(output, flags, 0o666)
-    except OSError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-    try:
-        dst = os.fstat(fd)
-        if not stat.S_ISREG(dst.st_mode):
-            print(f"error: extract output is not a regular file: "
-                  f"{output}", file=sys.stderr)
-            os.close(fd)
-            return 1
-        if source is not None:
-            src = os.stat(source)
-            if (src.st_dev, src.st_ino) == (dst.st_dev, dst.st_ino):
-                print("error: extract output must differ from input",
-                      file=sys.stderr)
-                os.close(fd)
+        before = snapshot()
+        if before is not None:
+            if not stat.S_ISREG(before[2]):
+                print(f"error: extract output is not a regular file: "
+                      f"{output}", file=sys.stderr)
                 return 1
-        if force:
-            os.ftruncate(fd, 0)
-            os.lseek(fd, 0, os.SEEK_SET)
+            if not force:
+                print(f"error: {output} already exists; "
+                      "refusing to overwrite (use --force)",
+                      file=sys.stderr)
+                return 1
+            if source is not None:
+                src = os.stat(source)
+                if (src.st_dev, src.st_ino) == (before[0], before[1]):
+                    print("error: extract output must differ from input",
+                          file=sys.stderr)
+                    return 1
+        # Existing regular output keeps its mode; a new file gets
+        # 0o666 & ~umask (writer B-06 policy, shared helper).
+        target_mode = _target_mode(output, None)
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(output.parent), prefix=".hpsi-extract-",
+            suffix=".tmp")
     except OSError as exc:
-        os.close(fd)
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    published = False
     try:
+        os.fchmod(fd, target_mode)
         with os.fdopen(fd, "wb") as handle:
+            fd = -1  # ownership passed to handle
             for block in reader.iter_tensor_blocks(tensor):
                 handle.write(block)
             handle.flush()
             os.fsync(handle.fileno())
+        if snapshot() != before:
+            print(f"error: {output} changed during extract; "
+                  "refusing to overwrite", file=sys.stderr)
+            return 1
+        if force:
+            os.replace(tmp_name, output)
+        else:
+            # link() fails if the destination appeared meanwhile:
+            # no-clobber stays atomic, unlike check-then-rename.
+            os.link(tmp_name, output)
+        published = True
+        if not force:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass  # output is published; temp litter only
+        _fsync_directory(output.parent)
     except (HpsiError, OSError) as exc:
-        try:
-            output.unlink()
-        except OSError:
-            pass
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        if not published:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
     print(f"OK: {descriptor.logical_bytes} byte(s) written to {output}")
     return 0
 
@@ -236,7 +271,7 @@ def _provenance_command(args) -> int:
         return 1
 
 
-def main(argv: list[str] | None = None) -> int:
+def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="hpsi", description="HPSI container tools")
     sub = parser.add_subparsers(dest="command", required=True)
     inspect = sub.add_parser("inspect", help="print metadata (no payload reads)")
@@ -349,6 +384,48 @@ def main(argv: list[str] | None = None) -> int:
             )
         print(f"blocks: {len(metadata['blocks'])}")
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point; a closed output pipe is an error, not a crash.
+
+    ``hpsi inspect big.hpsi | head -1`` used to die with a
+    ``BrokenPipeError`` traceback (and, for small outputs buffered
+    until interpreter shutdown, rc 120 from the failed final flush).
+    Flush explicitly inside the guard so both the mid-stream and
+    buffered cases surface here, then point stdout/stderr at devnull
+    so the shutdown flush cannot re-raise. Returns 1, like every
+    other CLI error; the consumer that closed the pipe cannot be
+    told more than that.
+    """
+    def silence() -> int:
+        try:
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            try:
+                os.dup2(devnull, sys.stdout.fileno())
+                os.dup2(devnull, sys.stderr.fileno())
+            finally:
+                os.close(devnull)
+        except (OSError, ValueError, AttributeError):
+            pass
+        return 1
+
+    try:
+        rc = _main(argv)
+        sys.stdout.flush()
+        return rc
+    except BrokenPipeError:
+        return silence()
+    except SystemExit:
+        # argparse --help / usage errors print, then raise SystemExit
+        # before the flush above; a closed pipe would otherwise fail
+        # the shutdown flush (rc 120) instead of reporting cleanly.
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except BrokenPipeError:
+            return silence()
+        raise
 
 
 if __name__ == "__main__":

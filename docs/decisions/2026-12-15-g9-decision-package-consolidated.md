@@ -242,3 +242,38 @@ Directed 118 tests OK, 6 skipped (ML-DSA absent here); wider run
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 18, 2026-12-15)
+
+Base HEAD before round 18: `02997cb0b6d3b999a331bf0dc4363ee64185d36c`.
+Round 18 (`2026-12-15-pregate-purpose-evidence-18.md`) fixes the
+CLI broken-pipe crash pinned in round 17: `inspect | head` traceback
+and buffered-output/`--help` shutdown-flush rc 120 now return rc 1
+with no traceback. No format/codec change. Directed 121 tests OK,
+6 skipped (ML-DSA absent here); wider run 64 OK. SHA-256:
+`hpsi/cli.py`
+`d2ac93b11fd8751efd4f6d1991cd9dcc5c5ce2fa5817ef9a2bdcb651b62a298d`;
+`tests/test_file_io_hardening.py`
+`4867df14ea25837757b5c88974f1eae13163b202dcf74ffb727a1c88e58e049d`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 19, 2026-12-15)
+
+Base HEAD before round 19: `274797498ef698bf2f7831ee80055f54da234efe`.
+Round 19 (`2026-12-15-pregate-purpose-evidence-19.md`) makes CLI
+`extract` publish atomically like `write_container`: `--force` no
+longer truncates the existing output before streaming (a corrupt
+payload destroyed the previous good file, then cleanup unlinked
+it; a hardlinked output rewrote every other name). Temp + fsync +
+`os.link`/`os.replace` + directory fsync; failures preserve the
+previous output. No format/codec change. Directed 124 tests OK,
+6 skipped (ML-DSA absent here); wider run 64 OK. SHA-256:
+`hpsi/cli.py`
+`e7c7b966e35d571a8b7008f2c362d102f995e4578d46562ccf1a02cbb38c6b5c`;
+`tests/test_file_io_hardening.py`
+`1fde18875f74e2adb10c677fd8966f9b48c56f66d6cfe17589c36963c14e4675`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

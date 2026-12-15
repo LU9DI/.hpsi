@@ -8,13 +8,17 @@ from __future__ import annotations
 
 import os
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from hpsi import HpsiReader, TensorInput, build_container, write_container
-from hpsi.cli import main as cli_main
+from types import SimpleNamespace
+
+from hpsi.cli import _extract, main as cli_main
 from hpsi.format import CorruptFileError, WriterInputError
 
 TENSORS = [TensorInput("w", (4,), "f16", b"\x00\x01" * 4)]
@@ -216,6 +220,83 @@ class CliExtractTests(unittest.TestCase):
             self.assertEqual(victim.read_bytes(), b"keep me")
 
 
+class CliExtractAtomicTests(unittest.TestCase):
+    """Round 19: extract publishes atomically, like write_container.
+
+    Before the fix ``--force`` truncated the existing output before
+    streaming, so a corrupt payload destroyed the previous good file
+    (the partial-output cleanup then unlinked it), and a hardlinked
+    output silently rewrote every other name of the inode.
+    """
+
+    def _corrupt(self, tmp: Path) -> Path:
+        path = write_container(Path(tmp) / "m.hpsi", TENSORS,
+                               block_size=4)
+        data = bytearray(path.read_bytes())
+        with HpsiReader.open(path) as reader:
+            offset = reader.blocks[-1].payload_offset
+        data[offset] ^= 0xFF
+        path.write_bytes(bytes(data))
+        return path
+
+    def test_corrupt_force_preserves_previous_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._corrupt(Path(tmp))
+            out = Path(tmp) / "w.bin"
+            out.write_bytes(b"PREVIOUS GOOD OUTPUT")
+            os.chmod(out, 0o640)
+            self.assertEqual(
+                cli_main(["extract", "--force", str(path), "w",
+                          str(out)]), 1)
+            self.assertEqual(out.read_bytes(), b"PREVIOUS GOOD OUTPUT")
+            self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o640)
+            # No partial file, no temp litter.
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()),
+                             ["m.hpsi", "w.bin"])
+
+    @unittest.skipUnless(hasattr(os, "link"), "POSIX only")
+    def test_force_success_preserves_other_hardlinks_and_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS)
+            victim = Path(tmp) / "victim.bin"
+            victim.write_bytes(b"keep me")
+            out = Path(tmp) / "w.bin"
+            os.link(victim, out)
+            os.chmod(out, 0o640)
+            self.assertEqual(
+                cli_main(["extract", "--force", str(path), "w",
+                          str(out)]), 0)
+            self.assertEqual(victim.read_bytes(), b"keep me")
+            self.assertEqual(out.read_bytes(), TENSORS[0].data)
+            self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o640)
+
+    def test_output_changed_during_extract_refused(self):
+        # A destination created (no --force) or edited (--force)
+        # while the tensor streams must not be clobbered at publish.
+        class MutatingReader:
+            def __init__(self, out: Path, content: bytes):
+                self.out, self.content = out, content
+
+            def tensor(self, name):
+                return SimpleNamespace(logical_bytes=4)
+
+            def iter_tensor_blocks(self, name):
+                self.out.write_bytes(self.content)
+                yield b"data"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "w.bin"
+            reader = MutatingReader(out, b"created meanwhile")
+            self.assertEqual(_extract(reader, "w", out, force=False), 1)
+            self.assertEqual(out.read_bytes(), b"created meanwhile")
+            out.write_bytes(b"before")
+            reader = MutatingReader(out, b"edited meanwhile!")
+            self.assertEqual(_extract(reader, "w", out, force=True), 1)
+            self.assertEqual(out.read_bytes(), b"edited meanwhile!")
+            self.assertEqual([p.name for p in Path(tmp).iterdir()],
+                             ["w.bin"])
+
+
 @unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX only")
 class CliNonRegularPathTests(unittest.TestCase):
     """Round 16: CLI paths must not hang on FIFO/device (B-07 class).
@@ -323,3 +404,61 @@ class WriterNonRegularDestinationTests(unittest.TestCase):
             write_container(link, TENSORS)
             self.assertFalse(link.is_symlink())
             self.assertFalse(target.exists())
+
+
+@unittest.skipUnless(hasattr(os, "pipe"), "POSIX only")
+class CliBrokenPipeTests(unittest.TestCase):
+    """Round 18: closed output pipe must not traceback (pinned in
+    round 17). Before the fix `inspect | head` died with a
+    BrokenPipeError traceback; small buffered outputs failed the
+    shutdown flush with rc 120. Now rc 1, no traceback, either way.
+    """
+
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def _run_closed(self, args, *, close_stderr=False):
+        read_fd, write_fd = os.pipe()
+        os.close(read_fd)  # no reader: first flush gets EPIPE
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "hpsi", *args],
+                cwd=self.ROOT,
+                stdout=subprocess.PIPE if close_stderr else write_fd,
+                stderr=write_fd if close_stderr else subprocess.PIPE,
+                text=True)
+        finally:
+            os.close(write_fd)
+        out, err = proc.communicate(timeout=60)
+        return proc.returncode, out, err
+
+    def test_small_and_large_stdout_and_help(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            small = write_container(Path(tmp) / "s.hpsi", TENSORS)
+            many = write_container(
+                Path(tmp) / "many.hpsi",
+                [TensorInput(f"t{i:05d}", (4,), "u8", b"abcd")
+                 for i in range(3000)])
+            for args in (["verify", str(small)],
+                         ["inspect", str(many)],
+                         ["inspect", "--json", str(many)],
+                         ["--help"]):
+                with self.subTest(args=args[:1]):
+                    rc, _, err = self._run_closed(args)
+                    self.assertEqual(rc, 1)
+                    self.assertEqual(err, "")
+
+    def test_error_path_with_closed_stderr(self):
+        rc, out, _ = self._run_closed(
+            ["verify", "/nonexistent/nope.hpsi"], close_stderr=True)
+        self.assertEqual(rc, 1)
+        self.assertEqual(out, "")
+
+    def test_normal_output_still_works(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            small = write_container(Path(tmp) / "s.hpsi", TENSORS)
+            proc = subprocess.run(
+                [sys.executable, "-m", "hpsi", "verify", str(small)],
+                cwd=self.ROOT, capture_output=True, text=True,
+                timeout=60)
+            self.assertEqual(proc.returncode, 0)
+            self.assertIn("OK:", proc.stdout)
