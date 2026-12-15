@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -29,13 +30,19 @@ def _positive_int(text: str) -> int:
 
 
 def _extract(reader: HpsiReader, tensor: str, output: Path,
-             *, force: bool) -> int:
+             *, force: bool, source: Path | None = None) -> int:
     """Stream one tensor to *output*; refuse to clobber by default.
 
     Blocks are CRC-verified as they stream (iter_tensor_blocks), so
     a corrupt payload fails mid-write; the partial output is removed
     on any error rather than left looking complete. The output path
     is explicit user input -- the tensor name never becomes a path.
+    *output* must not be the source container itself (same path,
+    ``./`` alias or hardlink): truncating it would destroy the input
+    being read -- small containers were silently replaced by the raw
+    tensor, large ones failed mid-stream and the cleanup then
+    unlinked the container. ``sign`` already refuses in-place output;
+    extract now does too.
     """
     try:
         descriptor = reader.tensor(tensor)
@@ -44,11 +51,38 @@ def _extract(reader: HpsiReader, tensor: str, output: Path,
         return 1
     # O_NOFOLLOW: --force must not follow a pre-planted symlink and
     # truncate its target (mirrors the writer/reader symlink policy).
+    # O_NONBLOCK + fstat regular-file check: --force onto a FIFO
+    # otherwise blocks in open() until a reader appears (the reader's
+    # B-07 hang, on the CLI output side); devices are refused too.
+    # No O_TRUNC yet: identity vs the source is checked on the opened
+    # fd (dev+inode, so hardlink aliases count) before any truncation.
     flags = (os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
-             | (os.O_TRUNC if force else os.O_EXCL))
+             | getattr(os, "O_NONBLOCK", 0)
+             | (0 if force else os.O_EXCL))
     try:
         fd = os.open(output, flags, 0o666)
     except OSError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    try:
+        dst = os.fstat(fd)
+        if not stat.S_ISREG(dst.st_mode):
+            print(f"error: extract output is not a regular file: "
+                  f"{output}", file=sys.stderr)
+            os.close(fd)
+            return 1
+        if source is not None:
+            src = os.stat(source)
+            if (src.st_dev, src.st_ino) == (dst.st_dev, dst.st_ino):
+                print("error: extract output must differ from input",
+                      file=sys.stderr)
+                os.close(fd)
+                return 1
+        if force:
+            os.ftruncate(fd, 0)
+            os.lseek(fd, 0, os.SEEK_SET)
+    except OSError as exc:
+        os.close(fd)
         print(f"error: {exc}", file=sys.stderr)
         return 1
     try:
@@ -74,15 +108,29 @@ _MAX_KEY_FILE_BYTES = 64 * 1024
 
 
 def _read_key_file(path: str, *, private: bool) -> dict:
-    p = Path(path)
-    if private and os.name == "posix":
-        mode = p.stat().st_mode & 0o777
-        if mode & 0o077:
-            raise ValueError(
-                f"private key file {path} is group/other accessible "
-                f"(mode {mode:03o}); chmod 600 it first")
-    with open(p, "rb") as handle:
-        raw = handle.read(_MAX_KEY_FILE_BYTES + 1)
+    # O_NONBLOCK + fstat on the opened fd: a FIFO/device key path
+    # otherwise blocks in open() forever (reader B-07 class), and the
+    # private-mode check then applies to the file actually read, not
+    # to a path that could be swapped between stat and open.
+    flags = (os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+             | getattr(os, "O_CLOEXEC", 0))
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"key file {path} is not a regular file")
+        if private and os.name == "posix":
+            mode = info.st_mode & 0o777
+            if mode & 0o077:
+                raise ValueError(
+                    f"private key file {path} is group/other accessible "
+                    f"(mode {mode:03o}); chmod 600 it first")
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1  # ownership passed to handle
+            raw = handle.read(_MAX_KEY_FILE_BYTES + 1)
+    finally:
+        if fd >= 0:
+            os.close(fd)
     if len(raw) > _MAX_KEY_FILE_BYTES:
         raise ValueError(f"key file {path} exceeds "
                          f"{_MAX_KEY_FILE_BYTES} bytes")
@@ -116,7 +164,11 @@ def _provenance_command(args) -> int:
         if args.command == "provenance-keygen":
             private_out, public_out = (Path(args.private_key_out),
                                        Path(args.public_key_out))
-            if private_out == public_out:
+            # resolve(): lexical equality misses aliases such as
+            # sub/../k.json vs k.json, which would write the private
+            # key and then delete it when the public write hits
+            # O_EXCL on the same file.
+            if private_out.resolve() == public_out.resolve():
                 print("error: private/public key paths must differ",
                       file=sys.stderr)
                 return 1
@@ -267,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if args.command == "extract":
                 return _extract(reader, args.tensor, Path(args.output),
-                                force=args.force)
+                                force=args.force, source=Path(args.path))
             metadata = reader.metadata()
     except (HpsiError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)

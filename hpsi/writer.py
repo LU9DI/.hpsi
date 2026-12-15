@@ -392,6 +392,21 @@ def write_container(
     *allow_reserved_names* explicitly claims them (R-2a closure).
     """
     destination = Path(path)
+    # Refuse an existing non-regular destination (FIFO/device/socket):
+    # os.replace would silently destroy that node and put a regular
+    # file in its place, unlike the reader/extract/key paths, which
+    # all refuse non-regular files. A symlink is exempt: it is
+    # replaced itself, never followed (documented above), and a
+    # directory already fails in os.replace -- refuse it here too so
+    # the error names the real problem before any temp file exists.
+    try:
+        existing = os.lstat(destination)
+    except FileNotFoundError:
+        existing = None
+    if (existing is not None and not stat.S_ISREG(existing.st_mode)
+            and not stat.S_ISLNK(existing.st_mode)):
+        raise WriterInputError(
+            f"destination {destination} exists and is not a regular file")
     target_mode = _target_mode(destination, mode)
     plan = _plan_container(tensors, block_size, limits,
                            allow_reserved_names)

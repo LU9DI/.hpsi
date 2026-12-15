@@ -56,7 +56,7 @@ class RoundTripTests(unittest.TestCase):
     def test_empty_container(self):
         data = build_container([])
         with HpsiReader(io.BytesIO(data)) as reader:
-            self.assertEqual(reader.tensors, [])
+            self.assertEqual(reader.tensors, ())  # immutable directory
             self.assertEqual(reader.verify(), 0)
 
 

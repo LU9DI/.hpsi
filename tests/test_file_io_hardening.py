@@ -161,6 +161,44 @@ class CliExtractTests(unittest.TestCase):
             self.assertEqual(
                 cli_main(["extract", str(path), "w", str(out)]), 1)
             self.assertFalse(out.exists())
+    def test_extract_refuses_output_that_is_the_input(self):
+        # --force onto the container itself (same path, ./ alias or
+        # hardlink) must refuse before truncating: small containers
+        # were silently replaced by the raw tensor, large ones failed
+        # mid-stream and the partial-output cleanup unlinked the input.
+        with tempfile.TemporaryDirectory() as tmp:
+            data = bytes(i % 251 for i in range(300_000))
+            path = write_container(
+                Path(tmp) / "m.hpsi",
+                [TensorInput("w", (len(data),), "u8", data)],
+                block_size=64)
+            original = path.read_bytes()
+            for out in (path, Path(tmp) / "." / "m.hpsi"):
+                self.assertEqual(
+                    cli_main(["extract", "--force", str(path), "w",
+                              str(out)]), 1)
+                self.assertEqual(path.read_bytes(), original)
+            # Without --force the same path is refused too (O_EXCL).
+            self.assertEqual(
+                cli_main(["extract", str(path), "w", str(path)]), 1)
+            self.assertEqual(path.read_bytes(), original)
+            if hasattr(os, "link"):
+                alias = Path(tmp) / "alias.hpsi"
+                os.link(path, alias)
+                self.assertEqual(
+                    cli_main(["extract", "--force", str(path), "w",
+                              str(alias)]), 1)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertEqual(alias.read_bytes(), original)
+            # A distinct --force target still works.
+            out = Path(tmp) / "w.bin"
+            out.write_bytes(b"stale")
+            self.assertEqual(
+                cli_main(["extract", "--force", str(path), "w",
+                          str(out)]), 0)
+            self.assertEqual(out.read_bytes(), data)
+            self.assertEqual(path.read_bytes(), original)
+
     @unittest.skipUnless(hasattr(os, "symlink"), "POSIX only")
     def test_extract_force_refuses_symlink_output(self):
         # --force must not follow a pre-planted symlink and truncate
@@ -176,3 +214,112 @@ class CliExtractTests(unittest.TestCase):
                 cli_main(["extract", "--force", str(path), "w",
                           str(out)]), 1)
             self.assertEqual(victim.read_bytes(), b"keep me")
+
+
+@unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX only")
+class CliNonRegularPathTests(unittest.TestCase):
+    """Round 16: CLI paths must not hang on FIFO/device (B-07 class).
+
+    Before the fix, ``extract --force`` onto a FIFO and a FIFO key
+    file (``verify-provenance --public-key`` / ``sign
+    --private-key``) blocked in open() forever; the reader already
+    refused non-regular input, the CLI surfaces did not.
+    """
+
+    def test_extract_force_fifo_and_device_refused_without_blocking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS,
+                                   block_size=4)
+            original = path.read_bytes()
+            fifo = Path(tmp) / "out.fifo"
+            os.mkfifo(fifo)
+            self.assertEqual(
+                cli_main(["extract", "--force", str(path), "w",
+                          str(fifo)]), 1)
+            self.assertEqual(
+                cli_main(["extract", str(path), "w", str(fifo)]), 1)
+            self.assertTrue(fifo.exists())
+            if Path("/dev/null").exists():
+                self.assertEqual(
+                    cli_main(["extract", "--force", str(path), "w",
+                              "/dev/null"]), 1)
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_fifo_key_files_refused_without_blocking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS,
+                                   block_size=4)
+            fifo = Path(tmp) / "key.fifo"
+            os.mkfifo(fifo)
+            os.chmod(fifo, 0o600)
+            self.assertEqual(
+                cli_main(["verify-provenance", str(path),
+                          "--public-key", str(fifo)]), 1)
+            out = Path(tmp) / "signed.hpsi"
+            self.assertEqual(
+                cli_main(["sign", str(path), str(out),
+                          "--private-key", str(fifo)]), 1)
+            self.assertFalse(out.exists())
+            # Control: a regular but invalid key file still fails
+            # closed the same way (parse error, not a hang).
+            bad = Path(tmp) / "bad.json"
+            bad.write_bytes(b"not json")
+            self.assertEqual(
+                cli_main(["verify-provenance", str(path),
+                          "--public-key", str(bad)]), 1)
+
+    def test_keygen_resolved_alias_paths_refused(self):
+        # sub/../k.json vs k.json: lexical equality missed the alias,
+        # so the private key was written and then deleted when the
+        # public write hit O_EXCL on the same file.
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "sub").mkdir()
+            self.assertEqual(
+                cli_main(["provenance-keygen",
+                          "--private-key-out",
+                          str(Path(tmp) / "sub" / ".." / "k.json"),
+                          "--public-key-out",
+                          str(Path(tmp) / "k.json")]), 1)
+            self.assertFalse((Path(tmp) / "k.json").exists())
+
+
+@unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX only")
+class WriterNonRegularDestinationTests(unittest.TestCase):
+    """Round 17: write_container must not destroy a non-regular node.
+
+    Before the fix the atomic rename silently replaced an existing
+    FIFO with a regular file (rc 0, FIFO gone); reader/extract/key
+    paths already refuse non-regular files.
+    """
+
+    def test_fifo_destination_refused_and_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fifo = Path(tmp) / "out.hpsi"
+            os.mkfifo(fifo)
+            with self.assertRaises(WriterInputError):
+                write_container(fifo, TENSORS)
+            self.assertTrue(stat.S_ISFIFO(os.lstat(fifo).st_mode))
+            # No temp litter left behind by the refusal.
+            self.assertEqual([p.name for p in Path(tmp).iterdir()],
+                             ["out.hpsi"])
+
+    def test_directory_destination_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(WriterInputError):
+                write_container(tmp, TENSORS)
+
+    def test_regular_and_symlink_destinations_still_work(self):
+        # Controls: existing regular file is rewritten in place, and
+        # a symlink is replaced itself (never followed), as documented.
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "m.hpsi"
+            real.write_bytes(b"old")
+            write_container(real, TENSORS)
+            with HpsiReader.open(real) as reader:
+                self.assertEqual(reader.verify(), 1)
+            target = Path(tmp) / "target.hpsi"
+            link = Path(tmp) / "link.hpsi"
+            link.symlink_to(target)
+            write_container(link, TENSORS)
+            self.assertFalse(link.is_symlink())
+            self.assertFalse(target.exists())

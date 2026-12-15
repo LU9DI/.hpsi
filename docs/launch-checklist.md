@@ -11,9 +11,12 @@
 - [x] Specs index (`docs/specs-index.md`, generated; 306 specs,
       nothing deleted/moved — live/dead marking is owner's call)
 - [ ] CI workflow pushed and green on GitHub
-      (`.github/workflows/tests.yml` exists locally; push returns
-      403 "Resource not accessible by integration" until the owner
-      grants the GitHub App the Workflows permission)
+      (workflow kept at `docs/ci/tests.yml`, NOT in
+      `.github/workflows/` — that path does not exist in this repo;
+      pushing it returns 403 "Resource not accessible by
+      integration" until the owner grants the GitHub App the
+      Workflows permission or installs it manually per
+      `docs/ci/README.md`)
 - [x] Full local test suite run: 620 tests, 17 skipped, 0 failures,
       2 loader errors only from missing pytest in this environment
       (re-audit record: docs/decisions/2026-12-15-r2-independent-audit.md;
@@ -39,8 +42,16 @@
       independent re-audit of the fixes PASS (remaining restriction:
       CI not green — workflow push 403)
       (docs/decisions/2026-12-15-r2-independent-audit.md; R-2 not
-      declared closed — owner decision); B3.6 BLOCKED (undefined,
-      no criterion invented)
+      declared closed — joint team+GPT declaration pending);
+      B3.6 mapping retired as undefined, no criterion invented,
+      GPT concurrence via bridge
+      (docs/decisions/2026-12-15-b36-mapping-retirement.md);
+      consolidated G9 prep package:
+      docs/decisions/2026-12-15-g9-decision-package-consolidated.md
+      (consistency sweep PASS:
+      docs/decisions/2026-12-15-g9-consistency-sweep.md; who declares
+      R-2 closed — owner vs joint team+GPT — is an owner meaning
+      item, not corrected; G9 not executed, no general GO)
 - [ ] Final license chosen and applied by the owner (AGPL probable,
       NOT applied yet; no LICENSE file until he decides)
 - [ ] Monetization route decided (none implemented; intent: earn

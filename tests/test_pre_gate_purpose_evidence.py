@@ -974,6 +974,291 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                              struct.pack("<64f", *range(64)))
             self.assertEqual(reader.verify(), 5)
 
+    def test_post_open_mutation_truncation_extension(self):
+        # The reader parses header/directories once at open and checks
+        # payload CRC on every read: external mutation/truncation after
+        # open must fail closed per affected block, never serve altered
+        # bytes silently. Extension past the parsed length is inert.
+        weights = struct.pack("<4f", 1, 2, 3, 4)
+        data = build_container(
+            [TensorInput("w", (4,), "f32", weights)], block_size=8)
+        payload = HpsiReader(io.BytesIO(data)).blocks[0].payload_offset
+
+        handle = io.BytesIO(data)
+        reader = HpsiReader(handle)
+        handle.seek(payload)
+        handle.write(b"\xff")  # corrupt block 0 after open
+        with self.assertRaises(ChecksumError):
+            reader.read_block(0)
+        with self.assertRaises(ChecksumError):
+            reader.read_tensor("w")
+        with self.assertRaises(ChecksumError):
+            reader.read_item("w", (0,))
+        with self.assertRaises(ChecksumError):
+            reader.verify()
+        # Unaffected block/element stay byte-exact (isolation).
+        self.assertEqual(reader.read_block(1), weights[8:])
+        self.assertEqual(reader.read_item("w", (3,)), weights[12:])
+
+        handle = io.BytesIO(data)
+        reader = HpsiReader(handle)
+        handle.truncate(payload + 6)  # truncate inside block 0
+        with self.assertRaises(TruncatedFileError):
+            reader.read_block(0)
+        with self.assertRaises(TruncatedFileError):
+            reader.read_block(1)
+        with self.assertRaises(TruncatedFileError):
+            reader.verify()
+
+        handle = io.BytesIO(data)
+        reader = HpsiReader(handle)
+        handle.seek(0, io.SEEK_END)
+        handle.write(b"XXXX")  # extension beyond parsed length: inert
+        self.assertEqual(reader.verify(), 2)
+        self.assertEqual(reader.read_tensor("w"), weights)
+
+        # Pinned limitation: directories are parsed once, so mutating
+        # directory bytes after open is not re-detected by verify()
+        # (payload CRCs still guard the served bytes); reopening the
+        # mutated bytes is rejected by the 0.2 directory CRC.
+        mutated = bytearray(data)
+        mutated[100] ^= 0xFF
+        handle = io.BytesIO(data)
+        reader = HpsiReader(handle)
+        handle.seek(100)
+        handle.write(bytes([mutated[100]]))
+        self.assertEqual(reader.verify(), 2)
+        with self.assertRaises(HpsiError):
+            HpsiReader(io.BytesIO(bytes(mutated)))
+
+    def test_writer_shape_name_contract_and_strided_memoryview(self):
+        # Out-of-contract shapes/names reject at write time (no partial
+        # container); a strided memoryview is snapshotted by value.
+        for bad in (TensorInput("s", (), "f32", struct.pack("<f", 1)),
+                    TensorInput("e", (0,), "f32", b""),
+                    TensorInput("ção", (1,), "u8", b"\x01"),
+                    TensorInput("b", (True,), "u8", b"\x01"),
+                    TensorInput("f", (1.0,), "u8", b"\x01")):
+            with self.assertRaises(WriterInputError):
+                build_container([bad], block_size=8)
+        backing = bytearray(b"\x01\x02\x03\x04")
+        data = build_container(
+            [TensorInput("m", (2,), "u8", memoryview(backing)[::2])],
+            block_size=8)
+        backing[:] = b"\xff" * 4  # snapshot, not a live view
+        with HpsiReader(io.BytesIO(data)) as reader:
+            self.assertEqual(reader.read_tensor("m"), b"\x01\x03")
+            self.assertEqual(reader.verify(), 1)
+
+    def test_coords_matrix_and_context_manager_close_on_exception(self):
+        weights = struct.pack("<4f", 1, 2, 3, 4)
+        data = build_container(
+            [TensorInput("w", (4,), "f32", weights)], block_size=8)
+        handle = io.BytesIO(data)
+        with self.assertRaises(RuntimeError):
+            with HpsiReader(handle) as reader:
+                for bad in ((True,), (1.0,), ("1",), (1, 2), (), (4,),
+                            (-1,)):
+                    with self.assertRaises(KeyError):
+                        reader.locate("w", bad)
+                    with self.assertRaises(KeyError):
+                        reader.read_item("w", bad)
+                self.assertEqual(reader.read_item("w", [1]),
+                                 weights[4:8])  # list coords accepted
+                raise RuntimeError("boom")
+        self.assertTrue(handle.closed)  # closed even on exception
+
+    def test_use_after_close_fail_closed_directory_pinned(self):
+        # Double close is harmless; payload entry points fail closed
+        # (ValueError from the closed handle, never silent bytes).
+        # Directory-only views keep serving the parsed metadata after
+        # close: pinned contract, they touch no payload byte.
+        data, _ = sample()
+        handle = CountingBytesIO(data)
+        reader = HpsiReader(handle)
+        reader.close()
+        reader.close()
+        self.assertTrue(handle.closed)
+        for fn in (lambda: reader.read_block(0),
+                   lambda: reader.read_tensor("w"),
+                   lambda: reader.read_item("w", (0, 0)),
+                   lambda: reader.verify()):
+            with self.assertRaises(ValueError):
+                fn()
+        self.assertEqual(reader.locate("w", (15, 15))["flat_index"], 255)
+        self.assertEqual(reader.block_summary("w", 0)["logical_offset"], 0)
+        self.assertEqual(reader.metadata()["format"], "0.2")
+        self.assertEqual(reader.read_range("w", 0, 0), b"")  # pinned
+
+    def test_writer_input_matrix_and_empty_container(self):
+        good = TensorInput("a", (1,), "f32", b"1234")
+        for bad_size in (0, -1, True, 64.0, 67108865):
+            with self.assertRaises(WriterInputError):
+                build_container([good], block_size=bad_size)
+        for bad in ([good, TensorInput("a", (1,), "f32", b"5678")],
+                    [TensorInput("", (1,), "f32", b"1234")],
+                    [TensorInput("a", (2,), "f32", b"1234")],
+                    [TensorInput("a", (1,), "f99", b"1234")]):
+            with self.assertRaises(WriterInputError):
+                build_container(bad, block_size=64)
+        # Empty tensor list: valid, reproducible, verifies 0 blocks.
+        empty = build_container([], block_size=64)
+        self.assertEqual(empty, build_container([], block_size=64))
+        with HpsiReader(io.BytesIO(empty)) as reader:
+            self.assertEqual(reader.verify(), 0)
+            self.assertEqual(reader.metadata()["tensors"], [])
+            with self.assertRaises(KeyError):
+                reader.tensor("a")
+
+    def test_nonzero_alignment_padding_rejected_by_verify(self):
+        # Padding is hidden-data surface: flipping the byte just
+        # before the first payload (alignment padding in this
+        # fixture) opens and reads exact, but verify() rejects it.
+        raw = struct.pack("<10f", *range(10))
+        data = build_container(
+            [TensorInput("a", (10,), "f32", raw)], block_size=16)
+        with HpsiReader(io.BytesIO(data)) as reader:
+            payload = reader.block_summary("a", 0)["payload_offset"]
+        self.assertEqual(data[payload - 1], 0)  # padding precondition
+        bad = bytearray(data)
+        bad[payload - 1] ^= 0xFF
+        with HpsiReader(io.BytesIO(bytes(bad))) as reader:
+            self.assertEqual(reader.read_tensor("a"), raw)
+            with self.assertRaises(CorruptFileError):
+                reader.verify()
+
+    def test_name_boundary_charset_and_case_prefix_distinct(self):
+        # Name contract exact boundary: 128 chars accepted and read
+        # back byte-exact, 129 rejected; path/space/NUL/dot names
+        # reject at write time. Case and prefix variants are distinct
+        # tensors (no folding, no prefix matching).
+        long_name = "a" * 128
+        data = build_container(
+            [TensorInput(long_name, (1,), "u8", b"\x07"),
+             TensorInput("W", (1,), "u8", b"\x01"),
+             TensorInput("w", (1,), "u8", b"\x02"),
+             TensorInput("w2", (1,), "u8", b"\x03")], block_size=8)
+        with HpsiReader(io.BytesIO(data)) as reader:
+            self.assertEqual(reader.read_tensor(long_name), b"\x07")
+            self.assertEqual(
+                [reader.read_tensor(n) for n in ("W", "w", "w2")],
+                [b"\x01", b"\x02", b"\x03"])
+            self.assertEqual(reader.verify(), 4)
+        for bad in ("a" * 129, "a/b", "a b", "a\x00b", ".", "..",
+                    "evil\n"):
+            with self.assertRaises(WriterInputError):
+                build_container(
+                    [TensorInput(bad, (1,), "u8", b"\x01")],
+                    block_size=8)
+
+    def test_unknown_name_every_entry_point_no_payload_read(self):
+        # Every name-taking entry point fails closed with KeyError for
+        # an unknown tensor, and none touches a payload byte doing so.
+        data, _ = sample()
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            for fn in (lambda: reader.tensor("nope"),
+                       lambda: reader.read_tensor("nope"),
+                       lambda: reader.read_tensor_block("nope", 0),
+                       lambda: list(reader.iter_tensor_blocks("nope")),
+                       lambda: reader.locate("nope", (0, 0)),
+                       lambda: reader.locate_flat("nope", 0),
+                       lambda: reader.read_range("nope", 0, 1),
+                       lambda: reader.read_item("nope", (0, 0)),
+                       lambda: reader.block_summary("nope", 0)):
+                with self.assertRaises(KeyError):
+                    fn()
+            self.assertEqual(handle.bytes_read, after_open)
+
+    def test_iter_partial_then_close_and_verify_idempotent(self):
+        # A partially consumed block iterator fails closed after
+        # close (never silent/truncated bytes); verify() is
+        # idempotent and does not disturb subsequent exact reads.
+        raw = struct.pack("<16f", *range(16))
+        data = build_container(
+            [TensorInput("w", (16,), "f32", raw)], block_size=16)
+        reader = HpsiReader(io.BytesIO(data))
+        blocks = reader.iter_tensor_blocks("w")
+        self.assertEqual(next(blocks), raw[:16])
+        reader.close()
+        with self.assertRaises(ValueError):
+            next(blocks)
+        with HpsiReader(io.BytesIO(data)) as reader:
+            self.assertEqual(reader.verify(), 4)
+            self.assertEqual(reader.verify(), 4)
+            self.assertEqual(reader.read_tensor("w"), raw)
+
+    def test_directory_immutable_verify_cannot_be_neutered(self):
+        # Regression: tensors/blocks were public lists, so clear()
+        # made verify() return 0 on a corrupt file (false assurance)
+        # and metadata() report an empty directory. Now tuples.
+        data, _ = sample()
+        bad = bytearray(data)
+        bad[-1] ^= 0xFF
+        with HpsiReader(io.BytesIO(bytes(bad))) as reader:
+            self.assertIsInstance(reader.tensors, tuple)
+            self.assertIsInstance(reader.blocks, tuple)
+            with self.assertRaises(AttributeError):
+                reader.blocks.clear()  # type: ignore[attr-defined]
+            with self.assertRaises(TypeError):
+                reader.tensors[0] = reader.tensors[0]  # type: ignore[index]
+            with self.assertRaises(ChecksumError):
+                reader.verify()  # still sees every block
+            self.assertEqual(
+                [t["name"] for t in reader.metadata()["tensors"]], ["w"])
+            self.assertEqual(len(reader.metadata()["blocks"]),
+                             len(reader.blocks))
+
+    def test_malformed_name_and_coords_fail_closed_no_payload(self):
+        # Non-str/unhashable names and non-sequence coords used to
+        # leak TypeError; now KeyError like unknown names, with zero
+        # payload bytes read.
+        data, _ = sample()
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            for bad_name in (["w"], {"w": 1}, b"w", 1, None, True):
+                with self.assertRaises(KeyError):
+                    reader.tensor(bad_name)  # type: ignore[arg-type]
+                with self.assertRaises(KeyError):
+                    reader.read_tensor(bad_name)  # type: ignore[arg-type]
+            for bad_coords in (None, 1, "ab", b"ab", {0: 0}):
+                with self.assertRaises(KeyError):
+                    reader.locate("w", bad_coords)  # type: ignore[arg-type]
+                with self.assertRaises(KeyError):
+                    reader.read_item("w", bad_coords)  # type: ignore[arg-type]
+            self.assertEqual(handle.bytes_read, after_open)
+            # List coords remain accepted (sequence contract).
+            self.assertEqual(reader.locate("w", [1, 2])["coords"], [1, 2])
+
+    def test_limits_and_shape_type_matrix_fail_closed(self):
+        # Duck-typed/bool/float/zero caps must not silently disable
+        # allocation limits on either side; scalar/zero-dim and
+        # non-int dims are outside the writer contract.
+        for kwargs in ({"max_tensors": True}, {"max_tensors": 1.5},
+                       {"max_tensors": 0}, {"max_rank": -1}):
+            with self.assertRaises(ValueError):
+                Limits(**kwargs)
+        data, _ = sample()
+        with self.assertRaises(TypeError):
+            HpsiReader(io.BytesIO(data), limits=object())  # type: ignore[arg-type]
+        good = TensorInput("a", (1,), "u8", b"x")
+        with self.assertRaises(WriterInputError):
+            build_container([good], limits=object())  # type: ignore[arg-type]
+        for shape, payload in (((), b"1234"), ((0,), b""),
+                               ((3, 0), b""), ((True,), b"x"),
+                               ((2.0,), b"xy"), (("2",), b"xy")):
+            with self.assertRaises(WriterInputError):
+                build_container(
+                    [TensorInput("a", shape, "u8", payload)],  # type: ignore[arg-type]
+                    block_size=8)
+        for bad_data in ("x", 1, None):
+            with self.assertRaises(WriterInputError):
+                build_container(
+                    [TensorInput("a", (1,), "u8", bad_data)],  # type: ignore[arg-type]
+                    block_size=8)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -73,7 +73,15 @@ class HpsiReader:
         self._handle = handle
         self._limits = limits
         self._padding_ranges: list[tuple[int, int]] = []
-        self.header, self.tensors, self.blocks = self._parse()
+        header, tensors, blocks = self._parse()
+        self.header = header
+        # Tuples, not lists: verify()/metadata() iterate these, so a
+        # mutable public list let caller code (accidental or hostile)
+        # clear() the directory and make verify() return 0 -- a false
+        # integrity assurance on a corrupt file. Descriptors are
+        # already frozen; the directory itself now is too.
+        self.tensors = tuple(tensors)
+        self.blocks = tuple(blocks)
         self._tensor_by_name = {t.name: t for t in self.tensors}
         self._block_by_id = {b.block_id: b for b in self.blocks}
         # (tensor_id, block_index) -> block, so read_tensor_block() is O(1)
@@ -449,6 +457,10 @@ class HpsiReader:
     # -- access ----------------------------------------------------------
 
     def tensor(self, name: str) -> TensorDescriptor:
+        # Non-str/unhashable names fail closed as unknown, like every
+        # other entry point, instead of leaking TypeError.
+        if not isinstance(name, str):
+            raise KeyError(f"unknown tensor {name!r}")
         try:
             return self._tensor_by_name[name]
         except KeyError:
@@ -571,6 +583,9 @@ class HpsiReader:
     def locate(self, tensor_name: str, coords: tuple[int, ...]) -> dict:
         """Locate one element by coordinates (row-major strides)."""
         tensor = self.tensor(tensor_name)
+        if not isinstance(coords, (tuple, list)):
+            raise KeyError(
+                f"coords {coords!r} rank != shape {tensor.shape!r}")
         if len(coords) != len(tensor.shape):
             raise KeyError(
                 f"coords {coords!r} rank != shape {tensor.shape!r}")
