@@ -48,6 +48,23 @@ class TestProposalDoc(unittest.TestCase):
         self.assertIn("- [ ] G0-09 resolved", checklist)
 
 
+class TestLaunchHonesty(unittest.TestCase):
+    def test_readme_alpha_and_hypothesis(self):
+        text = " ".join((ROOT / "README.md").read_text(
+            encoding="utf-8").lower().split())
+        self.assertIn("alpha / research preview", text)
+        self.assertIn("hypothesis under test", text)
+        self.assertIn("never g0 evidence", text)
+
+    def test_threat_model_and_disclosure_exist(self):
+        threat = (ROOT / "docs" / "threat-model.md").read_text(encoding="utf-8")
+        self.assertIn("Model files are untrusted input", threat)
+        security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+        self.assertIn("private vulnerability reporting", security)
+        self.assertIn("no security audit has been performed",
+                      " ".join(security.lower().split()))
+
+
 class TestSpecsIndex(unittest.TestCase):
     def test_index_lists_every_spec(self):
         index = (ROOT / "docs" / "specs-index.md").read_text(encoding="utf-8")

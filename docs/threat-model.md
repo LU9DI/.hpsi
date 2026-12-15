@@ -1,0 +1,46 @@
+# HPSI threat model (alpha / research preview)
+
+Scope: the `.hpsi` container reader/writer, CLI, codec kernels, and
+the experimental pipeline in this repository. This is a launch
+checklist document, not a security audit; no audit has been performed.
+
+## Assets and trust boundaries
+
+- **Model files are untrusted input** (constitution §6). A `.hpsi`
+  container from any source must not cause out-of-bounds reads,
+  unbounded allocation, silent data corruption, or code execution.
+- **Integrity/provenance:** checksums (CRC-32 per block, header CRC)
+  detect corruption; they are not authenticity. Provenance signatures
+  (opt-in, hybrid Ed25519 + ML-DSA, `hpsi/provenance.py`) are verified
+  only when a policy with pinned trusted keys is supplied; absence of
+  a policy means the envelope is *not* verified and must not be
+  presented as trusted.
+- **Benchmark integrity:** results are only as trustworthy as their
+  recorded artifacts. Selection on calibration text and verdicts on
+  fresh slices, honest byte accounting including overhead, and
+  publishing negative verdicts are part of the measurement protocol,
+  not optional reporting choices.
+
+## Threats and current mitigations
+
+| Threat | Mitigation in tree | Residual risk |
+|---|---|---|
+| Malformed container (bad offsets/lengths, overlaps, trailing bytes) | Bounds-checked parsing, checked arithmetic, allocation caps, deterministic errors (`docs/hpsi_format.md` invariants), CLI fuzz tests | Parser bugs remain possible; no external audit/fuzz campaign recorded |
+| Unknown version/flags/codec silently misread | Rejected (`UnsupportedVersionError`), never guessed (constitution §7) | Future minor-version additions need the same discipline |
+| Corrupted payload reaching kernels | Block checksum verification before payload use; `hpsi verify` | CRC-32 is corruption detection, not tamper resistance |
+| Forged/tampered artifact presented as genuine | Opt-in provenance verification, fail-closed when policy set; overhead counted in compression | Default path does not verify; key management is the operator's problem |
+| Resource exhaustion via crafted shapes | Shape/product checks, kernel limits (`KernelLimits`), input validation on token ids | Whole-model encode/inference memory on real artifacts not yet bounded by measurement (G0/T18) |
+| Overclaimed results (compression/quality/speed) | Measured-never-claimed discipline, pre-registered thresholds, negative results recorded, G0 explicitly not approved | Social/process risk; mitigated by review, not code |
+| Supply chain (dependencies) | Core is stdlib-only; NumPy only for codec/benchmarks (`numpy>=1.26,<3`); `cryptography` only for opt-in provenance | No lockfile/SBOM yet; CI not yet green on GitHub |
+
+## Out of scope (today)
+
+Network transport, multi-user serving, MoE routing, GPU kernels, and
+the Aurix integration are not implemented; their threat models do not
+exist yet and must be written before those surfaces ship. Metadata
+privacy / post-quantum transport are project goals, not current
+properties of this code.
+
+## Disclosure
+
+See `SECURITY.md`.

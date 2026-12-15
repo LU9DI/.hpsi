@@ -2,7 +2,17 @@
 
 **HPSI is an engineering project to build a compact model format and inference runtime that computes directly on compressed representations of neural-network weights.** The goal is not merely to compress a model and decompress it on demand. HPSI aims to keep weights in a mathematical representation that the runtime can operate on without materializing the full original tensors.
 
-> **Status:** Early-stage implementation project. This repository is being established around a measurable proof of concept. The architecture and targets below are design goals, not claims of already achieved performance or quality.
+> **Status: alpha / research preview — not a release.** Early-stage
+> implementation project built around a measurable proof of concept.
+> The architecture and targets below are design goals, not claims of
+> already achieved performance or quality. **Gate G0 is not approved**;
+> the ~3.5x compression figure is a hypothesis under test (see
+> "Current status"), not an announced result, until G0 passes on fresh
+> real slices with the canonical fixture. Synthetic fixtures in this
+> repo are for code tests only and are never G0 evidence. The full
+> objective is unchanged — direct computation on compressed weights
+> for running heavy models locally at very low memory/GPU cost, gated
+> by G0; alpha is the current stage, not a reduced goal.
 
 ## Repository layout: production, tests, and research
 
@@ -248,7 +258,20 @@ python3 -m unittest discover -s tests
 Model fixtures for the whole-model benchmarks (Pythia-70m weights,
 tokenizer, encoded checkpoints) stay outside Git; benchmark scripts
 take them via `--model-file`/`--tokenizer-file` and fail closed when
-they are absent. No download is performed by the alloc-cycle scripts.
+they are absent. No download is performed by the alloc-cycle scripts,
+and no substitute checkpoint is fabricated: G0 runs only as
+pre-registered, with the canonical authorized fixture, and its verdict
+is published pass or fail.
+
+Reproducible example with no external inputs (synthetic, code-test
+only — not model quality, not G0 evidence):
+
+```bash
+python3 -m unittest tests.test_synthetic_fixture tests.test_g0_09_proposal
+```
+
+See `docs/threat-model.md` for the security model and `SECURITY.md`
+for vulnerability disclosure.
 
 ## Current status and contribution
 
