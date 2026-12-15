@@ -8,7 +8,7 @@
 > already achieved performance or quality. **Gate G0 is approved within
 > its stated scope only** (Pythia-70m linears at 3.5032x, fresh-slice
 > quality, disclosed baselines; see
-> `docs/decisions/2026-12-15-g0-validation.md`); that is not a general GO — G1-G9, R2/R2A/R2B/R2C and B3.6 remain ahead. Synthetic fixtures in this
+> `docs/decisions/2026-12-15-g0-validation.md`); that is not a general GO — G1-G9, R2/R2A/R2B/R2C and B3.6 remain ahead (historical D-15AC definitions found, not adopted; see `docs/decisions/2026-12-15-g2-g9-historical-definitions-search.md`). Synthetic fixtures in this
 > repo are for code tests only and are never G0 evidence. The full
 > objective is unchanged — direct computation on compressed weights
 > for running heavy models locally at very low memory/GPU cost, gated
