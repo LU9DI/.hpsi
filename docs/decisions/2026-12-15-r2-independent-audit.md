@@ -138,3 +138,67 @@ Tests: `TestR2AuditRestrictions` in `tests/test_identity_uniqueness.py`.
 This does **not** declare R-2 closed and is not a GO: R-2 closure,
 B3.6 definition/closure and reopening G9 remain Lucas's decisions;
 G9 stays blocked; CI still needs Workflows permission.
+
+## Re-audit of restriction fixes (2026-12-15) — PASS
+
+Independent re-auditor (distinct from the fix implementer; no
+production code changed by the re-auditor). Scope: only the 3
+non-blocking restrictions above, as fixed in `5f0f107` (local tree
+byte-identical to remote snapshot `55b10e2` on PR #120,
+`git diff` empty). This does **not** declare R-2 closed, is not a
+GO, and invents no B3.6 criterion: B3.6 re-verified undefined on
+this branch (`git grep B3.6`: only BLOCKED/OD-10/historical
+references), G9 stays blocked by owner decision until R-2 and
+B3.6 are closed.
+
+- **Restriction 1 fixed.** `sign_container_tensors` checks
+  duplicates before the pre-existing-envelope check: duplicate
+  envelope tensors (and duplicates plus an envelope) now fail with
+  the exact duplicate-name whole message; a single envelope still
+  fails with `container already carries provenance`.
+- **Restriction 2 fixed.** `identity.check_unique_names` rejects
+  malformed input (not a list/tuple of strings: bare string,
+  mixed/null/non-string entries, dict, int) with the whole message
+  `malformed tensor name list; one name belongs to one parameter`
+  in both `load_encoded` and `write_encoded` (raw residual value
+  validated, no per-character scan, no bare `TypeError`); lone
+  surrogates keep their whole message.
+- **Restriction 3 fixed.** `write_encoded` validates the residual
+  partition before writing (reserved/out-of-QKV residual, residual
+  also coded, QKV neither residual nor coded, residual absent from
+  raw, malformed `layers`), so it cannot produce a container
+  `load_encoded` rejects; no file/temp leftover on rejection.
+
+Re-executed by the re-auditor: targeted suite (identity/container/
+pipeline/CLI provenance/block access/CLI fuzz/G0-09/synthetic/
+ML-DSA) 77 tests OK, 17 skipped (pre-existing environment);
+full suite `python3 -m unittest discover -s tests` 620 tests
+(617 + 3 new), 0 failures, 17 skipped, 2 loader errors
+(`ModuleNotFoundError: pytest`, same pre-recorded restriction).
+Adversarial probes beyond the committed tests, all fail-closed
+with whole messages and no file created: signer duplicate
+manifest+envelope, non-string/surrogate tensor names, duplicate
+order-invariance; `check_unique_names` bytes/set/generator/bool/
+nested-list/None/dict/int; `write_encoded` layers
+bool/negative/float/None, residual duplicate/bytes/set,
+`residual=None` with QKV absent from raw, layers=0 with residual,
+residual+coded overlap; valid `residual=None` and layers=0 empty
+round-trip.
+
+Remaining restrictions: only #4 above (CI not green — workflow
+push 403, Lucas must grant Workflows permission; 17
+environment-dependent skips not forced). No new restriction found
+in this scope. Hashes (SHA-256, re-audited tree):
+`hpsi/identity.py`
+`ccd7a21bf2040edb5c5b80781c6e68843be4d98963aa2d64972532b3fee5f0b4`,
+`hpsi/provenance.py`
+`3e04beb7d7c2075a5088fd94b4d87e018927a95ce18f5e72d66934c565f275c6`,
+`hpsi/experimental_pipeline.py`
+`95ae64fc6a01206a2e1bbee94e5c6f158c4a22c8de5e8b26da9a5f5d52f71883`,
+`tests/test_identity_uniqueness.py`
+`5fbb93854e0ed930147126fa440cd77cc6cd8e6097c5c46ca0ae8edc10704510`.
+
+**Verdict: PASS** for the 3 restriction fixes. Next blockers
+unchanged, in order: (1) Lucas defines/adopts B3.6 scope+criterion
+or retires the mapping; (2) Lucas declares R-2 closed (or not) and
+reopens G9; (3) CI green needs Workflows permission. No GO.

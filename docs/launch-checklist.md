@@ -14,9 +14,11 @@
       (`.github/workflows/tests.yml` exists locally; push returns
       403 "Resource not accessible by integration" until the owner
       grants the GitHub App the Workflows permission)
-- [x] Full local test suite run: 613 tests, 17 skipped, 0 failures,
+- [x] Full local test suite run: 620 tests, 17 skipped, 0 failures,
       2 loader errors only from missing pytest in this environment
-      (docs/decisions/2026-12-15-d15ac-g2-g7-validation.md)
+      (re-audit record: docs/decisions/2026-12-15-r2-independent-audit.md;
+      earlier 613-test G7 record:
+      docs/decisions/2026-12-15-d15ac-g2-g7-validation.md)
 - [x] alloc81-86 executed with fixture + checkpoint (outside Git);
       fresh-slice verdicts recorded (alloc83 failed, alloc86 passed)
 - [x] G0-09 resolved and passed; G0 approved within stated scope
@@ -33,9 +35,12 @@
       auditable evidence (record + closure plan:
       docs/decisions/2026-12-15-g9-owner-decision-package.md);
       R-2/R-2a/R-2b/R-2c closure evidence passed independent audit
-      with restrictions
+      with restrictions; 3 non-blocking restrictions fixed and
+      independent re-audit of the fixes PASS (remaining restriction:
+      CI not green — workflow push 403)
       (docs/decisions/2026-12-15-r2-independent-audit.md; R-2 not
-      declared closed — owner decision); B3.6 BLOCKED (undefined)
+      declared closed — owner decision); B3.6 BLOCKED (undefined,
+      no criterion invented)
 - [ ] Final license chosen and applied by the owner (AGPL probable,
       NOT applied yet; no LICENSE file until he decides)
 - [ ] Monetization route decided (none implemented; intent: earn
