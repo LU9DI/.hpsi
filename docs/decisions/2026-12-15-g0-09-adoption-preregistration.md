@@ -66,3 +66,13 @@ NumPy matmul. Peak RSS of a full 512-token forward and encode wall
 time are recorded. If T18 fails, a native-kernel optimization slice
 may be pre-registered in a new commit and re-measured; thresholds
 never move.
+
+## Clarification (same day, before alloc81-83 execution)
+
+The alloc34 top-48 search is already recorded and deterministic
+(re-run joint candidate 0 reproduced the recorded NLLs exactly).
+Re-running all 48 candidates on this shared VM is pure repetition,
+so `benchmarks/reconstruct_alloc39.py` trains only the recorded
+winner allocation with the exact alloc34 training call and aborts
+unless compression, ppl degradation and joint CAL/CAL_B NLL match
+the recorded alloc34 numbers to <1e-9. No selection is repeated.
