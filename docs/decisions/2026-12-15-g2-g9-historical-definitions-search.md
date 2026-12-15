@@ -5,6 +5,19 @@ exist in history, but they are **not adopted on this branch/main**,
 their preconditions are unmet here, and re-adoption is the owner's
 decision. No gate is declared approved by this record.
 
+## Historical baseline (consolidated 2026-12-11, owner-recovered)
+
+Preserve, do not restart or reinvent: **HPSI = verifiable compacted
+runtime/data, blocks, and mathematical location.** Recovery is not
+authorization for architectural change or for re-adoption that
+contradicts prior decisions; without explicit historical
+authorization, nothing is changed on that basis. The approved G0
+(alloc86, stated scope) is a new milestone — evolution of the
+baseline, not its replacement. This baseline guided the search
+below and the pre-gate evidence (block summaries, mathematical
+`locate`, bounded item reads, integrity, reproducibility); it does
+not by itself adopt D-15AC or approve any G2–G9/R2/B3.6 gate.
+
 ## Where searched
 
 - All remote branches/tags (`git fetch --all --tags`; ~120 branches,
