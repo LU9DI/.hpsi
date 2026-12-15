@@ -263,7 +263,7 @@ def main():
             "alloc82 shrink{1.5,2.5} sobre refit MLP2.5+afim-"
             "atencao0.25 4x512 snap7/6 gate CAL_B estrito vs "
             "alloc81c, signed, not G0")
-    return cycle83(a)
+    return cycle86(a)
 
 
 if __name__ == "__main__":
