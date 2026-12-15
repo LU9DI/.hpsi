@@ -1,0 +1,317 @@
+# Specs index (generated — do not edit by hand)
+
+306 spec folders under `specs/`, each with a `spec.md`;
+246 are `g0-*` micro-specs from the gate-evidence cycles.
+Nothing here is deleted, moved, or archived: marking specs as
+live/dead for launch is an owner decision (see
+`docs/launch-checklist.md`). G0 is not approved; presence in
+this index is not evidence of passing anything.
+
+Regenerate: `python3 tools/specs_index.py`
+
+- [001-hpsi-container](../specs/001-hpsi-container/spec.md) — Feature 001 — HPSI container and block reader
+- [002-encoded-matrix-operator](../specs/002-encoded-matrix-operator/spec.md) — Feature 002 — Baseline encoded matrix operator
+- [003-rate-distortion](../specs/003-rate-distortion/spec.md) — Feature 003 — Rate–distortion at equivalent bits/weight
+- [004-lookup-vq](../specs/004-lookup-vq/spec.md) — Feature 004 — Lookup acceleration for the VQ dim 4 kernel
+- [005-additive-lookup](../specs/005-additive-lookup/spec.md) — Feature 005 — Lookup acceleration for the additive codebook kernel
+- [006-group-scales-vq](../specs/006-group-scales-vq/spec.md) — Feature 006 — Per-group scales on VQ dim 4
+- [007-integrity-representation-descriptor](../specs/007-integrity-representation-descriptor/spec.md) — Feature 007 — Integrity records and representation descriptor (PROPOSED)
+- [008-joint-additive](../specs/008-joint-additive/spec.md) — Feature 008 — Jointly trained additive quantization
+- [009-activation-calibration](../specs/009-activation-calibration/spec.md) — Feature 009 — Activation-aware calibration (diagonal moments)
+- [010-kernel-limits](../specs/010-kernel-limits/spec.md) — Feature 010 — Kernel allocation limits (opt-in)
+- [011-beam-additive-encode](../specs/011-beam-additive-encode/spec.md) — Feature 011 — Beam-search additive encoding
+- [012-beam-joint-additive](../specs/012-beam-joint-additive/spec.md) — Feature 012 — Beam-aware joint additive training
+- [013-pair-refinement](../specs/013-pair-refinement/spec.md) — Feature 013 — Refinamento aditivo por pares (2-opt com shortlist)
+- [014-multirestart-training](../specs/014-multirestart-training/spec.md) — Feature 014 — Multi-restart de treino aditivo com finalista guardado
+- [015-triple-refinement](../specs/015-triple-refinement/spec.md) — Feature 015 — Refinamento triplo (3-opt) de códigos aditivos
+- [016-triple-joint](../specs/016-triple-joint/spec.md) — Feature 016 — Alternância triplo↔centros (triple-joint)
+- [017-adaptive-shortlist](../specs/017-adaptive-shortlist/spec.md) — Feature 017 — Shortlist adaptativa no refinamento triplo
+- [018-adaptive-pair](../specs/018-adaptive-pair/spec.md) — Feature 018 — Shortlist adaptativa no refinamento por pares
+- [018-pair-joint](../specs/018-pair-joint/spec.md) — Feature 018 — Alternância par↔centros (pair-joint), 1–2 estágios
+- [019-kmeanspp-init](../specs/019-kmeanspp-init/spec.md) — Feature 019 — Inicialização k-means++ no treino de codebooks
+- [020-multirestart-kmeanspp](../specs/020-multirestart-kmeanspp/spec.md) — Feature 020 — init k-means++ composto com multi-restart
+- [021-mixed-init-multirestart](../specs/021-mixed-init-multirestart/spec.md) — Feature 021 — init misto por restart no multi-restart
+- [022-beam-joint-multirestart](../specs/022-beam-joint-multirestart/spec.md) — Feature 022 — beam-joint no pipeline final do multi-restart
+- [023-code-usage-entropy](../specs/023-code-usage-entropy/spec.md) — Feature 023 — diagnóstico de entropia de uso dos códigos
+- [024-real-tensor-canonical-fixture](../specs/024-real-tensor-canonical-fixture/spec.md) — Feature 024 — avaliação em tensor real do fixture canônico D-15 G0
+- [025-triple-joint-multirestart](../specs/025-triple-joint-multirestart/spec.md) — Feature 025 — triple-joint no pipeline final do multi-restart
+- [026-joint-code-entropy](../specs/026-joint-code-entropy/spec.md) — Feature 026 — entropia conjunta entre estágios (diagnóstico)
+- [027-scaled-additive-calibration](../specs/027-scaled-additive-calibration/spec.md) — Feature 027 — aditivo com escalas por grupo + calibração (causa da perplexidade)
+- [028-dim2-sqrt-moments-fast-kernel](../specs/028-dim2-sqrt-moments-fast-kernel/spec.md) — Feature 028 — fechar o gap a 4 bits: dim 2, momentos^0,5, encode/kernel rápidos
+- [029-pythia410m-evidence](../specs/029-pythia410m-evidence/spec.md) — Feature 029 — evidência em modelo maior: Pythia-410m-deduped
+- [030-whole-model-kernel-inference](../specs/030-whole-model-kernel-inference/spec.md) — Feature 030 — inferência inteira pelo kernel comprimido (Pythia-410m)
+- [031-pythia1p4b-evidence](../specs/031-pythia1p4b-evidence/spec.md) — Feature 031 — evidência ≥1B (Pythia-1.4b-deduped)
+- [032-fast-encode](../specs/032-fast-encode/spec.md) — Feature 032 — encode rápido sem perder PPL
+- [033-moments-einsum-eval2048](../specs/033-moments-einsum-eval2048/spec.md) — Feature 033 — momentos baratos (einsum/streaming) + eval 2048
+- [035-native-batch1-lookup](../specs/035-native-batch1-lookup/spec.md) — Feature 035 — kernel nativo batch=1 (pesquisa)
+- [036-native-kernel-real](../specs/036-native-kernel-real/spec.md) — Feature 036 — kernel nativo C (decode batch1) no artefato real
+- [039-joint-entropy-real-tensor](../specs/039-joint-entropy-real-tensor/spec.md) — Feature 039 — entropia conjunta no tensor real canônico
+- [040-tiled-batch-kernel](../specs/040-tiled-batch-kernel/spec.md) — Feature 040 — kernel nativo em tiles de batch (prefill)
+- [041-dense-chunk-prefill](../specs/041-dense-chunk-prefill/spec.md) — Feature 041 — prefill denso em chunks (batch grande)
+- [042-whole-model-prefill-dense](../specs/042-whole-model-prefill-dense/spec.md) — Feature 042 — prefill whole-model dense-chunk
+- [043-whole-model-decode-dense](../specs/043-whole-model-decode-dense/spec.md) — Feature 043 — decode whole-model batch1: dense vs native vs numpy
+- [044-hybrid-batch-selector](../specs/044-hybrid-batch-selector/spec.md) — Feature 044 — seletor híbrido por batch (decode native / prefill dense)
+- [045-crossover-batch](../specs/045-crossover-batch/spec.md) — Feature 045 — crossover batch 2–7 do seletor híbrido
+- [046-encode-broadcast-labels](../specs/046-encode-broadcast-labels/spec.md) — Feature 046 — broadcast labelling in train/encode (dim=2)
+- [047-encode-invariant-hoist](../specs/047-encode-invariant-hoist/spec.md) — Feature 047 — hoist Lloyd invariants in encode training
+- [048-encode-weights-broadcast](../specs/048-encode-weights-broadcast/spec.md) — Feature 048 — broadcast weights in weighted encode
+- [049-moments-inplace](../specs/049-moments-inplace/spec.md) — Feature 049 — diagonal_moments sem cópia extra do quadrado
+- [050-moments-normalize-inplace](../specs/050-moments-normalize-inplace/spec.md) — Feature 050 — diagonal_moments normalização in-place
+- [051-moments-overflow-fail-closed](../specs/051-moments-overflow-fail-closed/spec.md) — Feature 051 — diagonal_moments overflow fail-closed
+- [052-moments-underflow-rescale](../specs/052-moments-underflow-rescale/spec.md) — Feature 052 — diagonal_moments underflow rescale
+- [053-moments-float32-range](../specs/053-moments-float32-range/spec.md) — Feature 053 — moments float32 range
+- [054-moments-partial-underflow](../specs/054-moments-partial-underflow/spec.md) — Feature 054 — moments partial underflow
+- [055-moments-column-underflow](../specs/055-moments-column-underflow/spec.md) — Feature 055 — moments column underflow
+- [056-moments-normalized-underflow](../specs/056-moments-normalized-underflow/spec.md) — Feature 056 — moments normalized underflow
+- [057-codebook-dim-zero](../specs/057-codebook-dim-zero/spec.md) — Feature 057 — codebook dim zero
+- [058-error-metrics-overflow](../specs/058-error-metrics-overflow/spec.md) — Feature 058 — error_metrics overflow
+- [059-error-metrics-tiny-reference](../specs/059-error-metrics-tiny-reference/spec.md) — Feature 059 — error_metrics tiny reference
+- [060-error-metrics-relative-norm](../specs/060-error-metrics-relative-norm/spec.md) — Feature 060 — error_metrics relative norm overflow
+- [061-error-metrics-max-abs-overflow](../specs/061-error-metrics-max-abs-overflow/spec.md) — Feature 061 — error_metrics max_abs overflow
+- [062-g0-evidence-pack](../specs/062-g0-evidence-pack/spec.md) — Feature 062 — pacote de evidência G0 (whole-model sintético)
+- [063-g0-encode-evidence](../specs/063-g0-encode-evidence/spec.md) — Feature 063 — evidência G0 de encode prático (sintético)
+- [064-g0-embedding-head-evidence](../specs/064-g0-embedding-head-evidence/spec.md) — Feature 064 — evidência G0 embedding+head (sintético)
+- [065-g0-kv-context-evidence](../specs/065-g0-kv-context-evidence/spec.md) — Feature 065 — evidência G0 KV-cache/contexto (analítico)
+- [066-g0-decode-traffic-evidence](../specs/066-g0-decode-traffic-evidence/spec.md) — Feature 066 — evidência G0 tráfego de decode (analítico)
+- [067-g0-batch-amortization-evidence](../specs/067-g0-batch-amortization-evidence/spec.md) — Feature 067 — evidência G0 amortização por batch (analítico)
+- [068-g0-ttft-evidence](../specs/068-g0-ttft-evidence/spec.md) — Feature 068 — evidência G0 TTFT/prefill (analítico)
+- [069-g0-memory-budget](../specs/069-g0-memory-budget/spec.md) — Feature 069 — G0 memory-budget solver
+- [070-g0-weights-budget](../specs/070-g0-weights-budget/spec.md) — Feature 070 — G0 weights-budget solver
+- [071-g0-kv-precision](../specs/071-g0-kv-precision/spec.md) — Feature 071 — G0 required KV-precision solver
+- [072-g0-kv-quant-error](../specs/072-g0-kv-quant-error/spec.md) — Feature 072 — G0 KV-quantization error (synthetic)
+- [073-g0-kv-grouped-int4](../specs/073-g0-kv-grouped-int4/spec.md) — Feature 073 — G0 grouped-int4 KV error (synthetic)
+- [074-g0-kv-outlier-split](../specs/074-g0-kv-outlier-split/spec.md) — Feature 074 — G0 outlier-split KV error (synthetic)
+- [075-g0-kv-hadamard-int4](../specs/075-g0-kv-hadamard-int4/spec.md) — Feature 075 — G0 Hadamard-rotated KV int4 error (synthetic)
+- [076-g0-kv-scale-overhead](../specs/076-g0-kv-scale-overhead/spec.md) — Feature 076 — G0 true KV bytes/elem incl. scale overhead
+- [077-g0-kv-max-context](../specs/077-g0-kv-max-context/spec.md) — Feature 077 — G0 max context per KV scheme (true bytes/elem)
+- [078-g0-weights-rate-ceiling](../specs/078-g0-weights-rate-ceiling/spec.md) — Feature 078 — G0 weights-rate ceiling per budget/context/KV scheme
+- [079-g0-max-params-rate-cut](../specs/079-g0-max-params-rate-cut/spec.md) — Feature 079 — G0 max params / required rate cut
+- [080-g0-decode-time-at-fit-ceiling](../specs/080-g0-decode-time-at-fit-ceiling/spec.md) — Feature 080 — G0 decode time at fit ceiling
+- [081-g0-decode-bandwidth](../specs/081-g0-decode-bandwidth/spec.md) — Feature 081 — G0 decode bandwidth requirement
+- [082-g0-energy-per-token](../specs/082-g0-energy-per-token/spec.md) — Feature 082 — G0 energy per token at fit ceiling
+- [083-g0-battery-tokens](../specs/083-g0-battery-tokens/spec.md) — Feature 083 — G0 battery tokens at fit ceiling
+- [084-g0-answer-latency](../specs/084-g0-answer-latency/spec.md) — Feature 084 — G0 answer latency at fit ceiling
+- [085-g0-latency-speedup](../specs/085-g0-latency-speedup/spec.md) — Feature 085 — G0 speedup for target answer latency
+- [086-g0-required-tokps](../specs/086-g0-required-tokps/spec.md) — Feature 086 — G0 required decode rate
+- [087-g0-feasibility-frontier](../specs/087-g0-feasibility-frontier/spec.md) — Feature 087 — G0 feasibility frontier
+- [088-g0-frontier-sensitivity](../specs/088-g0-frontier-sensitivity/spec.md) — Feature 088 — G0 frontier sensitivity
+- [089-g0-kernel-speedup-sensitivity](../specs/089-g0-kernel-speedup-sensitivity/spec.md) — Feature 089 — G0 kernel-speedup sensitivity
+- [090-g0-min-speedup-by-target](../specs/090-g0-min-speedup-by-target/spec.md) — Feature 090 — G0 minimum speedup by target
+- [091-g0-speedup-by-budget](../specs/091-g0-speedup-by-budget/spec.md) — Feature 091 — G0 speedup by budget
+- [092-g0-encode-speedup](../specs/092-g0-encode-speedup/spec.md) — Feature 092: G0 encode speedup
+- [093-g0-encode-time-at-speedup](../specs/093-g0-encode-time-at-speedup/spec.md) — Feature 093: G0 encode time at speedup
+- [094-g0-encode-time-share](../specs/094-g0-encode-time-share/spec.md) — Feature 094: G0 encode time share by shape
+- [095-g0-encode-amdahl](../specs/095-g0-encode-amdahl/spec.md) — Feature 095: G0 encode Amdahl limit by dominant shape
+- [096-g0-dominant-speedup-required](../specs/096-g0-dominant-speedup-required/spec.md) — Feature 096: G0 dominant-shape speedup required
+- [097-g0-uniform-speedup-required](../specs/097-g0-uniform-speedup-required/spec.md) — Feature 097 — G0 uniform speedup required
+- [098-g0-combined-speedup](../specs/098-g0-combined-speedup/spec.md) — Feature 098 — G0 combined speedup
+- [099-g0-dominant-speedup-grid](../specs/099-g0-dominant-speedup-grid/spec.md) — Feature 099 — G0 dominant speedup grid
+- [100-g0-minimax-speedup](../specs/100-g0-minimax-speedup/spec.md) — Feature 100 — G0 minimax speedup
+- [101-g0-marginal-speedup](../specs/101-g0-marginal-speedup/spec.md) — Feature 101 — G0 marginal speedup return
+- [102-g0-marginal-threshold](../specs/102-g0-marginal-threshold/spec.md) — Feature 102 — G0 marginal-return threshold
+- [103-g0-encode-amortization](../specs/103-g0-encode-amortization/spec.md) — Feature 103 — G0 encode amortization
+- [104-g0-amortization-share](../specs/104-g0-amortization-share/spec.md) — Feature 104 — G0 amortization share ceiling
+- [105-g0-encode-speedup-share](../specs/105-g0-encode-speedup-share/spec.md) — Feature 105 — G0 encode speedup for share ceiling
+- [106-g0-session-tokens-speedup](../specs/106-g0-session-tokens-speedup/spec.md) — Feature 106 — G0 session tokens by encode speedup
+- [107-g0-encode-share-speedup](../specs/107-g0-encode-share-speedup/spec.md) — Feature 107 — G0 encode share by speedup
+- [108-g0-session-time-speedup](../specs/108-g0-session-time-speedup/spec.md) — Feature 108 — G0 session time by speedup
+- [109-g0-session-effective-rate](../specs/109-g0-session-effective-rate/spec.md) — Feature 109 — G0 session effective rate
+- [110-g0-effective-rate-fraction](../specs/110-g0-effective-rate-fraction/spec.md) — Feature 110 — G0 effective-rate fraction
+- [111-g0-speedup-for-rate-fraction](../specs/111-g0-speedup-for-rate-fraction/spec.md) — Feature 111 — G0 speedup for rate fraction
+- [112-g0-speedup-for-absolute-rate](../specs/112-g0-speedup-for-absolute-rate/spec.md) — Feature 112 — G0 speedup for absolute rate
+- [113-g0-uniform-speedup-session-rate](../specs/113-g0-uniform-speedup-session-rate/spec.md) — Feature 113 — G0 uniform speedup session rate
+- [114-g0-decode-only-speedup-session-rate](../specs/114-g0-decode-only-speedup-session-rate/spec.md) — Feature 114 — G0 decode-only speedup session rate
+- [115-g0-min-session-tokens-decode-speedup](../specs/115-g0-min-session-tokens-decode-speedup/spec.md) — Feature 115 — G0 min session tokens, decode speedup
+- [116-g0-min-session-tokens-encode-speedup](../specs/116-g0-min-session-tokens-encode-speedup/spec.md) — Feature 116 — G0 min session tokens, encode speedup
+- [117-g0-min-session-tokens-uniform-speedup](../specs/117-g0-min-session-tokens-uniform-speedup/spec.md) — Feature 117 — G0 min session tokens, uniform speedup
+- [118-g0-uniform-speedup-session-rate](../specs/118-g0-uniform-speedup-session-rate/spec.md) — Feature 118 — G0 uniform speedup by session rate
+- [119-g0-uniform-speedup-floor](../specs/119-g0-uniform-speedup-floor/spec.md) — Feature 119 — G0 uniform speedup floor
+- [120-g0-overhead-session](../specs/120-g0-overhead-session/spec.md) — Feature 120 — G0 overhead session length
+- [121-g0-overhead-encode-speedup](../specs/121-g0-overhead-encode-speedup/spec.md) — Feature 121 — G0 overhead encode speedup
+- [122-g0-overhead-session-by-speedup](../specs/122-g0-overhead-session-by-speedup/spec.md) — Feature 122 — G0 overhead session by encode speedup
+- [123-g0-overhead-multiplier-grid](../specs/123-g0-overhead-multiplier-grid/spec.md) — Feature 123 — G0 overhead multiplier grid
+- [124-g0-cached-encode-reuse](../specs/124-g0-cached-encode-reuse/spec.md) — Feature 124 — G0 cached-encode reuse
+- [125-g0-reuse-overhead-grid](../specs/125-g0-reuse-overhead-grid/spec.md) — Feature 125 — G0 reuse overhead grid
+- [126-g0-reuse-encode-speedup](../specs/126-g0-reuse-encode-speedup/spec.md) — Feature 126 — G0 reuse encode speedup
+- [127-g0-reuse-speedup-product](../specs/127-g0-reuse-speedup-product/spec.md) — Feature 127 — G0 reuse-speedup product
+- [128-g0-product-overhead-grid](../specs/128-g0-product-overhead-grid/spec.md) — Feature 128 — G0 product overhead grid
+- [129-g0-product-effective-rate](../specs/129-g0-product-effective-rate/spec.md) — Feature 129 — G0 product effective rate
+- [130-g0-product-for-rate-fraction](../specs/130-g0-product-for-rate-fraction/spec.md) — Feature 130 — G0 product for rate fraction
+- [131-g0-fraction-by-product](../specs/131-g0-fraction-by-product/spec.md) — Feature 131 — G0 fraction by product
+- [132-g0-product-for-absolute-rate](../specs/132-g0-product-for-absolute-rate/spec.md) — Feature 132 — G0 product for absolute rate
+- [133-g0-session-for-absolute-rate](../specs/133-g0-session-for-absolute-rate/spec.md) — Feature 133 — G0 session for absolute rate
+- [134-g0-session-time-at-rate](../specs/134-g0-session-time-at-rate/spec.md) — Feature 134 — G0 session time at rate
+- [135-g0-product-for-session-budget](../specs/135-g0-product-for-session-budget/spec.md) — Feature 135 — G0 product for session budget
+- [136-g0-tokens-in-budget](../specs/136-g0-tokens-in-budget/spec.md) — Feature 136 — G0 tokens in budget
+- [137-g0-product-for-tokens](../specs/137-g0-product-for-tokens/spec.md) — Feature 137 — G0 product for tokens
+- [138-g0-time-for-tokens](../specs/138-g0-time-for-tokens/spec.md) — Feature 138 — G0 time for tokens
+- [139-g0-encode-share-wall](../specs/139-g0-encode-share-wall/spec.md) — Feature 139 — G0 encode share of wall time
+- [140-g0-product-for-encode-share](../specs/140-g0-product-for-encode-share/spec.md) — Feature 140 — G0 product for encode share
+- [141-g0-tokens-for-encode-share](../specs/141-g0-tokens-for-encode-share/spec.md) — Feature 141 — G0 tokens for encode share
+- [142-g0-wall-time-at-encode-share](../specs/142-g0-wall-time-at-encode-share/spec.md) — Feature 142 — G0 wall time at encode share
+- [143-g0-rate-at-encode-share](../specs/143-g0-rate-at-encode-share/spec.md) — Feature 143 — G0 rate at encode share
+- [144-g0-share-for-rate](../specs/144-g0-share-for-rate/spec.md) — Feature 144 — G0 share for rate
+- [145-g0-tokens-for-rate-share](../specs/145-g0-tokens-for-rate-share/spec.md) — Feature 145 — G0 tokens for rate share
+- [146-g0-product-rate-share](../specs/146-g0-product-rate-share/spec.md) — Feature 146 — G0 product for rate share
+- [147-g0-reuse-sessions-rate-share](../specs/147-g0-reuse-sessions-rate-share/spec.md) — Feature 147 — G0 reuse sessions for rate share
+- [148-g0-actual-share-after-reuse](../specs/148-g0-actual-share-after-reuse/spec.md) — Feature 148 — G0 actual share after reuse
+- [149-g0-actual-rate-after-reuse](../specs/149-g0-actual-rate-after-reuse/spec.md) — Feature 149 — G0 actual rate after reuse
+- [150-g0-rate-overshoot-after-reuse](../specs/150-g0-rate-overshoot-after-reuse/spec.md) — Feature 150 — G0 rate overshoot after reuse
+- [151-g0-reuse-excess-factor](../specs/151-g0-reuse-excess-factor/spec.md) — Feature 151 — G0 reuse excess factor
+- [152-g0-reuse-product-slack](../specs/152-g0-reuse-product-slack/spec.md) — Feature 152 — G0 reuse product slack
+- [153-g0-reuse-session-waste](../specs/153-g0-reuse-session-waste/spec.md) — Feature 153 — G0 reuse session waste
+- [154-g0-reuse-waste-share](../specs/154-g0-reuse-waste-share/spec.md) — Feature 154 — G0 reuse waste share
+- [155-g0-reuse-useful-share](../specs/155-g0-reuse-useful-share/spec.md) — Feature 155 — G0 reuse useful share
+- [156-g0-reuse-encode-headroom](../specs/156-g0-reuse-encode-headroom/spec.md) — Feature 156 — G0 reuse encode headroom
+- [157-g0-reuse-provisioned-encode](../specs/157-g0-reuse-provisioned-encode/spec.md) — Feature 157 — G0 reuse provisioned encode
+- [158-g0-reuse-threshold-encode](../specs/158-g0-reuse-threshold-encode/spec.md) — Feature 158 — G0 reuse threshold encode
+- [159-g0-reuse-capped-speedup](../specs/159-g0-reuse-capped-speedup/spec.md) — Feature 159 — G0 reuse capped speedup
+- [160-g0-reuse-capped-speedup-tier](../specs/160-g0-reuse-capped-speedup-tier/spec.md) — Feature 160 — G0 reuse capped speedup tier
+- [161-g0-reuse-capped-tier-rate](../specs/161-g0-reuse-capped-tier-rate/spec.md) — Feature 161 — G0 reuse capped tier rate
+- [162-g0-reuse-capped-tier-overshoot](../specs/162-g0-reuse-capped-tier-overshoot/spec.md) — Feature 162 — G0 reuse capped tier overshoot
+- [163-g0-reuse-capped-tier-excess](../specs/163-g0-reuse-capped-tier-excess/spec.md) — Feature 163 — G0 reuse capped tier excess
+- [164-g0-reuse-capped-tier-slack](../specs/164-g0-reuse-capped-tier-slack/spec.md) — Feature 164 — G0 reuse capped tier slack
+- [165-g0-reuse-capped-tier-waste](../specs/165-g0-reuse-capped-tier-waste/spec.md) — Feature 165 — G0 reuse capped tier waste
+- [166-g0-reuse-capped-tier-wasted-share](../specs/166-g0-reuse-capped-tier-wasted-share/spec.md) — Feature 166 — G0 reuse capped tier wasted share
+- [167-g0-reuse-capped-tier-useful-share](../specs/167-g0-reuse-capped-tier-useful-share/spec.md) — Feature 167 — G0 reuse capped tier useful share
+- [168-g0-reuse-capped-tier-wall-time](../specs/168-g0-reuse-capped-tier-wall-time/spec.md) — Feature 168 — G0 reuse capped tier wall time
+- [169-g0-reuse-capped-tier-wall-undershoot](../specs/169-g0-reuse-capped-tier-wall-undershoot/spec.md) — Feature 169 — G0 reuse capped tier wall undershoot
+- [170-g0-reuse-capped-tier-encode-amortized](../specs/170-g0-reuse-capped-tier-encode-amortized/spec.md) — Feature 170 — G0 reuse capped tier encode amortized
+- [171-g0-reuse-capped-tier-encode-share](../specs/171-g0-reuse-capped-tier-encode-share/spec.md) — Feature 171 — G0 reuse capped tier encode share
+- [172-g0-reuse-capped-tier-encode-share-undershoot](../specs/172-g0-reuse-capped-tier-encode-share-undershoot/spec.md) — Feature 172 — G0 reuse capped tier encode share undershoot
+- [173-g0-reuse-capped-tier-decode-share-overshoot](../specs/173-g0-reuse-capped-tier-decode-share-overshoot/spec.md) — Feature 173 — G0 reuse capped tier decode share overshoot
+- [174-g0-reuse-capped-tier-decode-encode-share-ratio](../specs/174-g0-reuse-capped-tier-decode-encode-share-ratio/spec.md) — Feature 174 — G0 reuse capped tier decode/encode share ratio
+- [175-g0-reuse-capped-tier-encode-decode-share-ratio](../specs/175-g0-reuse-capped-tier-encode-decode-share-ratio/spec.md) — Feature 175 — G0 reuse capped tier encode/decode share ratio
+- [176-g0-reuse-capped-tier-ratio-cap-doubling](../specs/176-g0-reuse-capped-tier-ratio-cap-doubling/spec.md) — Feature 176 — G0 reuse capped tier ratio cap doubling
+- [177-g0-reuse-capped-tier-ratio-ceiling-gap](../specs/177-g0-reuse-capped-tier-ratio-ceiling-gap/spec.md) — Feature 177 — G0 reuse capped tier ratio ceiling gap
+- [178-g0-reuse-capped-tier-ratio-ceiling-attainment](../specs/178-g0-reuse-capped-tier-ratio-ceiling-attainment/spec.md) — Feature 178 — G0 reuse capped tier ratio ceiling attainment
+- [179-g0-reuse-capped-tier-ratio-attainment-change](../specs/179-g0-reuse-capped-tier-ratio-attainment-change/spec.md) — Feature 179 — G0 reuse capped tier ratio attainment change
+- [180-g0-reuse-capped-tier-delivered-change](../specs/180-g0-reuse-capped-tier-delivered-change/spec.md) — Feature 180 — G0 reuse capped tier delivered change
+- [181-g0-reuse-capped-tier-whole-tier-change](../specs/181-g0-reuse-capped-tier-whole-tier-change/spec.md) — Feature 181 — G0 reuse capped tier whole tier change
+- [182-g0-reuse-capped-tier-whole-tier-halving-change](../specs/182-g0-reuse-capped-tier-whole-tier-halving-change/spec.md) — Feature 182 — G0 reuse capped tier whole tier halving change
+- [185-g0-reuse-capped-tier-ratio-gap-halving-change](../specs/185-g0-reuse-capped-tier-ratio-gap-halving-change/spec.md) — Feature 185 — G0 reuse capped tier ratio gap halving change
+- [186-g0-reuse-capped-tier-ratio-halving-change](../specs/186-g0-reuse-capped-tier-ratio-halving-change/spec.md) — Feature 186 — G0 reuse capped tier ratio halving change
+- [187-g0-reuse-capped-tier-decode-encode-ratio-halving-change](../specs/187-g0-reuse-capped-tier-decode-encode-ratio-halving-change/spec.md) — Feature 187 — G0 reuse capped tier decode/encode ratio halving change
+- [188-g0-reuse-capped-tier-overshoot-remaining-share-halving](../specs/188-g0-reuse-capped-tier-overshoot-remaining-share-halving/spec.md) — Feature 188 — G0 reuse capped tier overshoot remaining share halving
+- [189-g0-reuse-capped-tier-overshoot-reduction-share-halving](../specs/189-g0-reuse-capped-tier-overshoot-reduction-share-halving/spec.md) — Feature 189 — G0 reuse capped tier overshoot reduction share halving
+- [190-g0-reuse-capped-tier-overshoot-remaining-share-doubling](../specs/190-g0-reuse-capped-tier-overshoot-remaining-share-doubling/spec.md) — Feature 190 — G0 reuse capped tier overshoot remaining share doubling
+- [191-g0-reuse-capped-tier-overshoot-growth-doubling](../specs/191-g0-reuse-capped-tier-overshoot-growth-doubling/spec.md) — Feature 191 — G0 reuse capped tier overshoot growth doubling
+- [192-g0-reuse-capped-tier-overshoot-reduction-halving](../specs/192-g0-reuse-capped-tier-overshoot-reduction-halving/spec.md) — Feature 192 — G0 reuse capped tier overshoot reduction halving
+- [193-g0-reuse-capped-tier-overshoot-growth-share-doubling](../specs/193-g0-reuse-capped-tier-overshoot-growth-share-doubling/spec.md) — Feature 193 — G0 reuse capped tier overshoot growth share doubling
+- [194-g0-reuse-capped-tier-overshoot-reduction-share-doubling](../specs/194-g0-reuse-capped-tier-overshoot-reduction-share-doubling/spec.md) — Feature 194 — G0 reuse capped tier overshoot reduction share doubling
+- [195-g0-reuse-capped-tier-overshoot-growth-share-halving](../specs/195-g0-reuse-capped-tier-overshoot-growth-share-halving/spec.md) — Feature 195 — G0 reuse capped tier overshoot growth share halving
+- [196-g0-reuse-capped-tier-overshoot-growth-share-quartering](../specs/196-g0-reuse-capped-tier-overshoot-growth-share-quartering/spec.md) — Feature 196 — G0 reuse capped tier overshoot growth share quartering
+- [197-g0-reuse-capped-tier-overshoot-reduction-share-quartering](../specs/197-g0-reuse-capped-tier-overshoot-reduction-share-quartering/spec.md) — Feature 197 — G0 reuse capped tier overshoot reduction share quartering
+- [198-g0-reuse-capped-tier-overshoot-remaining-share-quartering](../specs/198-g0-reuse-capped-tier-overshoot-remaining-share-quartering/spec.md) — Feature 198 — G0 reuse capped tier overshoot remaining share quartering
+- [199-g0-reuse-capped-tier-overshoot-growth-share-quadrupling](../specs/199-g0-reuse-capped-tier-overshoot-growth-share-quadrupling/spec.md) — Feature 199 — G0 reuse capped tier overshoot growth share quadrupling
+- [200-g0-reuse-capped-tier-overshoot-remaining-share-quadrupling](../specs/200-g0-reuse-capped-tier-overshoot-remaining-share-quadrupling/spec.md) — Feature 200 — G0 reuse capped tier overshoot remaining share quadrupling
+- [201-g0-reuse-capped-tier-overshoot-reduction-share-quadrupling](../specs/201-g0-reuse-capped-tier-overshoot-reduction-share-quadrupling/spec.md) — Feature 201 — G0 reuse capped tier overshoot reduction share quadrupling
+- [202-g0-reuse-capped-tier-overshoot-growth-quadrupling](../specs/202-g0-reuse-capped-tier-overshoot-growth-quadrupling/spec.md) — Feature 202 — G0 reuse capped tier overshoot growth quadrupling
+- [203-g0-reuse-capped-tier-overshoot-reduction-quartering](../specs/203-g0-reuse-capped-tier-overshoot-reduction-quartering/spec.md) — Feature 203 — G0 reuse capped tier overshoot reduction quartering
+- [204-g0-reuse-capped-tier-overshoot-remaining-quartering](../specs/204-g0-reuse-capped-tier-overshoot-remaining-quartering/spec.md) — Feature 204 — G0 reuse capped tier overshoot remaining quartering
+- [205-g0-reuse-capped-tier-overshoot-remaining-quadrupling](../specs/205-g0-reuse-capped-tier-overshoot-remaining-quadrupling/spec.md) — Feature 205 — G0 reuse capped tier overshoot remaining quadrupling
+- [206-g0-reuse-capped-tier-overshoot-reduction-quadrupling](../specs/206-g0-reuse-capped-tier-overshoot-reduction-quadrupling/spec.md) — Feature 206 — G0 reuse capped tier overshoot reduction quadrupling
+- [207-g0-reuse-capped-tier-overshoot-growth-share-octupling](../specs/207-g0-reuse-capped-tier-overshoot-growth-share-octupling/spec.md) — Feature 207 — G0 reuse capped tier overshoot growth share octupling
+- [208-g0-reuse-capped-tier-overshoot-remaining-share-octupling](../specs/208-g0-reuse-capped-tier-overshoot-remaining-share-octupling/spec.md) — Feature 208 — G0 reuse capped tier overshoot remaining share octupling
+- [209-g0-reuse-capped-tier-overshoot-reduction-share-octupling](../specs/209-g0-reuse-capped-tier-overshoot-reduction-share-octupling/spec.md) — Feature 209 — G0 reuse capped tier overshoot reduction share octupling
+- [210-g0-reuse-capped-tier-overshoot-growth-octupling](../specs/210-g0-reuse-capped-tier-overshoot-growth-octupling/spec.md) — Feature 210 — G0 reuse capped tier overshoot growth octupling
+- [211-g0-reuse-capped-tier-overshoot-remaining-octupling](../specs/211-g0-reuse-capped-tier-overshoot-remaining-octupling/spec.md) — Feature 211 — G0 reuse capped tier overshoot remaining octupling
+- [212-g0-reuse-capped-tier-overshoot-reduction-octupling](../specs/212-g0-reuse-capped-tier-overshoot-reduction-octupling/spec.md) — Feature 212 — G0 reuse capped tier overshoot reduction octupling
+- [213-g0-reuse-capped-tier-overshoot-growth-share-eighthing](../specs/213-g0-reuse-capped-tier-overshoot-growth-share-eighthing/spec.md) — Feature 213 — G0 reuse capped tier overshoot growth share eighthing
+- [214-g0-reuse-capped-tier-overshoot-remaining-share-eighthing](../specs/214-g0-reuse-capped-tier-overshoot-remaining-share-eighthing/spec.md) — Feature 214 — G0 reuse capped tier overshoot remaining share eighthing
+- [215-g0-reuse-capped-tier-overshoot-reduction-share-eighthing](../specs/215-g0-reuse-capped-tier-overshoot-reduction-share-eighthing/spec.md) — Feature 215 — G0 reuse capped tier overshoot reduction share eighthing
+- [216-g0-reuse-capped-tier-overshoot-growth-eighthing](../specs/216-g0-reuse-capped-tier-overshoot-growth-eighthing/spec.md) — Feature 216 — G0 reuse capped tier overshoot growth eighthing
+- [217-g0-reuse-capped-tier-overshoot-remaining-eighthing](../specs/217-g0-reuse-capped-tier-overshoot-remaining-eighthing/spec.md) — Feature 217 — G0 reuse capped tier overshoot remaining eighthing
+- [218-g0-reuse-capped-tier-overshoot-reduction-eighthing](../specs/218-g0-reuse-capped-tier-overshoot-reduction-eighthing/spec.md) — Feature 218 — G0 reuse capped tier overshoot reduction eighthing
+- [219-g0-reuse-capped-tier-overshoot-growth-share-sixteenthing](../specs/219-g0-reuse-capped-tier-overshoot-growth-share-sixteenthing/spec.md) — Feature 219 — G0 reuse capped tier overshoot growth share sixteenthing
+- [220-g0-reuse-capped-tier-overshoot-remaining-share-sixteenthing](../specs/220-g0-reuse-capped-tier-overshoot-remaining-share-sixteenthing/spec.md) — Feature 220 — G0 reuse capped tier overshoot remaining share sixteenthing
+- [221-g0-reuse-capped-tier-overshoot-reduction-share-sixteenthing](../specs/221-g0-reuse-capped-tier-overshoot-reduction-share-sixteenthing/spec.md) — Feature 221 — G0 reuse capped tier overshoot reduction share sixteenthing
+- [222-g0-reuse-capped-tier-overshoot-growth-sixteenthing](../specs/222-g0-reuse-capped-tier-overshoot-growth-sixteenthing/spec.md) — Feature 222 — G0 reuse capped tier overshoot growth sixteenthing
+- [223-g0-reuse-capped-tier-overshoot-remaining-sixteenthing](../specs/223-g0-reuse-capped-tier-overshoot-remaining-sixteenthing/spec.md) — Feature 223 — G0 reuse capped tier overshoot remaining sixteenthing
+- [224-g0-reuse-capped-tier-overshoot-reduction-sixteenthing](../specs/224-g0-reuse-capped-tier-overshoot-reduction-sixteenthing/spec.md) — Feature 224 — G0 reuse capped tier overshoot reduction sixteenthing
+- [225-g0-reuse-capped-tier-overshoot-growth-share-thirtyseconding](../specs/225-g0-reuse-capped-tier-overshoot-growth-share-thirtyseconding/spec.md) — Feature 225 — G0 reuse capped tier overshoot growth share thirtyseconding
+- [226-g0-reuse-capped-tier-overshoot-remaining-share-thirtyseconding](../specs/226-g0-reuse-capped-tier-overshoot-remaining-share-thirtyseconding/spec.md) — Feature 226 — G0 reuse capped tier overshoot remaining share thirtyseconding
+- [227-g0-reuse-capped-tier-overshoot-reduction-share-thirtyseconding](../specs/227-g0-reuse-capped-tier-overshoot-reduction-share-thirtyseconding/spec.md) — Feature 227 — G0 reuse capped tier overshoot reduction share thirtyseconding
+- [228-g0-reuse-capped-tier-overshoot-growth-thirtyseconding](../specs/228-g0-reuse-capped-tier-overshoot-growth-thirtyseconding/spec.md) — Feature 228 — G0 reuse capped tier overshoot growth thirtyseconding
+- [229-g0-reuse-capped-tier-overshoot-remaining-thirtyseconding](../specs/229-g0-reuse-capped-tier-overshoot-remaining-thirtyseconding/spec.md) — Feature 229 — G0 reuse capped tier overshoot remaining thirtyseconding
+- [230-g0-reuse-capped-tier-overshoot-reduction-thirtyseconding](../specs/230-g0-reuse-capped-tier-overshoot-reduction-thirtyseconding/spec.md) — Feature 230 — G0 reuse capped tier overshoot reduction thirtyseconding
+- [231-g0-reuse-capped-tier-overshoot-growth-share-sixtyfourthing](../specs/231-g0-reuse-capped-tier-overshoot-growth-share-sixtyfourthing/spec.md) — Feature 231 — G0 reuse capped tier overshoot growth share sixtyfourthing
+- [232-g0-reuse-capped-tier-overshoot-remaining-share-sixtyfourthing](../specs/232-g0-reuse-capped-tier-overshoot-remaining-share-sixtyfourthing/spec.md) — Feature 232 — G0 reuse capped tier overshoot remaining share sixtyfourthing
+- [233-g0-reuse-capped-tier-overshoot-reduction-share-sixtyfourthing](../specs/233-g0-reuse-capped-tier-overshoot-reduction-share-sixtyfourthing/spec.md) — Feature 233 — G0 reuse capped tier overshoot reduction share sixtyfourthing
+- [234-g0-reuse-capped-tier-overshoot-growth-sixtyfourthing](../specs/234-g0-reuse-capped-tier-overshoot-growth-sixtyfourthing/spec.md) — Feature 234 — G0 reuse capped tier overshoot growth sixtyfourthing
+- [235-g0-reuse-capped-tier-overshoot-remaining-sixtyfourthing](../specs/235-g0-reuse-capped-tier-overshoot-remaining-sixtyfourthing/spec.md) — Feature 235 — G0 reuse capped tier overshoot remaining sixtyfourthing
+- [236-g0-reuse-capped-tier-overshoot-reduction-sixtyfourthing](../specs/236-g0-reuse-capped-tier-overshoot-reduction-sixtyfourthing/spec.md) — Feature 236 — G0 reuse capped tier overshoot reduction sixtyfourthing
+- [237-g0-reuse-capped-tier-overshoot-growth-share-onetwentyeighthing](../specs/237-g0-reuse-capped-tier-overshoot-growth-share-onetwentyeighthing/spec.md) — Feature 237 — G0 reuse capped tier overshoot growth share onetwentyeighthing
+- [238-g0-reuse-capped-tier-overshoot-remaining-share-onetwentyeighthing](../specs/238-g0-reuse-capped-tier-overshoot-remaining-share-onetwentyeighthing/spec.md) — Feature 238 — G0 reuse capped tier overshoot remaining share onetwentyeighthing
+- [239-g0-reuse-capped-tier-overshoot-reduction-share-onetwentyeighthing](../specs/239-g0-reuse-capped-tier-overshoot-reduction-share-onetwentyeighthing/spec.md) — Feature 239 — G0 reuse capped tier overshoot reduction share onetwentyeighthing
+- [240-g0-reuse-capped-tier-overshoot-growth-onetwentyeighthing](../specs/240-g0-reuse-capped-tier-overshoot-growth-onetwentyeighthing/spec.md) — Feature 240 — G0 reuse capped tier overshoot growth onetwentyeighthing
+- [241-g0-reuse-capped-tier-overshoot-remaining-onetwentyeighthing](../specs/241-g0-reuse-capped-tier-overshoot-remaining-onetwentyeighthing/spec.md) — Feature 241 — G0 reuse capped tier overshoot remaining onetwentyeighthing
+- [242-g0-reuse-capped-tier-overshoot-reduction-onetwentyeighthing](../specs/242-g0-reuse-capped-tier-overshoot-reduction-onetwentyeighthing/spec.md) — Feature 242 — G0 reuse capped tier overshoot reduction onetwentyeighthing
+- [243-g0-reuse-capped-tier-overshoot-growth-share-twohundredfiftysixthing](../specs/243-g0-reuse-capped-tier-overshoot-growth-share-twohundredfiftysixthing/spec.md) — Feature 243 — G0 reuse capped tier overshoot growth share twohundredfiftysixthing
+- [244-g0-reuse-capped-tier-overshoot-remaining-share-twohundredfiftysixthing](../specs/244-g0-reuse-capped-tier-overshoot-remaining-share-twohundredfiftysixthing/spec.md) — Feature 244 — G0 reuse capped tier overshoot remaining share twohundredfiftysixthing
+- [245-g0-reuse-capped-tier-overshoot-reduction-share-twohundredfiftysixthing](../specs/245-g0-reuse-capped-tier-overshoot-reduction-share-twohundredfiftysixthing/spec.md) — Feature 245 — G0 reuse capped tier overshoot reduction share twohundredfiftysixthing
+- [246-g0-reuse-capped-tier-overshoot-growth-twohundredfiftysixthing](../specs/246-g0-reuse-capped-tier-overshoot-growth-twohundredfiftysixthing/spec.md) — Feature 246 — G0 reuse capped tier overshoot growth twohundredfiftysixthing
+- [247-g0-reuse-capped-tier-overshoot-remaining-twohundredfiftysixthing](../specs/247-g0-reuse-capped-tier-overshoot-remaining-twohundredfiftysixthing/spec.md) — Feature 247 — G0 reuse capped tier overshoot remaining twohundredfiftysixthing
+- [248-g0-reuse-capped-tier-overshoot-reduction-twohundredfiftysixthing](../specs/248-g0-reuse-capped-tier-overshoot-reduction-twohundredfiftysixthing/spec.md) — Feature 248 — G0 reuse capped tier overshoot reduction twohundredfiftysixthing
+- [249-g0-reuse-capped-tier-overshoot-growth-share-fivehundredtwelfthing](../specs/249-g0-reuse-capped-tier-overshoot-growth-share-fivehundredtwelfthing/spec.md) — Feature 249 — G0 reuse capped tier overshoot growth share fivehundredtwelfthing
+- [250-g0-reuse-capped-tier-overshoot-remaining-share-fivehundredtwelfthing](../specs/250-g0-reuse-capped-tier-overshoot-remaining-share-fivehundredtwelfthing/spec.md) — Feature 250 — G0 reuse capped tier overshoot remaining share fivehundredtwelfthing
+- [251-g0-reuse-capped-tier-overshoot-reduction-share-fivehundredtwelfthing](../specs/251-g0-reuse-capped-tier-overshoot-reduction-share-fivehundredtwelfthing/spec.md) — Feature 251 — G0 reuse capped tier overshoot reduction share fivehundredtwelfthing
+- [252-g0-reuse-capped-tier-overshoot-growth-fivehundredtwelfthing](../specs/252-g0-reuse-capped-tier-overshoot-growth-fivehundredtwelfthing/spec.md) — Feature 252 — G0 reuse capped tier overshoot growth fivehundredtwelfthing
+- [253-g0-reuse-capped-tier-overshoot-remaining-fivehundredtwelfthing](../specs/253-g0-reuse-capped-tier-overshoot-remaining-fivehundredtwelfthing/spec.md) — Feature 253 — G0 reuse capped tier overshoot remaining fivehundredtwelfthing
+- [254-g0-reuse-capped-tier-overshoot-reduction-fivehundredtwelfthing](../specs/254-g0-reuse-capped-tier-overshoot-reduction-fivehundredtwelfthing/spec.md) — Feature 254 — G0 reuse capped tier overshoot reduction fivehundredtwelfthing
+- [255-g0-reuse-capped-tier-overshoot-growth-share-onethousandtwentyfourthing](../specs/255-g0-reuse-capped-tier-overshoot-growth-share-onethousandtwentyfourthing/spec.md) — Feature 255 — G0 reuse capped tier overshoot growth share onethousandtwentyfourthing
+- [256-g0-reuse-capped-tier-overshoot-remaining-share-onethousandtwentyfourthing](../specs/256-g0-reuse-capped-tier-overshoot-remaining-share-onethousandtwentyfourthing/spec.md) — Feature 256 — G0 reuse capped tier overshoot remaining share onethousandtwentyfourthing
+- [257-g0-reuse-capped-tier-overshoot-reduction-share-onethousandtwentyfourthing](../specs/257-g0-reuse-capped-tier-overshoot-reduction-share-onethousandtwentyfourthing/spec.md) — Feature 257 — G0 reuse capped tier overshoot reduction share onethousandtwentyfourthing
+- [258-g0-reuse-capped-tier-overshoot-growth-onethousandtwentyfourthing](../specs/258-g0-reuse-capped-tier-overshoot-growth-onethousandtwentyfourthing/spec.md) — Feature 258 — G0 reuse capped tier overshoot growth onethousandtwentyfourthing
+- [259-g0-reuse-capped-tier-overshoot-remaining-onethousandtwentyfourthing](../specs/259-g0-reuse-capped-tier-overshoot-remaining-onethousandtwentyfourthing/spec.md) — Feature 259 — G0 reuse capped tier overshoot remaining onethousandtwentyfourthing
+- [260-g0-reuse-capped-tier-overshoot-reduction-onethousandtwentyfourthing](../specs/260-g0-reuse-capped-tier-overshoot-reduction-onethousandtwentyfourthing/spec.md) — Feature 260 — G0 reuse capped tier overshoot reduction onethousandtwentyfourthing
+- [261-g0-reuse-capped-tier-overshoot-growth-share-twothousandfortyeighthing](../specs/261-g0-reuse-capped-tier-overshoot-growth-share-twothousandfortyeighthing/spec.md) — Feature 261 — G0 reuse capped tier overshoot growth share twothousandfortyeighthing
+- [262-g0-reuse-capped-tier-overshoot-remaining-share-twothousandfortyeighthing](../specs/262-g0-reuse-capped-tier-overshoot-remaining-share-twothousandfortyeighthing/spec.md) — Feature 262 — G0 reuse capped tier overshoot remaining share twothousandfortyeighthing
+- [263-g0-reuse-capped-tier-overshoot-reduction-share-twothousandfortyeighthing](../specs/263-g0-reuse-capped-tier-overshoot-reduction-share-twothousandfortyeighthing/spec.md) — Feature 263 — G0 reuse capped tier overshoot reduction share twothousandfortyeighthing
+- [264-g0-reuse-capped-tier-overshoot-growth-twothousandfortyeighthing](../specs/264-g0-reuse-capped-tier-overshoot-growth-twothousandfortyeighthing/spec.md) — Feature 264 — G0 reuse capped tier overshoot growth twothousandfortyeighthing
+- [265-g0-reuse-capped-tier-overshoot-remaining-twothousandfortyeighthing](../specs/265-g0-reuse-capped-tier-overshoot-remaining-twothousandfortyeighthing/spec.md) — Feature 265 — G0 reuse capped tier overshoot remaining twothousandfortyeighthing
+- [266-g0-reuse-capped-tier-overshoot-reduction-twothousandfortyeighthing](../specs/266-g0-reuse-capped-tier-overshoot-reduction-twothousandfortyeighthing/spec.md) — Feature 266 — G0 reuse capped tier overshoot reduction twothousandfortyeighthing
+- [267-g0-reuse-capped-tier-overshoot-growth-share-fourthousandninetysixthing](../specs/267-g0-reuse-capped-tier-overshoot-growth-share-fourthousandninetysixthing/spec.md) — Feature 267 — G0 reuse capped tier overshoot growth share fourthousandninetysixthing
+- [268-g0-reuse-capped-tier-overshoot-remaining-share-fourthousandninetysixthing](../specs/268-g0-reuse-capped-tier-overshoot-remaining-share-fourthousandninetysixthing/spec.md) — Feature 268 — G0 reuse capped tier overshoot remaining share fourthousandninetysixthing
+- [269-g0-reuse-capped-tier-overshoot-reduction-share-fourthousandninetysixthing](../specs/269-g0-reuse-capped-tier-overshoot-reduction-share-fourthousandninetysixthing/spec.md) — Feature 269 — G0 reuse capped tier overshoot reduction share fourthousandninetysixthing
+- [270-g0-reuse-capped-tier-overshoot-growth-fourthousandninetysixthing](../specs/270-g0-reuse-capped-tier-overshoot-growth-fourthousandninetysixthing/spec.md) — Feature 270 — G0 reuse capped tier overshoot growth fourthousandninetysixthing
+- [271-g0-reuse-capped-tier-overshoot-remaining-fourthousandninetysixthing](../specs/271-g0-reuse-capped-tier-overshoot-remaining-fourthousandninetysixthing/spec.md) — Feature 271 — G0 reuse capped tier overshoot remaining fourthousandninetysixthing
+- [272-g0-reuse-capped-tier-overshoot-reduction-fourthousandninetysixthing](../specs/272-g0-reuse-capped-tier-overshoot-reduction-fourthousandninetysixthing/spec.md) — Feature 272 — G0 reuse capped tier overshoot reduction fourthousandninetysixthing
+- [273-g0-reuse-capped-tier-overshoot-growth-share-eightthousandonehundredninetytwothing](../specs/273-g0-reuse-capped-tier-overshoot-growth-share-eightthousandonehundredninetytwothing/spec.md) — Feature 273 — G0 reuse capped tier overshoot growth share eightthousandonehundredninetytwothing
+- [274-g0-reuse-capped-tier-overshoot-remaining-share-eightthousandonehundredninetytwothing](../specs/274-g0-reuse-capped-tier-overshoot-remaining-share-eightthousandonehundredninetytwothing/spec.md) — Feature 274 — G0 reuse capped tier overshoot remaining share eightthousandonehundredninetytwothing
+- [275-g0-reuse-capped-tier-overshoot-reduction-share-eightthousandonehundredninetytwothing](../specs/275-g0-reuse-capped-tier-overshoot-reduction-share-eightthousandonehundredninetytwothing/spec.md) — Feature 275 — G0 reuse capped tier overshoot reduction share eightthousandonehundredninetytwothing
+- [276-g0-reuse-capped-tier-overshoot-growth-eightthousandonehundredninetytwothing](../specs/276-g0-reuse-capped-tier-overshoot-growth-eightthousandonehundredninetytwothing/spec.md) — Feature 276 — G0 reuse capped tier overshoot growth eightthousandonehundredninetytwothing
+- [277-g0-reuse-capped-tier-overshoot-remaining-eightthousandonehundredninetytwothing](../specs/277-g0-reuse-capped-tier-overshoot-remaining-eightthousandonehundredninetytwothing/spec.md) — Feature 277 — G0 reuse capped tier overshoot remaining eightthousandonehundredninetytwothing
+- [278-g0-reuse-capped-tier-overshoot-reduction-eightthousandonehundredninetytwothing](../specs/278-g0-reuse-capped-tier-overshoot-reduction-eightthousandonehundredninetytwothing/spec.md) — Feature 278 — G0 reuse capped tier overshoot reduction eightthousandonehundredninetytwothing
+- [279-g0-reuse-capped-tier-overshoot-growth-share-sixteenthousandthreehundredeightyfourthing](../specs/279-g0-reuse-capped-tier-overshoot-growth-share-sixteenthousandthreehundredeightyfourthing/spec.md) — Feature 279 — G0 reuse capped tier overshoot growth share sixteenthousandthreehundredeightyfourthing
+- [280-g0-reuse-capped-tier-overshoot-remaining-share-sixteenthousandthreehundredeightyfourthing](../specs/280-g0-reuse-capped-tier-overshoot-remaining-share-sixteenthousandthreehundredeightyfourthing/spec.md) — Feature 280 — G0 reuse capped tier overshoot remaining share sixteenthousandthreehundredeightyfourthing
+- [281-g0-reuse-capped-tier-overshoot-reduction-share-sixteenthousandthreehundredeightyfourthing](../specs/281-g0-reuse-capped-tier-overshoot-reduction-share-sixteenthousandthreehundredeightyfourthing/spec.md) — Feature 281 — G0 reuse capped tier overshoot reduction share sixteenthousandthreehundredeightyfourthing
+- [282-g0-reuse-capped-tier-overshoot-growth-sixteenthousandthreehundredeightyfourthing](../specs/282-g0-reuse-capped-tier-overshoot-growth-sixteenthousandthreehundredeightyfourthing/spec.md) — Feature 282 — G0 reuse capped tier overshoot growth sixteenthousandthreehundredeightyfourthing
+- [283-g0-reuse-capped-tier-overshoot-remaining-sixteenthousandthreehundredeightyfourthing](../specs/283-g0-reuse-capped-tier-overshoot-remaining-sixteenthousandthreehundredeightyfourthing/spec.md) — Feature 283 — G0 reuse capped tier overshoot remaining sixteenthousandthreehundredeightyfourthing
+- [284-g0-reuse-capped-tier-overshoot-reduction-sixteenthousandthreehundredeightyfourthing](../specs/284-g0-reuse-capped-tier-overshoot-reduction-sixteenthousandthreehundredeightyfourthing/spec.md) — Feature 284 — G0 reuse capped tier overshoot reduction sixteenthousandthreehundredeightyfourthing
+- [285-g0-reuse-capped-tier-overshoot-growth-share-thirtytwothousandsevenhundredsixtyeighthing](../specs/285-g0-reuse-capped-tier-overshoot-growth-share-thirtytwothousandsevenhundredsixtyeighthing/spec.md) — Feature 285 — G0 reuse capped tier overshoot growth share thirtytwothousandsevenhundredsixtyeighthing
+- [286-g0-reuse-capped-tier-overshoot-remaining-share-thirtytwothousandsevenhundredsixtyeighthing](../specs/286-g0-reuse-capped-tier-overshoot-remaining-share-thirtytwothousandsevenhundredsixtyeighthing/spec.md) — Feature 286 — G0 reuse capped tier overshoot remaining share thirtytwothousandsevenhundredsixtyeighthing
+- [287-g0-reuse-capped-tier-overshoot-reduction-share-thirtytwothousandsevenhundredsixtyeighthing](../specs/287-g0-reuse-capped-tier-overshoot-reduction-share-thirtytwothousandsevenhundredsixtyeighthing/spec.md) — Feature 287 — G0 reuse capped tier overshoot reduction share thirtytwothousandsevenhundredsixtyeighthing
+- [288-g0-reuse-capped-tier-overshoot-growth-thirtytwothousandsevenhundredsixtyeighthing](../specs/288-g0-reuse-capped-tier-overshoot-growth-thirtytwothousandsevenhundredsixtyeighthing/spec.md) — Feature 288 — G0 reuse capped tier overshoot growth thirtytwothousandsevenhundredsixtyeighthing
+- [289-g0-reuse-capped-tier-overshoot-remaining-thirtytwothousandsevenhundredsixtyeighthing](../specs/289-g0-reuse-capped-tier-overshoot-remaining-thirtytwothousandsevenhundredsixtyeighthing/spec.md) — Feature 289 — G0 reuse capped tier overshoot remaining thirtytwothousandsevenhundredsixtyeighthing
+- [290-g0-reuse-capped-tier-overshoot-reduction-thirtytwothousandsevenhundredsixtyeighthing](../specs/290-g0-reuse-capped-tier-overshoot-reduction-thirtytwothousandsevenhundredsixtyeighthing/spec.md) — Feature 290 — G0 reuse capped tier overshoot reduction thirtytwothousandsevenhundredsixtyeighthing
+- [291-g0-reuse-capped-tier-overshoot-growth-share-sixtyfivethousandfivehundredthirtysixthing](../specs/291-g0-reuse-capped-tier-overshoot-growth-share-sixtyfivethousandfivehundredthirtysixthing/spec.md) — Feature 291 — G0 reuse capped tier overshoot growth share sixtyfivethousandfivehundredthirtysixthing
+- [292-g0-reuse-capped-tier-overshoot-remaining-share-sixtyfivethousandfivehundredthirtysixthing](../specs/292-g0-reuse-capped-tier-overshoot-remaining-share-sixtyfivethousandfivehundredthirtysixthing/spec.md) — Feature 292 — G0 reuse capped tier overshoot remaining share sixtyfivethousandfivehundredthirtysixthing
+- [293-g0-reuse-capped-tier-overshoot-reduction-share-sixtyfivethousandfivehundredthirtysixthing](../specs/293-g0-reuse-capped-tier-overshoot-reduction-share-sixtyfivethousandfivehundredthirtysixthing/spec.md) — Feature 293 — G0 reuse capped tier overshoot reduction share sixtyfivethousandfivehundredthirtysixthing
+- [294-g0-reuse-capped-tier-overshoot-growth-sixtyfivethousandfivehundredthirtysixthing](../specs/294-g0-reuse-capped-tier-overshoot-growth-sixtyfivethousandfivehundredthirtysixthing/spec.md) — Feature 294 — G0 reuse capped tier overshoot growth sixtyfivethousandfivehundredthirtysixthing
+- [295-g0-reuse-capped-tier-overshoot-remaining-sixtyfivethousandfivehundredthirtysixthing](../specs/295-g0-reuse-capped-tier-overshoot-remaining-sixtyfivethousandfivehundredthirtysixthing/spec.md) — Feature 295 — G0 reuse capped tier overshoot remaining sixtyfivethousandfivehundredthirtysixthing
+- [296-g0-reuse-capped-tier-overshoot-reduction-sixtyfivethousandfivehundredthirtysixthing](../specs/296-g0-reuse-capped-tier-overshoot-reduction-sixtyfivethousandfivehundredthirtysixthing/spec.md) — Feature 296 — G0 reuse capped tier overshoot reduction sixtyfivethousandfivehundredthirtysixthing
+- [297-g0-reuse-capped-tier-overshoot-growth-share-onehundredthirtyonethousandseventytwothing](../specs/297-g0-reuse-capped-tier-overshoot-growth-share-onehundredthirtyonethousandseventytwothing/spec.md) — Feature 297 — G0 reuse capped tier overshoot growth share onehundredthirtyonethousandseventytwothing
+- [298-g0-reuse-capped-tier-overshoot-remaining-share-onehundredthirtyonethousandseventytwothing](../specs/298-g0-reuse-capped-tier-overshoot-remaining-share-onehundredthirtyonethousandseventytwothing/spec.md) — Feature 298 — G0 reuse capped tier overshoot remaining share onehundredthirtyonethousandseventytwothing
+- [299-g0-reuse-capped-tier-overshoot-reduction-share-onehundredthirtyonethousandseventytwothing](../specs/299-g0-reuse-capped-tier-overshoot-reduction-share-onehundredthirtyonethousandseventytwothing/spec.md) — Feature 299 — G0 reuse capped tier overshoot reduction share onehundredthirtyonethousandseventytwothing
+- [300-g0-reuse-capped-tier-overshoot-growth-onehundredthirtyonethousandseventytwothing](../specs/300-g0-reuse-capped-tier-overshoot-growth-onehundredthirtyonethousandseventytwothing/spec.md) — Feature 300 — G0 reuse capped tier overshoot growth onehundredthirtyonethousandseventytwothing
+- [301-g0-reuse-capped-tier-overshoot-remaining-onehundredthirtyonethousandseventytwothing](../specs/301-g0-reuse-capped-tier-overshoot-remaining-onehundredthirtyonethousandseventytwothing/spec.md) — Feature 301 — G0 reuse capped tier overshoot remaining onehundredthirtyonethousandseventytwothing
+- [302-g0-reuse-capped-tier-overshoot-reduction-onehundredthirtyonethousandseventytwothing](../specs/302-g0-reuse-capped-tier-overshoot-reduction-onehundredthirtyonethousandseventytwothing/spec.md) — Feature 302 — G0 reuse capped tier overshoot reduction onehundredthirtyonethousandseventytwothing
+- [303-g0-reuse-capped-tier-overshoot-growth-share-twohundredsixtytwothousandonehundredfortyfourthing](../specs/303-g0-reuse-capped-tier-overshoot-growth-share-twohundredsixtytwothousandonehundredfortyfourthing/spec.md) — Feature 303 — G0 reuse capped tier overshoot growth share twohundredsixtytwothousandonehundredfortyfourthing
+- [304-g0-reuse-capped-tier-overshoot-remaining-share-twohundredsixtytwothousandonehundredfortyfourthing](../specs/304-g0-reuse-capped-tier-overshoot-remaining-share-twohundredsixtytwothousandonehundredfortyfourthing/spec.md) — Feature 304 — G0 reuse capped tier overshoot remaining share twohundredsixtytwothousandonehundredfortyfourthing
+- [305-g0-reuse-capped-tier-overshoot-reduction-share-twohundredsixtytwothousandonehundredfortyfourthing](../specs/305-g0-reuse-capped-tier-overshoot-reduction-share-twohundredsixtytwothousandonehundredfortyfourthing/spec.md) — Feature 305 — G0 reuse capped tier overshoot reduction share twohundredsixtytwothousandonehundredfortyfourthing
+- [306-g0-reuse-capped-tier-overshoot-growth-twohundredsixtytwothousandonehundredfortyfourthing](../specs/306-g0-reuse-capped-tier-overshoot-growth-twohundredsixtytwothousandonehundredfortyfourthing/spec.md) — Feature 306 — G0 reuse capped tier overshoot growth twohundredsixtytwothousandonehundredfortyfourthing
+- [307-g0-reuse-capped-tier-overshoot-remaining-twohundredsixtytwothousandonehundredfortyfourthing](../specs/307-g0-reuse-capped-tier-overshoot-remaining-twohundredsixtytwothousandonehundredfortyfourthing/spec.md) — Feature 307 — G0 reuse capped tier overshoot remaining twohundredsixtytwothousandonehundredfortyfourthing
+- [308-g0-reuse-capped-tier-overshoot-reduction-twohundredsixtytwothousandonehundredfortyfourthing](../specs/308-g0-reuse-capped-tier-overshoot-reduction-twohundredsixtytwothousandonehundredfortyfourthing/spec.md) — Feature 308 — G0 reuse capped tier overshoot reduction twohundredsixtytwothousandonehundredfortyfourthing
+- [309-g0-reuse-capped-tier-overshoot-growth-share-fivehundredtwentyfourthousandtwohundredeightyeightthing](../specs/309-g0-reuse-capped-tier-overshoot-growth-share-fivehundredtwentyfourthousandtwohundredeightyeightthing/spec.md) — Feature 309 — G0 reuse capped tier overshoot growth share fivehundredtwentyfourthousandtwohundredeightyeightthing
+- [310-minimal-real-artifact](../specs/310-minimal-real-artifact/spec.md) — Feature 310 — Minimal real artifact, falsifiable (spec only)

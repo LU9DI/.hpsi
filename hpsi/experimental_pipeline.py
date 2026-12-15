@@ -161,10 +161,30 @@ def _rotary(x, cos, sin):
     return np.concatenate([xr * cos + rot * sin, xp], axis=-1)
 
 
+def _validate_ids(ids, vocab=None, min_len=1):
+    """Fail closed on token ids: 1-D integers, long enough, in vocab.
+
+    Without this, empty/short input yielded NaN perplexity and negative
+    ids silently wrapped around the embedding table (wrong tokens, no
+    error) -- a measured number computed on unintended input.
+    """
+    arr = np.asarray(ids)
+    if arr.ndim != 1 or arr.size < min_len:
+        raise ValueError(
+            f"ids must be 1-D with >= {min_len} tokens, got shape {arr.shape}")
+    if arr.dtype == bool or not np.issubdtype(arr.dtype, np.integer):
+        raise ValueError(f"ids must have integer dtype, got {arr.dtype}")
+    if vocab is not None and (int(arr.min()) < 0 or int(arr.max()) >= vocab):
+        raise ValueError(f"ids out of vocabulary [0, {vocab})")
+    return arr
+
+
 def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
     """GPT-NeoX forward. ``linear(name, x) -> x @ W.T`` abstracts dense
     (encode/calibration) vs kernel (inference) execution."""
-    ids = np.asarray(ids)
+    vocab = (embed.shape[0] if embed is not None
+             else raw["gpt_neox.embed_in.weight"].shape[0])
+    ids = _validate_ids(ids, vocab=vocab)
     seq = len(ids)
     hidden = (embed.shape[1] if embed is not None
               else raw["gpt_neox.embed_in.weight"].shape[1])
@@ -478,8 +498,12 @@ class ExperimentalModel:
                         head=(head, self.stats) if head else None)
 
     def perplexity(self, ids):
-        ids = np.asarray(ids)
+        ids = _validate_ids(ids, min_len=2)
         logits = self.forward(ids)
+        if logits.ndim != 2 or logits.shape[0] != len(ids):
+            raise ValueError(f"logits shape {logits.shape} != ({len(ids)}, vocab)")
+        if not np.isfinite(logits).all():
+            raise ValueError("non-finite logits: perplexity is not measurable")
         lp = logits[:-1] - logits[:-1].max(-1, keepdims=True)
         lp = lp - np.log(np.exp(lp).sum(-1, keepdims=True))
         nll = -lp[np.arange(len(ids) - 1), ids[1:]].mean()
