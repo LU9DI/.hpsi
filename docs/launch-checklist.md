@@ -32,8 +32,10 @@
       G9 BLOCKED by owner decision until R-2 and B3.6 close with
       auditable evidence (record + closure plan:
       docs/decisions/2026-12-15-g9-owner-decision-package.md);
-      R-2/R-2a/R-2b/R-2c closure evidence implemented, pending
-      independent audit; B3.6 BLOCKED (undefined on this branch)
+      R-2/R-2a/R-2b/R-2c closure evidence passed independent audit
+      with restrictions
+      (docs/decisions/2026-12-15-r2-independent-audit.md; R-2 not
+      declared closed — owner decision); B3.6 BLOCKED (undefined)
 - [ ] Final license chosen and applied by the owner (AGPL probable,
       NOT applied yet; no LICENSE file until he decides)
 - [ ] Monetization route decided (none implemented; intent: earn

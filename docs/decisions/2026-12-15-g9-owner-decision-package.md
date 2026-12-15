@@ -143,8 +143,9 @@ threshold change, diagnostics whole-message (OD-01 rule):
   scope+criterion for this branch, or retire the mapping).
 
 Status: `G9 BLOCKED (owner decision)`, `B3.6 BLOCKED (undefined)`,
-R-2/R-2a/R-2b/R-2c closure evidence ready for independent audit
-(auditor ≠ implementer); R-2 not declared closed, no GO. Next
-blockers, in order: (1) independent audit of this closure;
-(2) Lucas defines B3.6 or retires it; (3) Lucas ratifies OD-01 +
-adoption-mandate resolutions and reopens G9.
+R-2/R-2a/R-2b/R-2c closure evidence audited independently
+(auditor ≠ implementer): PASS WITH RESTRICTIONS
+(`2026-12-15-r2-independent-audit.md`); R-2 not declared closed,
+no GO. Next blockers, in order: (1) Lucas defines B3.6 or retires
+it; (2) Lucas ratifies OD-01 + adoption-mandate resolutions,
+declares R-2 closed (or not) and reopens G9.
