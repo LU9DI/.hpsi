@@ -1,4 +1,5 @@
-"""D-15AC adopted with changes: R-2 identity matrix (G2-G7).
+"""D-15AC adopted with changes: R-2 identity matrix (G2-G7) +
+R-2a/R-2b/R-2c closure (G9 plan, pending independent audit).
 
 Fixture: tests/fixtures/identity_uniqueness_cases.json (R2C01-R2C18,
 synthetic, never G0 evidence). T01-T20 adapted to current surfaces.
@@ -20,7 +21,7 @@ def manifest_container(tmp, manifest_bytes):
     path = pathlib.Path(tmp) / "m.hpsi"
     write_container(path, [TensorInput(
         "hpsi.experimental.manifest", (len(manifest_bytes),), "u8",
-        manifest_bytes)])
+        manifest_bytes)], allow_reserved_names=True)
     return path
 
 
@@ -132,7 +133,7 @@ class TestG3WriterReader(unittest.TestCase):
 
 
 class TestG4G6Characterization(unittest.TestCase):
-    def test_intra_asymmetry_documented(self):  # R2C04/17, R-2b open
+    def test_intra_asymmetry_documented(self):  # R2C04/17 history
         doc = (pathlib.Path(__file__).parent.parent /
                "docs/decisions/2026-12-15-d15ac-g4-g6-characterization.md"
                ).read_text()
@@ -219,6 +220,75 @@ class TestG7Matrix(unittest.TestCase):
             bad = pathlib.Path(tmp) / "bad.hpsi"
             bad.write_bytes(bytes(data))
             self.assertEqual(main(["inspect", str(bad)]), 1)
+
+
+class TestResidualClosure(unittest.TestCase):
+    """G9 closure plan criteria, pre-registered in
+    docs/decisions/2026-12-15-g9-owner-decision-package.md."""
+
+    def test_r2b_duplicate_residual_rejected_both_orders(self):
+        qkv = "gpt_neox.layers.0.attention.query_key_value.weight"
+        for residual in ([qkv, qkv], [qkv, "x", qkv]):
+            manifest = {**BASE, "layers": 1, "residual": residual}
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError) as cm:
+                    load_manifest(tmp, manifest)
+                self.assertEqual(
+                    str(cm.exception),
+                    f'duplicate tensor name "{qkv}"; '
+                    'one name belongs to one parameter')
+
+    def test_r2a_reserved_not_claimed_silently(self):
+        for name in identity.RESERVED_NAMES:
+            for make in (lambda: build_container(
+                    [TensorInput(name, (1,), "u8", b"x")]),):
+                with self.assertRaises(WriterInputError) as cm:
+                    make()
+                self.assertEqual(
+                    str(cm.exception),
+                    f'reserved tensor name "{name}"; '
+                    'one name belongs to one parameter')
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(WriterInputError):
+                    write_container(pathlib.Path(tmp) / "c.hpsi",
+                                    [TensorInput(name, (1,), "u8", b"x")])
+            # Explicit claim works and reader still reads it back.
+            data = build_container([TensorInput(name, (1,), "u8", b"x")],
+                                   allow_reserved_names=True)
+            with HpsiReader(io.BytesIO(data)) as r:
+                self.assertEqual([t.name for t in r.tensors], [name])
+
+    def test_r2c_sign_rejects_duplicates_at_entry(self):
+        from hpsi.provenance import sign_container_tensors, ProvenanceError
+        tensors = [TensorInput("aa", (1,), "u8", b"x"),
+                   TensorInput("bb", (1,), "u8", b"y"),
+                   TensorInput("aa", (1,), "u8", b"z")]
+        with self.assertRaises(ProvenanceError) as cm:
+            sign_container_tensors(tensors, [])
+        self.assertEqual(str(cm.exception),
+                         'duplicate tensor name "aa"; '
+                         'one name belongs to one parameter')
+
+    def test_r2c_write_encoded_validates_before_writing(self):
+        from hpsi.experimental_pipeline import EncodedModel, write_encoded
+        import numpy as np
+        raw = {"a": np.zeros((1,), dtype=np.float16)}
+        cases = [
+            # reserved logical identity
+            EncodedModel(raw={"hpsi.experimental.manifest":
+                              np.zeros((1,), dtype=np.float16)}),
+            # duplicate residual entries
+            EncodedModel(raw=dict(raw), layers=1,
+                         residual=("r", "r")),
+        ]
+        for encoded in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "out.hpsi"
+                with self.assertRaises(ValueError) as cm:
+                    write_encoded(path, encoded)
+                self.assertIn("one name belongs to one parameter",
+                              str(cm.exception))
+                self.assertFalse(path.exists())
 
 
 if __name__ == "__main__":

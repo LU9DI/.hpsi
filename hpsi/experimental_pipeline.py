@@ -30,7 +30,7 @@ from . import provenance as _provenance
 from .reader import HpsiReader
 from .writer import TensorInput, write_container
 
-MANIFEST_NAME = "hpsi.experimental.manifest"
+MANIFEST_NAME = identity.RESERVED_NAMES[0]
 MANIFEST_KIND = "experimental-pipeline-v1"
 MANIFEST_KIND_V2 = "experimental-pipeline-v2"
 MANIFEST_KIND_V3 = "experimental-pipeline-v3"  # + rANS entropy-coded codes
@@ -355,6 +355,33 @@ def _manifest(encoded: EncodedModel) -> dict:
     }
 
 
+_DERIVED_SUFFIXES = ("codes", "codes_rans", "codes_freq", "codebooks",
+                     "codebooks_rans", "scales", "scales_rans", "packed")
+
+
+def _identity_claims(coded, embeddings, raw):
+    """R-2 claims: reserved names + one logical name per identity
+    section + derived tensor names claimed by exactly one identity."""
+    claims = [(MANIFEST_NAME, "reserved:manifest"),
+              (_provenance.PROVENANCE_TENSOR_NAME, "reserved:provenance")]
+    for section, names in (("coded", coded), ("embeddings", embeddings),
+                           ("raw", raw)):
+        for name in names:
+            claims.append((name, f"{section}:{name}"))
+            if section != "raw":
+                for suffix in _DERIVED_SUFFIXES:
+                    claims.append((f"{name}.{suffix}", f"{section}:{name}"))
+    return claims
+
+
+def _validate_encoded_identity(encoded: EncodedModel) -> None:
+    """R-2b/R-2c closure: write side validates the same identity
+    rules admission enforces, before any file is written."""
+    identity.check_unique_names(encoded.effective_residual)
+    identity.check_identity_claims(_identity_claims(
+        encoded.reps, encoded.embed_reps, encoded.raw))
+
+
 def write_encoded(path, encoded: EncodedModel, *,
                   provenance_private_keys=None,
                   provenance_claims=None) -> Path:
@@ -365,6 +392,7 @@ def write_encoded(path, encoded: EncodedModel, *,
     envelope tensor binding every other tensor is added; without it
     the written bytes are exactly the unsigned container as before.
     """
+    _validate_encoded_identity(encoded)
     tensors = []
     manifest = json.dumps(_manifest(encoded), sort_keys=True).encode()
     tensors.append(TensorInput(MANIFEST_NAME, (len(manifest),), "u8",
@@ -417,13 +445,15 @@ def write_encoded(path, encoded: EncodedModel, *,
     if provenance_private_keys is not None:
         tensors = _provenance.sign_container_tensors(
             tensors, provenance_private_keys, provenance_claims)
-        written = write_container(path, tensors)
+        written = write_container(path, tensors,
+                                  allow_reserved_names=True)
         with HpsiReader.open(written) as reader:
             encoded.provenance_overhead_bytes = (
                 _provenance.provenance_overhead_bytes(reader))
         return written
     encoded.provenance_overhead_bytes = 0
-    return write_container(path, tensors)
+    return write_container(path, tensors,
+                           allow_reserved_names=True)
 
 
 def _embed_payload(rep) -> int:
@@ -547,20 +577,12 @@ def load_encoded(path, *, provenance_policy=None,
         # R-2 (D-15AC G2): one logical name, one identity section;
         # derived tensor names claimed by exactly one identity;
         # reserved names never a logical identity. Order-invariant.
-        _claims = [(MANIFEST_NAME, "reserved:manifest"),
-                   (_provenance.PROVENANCE_TENSOR_NAME,
-                    "reserved:provenance")]
-        _suffixes = ("codes", "codes_rans", "codes_freq", "codebooks",
-                     "codebooks_rans", "scales", "scales_rans",
-                     "packed")
-        for _section in ("coded", "embeddings", "raw"):
-            for _name in manifest.get(_section, {}):
-                _claims.append((_name, f"{_section}:{_name}"))
-                if _section != "raw":
-                    for _suffix in _suffixes:
-                        _claims.append((f"{_name}.{_suffix}",
-                                        f"{_section}:{_name}"))
-        identity.check_identity_claims(_claims)
+        identity.check_identity_claims(_identity_claims(
+            manifest.get("coded", {}), manifest.get("embeddings", {}),
+            manifest.get("raw", {})))
+        # R-2b closure: duplicate residual entries rejected, not
+        # masked by set(); exact duplicate-name whole message.
+        identity.check_unique_names(manifest.get("residual", []))
         expected = {MANIFEST_NAME}
         if _provenance.PROVENANCE_TENSOR_NAME in names:
             expected.add(_provenance.PROVENANCE_TENSOR_NAME)

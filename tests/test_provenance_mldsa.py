@@ -53,7 +53,8 @@ class ProvenanceTests(unittest.TestCase):
         self.trusted = provenance.public_keys(self.keys)
         self.policy = ProvenancePolicy()
         self.signed = build_container(provenance.sign_container_tensors(
-            _tensors(), self.keys, claims={"producer": "test"}))
+            _tensors(), self.keys, claims={"producer": "test"}),
+            allow_reserved_names=True)
 
     def test_hybrid_roundtrip(self):
         with _reader(self.signed) as reader:
@@ -67,7 +68,8 @@ class ProvenanceTests(unittest.TestCase):
         envelope = [t for t in provenance.sign_container_tensors(
             _tensors(), self.keys)
             if t.name == provenance.PROVENANCE_TENSOR_NAME]
-        with _reader(build_container(tensors + envelope)) as reader:
+        with _reader(build_container(tensors + envelope,
+                                     allow_reserved_names=True)) as reader:
             with self.assertRaises(ProvenanceError):
                 provenance.verify_container_reader(
                     reader, self.trusted, self.policy)
@@ -82,7 +84,7 @@ class ProvenanceTests(unittest.TestCase):
                 data = json.dumps(envelope, sort_keys=True).encode()
                 tensor = TensorInput(tensor.name, (len(data),), "u8", data)
             out.append(tensor)
-        return build_container(out)
+        return build_container(out, allow_reserved_names=True)
 
     def test_tampered_manifest_rejected(self):
         data = self._mutated_envelope(

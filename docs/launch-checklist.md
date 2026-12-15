@@ -26,8 +26,14 @@
 - [ ] G2-G9, R-2/R-2a/R-2b/R-2c, B3.6 passed gate by gate under
       D-15AC adopted with changes
       (docs/decisions/2026-12-15-d15ac-adoption-with-changes.md);
-      G8 independent audit and G9 owner decision outstanding,
-      B3.6 BLOCKED
+      G2-G7 approved (G4/G6/G7 with restrictions), G8 independent
+      audit approved with restrictions
+      (docs/decisions/2026-12-15-g8-independent-audit.md);
+      G9 BLOCKED by owner decision until R-2 and B3.6 close with
+      auditable evidence (record + closure plan:
+      docs/decisions/2026-12-15-g9-owner-decision-package.md);
+      R-2/R-2a/R-2b/R-2c closure evidence implemented, pending
+      independent audit; B3.6 BLOCKED (undefined on this branch)
 - [ ] Final license chosen and applied by the owner (AGPL probable,
       NOT applied yet; no LICENSE file until he decides)
 - [ ] Monetization route decided (none implemented; intent: earn

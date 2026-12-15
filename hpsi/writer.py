@@ -78,6 +78,7 @@ def _plan_container(
     tensors: list[TensorInput],
     block_size: int = DEFAULT_BLOCK_SIZE,
     limits: Limits = DEFAULT_LIMITS,
+    allow_reserved_names: bool = False,
 ) -> _Plan:
     """Validate inputs and compute the layout arithmetically.
 
@@ -127,6 +128,13 @@ def _plan_container(
         if name in seen:
             raise WriterInputError(identity.duplicate_name_message(name))
         seen.add(name)
+    # R-2a closure (G9 plan): reserved names are not claimed silently
+    # by ordinary tensors through the public writer; claiming the
+    # reserved namespace requires explicit allow_reserved_names=True
+    # (internal manifest/envelope paths pass it).
+    if not allow_reserved_names:
+        for name in sorted(seen & set(identity.RESERVED_NAMES)):
+            raise WriterInputError(identity.reserved_name_message(name))
 
     ordered = tuple(sorted(normalized, key=lambda t: t[0]))
 
@@ -206,6 +214,7 @@ def _build_container_buffer(
     tensors: list[TensorInput],
     block_size: int = DEFAULT_BLOCK_SIZE,
     limits: Limits = DEFAULT_LIMITS,
+    allow_reserved_names: bool = False,
 ) -> bytearray:
     """Assemble the container in one preallocated buffer (audit B-05).
 
@@ -215,7 +224,8 @@ def _build_container_buffer(
     are written directly into the single output buffer from
     memoryview slices of the caller's data. Output bytes unchanged.
     """
-    plan = _plan_container(tensors, block_size, limits)
+    plan = _plan_container(tensors, block_size, limits,
+                           allow_reserved_names)
     out = bytearray(plan.file_length)  # zero-filled: padding is 0
     out[:HEADER_SIZE] = _header_bytes(plan)
     out[HEADER_SIZE:HEADER_SIZE + plan.tensor_dir_length] = \
@@ -282,13 +292,19 @@ def build_container(
     tensors: list[TensorInput],
     block_size: int = DEFAULT_BLOCK_SIZE,
     limits: Limits = DEFAULT_LIMITS,
+    *,
+    allow_reserved_names: bool = False,
 ) -> bytes:
     """Return the deterministic container bytes for *tensors*.
 
     Tensors are sorted by name; ids are assigned sequentially. Identical
-    inputs always produce identical bytes.
+    inputs always produce identical bytes. Reserved names
+    (``hpsi.experimental.manifest``, ``hpsi.provenance.envelope``)
+    are rejected unless *allow_reserved_names* explicitly claims
+    the reserved namespace (R-2a closure).
     """
-    return bytes(_build_container_buffer(tensors, block_size, limits))
+    return bytes(_build_container_buffer(tensors, block_size, limits,
+                                         allow_reserved_names))
 
 
 def _target_mode(destination: Path, mode: int | None) -> int:
@@ -345,6 +361,7 @@ def write_container(
     limits: Limits = DEFAULT_LIMITS,
     *,
     mode: int | None = None,
+    allow_reserved_names: bool = False,
 ) -> Path:
     """Write a container atomically (temp file in same directory + rename).
 
@@ -353,11 +370,13 @@ def write_container(
     a crash on POSIX. Permission bits follow :func:`_target_mode`:
     explicit *mode*, else the existing destination's bits, else
     ``0o666 & ~umask``. A symlink destination is replaced itself,
-    never followed.
+    never followed. Reserved names are rejected unless
+    *allow_reserved_names* explicitly claims them (R-2a closure).
     """
     destination = Path(path)
     target_mode = _target_mode(destination, mode)
-    plan = _plan_container(tensors, block_size, limits)
+    plan = _plan_container(tensors, block_size, limits,
+                           allow_reserved_names)
     fd, tmp_name = tempfile.mkstemp(
         dir=str(destination.parent), prefix=".hpsi-tmp-", suffix=".tmp"
     )

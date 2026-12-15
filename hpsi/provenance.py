@@ -50,7 +50,7 @@ from . import identity
 from .reader import HpsiReader
 from .writer import TensorInput, write_container
 
-PROVENANCE_TENSOR_NAME = "hpsi.provenance.envelope"
+PROVENANCE_TENSOR_NAME = identity.RESERVED_NAMES[1]
 ENVELOPE_KIND = "hpsi-provenance-envelope"
 MANIFEST_KIND = "hpsi-container-provenance-v1"
 _DOMAIN = b"HPSI-PROVENANCE-V1\x00"
@@ -492,6 +492,13 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     tensors = list(tensors)
     if any(t.name == PROVENANCE_TENSOR_NAME for t in tensors):
         raise ProvenanceError("container already carries provenance")
+    # R-2c closure: duplicate names rejected at this public entry
+    # point, exact duplicate-name whole message, not only later at
+    # the writer.
+    try:
+        identity.check_unique_names([t.name for t in tensors])
+    except identity.IdentityError as exc:
+        raise ProvenanceError(str(exc)) from exc
     entries = [
         _tensor_entry(t.name, t.shape, t.dtype, CODEC_RAW, len(t.data),
                       hashlib.sha512(bytes(t.data)).hexdigest())
@@ -560,7 +567,8 @@ def sign_container_file(in_path, out_path, private_keys, claims=None):
             for t in reader.tensors
         ]
     return write_container(
-        out_path, sign_container_tensors(tensors, private_keys, claims))
+        out_path, sign_container_tensors(tensors, private_keys, claims),
+        allow_reserved_names=True)
 
 
 def verify_container_file(path, trusted_public_keys,

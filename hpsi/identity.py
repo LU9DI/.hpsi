@@ -1,11 +1,15 @@
 """R-2 identity admission (D-15AC adopted with changes, 2026-12-15).
 
-One name belongs to one parameter, at the parser/admission boundary
-only (D1-A): constructing objects directly through public APIs is
-R-2c, still open, and is not claimed protected here. Diagnostics are
-whole messages (OD-01), values encoded with canonical JSON strings
-``q(x) = json.dumps(x, ensure_ascii=False)``; no trim, case folding
-or Unicode normalization anywhere in comparison or message.
+One name belongs to one parameter. Admission boundary per D1-A,
+extended 2026-12-15 under the G9 closure plan
+(docs/decisions/2026-12-15-g9-owner-decision-package.md): R-2a
+reserved names cannot be claimed silently through the public
+writer, R-2b intra duplicates are rejected, R-2c documented public
+entry points validate identity at call time. Closure evidence is
+pending independent audit; R-2 is not declared closed here.
+Diagnostics are whole messages (OD-01), values encoded with
+canonical JSON strings ``q(x) = json.dumps(x, ensure_ascii=False)``;
+no trim, case folding or Unicode normalization anywhere.
 """
 from __future__ import annotations
 
@@ -24,6 +28,15 @@ def cross_message(alias: str, alias_entry: str, canonical_entry: str) -> str:
 
 def duplicate_name_message(name: str) -> str:
     return (f"duplicate tensor name {q(name)}; "
+            "one name belongs to one parameter")
+
+
+RESERVED_NAMES = ("hpsi.experimental.manifest",
+                  "hpsi.provenance.envelope")
+
+
+def reserved_name_message(name: str) -> str:
+    return (f"reserved tensor name {q(name)}; "
             "one name belongs to one parameter")
 
 
@@ -62,6 +75,17 @@ def strict_json_loads(raw):
             obj[key] = value
         return obj
     return _reject_surrogates(json.loads(raw, object_pairs_hook=hook))
+
+
+def check_unique_names(names) -> None:
+    """Reject duplicate names (intra duplicates included, R-2b) with
+    the exact duplicate-name whole message; sorted scan, so the
+    message is order-invariant."""
+    seen = set()
+    for name in sorted(names):
+        if name in seen:
+            raise IdentityError(duplicate_name_message(name))
+        seen.add(name)
 
 
 def check_identity_claims(claims) -> None:
