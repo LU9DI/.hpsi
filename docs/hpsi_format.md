@@ -75,8 +75,8 @@ bytes (only codec in v0; stored length must equal logical length).
 
 ## Writer determinism
 
-Tensors sorted by name, sequential ids, 8-byte-aligned payloads, zero
-padding, no timestamps: identical inputs produce identical bytes. Writes
+Tensors sorted by name, sequential ids, first payload 8-byte-aligned
+(blocks then contiguous), zero padding, no timestamps: identical inputs produce identical bytes. Writes
 are atomic (temp file, fsync, rename, parent-directory fsync on POSIX so
 the rename itself is durable). Permission bits: explicit `mode=`, else
 the existing destination's bits, else `0o666 & ~umask` -- never the

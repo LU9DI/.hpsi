@@ -11,8 +11,11 @@ import hashlib
 import io
 import struct
 import unittest
+import zlib
 
-from hpsi import ChecksumError, HpsiReader, TensorInput, build_container
+from hpsi import (ChecksumError, CorruptFileError, HpsiError, HpsiReader,
+                  TensorInput, UnsupportedVersionError, WriterInputError,
+                  build_container)
 
 
 class CountingBytesIO(io.BytesIO):
@@ -234,6 +237,165 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                                  summ["payload_offset"])
                 self.assertEqual(blk["crc32"], summ["crc32"])
             self.assertEqual(handle.bytes_read, after_open)
+
+    def test_raw_header_and_byte_accounting_oracle(self):
+        # Independent raw parse of docs/hpsi_format.md v0.1: header fields
+        # + CRC, directories inside file, first payload 8-aligned, blocks
+        # contiguous, every byte header/dir/payload or <8 B zero padding.
+        data = build_container(
+            [TensorInput("a", (10,), "f32", bytes(range(40))),
+             TensorInput("u", (3,), "u8", b"abc")], block_size=16)
+        magic, major, minor, flags, hsize, tdir, tlen, bdir, blen, total = \
+            struct.unpack_from("<4sHHIIQQQQQ", data, 0)
+        crc, reserved = struct.unpack_from("<II", data, 56)
+        self.assertEqual((magic, major, minor, flags, hsize, reserved),
+                         (b"HPSI", 0, 1, 0, 64, 0))
+        self.assertEqual(total, len(data))
+        hdr = bytearray(data[:64]); struct.pack_into("<I", hdr, 56, 0)
+        self.assertEqual(crc, zlib.crc32(bytes(hdr)) & 0xFFFFFFFF)
+        with HpsiReader(io.BytesIO(data)) as reader:
+            blocks = reader.metadata()["blocks"]
+        intervals = sorted([(0, 64), (tdir, tdir + tlen),
+                            (bdir, bdir + blen)] +
+                           [(b["payload_offset"],
+                             b["payload_offset"] + b["stored_length"])
+                            for b in blocks])
+        self.assertEqual(blocks[0]["payload_offset"] % 8, 0)
+        for prev, cur in zip(blocks, blocks[1:]):  # contiguous payloads
+            self.assertEqual(cur["payload_offset"],
+                             prev["payload_offset"] + prev["stored_length"])
+        cursor = 0
+        for start, stop in intervals:
+            self.assertGreaterEqual(start, cursor)  # no overlap
+            self.assertLess(start - cursor, 8)      # padding only
+            self.assertEqual(data[cursor:start], bytes(start - cursor))
+            cursor = stop
+        self.assertEqual(cursor, len(data))         # nothing unaccounted
+
+    def test_all_dtypes_locate_and_bounded_read(self):
+        cases = [("u8", "<3B", (1, 2, 3)), ("i8", "<3b", (-1, 0, 1)),
+                 ("f16", "<3e", (1.5, -2.5, 0.25)),
+                 ("f32", "<3f", (1.0, 2.0, 3.0)),
+                 ("i32", "<3i", (-5, 0, 5)), ("i64", "<3q", (-9, 0, 9))]
+        for dtype, fmt, vals in cases:
+            raw = struct.pack(fmt, *vals); size = len(raw) // 3
+            data = build_container([TensorInput("t", (3,), dtype, raw)],
+                                   block_size=4)
+            handle = CountingBytesIO(data)
+            with HpsiReader(handle) as reader:
+                after_open = handle.bytes_read
+                loc = reader.locate("t", (2,))
+                self.assertEqual((loc["byte_offset"], loc["element_bytes"],
+                                  loc["block_index"], loc["offset_in_block"]),
+                                 (2 * size, size, (2 * size) // 4,
+                                  (2 * size) % 4), dtype)
+                self.assertEqual(handle.bytes_read, after_open)
+                self.assertEqual(reader.read_item("t", (2,)), raw[2*size:])
+                # only blocks overlapping the element (i64 straddles two 4 B blocks)
+                overlap = (2*size + size - 1)//4 - (2*size)//4 + 1
+                self.assertLessEqual(handle.bytes_read - after_open,
+                                     4 * overlap)
+
+    def test_versioning_contract_fail_closed(self):
+        base = build_container(
+            [TensorInput("w", (4,), "f32", struct.pack("<4f", 1, 2, 3, 4))],
+            block_size=16)
+        def mutated(offset, fmt, value):
+            b = bytearray(base); struct.pack_into(fmt, b, offset, value)
+            struct.pack_into("<I", b, 56, 0)
+            struct.pack_into("<I", b, 56,
+                             zlib.crc32(bytes(b[:64])) & 0xFFFFFFFF)
+            return bytes(b)
+        # Newer minor: optional additions may be skipped (defined).
+        with HpsiReader(io.BytesIO(mutated(6, "<H", 2))) as reader:
+            self.assertEqual(reader.verify(), 1)
+        for offset, fmt, value, err in [
+                (4, "<H", 1, UnsupportedVersionError),   # unknown major
+                (8, "<I", 1, UnsupportedVersionError),   # unknown flags
+                (60, "<I", 1, CorruptFileError)]:        # reserved != 0
+            with self.assertRaises(err):
+                HpsiReader(io.BytesIO(mutated(offset, fmt, value)))
+
+    def test_writer_rejects_out_of_contract_shapes(self):
+        for shape, dtype, raw in [((), "f32", b"1234"),
+                                  ((0,), "f32", b""),
+                                  ((2,) * 9, "u8", bytes(512)),
+                                  ((3,), "f32", b"1234"),      # byte mismatch
+                                  ((3,), "f64", bytes(24))]:   # unknown dtype
+            with self.assertRaises(WriterInputError, msg=str((shape, dtype))):
+                build_container([TensorInput("t", shape, dtype, raw)],
+                                block_size=16)
+
+    def test_single_bit_corruption_sweep_no_silent_payload(self):
+        # Exhaustive: every single-bit flip in a 2-tensor container.
+        # Guaranteed today: rejection is always HpsiError, and an accepted
+        # container never yields silently-wrong payload bytes. Pinned
+        # known limitation (decision doc round 5): tensor-directory
+        # name/dtype bytes have no CRC, so flips there can silently
+        # rename/reinterpret (same-size dtype); block_id is an inert
+        # unique label. Any NEW silent class fails this test.
+        weights = struct.pack("<64f", *[i * 0.5 for i in range(64)])
+        bias = struct.pack("<8f", *range(8))
+        data = build_container(
+            [TensorInput("weights", (8, 8), "f32", weights),
+             TensorInput("bias", (8,), "f32", bias)], block_size=64)
+        expected = {"weights": ("f32", (8, 8), weights),
+                    "bias": ("f32", (8,), bias)}
+        # Raw-parse offsets of name/dtype/block_id bytes (format doc).
+        tdir, tlen, bdir = struct.unpack_from("<QQQ", data, 16)[0], \
+            struct.unpack_from("<Q", data, 24)[0], \
+            struct.unpack_from("<Q", data, 32)[0]
+        name_dtype, pos = set(), tdir + 4
+        for _ in range(struct.unpack_from("<I", data, tdir)[0]):
+            name_len, rank = struct.unpack_from("<HB", data, pos + 4)
+            name_dtype.add(pos + 7)                      # dtype byte
+            name_dtype.update(range(pos + 10, pos + 10 + name_len))
+            pos += 10 + name_len + rank * 8 + 8 + 4 + 4
+        block_ids = set()
+        for i in range(struct.unpack_from("<I", data, bdir)[0]):
+            start = bdir + 4 + i * 56
+            block_ids.update(range(start, start + 4))
+        silent_meta = silent_inert = rejected = 0
+        for offset in range(len(data)):
+            for bit in range(8):
+                mutated = bytearray(data)
+                mutated[offset] ^= 1 << bit
+                try:
+                    with HpsiReader(io.BytesIO(bytes(mutated))) as reader:
+                        reader.verify()
+                        got = {t["name"]: (t["dtype"], tuple(t["shape"]),
+                                           reader.read_tensor(t["name"]))
+                               for t in reader.metadata()["tensors"]}
+                except HpsiError:
+                    rejected += 1
+                    continue
+                # Payload bytes are never silently wrong.
+                self.assertEqual(sorted(v[2] for v in got.values()),
+                                 sorted(v[2] for v in expected.values()),
+                                 (offset, bit))
+                if got != expected:
+                    self.assertIn(offset, name_dtype, (offset, bit, got))
+                    silent_meta += 1
+                elif offset not in block_ids:
+                    # Only other accepted-identical flips: newer-minor
+                    # version byte (defined optional-addition skip).
+                    self.assertEqual(offset, 6, (offset, bit))
+                    silent_inert += 1
+                else:
+                    silent_inert += 1
+        self.assertEqual(rejected + silent_meta + silent_inert,
+                         len(data) * 8)
+        self.assertGreater(silent_meta, 0)   # pinned limitation, round 5
+        self.assertGreater(rejected, len(data) * 8 * 0.95)
+
+    def test_every_truncation_and_extension_rejected(self):
+        data, _ = sample()
+        for length in range(len(data)):
+            with self.assertRaises(HpsiError, msg=str(length)):
+                HpsiReader(io.BytesIO(data[:length]))
+        for extra in (b"\x00", b"\xff" * 64):
+            with self.assertRaises(HpsiError):
+                HpsiReader(io.BytesIO(data + extra))
 
 
 if __name__ == "__main__":
