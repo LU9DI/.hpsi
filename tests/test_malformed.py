@@ -13,7 +13,8 @@ from hpsi.format import (
     TruncatedFileError,
     UnsupportedVersionError,
 )
-from tests.test_container import fix_header_crc, sample_tensors
+from tests.test_container import (fix_directory_crc, fix_header_crc,
+                                  sample_tensors)
 
 
 def base() -> bytearray:
@@ -36,7 +37,7 @@ class HeaderTests(unittest.TestCase):
             open_bytes(fix_header_crc(data))
 
     def test_unknown_flags(self):
-        data = base(); struct.pack_into("<I", data, 8, 1)
+        data = base(); struct.pack_into("<I", data, 8, 2)  # unknown flag bit (bit 0 = directory CRC)
         with self.assertRaises(UnsupportedVersionError):
             open_bytes(fix_header_crc(data))
 
@@ -80,14 +81,14 @@ class DirectoryTests(unittest.TestCase):
         second_name = t_off + 4 + (10 + 2 + 8 + 16) + 10
         data[second_name : second_name + 2] = b"aa"
         with self.assertRaises(CorruptFileError):
-            open_bytes(bytes(data))
+            open_bytes(fix_directory_crc(data))
 
     def test_unknown_dtype(self):
         data = base()
         t_off, _, _, _ = self._dirs(data)
         data[t_off + 4 + 7] = 99  # dtype byte in first fixed record
         with self.assertRaises(CorruptFileError):
-            open_bytes(bytes(data))
+            open_bytes(fix_directory_crc(data))
 
     def test_shape_overflow(self):
         data = base()
@@ -96,21 +97,21 @@ class DirectoryTests(unittest.TestCase):
         shape_pos = t_off + 4 + 10 + 4
         struct.pack_into("<Q", data, shape_pos, 2**62)
         with self.assertRaises(HpsiError):
-            open_bytes(bytes(data))
+            open_bytes(fix_directory_crc(data))
 
     def test_block_payload_out_of_bounds(self):
         data = base()
         _, _, b_off, _ = self._dirs(data)
         struct.pack_into("<Q", data, b_off + 4 + 24, len(data) + 5000)
         with self.assertRaises(CorruptFileError):
-            open_bytes(bytes(data))
+            open_bytes(fix_directory_crc(data))
 
     def test_block_unknown_tensor(self):
         data = base()
         _, _, b_off, _ = self._dirs(data)
         struct.pack_into("<I", data, b_off + 4 + 4, 999)
         with self.assertRaises(CorruptFileError):
-            open_bytes(bytes(data))
+            open_bytes(fix_directory_crc(data))
 
     def test_duplicate_block_id(self):
         data = base()
@@ -118,7 +119,7 @@ class DirectoryTests(unittest.TestCase):
         first_id = struct.unpack_from("<I", data, b_off + 4)[0]
         struct.pack_into("<I", data, b_off + 4 + 56, first_id)
         with self.assertRaises(CorruptFileError):
-            open_bytes(bytes(data))
+            open_bytes(fix_directory_crc(data))
 
     def test_logical_coverage_gap(self):
         data = base()
@@ -126,7 +127,7 @@ class DirectoryTests(unittest.TestCase):
         # Move a weights block logical offset (last blocks) -> gap/overlap
         struct.pack_into("<Q", data, b_off + 4 + 16, 12345)
         with self.assertRaises(CorruptFileError):
-            open_bytes(bytes(data))
+            open_bytes(fix_directory_crc(data))
 
     def test_overlapping_payloads(self):
         data = base()
@@ -134,7 +135,7 @@ class DirectoryTests(unittest.TestCase):
         first_payload = struct.unpack_from("<Q", data, b_off + 4 + 24)[0]
         struct.pack_into("<Q", data, b_off + 4 + 56 + 24, first_payload)
         with self.assertRaises(CorruptFileError):
-            open_bytes(bytes(data))
+            open_bytes(fix_directory_crc(data))
 
     def test_corrupt_payload_checksum_on_read(self):
         data = base()

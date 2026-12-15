@@ -18,6 +18,7 @@ from .format import (
     DEFAULT_LIMITS,
     DTYPE_IDS,
     FORMAT_MAJOR,
+    FLAG_DIRECTORY_CRC32,
     FORMAT_MINOR,
     HEADER_SIZE,
     HEADER_STRUCT,
@@ -183,12 +184,14 @@ def _plan_container(
     )
 
 
-def _header_bytes(plan: _Plan) -> bytes:
+def _header_bytes(plan: _Plan, directory_crc: int) -> bytes:
+    # Format 0.2: flag bit 0 set, reserved = directory CRC-32
+    # (zero byte growth; pre-0.2 readers fail closed on both fields).
     header = bytearray(HEADER_STRUCT.pack(
-        MAGIC, FORMAT_MAJOR, FORMAT_MINOR, 0, HEADER_SIZE,
-        HEADER_SIZE, plan.tensor_dir_length,
+        MAGIC, FORMAT_MAJOR, FORMAT_MINOR, FLAG_DIRECTORY_CRC32,
+        HEADER_SIZE, HEADER_SIZE, plan.tensor_dir_length,
         plan.block_dir_offset, plan.block_dir_length,
-        plan.file_length, 0, 0,
+        plan.file_length, 0, directory_crc,
     ))
     struct.pack_into(
         "<I", header, 56, zlib.crc32(bytes(header)) & 0xFFFFFFFF)
@@ -227,7 +230,6 @@ def _build_container_buffer(
     plan = _plan_container(tensors, block_size, limits,
                            allow_reserved_names)
     out = bytearray(plan.file_length)  # zero-filled: padding is 0
-    out[:HEADER_SIZE] = _header_bytes(plan)
     out[HEADER_SIZE:HEADER_SIZE + plan.tensor_dir_length] = \
         _tensor_dir_bytes(plan)
     struct.pack_into("<I", out, plan.block_dir_offset, plan.total_blocks)
@@ -246,6 +248,14 @@ def _build_container_buffer(
             block_pos += BLOCK_STRUCT.size
             cursor += len(chunk)
             block_id += 1
+    view = memoryview(out)
+    directory_crc = zlib.crc32(
+        view[plan.block_dir_offset:
+             plan.block_dir_offset + plan.block_dir_length],
+        zlib.crc32(view[HEADER_SIZE:
+                        HEADER_SIZE + plan.tensor_dir_length]),
+    ) & 0xFFFFFFFF
+    out[:HEADER_SIZE] = _header_bytes(plan, directory_crc)
     return out
 
 
@@ -261,8 +271,9 @@ def _write_container_stream(handle, plan: _Plan, block_size: int) -> None:
     on top of the caller's data. Bytes are identical to
     :func:`build_container`.
     """
-    handle.write(_header_bytes(plan))
-    handle.write(_tensor_dir_bytes(plan))
+    tensor_dir = _tensor_dir_bytes(plan)
+    handle.write(b"\x00" * HEADER_SIZE)  # placeholder; rewritten below
+    handle.write(tensor_dir)
     directories_end = plan.block_dir_offset + plan.block_dir_length
     handle.write(b"\x00" * (plan.payload_offset - directories_end))
     # Placeholder block directory, filled in after payload CRCs known.
@@ -274,17 +285,24 @@ def _write_container_stream(handle, plan: _Plan, block_size: int) -> None:
             crcs.append(zlib.crc32(chunk) & 0xFFFFFFFF)
             handle.write(chunk)
     handle.seek(plan.block_dir_offset)
-    handle.write(struct.pack("<I", plan.total_blocks))
+    directory_crc = zlib.crc32(tensor_dir)
+    count = struct.pack("<I", plan.total_blocks)
+    directory_crc = zlib.crc32(count, directory_crc)
+    handle.write(count)
     block_id = 0
     cursor = plan.payload_offset
     for tensor_id, (_name, _shape, _dtype, data) in enumerate(plan.ordered):
         for index, start in enumerate(range(0, len(data), block_size)):
             length = min(block_size, len(data) - start)
-            handle.write(BLOCK_STRUCT.pack(
+            record = BLOCK_STRUCT.pack(
                 block_id, tensor_id, index, 0, start, cursor,
-                length, length, crcs[block_id], CODEC_RAW, 0))
+                length, length, crcs[block_id], CODEC_RAW, 0)
+            directory_crc = zlib.crc32(record, directory_crc)
+            handle.write(record)
             cursor += length
             block_id += 1
+    handle.seek(0)
+    handle.write(_header_bytes(plan, directory_crc & 0xFFFFFFFF))
     handle.seek(plan.file_length)
 
 

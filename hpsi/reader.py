@@ -20,7 +20,9 @@ from .format import (
     CODEC_RAW,
     DEFAULT_LIMITS,
     DTYPE_IDS,
+    directory_crc32,
     DTYPE_SIZES,
+    FLAG_DIRECTORY_CRC32,
     FORMAT_MAJOR,
     FORMAT_MINOR,
     HEADER_CRC_OFFSET,
@@ -140,13 +142,22 @@ class HpsiReader:
     # -- parsing ---------------------------------------------------------
 
     def _read_exact_at(self, offset: int, length: int, what: str) -> bytes:
+        # BinaryIO.read(n) may return fewer than n bytes (raw/unbuffered
+        # handles); loop like verify() instead of misreporting a short
+        # read as truncation. Only a genuine EOF (empty read) truncates.
         self._handle.seek(offset)
-        data = self._handle.read(length)
-        if len(data) != length:
-            raise TruncatedFileError(
-                f"{what}: expected {length} bytes at {offset}, got {len(data)}"
-            )
-        return data
+        chunks = []
+        remaining = length
+        while remaining:
+            chunk = self._handle.read(remaining)
+            if not chunk:
+                raise TruncatedFileError(
+                    f"{what}: expected {length} bytes at {offset}, "
+                    f"got {length - remaining}"
+                )
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
 
     def _parse(self) -> tuple[Header, list[TensorDescriptor], list[BlockDescriptor]]:
         limits = self._limits
@@ -171,12 +182,23 @@ class HpsiReader:
             raise UnsupportedVersionError(
                 f"unsupported major version {major} (reader supports {FORMAT_MAJOR}.x)"
             )
-        if flags != 0:
+        if flags & ~FLAG_DIRECTORY_CRC32:
             raise UnsupportedVersionError(f"unknown mandatory header flags {flags:#x}")
         if header_size != HEADER_SIZE:
             raise CorruptFileError(f"header size {header_size} != {HEADER_SIZE}")
-        if reserved != 0:
-            raise CorruptFileError("reserved header field must be zero in v0")
+        # Directory CRC-32 (format 0.2, flag bit 0; reserved field):
+        # legacy minor <= 1 must carry neither flag nor CRC; minor 2
+        # must carry both (a flag-less 0.2 header is a downgrade);
+        # a newer minor may carry the flag, verified identically.
+        if minor <= 1 and flags:
+            raise UnsupportedVersionError(
+                f"directory-CRC flag in legacy format {major}.{minor}")
+        if minor == 2 and not flags & FLAG_DIRECTORY_CRC32:
+            raise CorruptFileError(
+                "format 0.2 header missing directory-CRC flag")
+        if not flags & FLAG_DIRECTORY_CRC32 and reserved != 0:
+            raise CorruptFileError(
+                "reserved header field must be zero without directory CRC")
         crc_input = bytearray(raw_header)
         struct.pack_into("<I", crc_input, HEADER_CRC_OFFSET, 0)
         if zlib.crc32(bytes(crc_input)) & 0xFFFFFFFF != header_crc:
@@ -200,12 +222,13 @@ class HpsiReader:
             raise CorruptFileError("tensor and block directories overlap")
 
         header = Header(major, minor, flags, t_off, t_len, b_off, b_len, file_length)
-        tensors = self._parse_tensors(
-            self._read_exact_at(t_off, t_len, "tensor directory")
-        )
-        blocks = self._parse_blocks(
-            self._read_exact_at(b_off, b_len, "block directory")
-        )
+        tensor_dir = self._read_exact_at(t_off, t_len, "tensor directory")
+        block_dir = self._read_exact_at(b_off, b_len, "block directory")
+        if flags & FLAG_DIRECTORY_CRC32 and \
+                directory_crc32(tensor_dir, block_dir) != reserved:
+            raise ChecksumError("directory CRC-32 mismatch")
+        tensors = self._parse_tensors(tensor_dir)
+        blocks = self._parse_blocks(block_dir)
         self._cross_validate(header, tensors, blocks)
         return header, tensors, blocks
 
@@ -433,6 +456,11 @@ class HpsiReader:
 
     def read_block(self, block_id: int) -> bytes:
         """Read one block by id, verifying CRC-32 before returning."""
+        # bool/float alias int keys (True == 1 == 1.0): reject like
+        # read_tensor_block/locate_flat instead of silently reading
+        # block 1 for a non-int id.
+        if isinstance(block_id, bool) or not isinstance(block_id, int):
+            raise KeyError(f"unknown block id {block_id!r}")
         try:
             block = self._block_by_id[block_id]
         except KeyError:
@@ -591,6 +619,9 @@ class HpsiReader:
     def block_summary(self, tensor_name: str, block_index: int) -> dict:
         """Per-block summary from the directory alone; no payload read."""
         tensor = self.tensor(tensor_name)
+        if isinstance(block_index, bool) or not isinstance(block_index, int):
+            raise KeyError(
+                f"tensor {tensor_name!r} has no block {block_index!r}")
         block = self._block_by_position.get((tensor.tensor_id, block_index))
         if block is None:
             raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")

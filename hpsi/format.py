@@ -8,11 +8,17 @@ from __future__ import annotations
 
 import re
 import struct
+import zlib
 from dataclasses import dataclass
 
 MAGIC = b"HPSI"
 FORMAT_MAJOR = 0
-FORMAT_MINOR = 1
+FORMAT_MINOR = 2
+# Header flag bit 0 (minor >= 2): the header reserved field holds
+# CRC-32(tensor_dir_bytes || block_dir_bytes). Mandatory-feature
+# signalling: pre-0.2 readers reject unknown flags / reserved != 0,
+# so they fail closed on 0.2 containers instead of misreading them.
+FLAG_DIRECTORY_CRC32 = 1
 HEADER_SIZE = 64
 # magic, major, minor, flags, header_size,
 # tensor_dir_offset, tensor_dir_length, block_dir_offset, block_dir_length,
@@ -20,6 +26,12 @@ HEADER_SIZE = 64
 HEADER_STRUCT = struct.Struct("<4sHHIIQQQQQII")
 assert HEADER_STRUCT.size == HEADER_SIZE
 HEADER_CRC_OFFSET = 56
+HEADER_RESERVED_OFFSET = 60
+
+
+def directory_crc32(tensor_dir: bytes, block_dir: bytes) -> int:
+    """CRC-32 over the exact stored directory bytes (tensor, then block)."""
+    return zlib.crc32(block_dir, zlib.crc32(tensor_dir)) & 0xFFFFFFFF
 
 # tensor_id, name_len, rank, dtype, codec  (then name bytes, then shape u64s,
 # then logical_bytes u64, first_block u32, block_count u32)

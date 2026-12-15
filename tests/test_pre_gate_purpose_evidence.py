@@ -7,14 +7,23 @@ This demonstrates end-goal properties that need no gate definition:
 per-block summaries from metadata only, mathematical item location,
 bounded reads, integrity, and byte-reproducible builds.
 """
+import dataclasses
 import hashlib
 import io
+import os
+import random
 import struct
+import subprocess
+import sys
+import threading
 import unittest
 import zlib
+from pathlib import Path
 
 from hpsi import (ChecksumError, CorruptFileError, HpsiError, HpsiReader,
-                  TensorInput, UnsupportedVersionError, WriterInputError,
+                  LimitExceededError, Limits, TensorInput,
+                  TruncatedFileError, UnsupportedVersionError,
+                  WriterInputError,
                   build_container)
 
 
@@ -239,7 +248,7 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
             self.assertEqual(handle.bytes_read, after_open)
 
     def test_raw_header_and_byte_accounting_oracle(self):
-        # Independent raw parse of docs/hpsi_format.md v0.1: header fields
+        # Independent raw parse of docs/hpsi_format.md v0.2: header fields
         # + CRC, directories inside file, first payload 8-aligned, blocks
         # contiguous, every byte header/dir/payload or <8 B zero padding.
         data = build_container(
@@ -248,8 +257,12 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
         magic, major, minor, flags, hsize, tdir, tlen, bdir, blen, total = \
             struct.unpack_from("<4sHHIIQQQQQ", data, 0)
         crc, reserved = struct.unpack_from("<II", data, 56)
-        self.assertEqual((magic, major, minor, flags, hsize, reserved),
-                         (b"HPSI", 0, 1, 0, 64, 0))
+        self.assertEqual((magic, major, minor, flags, hsize),
+                         (b"HPSI", 0, 2, 1, 64))
+        # Reserved = CRC-32(tensor_dir || block_dir), zero byte growth.
+        self.assertEqual(reserved, zlib.crc32(
+            data[bdir:bdir + blen],
+            zlib.crc32(data[tdir:tdir + tlen])) & 0xFFFFFFFF)
         self.assertEqual(total, len(data))
         hdr = bytearray(data[:64]); struct.pack_into("<I", hdr, 56, 0)
         self.assertEqual(crc, zlib.crc32(bytes(hdr)) & 0xFFFFFFFF)
@@ -306,13 +319,16 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
             struct.pack_into("<I", b, 56,
                              zlib.crc32(bytes(b[:64])) & 0xFFFFFFFF)
             return bytes(b)
-        # Newer minor: optional additions may be skipped (defined).
-        with HpsiReader(io.BytesIO(mutated(6, "<H", 2))) as reader:
+        # Newer minor: optional additions may be skipped (defined);
+        # directory CRC still verified because flag bit 0 is set.
+        with HpsiReader(io.BytesIO(mutated(6, "<H", 3))) as reader:
             self.assertEqual(reader.verify(), 1)
         for offset, fmt, value, err in [
                 (4, "<H", 1, UnsupportedVersionError),   # unknown major
-                (8, "<I", 1, UnsupportedVersionError),   # unknown flags
-                (60, "<I", 1, CorruptFileError)]:        # reserved != 0
+                (8, "<I", 2, UnsupportedVersionError),   # unknown flag bit
+                (8, "<I", 0, CorruptFileError),    # 0.2 without dir-CRC flag
+                (6, "<H", 1, UnsupportedVersionError),   # downgrade to legacy
+                (60, "<I", 1, ChecksumError)]:     # wrong directory CRC
             with self.assertRaises(err):
                 HpsiReader(io.BytesIO(mutated(offset, fmt, value)))
 
@@ -328,12 +344,12 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
 
     def test_single_bit_corruption_sweep_no_silent_payload(self):
         # Exhaustive: every single-bit flip in a 2-tensor container.
-        # Guaranteed today: rejection is always HpsiError, and an accepted
-        # container never yields silently-wrong payload bytes. Pinned
-        # known limitation (decision doc round 5): tensor-directory
-        # name/dtype bytes have no CRC, so flips there can silently
-        # rename/reinterpret (same-size dtype); block_id is an inert
-        # unique label. Any NEW silent class fails this test.
+        # Since format 0.2 (directory CRC-32, proposal A) rejection is
+        # always HpsiError and NO flip is silently accepted with changed
+        # payload or metadata: the round-5 silent class (65 tensor-dir
+        # name/dtype flips) and inert block_id flips are now detected
+        # at open; the header CRC also covers the minor byte, so every
+        # single-bit flip in the whole file is rejected.
         weights = struct.pack("<64f", *[i * 0.5 for i in range(64)])
         bias = struct.pack("<8f", *range(8))
         data = build_container(
@@ -374,19 +390,15 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                                  sorted(v[2] for v in expected.values()),
                                  (offset, bit))
                 if got != expected:
-                    self.assertIn(offset, name_dtype, (offset, bit, got))
                     silent_meta += 1
-                elif offset not in block_ids:
-                    # Only other accepted-identical flips: newer-minor
-                    # version byte (defined optional-addition skip).
-                    self.assertEqual(offset, 6, (offset, bit))
-                    silent_inert += 1
                 else:
+                    self.assertEqual(offset, 6, (offset, bit))
                     silent_inert += 1
         self.assertEqual(rejected + silent_meta + silent_inert,
                          len(data) * 8)
-        self.assertGreater(silent_meta, 0)   # pinned limitation, round 5
-        self.assertGreater(rejected, len(data) * 8 * 0.95)
+        self.assertEqual(silent_meta, 0)     # round-5 class closed, 0.2
+        self.assertEqual(silent_inert, 0)    # header CRC covers minor too
+        self.assertEqual(rejected, len(data) * 8)
 
     def _two_tensor(self):
         weights = struct.pack("<64f", *[i * 0.5 for i in range(64)])
@@ -405,10 +417,8 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
     def test_byte_and_burst_corruption_no_silent_anything(self):
         # Round 6, beyond round 5 single-bit: every byte XORed with
         # 0xFF / set to 0xFF / zeroed, plus zero-bursts of 4/8/16/64 B
-        # at every offset. Stronger corruption closes the round-5
-        # silent class (name/dtype flips become invalid, not renamed/
-        # reinterpreted): the only accepted mutations are inert
-        # block_id label bytes yielding byte-identical tensors.
+        # at every offset. Since 0.2 the directory CRC also covers
+        # block_id label bytes, so no non-noop mutation is accepted.
         data, expected = self._two_tensor()
         bdir = struct.unpack_from("<Q", data, 32)[0]
         block_ids = set()
@@ -427,7 +437,6 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                 except HpsiError:
                     rejected += 1
                     continue
-                self.assertIn(offset, block_ids, (offset, value))
                 self.assertEqual(got, expected, (offset, value))
                 accepted += 1
         for width in (4, 8, 16, 64):
@@ -440,7 +449,7 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                 with self.assertRaises(HpsiError, msg=(width, offset)):
                     self._open_all(mutated)
                 rejected += 1
-        self.assertGreater(accepted, 0)  # inert labels only, pinned
+        self.assertEqual(accepted, 0)    # directory CRC covers labels
         self.assertGreater(rejected, 4000)
 
     def test_block_payload_swap_duplication_detected_dir_order_inert(self):
@@ -471,12 +480,22 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
             self.assertEqual(reader.read_tensor_block("weights", 2),
                              expected["weights"][128:192])
         # Block-directory entry order is semantically inert (entries
-        # are self-describing): reordering verifies and reads identically.
-        bdir = struct.unpack_from("<Q", data, 32)[0]
+        # are self-describing), but since 0.2 reordering changes the
+        # directory bytes: rejected at open unless the directory and
+        # header CRCs are recomputed, in which case reads are identical.
+        tdir, tlen, bdir, blen = struct.unpack_from("<QQQQ", data, 16)
         reordered = bytearray(data)
         a, b = bdir + 4, bdir + 4 + 56
         reordered[a:a + 56] = data[b:b + 56]
         reordered[b:b + 56] = data[a:a + 56]
+        with self.assertRaises(ChecksumError):
+            self._open_all(reordered)
+        struct.pack_into("<I", reordered, 60, zlib.crc32(
+            bytes(reordered[bdir:bdir + blen]),
+            zlib.crc32(bytes(reordered[tdir:tdir + tlen]))) & 0xFFFFFFFF)
+        struct.pack_into("<I", reordered, 56, 0)
+        struct.pack_into("<I", reordered, 56,
+                         zlib.crc32(bytes(reordered[:64])) & 0xFFFFFFFF)
         self.assertEqual(self._open_all(reordered), expected)
 
     def test_corruption_isolated_per_block_matrix(self):
@@ -505,6 +524,153 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                 with self.assertRaises(ChecksumError):
                     reader.verify()
 
+    def test_exhaustive_read_range_oracle_and_exact_bounded_bytes(self):
+        # Round 7: every (start, length) pair of a 37 B tensor in 8 B
+        # blocks (741 ranges incl. empty/at-end) vs raw-slice oracle;
+        # payload bytes read == exactly the overlapping blocks' stored
+        # lengths, never a non-overlapping block.
+        raw = bytes(range(37))
+        data = build_container([TensorInput("a", (37,), "u8", raw)],
+                               block_size=8)
+        lengths = [8, 8, 8, 8, 5]
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            checked = 0
+            for start in range(38):
+                for length in range(38 - start):
+                    before = handle.bytes_read
+                    self.assertEqual(reader.read_range("a", start, length),
+                                     raw[start:start + length],
+                                     (start, length))
+                    want = sum(n for i, n in enumerate(lengths)
+                               if length and i * 8 < start + length
+                               and (i + 1) * 8 > start)
+                    self.assertEqual(handle.bytes_read - before, want,
+                                     (start, length))
+                    checked += 1
+            self.assertEqual(checked, 741)
+            self.assertGreater(handle.bytes_read, after_open)
+
+    def test_locate_flat_equals_locate_coords_exhaustive_4d(self):
+        # Shape (2,3,5,4) i32, block_size=30 (elements straddle):
+        # locate_flat and locate(coords) agree for all 120 elements,
+        # match independent unravel arithmetic, metadata-only, and
+        # read_item returns the exact element bytes.
+        raw = struct.pack("<120i", *[i * 7 - 200 for i in range(120)])
+        data = build_container([TensorInput("w", (2, 3, 5, 4), "i32", raw)],
+                               block_size=30)
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            for flat in range(120):
+                coords, rest = [], flat
+                for dim in (4, 5, 3, 2):
+                    coords.append(rest % dim)
+                    rest //= dim
+                coords = tuple(reversed(coords))
+                by_flat = reader.locate_flat("w", flat)
+                by_coords = reader.locate("w", coords)
+                self.assertEqual(by_coords.pop("coords"), list(coords))
+                self.assertEqual(by_flat, by_coords)
+                self.assertEqual(
+                    (by_flat["byte_offset"], by_flat["block_index"],
+                     by_flat["offset_in_block"], by_flat["element_bytes"]),
+                    (flat * 4, (flat * 4) // 30, (flat * 4) % 30, 4))
+                # First element byte sits at payload_offset in raw file.
+                self.assertEqual(data[by_flat["payload_offset"]],
+                                 raw[flat * 4])
+            self.assertEqual(handle.bytes_read, after_open)
+            for flat in range(120):
+                coords, rest = [], flat
+                for dim in (4, 5, 3, 2):
+                    coords.append(rest % dim)
+                    rest //= dim
+                self.assertEqual(
+                    reader.read_item("w", tuple(reversed(coords))),
+                    raw[flat * 4:flat * 4 + 4])
+
+    def test_seeded_multitensor_property_oracle(self):
+        # Deterministic pseudo-random fixture (fixed seed, synthetic):
+        # 12 tensors, mixed dtypes/ranks/shapes, block_size=13 so
+        # elements straddle. Oracles are independent of the reader:
+        # summaries tile, summary CRC == zlib.crc32 of the raw payload
+        # slice, payload slice == logical slice (raw codec v0),
+        # locate math for every element, exact tensor bytes, shuffled
+        # input rebuilds byte-identical.
+        rng = random.Random(20261215)
+        sizes = {"u8": 1, "i8": 1, "f16": 2, "f32": 4, "i32": 4, "i64": 8}
+        inputs = []
+        for idx in range(12):
+            dtype = rng.choice(sorted(sizes))
+            shape = tuple(rng.randint(1, 6)
+                          for _ in range(rng.randint(1, 4)))
+            count = 1
+            for dim in shape:
+                count *= dim
+            inputs.append(TensorInput(f"t{idx:02d}", shape, dtype,
+                                      rng.randbytes(count * sizes[dtype])))
+        data = build_container(inputs, block_size=13)
+        shuffled = inputs[:]
+        rng.shuffle(shuffled)
+        self.assertEqual(build_container(shuffled, block_size=13), data)
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            total_blocks = 0
+            for tensor in inputs:
+                size = sizes[tensor.dtype]
+                count = len(tensor.data) // size
+                nblocks = -(-len(tensor.data) // 13)
+                total_blocks += nblocks
+                cursor = 0
+                for i in range(nblocks):
+                    summ = reader.block_summary(tensor.name, i)
+                    want_len = min(13, len(tensor.data) - cursor)
+                    self.assertEqual(
+                        (summ["logical_offset"], summ["logical_length"],
+                         summ["stored_length"]),
+                        (cursor, want_len, want_len))
+                    payload = data[summ["payload_offset"]:
+                                   summ["payload_offset"] + want_len]
+                    self.assertEqual(payload,
+                                     tensor.data[cursor:cursor + want_len])
+                    self.assertEqual(int(summ["crc32"], 16),
+                                     zlib.crc32(payload) & 0xFFFFFFFF)
+                    cursor += want_len
+                self.assertEqual(cursor, len(tensor.data))
+                for flat in range(count):
+                    loc = reader.locate_flat(tensor.name, flat)
+                    self.assertEqual(
+                        (loc["byte_offset"], loc["block_index"],
+                         loc["offset_in_block"]),
+                        (flat * size, (flat * size) // 13,
+                         (flat * size) % 13))
+            self.assertEqual(handle.bytes_read, after_open)  # metadata only
+            self.assertEqual(reader.verify(), total_blocks)
+            for tensor in reversed(inputs):
+                self.assertEqual(reader.read_tensor(tensor.name),
+                                 tensor.data)
+
+    def test_interleaved_repeated_reads_idempotent(self):
+        # Read order/repetition must not change results (no hidden
+        # cursor/cache state): same mixed reads forward, reversed and
+        # again, then verify() still passes.
+        data, expected = self._two_tensor()
+        with HpsiReader(io.BytesIO(data)) as reader:
+            def reads():
+                return [reader.read_item("weights", (3, 5)),
+                        reader.read_range("bias", 5, 11),
+                        reader.read_tensor_block("weights", 2),
+                        reader.read_tensor("bias"),
+                        reader.locate("weights", (7, 7))["payload_offset"]]
+            first = reads()
+            self.assertEqual(list(reversed(reads())),
+                             list(reversed(first)))
+            self.assertEqual(reads(), first)
+            self.assertEqual(first[3], expected["bias"])
+            self.assertEqual(reader.verify(), 5)
+
     def test_every_truncation_and_extension_rejected(self):
         data, _ = sample()
         for length in range(len(data)):
@@ -513,6 +679,300 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
         for extra in (b"\x00", b"\xff" * 64):
             with self.assertRaises(HpsiError):
                 HpsiReader(io.BytesIO(data + extra))
+    def test_out_of_order_and_subset_block_reassembly(self):
+        # Blocks are independently addressable units: fetching every
+        # block in a seeded shuffled order and placing it at its
+        # summary logical_offset reassembles each tensor byte-exact,
+        # reading each payload byte exactly once. Fetching only a
+        # subset yields exactly those slices (gaps untouched) and
+        # reads only the subset's bytes -- no hidden whole-tensor read.
+        rng = random.Random(815)
+        raw = {"a": rng.randbytes(101),
+               "b": rng.randbytes(140),   # f32 (7,5)
+               "c": rng.randbytes(66)}    # f16 (33,)
+        data = build_container(
+            [TensorInput("a", (101,), "u8", raw["a"]),
+             TensorInput("b", (7, 5), "f32", raw["b"]),
+             TensorInput("c", (33,), "f16", raw["c"])], block_size=16)
+        counts = {n: -(-len(r) // 16) for n, r in raw.items()}
+        jobs = [(n, i) for n in raw for i in range(counts[n])]
+        rng.shuffle(jobs)
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            out = {n: bytearray(b"\xee" * len(r)) for n, r in raw.items()}
+            for name, i in jobs:
+                summ = reader.block_summary(name, i)
+                block = reader.read_tensor_block(name, i)
+                start = summ["logical_offset"]
+                self.assertEqual(len(block), summ["logical_length"])
+                out[name][start:start + len(block)] = block
+            self.assertEqual({n: bytes(v) for n, v in out.items()}, raw)
+            self.assertEqual(handle.bytes_read - after_open,
+                             sum(len(r) for r in raw.values()))
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            want_bytes = 0
+            for name, r in raw.items():
+                out = bytearray(b"\xee" * len(r))
+                for i in range(0, counts[name], 2):
+                    summ = reader.block_summary(name, i)
+                    block = reader.read_tensor_block(name, i)
+                    start = summ["logical_offset"]
+                    out[start:start + len(block)] = block
+                    want_bytes += len(block)
+                    self.assertEqual(block, r[start:start + len(block)])
+                for i in range(1, counts[name], 2):
+                    start = i * 16
+                    self.assertEqual(
+                        bytes(out[start:start + min(16, len(r) - start)]),
+                        b"\xee" * min(16, len(r) - start))
+            self.assertEqual(handle.bytes_read - after_open, want_bytes)
+            self.assertLess(want_bytes, sum(len(r) for r in raw.values()))
+
+    def test_independent_readers_corruption_and_close_isolated(self):
+        # Two readers (separate handles, one over a corrupted copy)
+        # interleaved: the corrupted one fails verify, the intact one
+        # is unaffected before/after, closing one does not affect the
+        # other, and payload reads on a closed reader fail closed.
+        data, expected = self._two_tensor()
+        bad = bytearray(data)
+        bad[-1] ^= 0xFF
+        good = HpsiReader(io.BytesIO(data))
+        broken = HpsiReader(io.BytesIO(bytes(bad)))
+        try:
+            self.assertEqual(good.read_tensor("bias"), expected["bias"])
+            with self.assertRaises(HpsiError):
+                broken.verify()
+            self.assertEqual(good.verify(), 5)
+            self.assertEqual(good.read_tensor("weights"),
+                             expected["weights"])
+            broken.close()
+            self.assertEqual(good.read_item("weights", (7, 7)),
+                             expected["weights"][-4:])
+        finally:
+            broken.close()
+            good.close()
+        with self.assertRaises(ValueError):
+            good.read_tensor("bias")
+
+    def test_logical_view_invariant_across_block_sizes(self):
+        # Block size is a storage choice, not a logical one: at
+        # block_size 1, 7, 64 and larger-than-tensor, builds are
+        # reproducible, tensor/item bytes and locate byte_offset are
+        # identical, and block_index/offset follow the size's math.
+        weights = struct.pack("<63f", *[i * 0.25 - 8 for i in range(63)])
+        vec = bytes(range(53))
+        inputs = [TensorInput("w", (9, 7), "f32", weights),
+                  TensorInput("v", (53,), "u8", vec)]
+        for block_size in (1, 7, 64, 4096):
+            data = build_container(inputs, block_size=block_size)
+            self.assertEqual(build_container(inputs,
+                                             block_size=block_size), data)
+            with HpsiReader(io.BytesIO(data)) as reader:
+                self.assertEqual(reader.read_tensor("w"), weights)
+                self.assertEqual(reader.read_tensor("v"), vec)
+                loc = reader.locate("w", (8, 6))  # flat 62, byte 248
+                self.assertEqual(
+                    (loc["byte_offset"], loc["block_index"],
+                     loc["offset_in_block"]),
+                    (248, 248 // block_size, 248 % block_size))
+                self.assertEqual(reader.read_item("w", (8, 6)),
+                                 weights[248:252])
+                self.assertEqual(
+                    reader.verify(),
+                    -(-len(weights) // block_size)
+                    + -(-len(vec) // block_size))
+
+    def test_short_read_handle_opens_reads_and_verifies(self):
+        # Round 9: BinaryIO.read(n) may return fewer than n bytes
+        # (raw/unbuffered handles). verify() already looped; header/
+        # directory/block/padding reads must too, instead of
+        # misreporting a short read as truncation. A genuine EOF
+        # mid-read still fails closed as TruncatedFileError.
+        data, expected = self._two_tensor()
+
+        class ShortRead(io.BytesIO):
+            def __init__(self, raw, cap=3, budget=None):
+                super().__init__(raw)
+                self.cap, self.budget = cap, budget
+
+            def read(self, size=-1):
+                if self.budget is not None:
+                    if self.budget <= 0:
+                        return b""
+                    size = min(size, self.budget)
+                chunk = super().read(min(size, self.cap)
+                                     if size >= 0 else self.cap)
+                if self.budget is not None:
+                    self.budget -= len(chunk)
+                return chunk
+
+        for cap in (1, 3, 7):
+            with HpsiReader(ShortRead(data, cap=cap)) as reader:
+                self.assertEqual(reader.verify(), 5)  # incl. 1 B padding
+                self.assertEqual(reader.read_tensor("weights"),
+                                 expected["weights"])
+                self.assertEqual(reader.read_item("weights", (7, 7)),
+                                 expected["weights"][-4:])
+                self.assertEqual(reader.read_range("bias", 5, 11),
+                                 expected["bias"][5:16])
+        # EOF after 100 served bytes: seek/tell still see full length,
+        # so this exercises the loop's empty-read exit, not length check.
+        with self.assertRaises(TruncatedFileError):
+            HpsiReader(ShortRead(data, cap=3, budget=100))
+
+    def test_cross_process_determinism_across_hash_seeds(self):
+        # Byte-reproducibility must not depend on process hash
+        # randomization or input order: fresh interpreters with
+        # PYTHONHASHSEED 0/1/42 build the same shuffled-input
+        # container and report the identical SHA-256 as this process.
+        code = (
+            "import hashlib,struct;"
+            "from hpsi import TensorInput,build_container;"
+            "w=struct.pack('<64f',*[i*0.5 for i in range(64)]);"
+            "b=struct.pack('<8f',*range(8));"
+            "d=build_container([TensorInput('weights',(8,8),'f32',w),"
+            "TensorInput('bias',(8,),'f32',b)],block_size=64);"
+            "print(hashlib.sha256(d).hexdigest())")
+        data, _ = self._two_tensor()
+        want = hashlib.sha256(data).hexdigest()
+        root = Path(__file__).resolve().parent.parent
+        for seed in ("0", "1", "42"):
+            env = {**os.environ, "PYTHONHASHSEED": seed}
+            out = subprocess.run([sys.executable, "-c", code], cwd=root,
+                                 env=env, capture_output=True, text=True,
+                                 timeout=60)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertEqual(out.stdout.strip(), want, seed)
+
+    def test_threaded_independent_readers_exact(self):
+        # Runtime use: concurrent readers, each on its own handle over
+        # the same bytes, interleaving verify/item/range/block reads
+        # must all return byte-exact results (no shared cursor state).
+        data, expected = self._two_tensor()
+        errors = []
+
+        def work(n):
+            try:
+                with HpsiReader(io.BytesIO(data)) as reader:
+                    for i in range(20):
+                        self.assertEqual(reader.verify(), 5)
+                        self.assertEqual(
+                            reader.read_item("weights", (n, i % 8)),
+                            expected["weights"][(n * 8 + i % 8) * 4:
+                                                (n * 8 + i % 8) * 4 + 4])
+                        self.assertEqual(reader.read_range("bias", 4, 12),
+                                         expected["bias"][4:16])
+            except BaseException as exc:  # collected, asserted below
+                errors.append(exc)
+
+        threads = [threading.Thread(target=work, args=(n,))
+                   for n in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=60)
+        self.assertFalse(any(t.is_alive() for t in threads))
+        self.assertEqual(errors, [])
+
+    def test_non_int_indices_fail_closed_every_entry_point(self):
+        # Round 10: bool/float alias int dict keys (True == 1 == 1.0).
+        # read_tensor_block/locate_flat/read_range already rejected
+        # them; read_block/block_summary silently served block 1.
+        # Every public entry point must fail closed, reading 0 payload
+        # bytes, and valid access must stay byte-exact afterwards.
+        data, expected = self._two_tensor()
+        handle = CountingBytesIO(data)
+        with HpsiReader(handle) as reader:
+            after_open = handle.bytes_read
+            bad = (True, 1.0, "1", None)
+            calls = []
+            for value in bad:
+                calls += [
+                    lambda v=value: reader.read_block(v),
+                    lambda v=value: reader.block_summary("weights", v),
+                    lambda v=value: reader.read_tensor_block("weights", v),
+                    lambda v=value: reader.locate_flat("weights", v),
+                    lambda v=value: reader.locate("weights", (v, 0)),
+                    lambda v=value: reader.read_item("weights", (0, v)),
+                    lambda v=value: reader.read_range("bias", v, 4),
+                    lambda v=value: reader.read_range("bias", 0, v),
+                ]
+            for call in calls:
+                with self.assertRaises(KeyError):
+                    call()
+            self.assertEqual(handle.bytes_read, after_open)
+            self.assertEqual(reader.read_block(1),
+                             expected["weights"][:64])
+            self.assertEqual(
+                reader.block_summary("weights", 1)["block_index"], 1)
+            self.assertEqual(reader.verify(), 5)
+
+    def test_limits_exact_boundary_accepted_one_less_rejected(self):
+        # Allocation caps (FR-009) are inclusive: a container exactly
+        # at each cap opens/verifies; one unit below the true value
+        # rejects before payload trust. Values from the fixture:
+        # 728 B file, 2 tensors, 5 blocks, dirs 91/284 B, max block
+        # 64 B, longest name 7 B, rank 2, dimension 8, tensor 256 B.
+        data, _ = self._two_tensor()
+        exact = [dict(max_file_bytes=len(data)), dict(max_tensors=2),
+                 dict(max_blocks=5), dict(max_directory_bytes=284),
+                 dict(max_block_bytes=64), dict(max_name_bytes=7),
+                 dict(max_rank=2), dict(max_dimension=8),
+                 dict(max_tensor_bytes=256)]
+        for kw in exact:
+            with HpsiReader(io.BytesIO(data),
+                            limits=Limits(**kw)) as reader:
+                self.assertEqual(reader.verify(), 5, kw)
+        under = [dict(max_file_bytes=len(data) - 1),
+                 dict(max_tensors=1), dict(max_blocks=4),
+                 dict(max_directory_bytes=283),
+                 dict(max_block_bytes=63), dict(max_name_bytes=6),
+                 dict(max_rank=1), dict(max_tensor_bytes=255)]
+        for kw in under:
+            with self.assertRaises(LimitExceededError, msg=str(kw)):
+                HpsiReader(io.BytesIO(data), limits=Limits(**kw))
+        # Dimension cap surfaces as CorruptFileError (shape validator),
+        # still fail-closed HpsiError; pinned, not silently accepted.
+        with self.assertRaises(HpsiError):
+            HpsiReader(io.BytesIO(data), limits=Limits(max_dimension=7))
+
+    def test_returned_structures_and_input_snapshot_isolated(self):
+        # Mutating anything handed out (metadata/summary/locate dicts)
+        # or the writer's input buffer afterwards must not poison the
+        # reader or the built container; descriptors are frozen.
+        raw = bytearray(struct.pack("<64f", *range(64)))
+        bias = struct.pack("<8f", *range(8))
+        data = build_container(
+            [TensorInput("weights", (8, 8), "f32", raw),
+             TensorInput("bias", (8,), "f32", bias)], block_size=64)
+        raw[:] = b"\xff" * len(raw)  # snapshot, not a live view
+        with HpsiReader(io.BytesIO(data)) as reader:
+            meta = reader.metadata()
+            meta["tensors"][0]["name"] = "hacked"
+            meta["blocks"].clear()
+            summ = reader.block_summary("weights", 0)
+            summ["logical_offset"] = 999
+            loc = reader.locate("weights", (1, 2))
+            loc["coords"].append(9)
+            loc["payload_offset"] = 0
+            with self.assertRaises(dataclasses.FrozenInstanceError):
+                reader.tensors[0].name = "hacked"
+            with self.assertRaises(dataclasses.FrozenInstanceError):
+                reader.blocks[0].crc32 = 0
+            self.assertEqual(
+                [t["name"] for t in reader.metadata()["tensors"]],
+                ["bias", "weights"])  # sorted; mutation did not stick
+            self.assertEqual(len(reader.metadata()["blocks"]), 5)
+            self.assertEqual(
+                reader.block_summary("weights", 0)["logical_offset"], 0)
+            self.assertEqual(reader.locate("weights", (1, 2))["coords"],
+                             [1, 2])
+            self.assertEqual(reader.read_tensor("weights"),
+                             struct.pack("<64f", *range(64)))
+            self.assertEqual(reader.verify(), 5)
 
 
 if __name__ == "__main__":

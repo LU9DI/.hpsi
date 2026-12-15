@@ -1,4 +1,4 @@
-# HPSI container format — v0.1
+# HPSI container format — v0.2
 
 Language-neutral binary contract implemented by the Python reference in
 `hpsi/` (Feature 001). A future Rust implementation must produce and accept
@@ -10,8 +10,8 @@ identical bytes for identical inputs. All integers are little-endian.
 |---|---|---|
 | 0 | 4 | Magic `HPSI` |
 | 4 | 2 | Major version (0) |
-| 6 | 2 | Minor version (1) |
-| 8 | 4 | Flags (must be 0 in v0; unknown bits rejected) |
+| 6 | 2 | Minor version (2) |
+| 8 | 4 | Flags (bit 0 = directory CRC-32 present; unknown bits rejected) |
 | 12 | 4 | Header size (64) |
 | 16 | 8 | Tensor directory offset |
 | 24 | 8 | Tensor directory length |
@@ -19,7 +19,17 @@ identical bytes for identical inputs. All integers are little-endian.
 | 40 | 8 | Block directory length |
 | 48 | 8 | Total file length |
 | 56 | 4 | Header CRC-32 (computed with this field zeroed) |
-| 60 | 4 | Reserved (must be 0) |
+| 60 | 4 | Directory CRC-32 when flag bit 0 set, else reserved = 0 |
+
+Directory CRC-32 (minor 2, flag bit 0): CRC-32 over the exact stored
+tensor-directory bytes followed by the exact stored block-directory
+bytes, verified at open before either directory is parsed. Zero byte
+growth versus 0.1 (same layout/offsets); pre-0.2 readers fail closed
+on the unknown flag / non-zero reserved field. Legacy 0.1 containers
+(flag 0, reserved 0) remain readable, without directory integrity.
+A minor-2 header without flag bit 0 is rejected (downgrade); a newer
+minor carrying flag bit 0 is verified identically. CRC-32 detects
+accidental corruption, not tampering (see provenance signing).
 
 ## Tensor directory
 
@@ -49,7 +59,7 @@ bytes (only codec in v0; stored length must equal logical length).
   cover exactly the logical bytes.
 - Payload ranges lie inside the file and overlap neither header,
   directories, nor each other.
-- In a minor version the reader fully knows (<= 1), every byte belongs
+- In a minor version the reader fully knows (<= 2), every byte belongs
   to the header, a directory or a payload, apart from alignment
   padding of fewer than 8 bytes; larger unreferenced gaps are rejected
   at open and non-zero padding is rejected by `verify()`. In a newer
@@ -90,4 +100,7 @@ optional additions old readers may skip. Unknown major versions, flag bits
 and codecs are rejected with `UnsupportedVersionError`. An unknown minor
 above the reader's is therefore accepted (its additions are optional by
 definition; anything mandatory must use a flag/codec/major bump), while a
-known minor is held to full byte accounting (see Invariants).
+known minor is held to full byte accounting (see Invariants). Minor 2 is
+the exception that proves the rule: its directory CRC is mandatory, so it
+is signalled with flag bit 0 and pre-0.2 readers reject 0.2 containers
+fail-closed instead of skipping the feature.

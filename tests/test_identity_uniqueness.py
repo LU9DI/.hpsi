@@ -4,10 +4,10 @@ R-2a/R-2b/R-2c closure (G9 plan, pending independent audit).
 Fixture: tests/fixtures/identity_uniqueness_cases.json (R2C01-R2C18,
 synthetic, never G0 evidence). T01-T20 adapted to current surfaces.
 """
-import io, json, pathlib, struct, sys, tempfile, unittest
+import io, json, pathlib, struct, sys, tempfile, unittest, zlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from hpsi import identity
-from hpsi.format import CorruptFileError, WriterInputError
+from hpsi.format import ChecksumError, CorruptFileError, WriterInputError
 from hpsi.reader import HpsiReader
 from hpsi.writer import TensorInput, build_container, write_container
 
@@ -119,6 +119,18 @@ class TestG3WriterReader(unittest.TestCase):
         t_off = struct.unpack_from("<Q", data, 16)[0]
         second = t_off + 4 + (10 + 2 + 8 + 16) + 10
         data[second:second + 2] = b"aa"
+        # Format 0.2: the rename alone breaks the directory CRC first.
+        with self.assertRaises(ChecksumError):
+            HpsiReader(io.BytesIO(bytes(data)))
+        # A crafted-but-consistent container (CRCs recomputed) still
+        # gets the exact duplicate-name diagnostic from the parser.
+        t_off, t_len, b_off, b_len = struct.unpack_from("<QQQQ", data, 16)
+        struct.pack_into("<I", data, 60, zlib.crc32(
+            bytes(data[b_off:b_off + b_len]),
+            zlib.crc32(bytes(data[t_off:t_off + t_len]))) & 0xFFFFFFFF)
+        struct.pack_into("<I", data, 56, 0)
+        struct.pack_into("<I", data, 56,
+                         zlib.crc32(bytes(data[:64])) & 0xFFFFFFFF)
         with self.assertRaises(CorruptFileError) as cm:
             HpsiReader(io.BytesIO(bytes(data)))
         self.assertEqual(str(cm.exception), self.MSG)
