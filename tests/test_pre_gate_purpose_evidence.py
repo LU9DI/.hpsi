@@ -388,6 +388,123 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
         self.assertGreater(silent_meta, 0)   # pinned limitation, round 5
         self.assertGreater(rejected, len(data) * 8 * 0.95)
 
+    def _two_tensor(self):
+        weights = struct.pack("<64f", *[i * 0.5 for i in range(64)])
+        bias = struct.pack("<8f", *range(8))
+        data = build_container(
+            [TensorInput("weights", (8, 8), "f32", weights),
+             TensorInput("bias", (8,), "f32", bias)], block_size=64)
+        return data, {"weights": weights, "bias": bias}
+
+    def _open_all(self, mutated):
+        with HpsiReader(io.BytesIO(bytes(mutated))) as reader:
+            reader.verify()
+            return {t["name"]: reader.read_tensor(t["name"])
+                    for t in reader.metadata()["tensors"]}
+
+    def test_byte_and_burst_corruption_no_silent_anything(self):
+        # Round 6, beyond round 5 single-bit: every byte XORed with
+        # 0xFF / set to 0xFF / zeroed, plus zero-bursts of 4/8/16/64 B
+        # at every offset. Stronger corruption closes the round-5
+        # silent class (name/dtype flips become invalid, not renamed/
+        # reinterpreted): the only accepted mutations are inert
+        # block_id label bytes yielding byte-identical tensors.
+        data, expected = self._two_tensor()
+        bdir = struct.unpack_from("<Q", data, 32)[0]
+        block_ids = set()
+        for i in range(struct.unpack_from("<I", data, bdir)[0]):
+            block_ids.update(range(bdir + 4 + i * 56, bdir + 8 + i * 56))
+        accepted = rejected = noop = 0
+        for offset in range(len(data)):
+            for value in (data[offset] ^ 0xFF, 0xFF, 0x00):
+                if value == data[offset]:
+                    noop += 1
+                    continue
+                mutated = bytearray(data)
+                mutated[offset] = value
+                try:
+                    got = self._open_all(mutated)
+                except HpsiError:
+                    rejected += 1
+                    continue
+                self.assertIn(offset, block_ids, (offset, value))
+                self.assertEqual(got, expected, (offset, value))
+                accepted += 1
+        for width in (4, 8, 16, 64):
+            for offset in range(len(data) - width + 1):
+                mutated = bytearray(data)
+                mutated[offset:offset + width] = b"\x00" * width
+                if bytes(mutated) == data:
+                    noop += 1
+                    continue
+                with self.assertRaises(HpsiError, msg=(width, offset)):
+                    self._open_all(mutated)
+                rejected += 1
+        self.assertGreater(accepted, 0)  # inert labels only, pinned
+        self.assertGreater(rejected, 4000)
+
+    def test_block_payload_swap_duplication_detected_dir_order_inert(self):
+        data, expected = self._two_tensor()
+        with HpsiReader(io.BytesIO(data)) as reader:
+            off = [reader.block_summary("weights", i)["payload_offset"]
+                   for i in range(4)]
+            bias_off = reader.block_summary("bias", 0)["payload_offset"]
+        cases = []
+        swapped = bytearray(data)  # equal-size blocks, same tensor
+        swapped[off[0]:off[0] + 64] = data[off[1]:off[1] + 64]
+        swapped[off[1]:off[1] + 64] = data[off[0]:off[0] + 64]
+        cases.append(swapped)
+        crossed = bytearray(data)  # cross-tensor prefix swap
+        crossed[off[0]:off[0] + 32] = data[bias_off:bias_off + 32]
+        crossed[bias_off:bias_off + 32] = data[off[0]:off[0] + 32]
+        cases.append(crossed)
+        duplicated = bytearray(data)  # one block overwrites another
+        duplicated[off[1]:off[1] + 64] = data[off[0]:off[0] + 64]
+        cases.append(duplicated)
+        for mutated in cases:
+            with HpsiReader(io.BytesIO(bytes(mutated))) as reader:
+                with self.assertRaises(ChecksumError):
+                    reader.verify()
+        # Isolation under swap: untouched tensor/blocks stay exact.
+        with HpsiReader(io.BytesIO(bytes(swapped))) as reader:
+            self.assertEqual(reader.read_tensor("bias"), expected["bias"])
+            self.assertEqual(reader.read_tensor_block("weights", 2),
+                             expected["weights"][128:192])
+        # Block-directory entry order is semantically inert (entries
+        # are self-describing): reordering verifies and reads identically.
+        bdir = struct.unpack_from("<Q", data, 32)[0]
+        reordered = bytearray(data)
+        a, b = bdir + 4, bdir + 4 + 56
+        reordered[a:a + 56] = data[b:b + 56]
+        reordered[b:b + 56] = data[a:a + 56]
+        self.assertEqual(self._open_all(reordered), expected)
+
+    def test_corruption_isolated_per_block_matrix(self):
+        # Corrupt each block's payload in turn: exactly that block
+        # fails (ChecksumError), every other block of every tensor
+        # stays readable and byte-exact, and verify() fails closed.
+        data, expected = self._two_tensor()
+        blocks = [("weights", i) for i in range(4)] + [("bias", 0)]
+        with HpsiReader(io.BytesIO(data)) as reader:
+            summaries = {key: reader.block_summary(*key) for key in blocks}
+        for victim in blocks:
+            mutated = bytearray(data)
+            mutated[summaries[victim]["payload_offset"]] ^= 0xFF
+            with HpsiReader(io.BytesIO(bytes(mutated))) as reader:
+                for key in blocks:
+                    s = summaries[key]
+                    want = expected[key[0]][s["logical_offset"]:
+                                            s["logical_offset"]
+                                            + s["logical_length"]]
+                    if key == victim:
+                        with self.assertRaises(ChecksumError, msg=str(key)):
+                            reader.read_tensor_block(*key)
+                    else:
+                        self.assertEqual(reader.read_tensor_block(*key),
+                                         want, (victim, key))
+                with self.assertRaises(ChecksumError):
+                    reader.verify()
+
     def test_every_truncation_and_extension_rejected(self):
         data, _ = sample()
         for length in range(len(data)):
