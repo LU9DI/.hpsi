@@ -380,3 +380,28 @@ SHA-256: `hpsi/identity.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 25, 2026-12-15)
+
+Base HEAD before round 25: `3ac5bc8f7eea5461301fb1993cd51a15bce73e94`
+(round 24 pushed as snapshot `eeda7463a7d854f5d84d562702b510205b999ec0`
+over `f4b4863`). Round 25
+(`2026-12-15-pregate-purpose-evidence-25.md`) closes type
+confusion via Python's type-blind equality (True == 1 == 1.0):
+envelope/key-file `"version": true`/`1.0` passed the `!= 1` gate,
+and a signed manifest with `"tensor_count": true`/`"major": 1.0`
+matched the recomputed ints under `==`. Version gates now require
+`type(version) is int`; the manifest match is canonical-bytes
+equality. A repeated CLI `--claim` key (silent last-wins, first
+signed claim dropped) now errors rc 1. No format/codec change.
+Directed 147 tests OK, 6 skipped (ML-DSA absent here); wider run
+82 OK, 11 skipped.
+SHA-256: `hpsi/cli.py`
+`10c250269fc043e75843a907c199f8e4abef10adf68597c7e9aa11b654d4e880`;
+`hpsi/provenance.py`
+`caf01d233e46f68a26f59ab240eaffa1231a6731a006ceb22ef3bc33f80326c6`;
+`tests/test_file_io_hardening.py`
+`9b885e35d7702e7cd04c6db0a914fd34e00a6a7e8f32b1b214ff916cce39309b`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

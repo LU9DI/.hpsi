@@ -252,6 +252,12 @@ def _provenance_command(args) -> int:
                     print(f"error: --claim must be KEY=VALUE, got "
                           f"{item!r}", file=sys.stderr)
                     return 1
+                if key in claims:
+                    # Never last-wins: a repeated --claim would
+                    # silently drop the first signed claim.
+                    print(f"error: duplicate --claim key {key!r}",
+                          file=sys.stderr)
+                    return 1
                 claims[key] = value
             keys = provenance.load_private_keys(
                 _read_key_file(args.private_key, private=True))

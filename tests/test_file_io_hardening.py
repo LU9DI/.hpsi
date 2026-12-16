@@ -821,3 +821,96 @@ class NonFiniteJsonTests(unittest.TestCase):
         self.assertEqual(
             provenance.envelope_tensor_bytes({"x": 1.5}),
             len(b'{"x":1.5}'))
+
+
+class TypeConfusionTests(unittest.TestCase):
+    """Round 25: Python equality is type-blind (True == 1 == 1.0).
+
+    Envelope/key-file "version": true or 1.0 passed the != 1 check;
+    a signed manifest with "tensor_count": true / "major": 1.0
+    matched the recomputed ints under ==; and a repeated CLI
+    --claim silently dropped the first signed claim (last-wins).
+    """
+
+    def test_key_file_version_must_be_int_1(self):
+        from hpsi import provenance
+        base = {"kind": provenance.PUBLIC_KEY_FILE_KIND, "version": 1,
+                "algorithm": "ed25519", "keys": []}
+        for version in (True, 1.0, "1", 2):
+            with self.subTest(version=version):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "kind/version"):
+                    provenance._load_key_file(
+                        {**base, "version": version},
+                        provenance.PUBLIC_KEY_FILE_KIND, "public_key",
+                        provenance._PUBLIC_KEY_BYTES)
+        # Control: int 1 passes the version gate (fails later on
+        # entry count, a different message).
+        with self.assertRaisesRegex(
+                provenance.ProvenanceError, "entries do not match"):
+            provenance._load_key_file(
+                base, provenance.PUBLIC_KEY_FILE_KIND, "public_key",
+                provenance._PUBLIC_KEY_BYTES)
+
+    def test_envelope_version_must_be_int_1(self):
+        from hpsi import provenance
+        envelope = {
+            "kind": provenance.ENVELOPE_KIND, "version": True,
+            "algorithm": "ed25519", "manifest": {}, "signatures": []}
+        with mock.patch.object(
+                provenance, "_load_crypto",
+                return_value=(None, None, None, Exception)):
+            for version in (True, 1.0, "1"):
+                with self.subTest(version=version):
+                    with self.assertRaisesRegex(
+                            provenance.ProvenanceError, "kind/version"):
+                        provenance.verify_envelope(
+                            {**envelope, "version": version}, ())
+
+    def test_manifest_match_is_type_exact(self):
+        from hpsi import provenance
+        payload = b"{}"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(
+                Path(tmp) / "m.hpsi",
+                TENSORS + [TensorInput(
+                    provenance.PROVENANCE_TENSOR_NAME,
+                    (len(payload),), "u8", payload)],
+                allow_reserved_names=True)
+            with HpsiReader.open(path) as reader:
+                expected = provenance._manifest_from_entries(
+                    provenance._reader_entries(reader), {})
+                confused = {**expected, "tensor_count": True,
+                            "format": {"major": float(
+                                expected["format"]["major"]),
+                                "minor": expected["format"]["minor"]}}
+                self.assertEqual(confused, expected)  # == is blind
+                with mock.patch.object(
+                        provenance, "verify_envelope",
+                        return_value=confused):
+                    with self.assertRaisesRegex(
+                            provenance.ProvenanceError,
+                            "do not match signed"):
+                        provenance.verify_container_reader(reader, ())
+                # Control: exact manifest verifies.
+                with mock.patch.object(
+                        provenance, "verify_envelope",
+                        return_value=expected):
+                    self.assertEqual(
+                        provenance.verify_container_reader(reader, ()),
+                        expected)
+
+    def test_cli_duplicate_claim_refused(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS)
+            out = Path(tmp) / "signed.hpsi"
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = cli_main(["sign", str(path), str(out),
+                               "--private-key", str(Path(tmp) / "k.json"),
+                               "--claim", "a=1", "--claim", "a=2"])
+            self.assertEqual(rc, 1)
+            self.assertIn("duplicate --claim", err.getvalue())
+            self.assertFalse(out.exists())

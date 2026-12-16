@@ -270,7 +270,10 @@ def _load_key_file(data, kind, field, lengths):
     if not isinstance(data, dict) or set(data) != {
             "kind", "version", "algorithm", "keys"}:
         raise ProvenanceError("malformed key file")
-    if data["kind"] != kind or data["version"] != 1:
+    # type() is int, not ==: True == 1 and 1.0 == 1 in Python, so a
+    # bool/float "version" would pass an equality check (round 25).
+    if data["kind"] != kind or type(data["version"]) is not int \
+            or data["version"] != 1:
         raise ProvenanceError("unknown key file kind/version")
     parts = _algorithm_components(data["algorithm"])
     entries = data["keys"]
@@ -412,7 +415,9 @@ def verify_envelope(envelope, trusted_public_keys,
     if not isinstance(envelope, dict) or set(envelope) != {
             "kind", "version", "algorithm", "manifest", "signatures"}:
         raise ProvenanceError("malformed provenance envelope")
-    if envelope["kind"] != ENVELOPE_KIND or envelope["version"] != 1:
+    if envelope["kind"] != ENVELOPE_KIND \
+            or type(envelope["version"]) is not int \
+            or envelope["version"] != 1:
         raise ProvenanceError("unknown provenance envelope kind/version")
     algorithm = envelope["algorithm"]
     parts = policy.check(algorithm)
@@ -626,7 +631,11 @@ def verify_container_reader(reader: HpsiReader, trusted_public_keys,
     manifest = verify_envelope(envelope, trusted_public_keys, policy)
     expected = _manifest_from_entries(_reader_entries(reader),
                                       manifest.get("claims"))
-    if manifest != expected:
+    # Canonical-bytes match, not ==: Python equality is type-blind
+    # (True == 1 == 1.0), so a signed manifest carrying
+    # "tensor_count": true or "major": 1.0 would match the recomputed
+    # ints. The signer only ever emits exact types; require them.
+    if _canonical_json(manifest) != _canonical_json(expected):
         raise ProvenanceError(
             "container tensors do not match signed provenance "
             "manifest (tampered artifact rejected)")
