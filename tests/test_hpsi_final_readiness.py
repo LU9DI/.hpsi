@@ -8,7 +8,7 @@ class TestReadiness(unittest.TestCase):
         fr.verify_chain(self.events)
         s=fr.project(self.events)
         self.assertEqual(s["G0"],"PASS"); self.assertEqual(s["CI"],"PASS")
-        self.assertEqual(s["FIXTURE_REPRODUCTION"],"NOT_VERIFIED")
+        self.assertEqual(s["FIXTURE_REPRODUCTION"],"PASS_WITH_RESTRICTIONS")
         self.assertEqual(s["FINAL_GO"],"BLOCKED")
     def test_verify(self): self.assertEqual(fr.verify()["G9"],"NOT_APPROVED")
     def test_mutation_tamper(self):

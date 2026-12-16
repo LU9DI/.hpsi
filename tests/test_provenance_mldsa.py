@@ -149,6 +149,23 @@ class ProvenanceTests(unittest.TestCase):
         self.assertEqual(overhead, len(self.signed) - len(unsigned))
         self.assertGreater(overhead, 3309)  # ML-DSA-65 signature alone
 
+    def test_sign_container_file_binds_experimental_manifest(self):
+        # Regression: R-2 reserved-name hardening must not make the
+        # unsigned experimental pipeline container unsignable. Its
+        # manifest is an internal tensor to bind, not a provenance
+        # envelope claim.
+        manifest = b'{"kind":"experimental"}'
+        tensors = _tensors() + [TensorInput(
+            "hpsi.experimental.manifest", (len(manifest),), "u8",
+            manifest)]
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp) / "a.hpsi", Path(tmp) / "b.hpsi"
+            write_container(src, tensors, allow_reserved_names=True)
+            provenance.sign_container_file(src, dst, self.keys)
+            signed = provenance.verify_container_file(
+                dst, self.trusted, self.policy)
+            self.assertEqual(signed["tensor_count"], 3)
+
     def test_sign_container_file_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = Path(tmp) / "a.hpsi", Path(tmp) / "b.hpsi"
