@@ -36,6 +36,15 @@ MANIFEST_KIND = "experimental-pipeline-v1"
 MANIFEST_KIND_V2 = "experimental-pipeline-v2"
 MANIFEST_KIND_V3 = "experimental-pipeline-v3"  # + rANS entropy-coded codes
 MANIFEST_KIND_V4 = "experimental-pipeline-v4"  # + byte-split rANS scales/codebooks
+# The manifest is JSON metadata, not payload: cap it like the CLI
+# inspect --json output (16 MiB, far above any current artifact --
+# the measured Pythia-70m manifest is kilobytes) and refuse by
+# descriptor size before read_tensor materialises it. Reader limits
+# alone allow an 8 GiB tensor, so a hostile-but-valid container
+# could otherwise force that allocation + JSON parse before any
+# schema check. write_encoded enforces the same cap, so it never
+# writes a container load_encoded would refuse.
+MAX_MANIFEST_BYTES = 16 * 1024**2
 AUX_FREQ_NAMES = ("hpsi.entropy.freq.scales_lo", "hpsi.entropy.freq.scales_hi",
                   "hpsi.entropy.freq.codebooks_lo",
                   "hpsi.entropy.freq.codebooks_hi")
@@ -590,6 +599,10 @@ def write_encoded(path, encoded: EncodedModel, *,
     _validate_encoded_identity(encoded)
     tensors = []
     manifest = json.dumps(_manifest(encoded), sort_keys=True).encode()
+    if len(manifest) > MAX_MANIFEST_BYTES:
+        raise ValueError(
+            f"experimental manifest is {len(manifest)} bytes, over "
+            f"the {MAX_MANIFEST_BYTES}-byte cap load_encoded enforces")
     tensors.append(TensorInput(MANIFEST_NAME, (len(manifest),), "u8",
                                manifest))
     if encoded.entropy_aux:
@@ -923,6 +936,16 @@ def load_encoded(path, *, provenance_policy=None,
                 reader, trusted_public_keys, provenance_policy)
         if MANIFEST_NAME not in names:
             raise ValueError("container has no experimental manifest")
+        # Refuse by descriptor size before reading (envelope class):
+        # read_tensor would materialise up to the reader's 8 GiB
+        # tensor limit from a hostile artifact before JSON/schema
+        # checks could refuse it.
+        manifest_bytes = reader.tensor(MANIFEST_NAME).logical_bytes
+        if manifest_bytes > MAX_MANIFEST_BYTES:
+            raise ValueError(
+                f"experimental manifest is {manifest_bytes} bytes, "
+                f"over the {MAX_MANIFEST_BYTES}-byte cap; "
+                "refusing to load it")
         manifest = identity.strict_json_loads(
             reader.read_tensor(MANIFEST_NAME))
         _check_manifest_schema(manifest, len(reader.tensors))
@@ -949,11 +972,14 @@ def load_encoded(path, *, provenance_policy=None,
             aux_freqs = []
             for freq_name in AUX_FREQ_NAMES:
                 expected.add(freq_name)
-                _manifest_tensor(reader, freq_name)
+                # Exact-size descriptor check before reading: the
+                # table is 512 bytes by construction, so a larger
+                # tensor is refused by size instead of being read
+                # whole (up to the 8 GiB tensor limit) first.
+                if _manifest_tensor(reader, freq_name).logical_bytes != 512:
+                    raise ValueError(f"{freq_name}: bad freq table size")
                 table = np.frombuffer(reader.read_tensor(freq_name),
                                       dtype=np.uint8)
-                if table.nbytes != 512:
-                    raise ValueError(f"{freq_name}: bad freq table size")
                 aux_freqs.append(table.view(np.uint16).copy())
                 stored_payload += table.nbytes
         for name, spec in manifest["coded"].items():
