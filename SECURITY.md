@@ -6,8 +6,7 @@ Per PR #121 decisions recorded in
 `docs/decisions/2026-12-16-pr121-decisions.md`: R-2 is closed,
 OD-01 is ratified, and G9 is reopened — G9 is not approved or
 executed and there is no final GO; CI not green (Workflows
-permission missing). No dedicated security audit has been
-performed. See `docs/threat-model.md`.
+permission missing). No security audit has been performed. See `docs/threat-model.md`.
 
 ## Reporting a vulnerability
 
