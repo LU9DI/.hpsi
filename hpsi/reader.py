@@ -216,6 +216,31 @@ class HpsiReader:
             self._handle_error(what, "read", exc)
         return self._checked_chunk(chunk, requested, what)
 
+    def _check_unchanged(self, what: str, directories: bool = False) -> None:
+        # The file may change after open (append/truncate/swap by
+        # another writer): payload CRCs catch payload swaps, but an
+        # appended tail or swapped header/directory left verify()
+        # reporting success on a file that is no longer the one that
+        # was parsed. Re-pin length (and, for verify, the directory
+        # digest) against the values proven at open.
+        try:
+            self._handle.seek(0, 2)
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error(what, "seek", exc)
+        length = self._tell(what)
+        if length != self.header.file_length:
+            raise CorruptFileError(
+                f"{what}: file length changed after open: "
+                f"{self.header.file_length} -> {length}")
+        if directories:
+            digest = 0
+            for offset, size in self._directory_regions:
+                digest = zlib.crc32(
+                    self._read_exact_at(offset, size, what), digest)
+            if digest & 0xFFFFFFFF != self._directory_digest:
+                raise CorruptFileError(
+                    f"{what}: header/directory changed after open")
+
     def _read_exact_at(self, offset: int, length: int, what: str) -> bytes:
         # BinaryIO.read(n) may return fewer than n bytes (raw/unbuffered
         # handles); loop like verify() instead of misreporting a short
@@ -312,6 +337,13 @@ class HpsiReader:
         if flags & FLAG_DIRECTORY_CRC32 and \
                 directory_crc32(tensor_dir, block_dir) != reserved:
             raise ChecksumError("directory CRC-32 mismatch")
+        # Post-open mutation pin: verify() re-reads header+directories
+        # and compares this digest, so a same-size swap after open
+        # cannot keep a stale directory's integrity assurance.
+        self._directory_regions = (
+            (0, HEADER_SIZE), (t_off, t_len), (b_off, b_len))
+        self._directory_digest = zlib.crc32(
+            raw_header + tensor_dir + block_dir) & 0xFFFFFFFF
         tensors = self._parse_tensors(tensor_dir)
         blocks = self._parse_blocks(block_dir)
         self._cross_validate(header, tensors, blocks)
@@ -559,6 +591,7 @@ class HpsiReader:
             block = self._block_by_id[block_id]
         except KeyError:
             raise KeyError(f"unknown block id {block_id}") from None
+        self._check_unchanged(f"block {block_id} payload")
         data = self._read_exact_at(
             block.payload_offset, block.stored_length, f"block {block_id} payload"
         )
@@ -598,6 +631,7 @@ class HpsiReader:
 
     def verify(self) -> int:
         """Stream-verify every block checksum; return number of blocks."""
+        self._check_unchanged("verify", directories=True)
         for block in self.blocks:
             crc = 0
             remaining = block.stored_length
@@ -624,6 +658,9 @@ class HpsiReader:
                 raise CorruptFileError(
                     f"non-zero alignment padding at offset {start}"
                 )
+        # Re-pin at the end too: a mutation landing mid-verify must
+        # not ride on the check made before streaming started.
+        self._check_unchanged("verify", directories=True)
         return len(self.blocks)
 
     # -- mathematical location / exact-item access -----------------------
