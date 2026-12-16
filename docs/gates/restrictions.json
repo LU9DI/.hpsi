@@ -1,0 +1,68 @@
+{
+  "schema": "hpsi-restrictions/1",
+  "restrictions": [
+    {
+      "id": "R-G1-BLOCK",
+      "gate": "G1",
+      "severity": "medium",
+      "evidence": "docs/decisions/2026-12-15-g1-validation.md",
+      "owner": "Lucas/GPT",
+      "closure": "objective block-access criterion re-run or formal acceptance",
+      "state": "OPEN"
+    },
+    {
+      "id": "R-G467",
+      "gate": "G4/G6/G7",
+      "severity": "medium",
+      "evidence": "docs/decisions/2026-12-15-g9-decision-package-consolidated.md",
+      "owner": "Lucas/GPT",
+      "closure": "each restriction closed or formally accepted in event log",
+      "state": "OPEN"
+    },
+    {
+      "id": "R-G8",
+      "gate": "G8",
+      "severity": "medium",
+      "evidence": "docs/decisions/2026-12-15-g8-independent-audit.md",
+      "owner": "independent auditor",
+      "closure": "final independent audit of candidate SHA",
+      "state": "OPEN"
+    },
+    {
+      "id": "R-MLDSA-SKIPS",
+      "gate": "CI",
+      "severity": "medium",
+      "evidence": "tests/test_provenance_mldsa.py; tests/test_cli_provenance.py",
+      "owner": "Lucas",
+      "closure": "cryptography ML-DSA backend in CI or formal acceptance of skips",
+      "state": "OPEN"
+    },
+    {
+      "id": "R-FIXTURE-REPRO",
+      "gate": "FIXTURE_REPRODUCTION",
+      "severity": "high",
+      "evidence": "docs/gates/fixture-readiness.json",
+      "owner": "Lucas",
+      "closure": "canonical fixture present locally, hash verified, reproduction run recorded",
+      "state": "OPEN"
+    },
+    {
+      "id": "R-STALE-RECORDS",
+      "gate": "G9",
+      "severity": "medium",
+      "evidence": "docs/gates/event-log.jsonl STATE_RECONCILED",
+      "owner": "Muse/GPT",
+      "closure": "dated snapshots superseded by event log; drift=0 in verify-chain",
+      "state": "RECONCILED"
+    },
+    {
+      "id": "R-RELEASE",
+      "gate": "RELEASE",
+      "severity": "high",
+      "evidence": "docs/launch-checklist.md",
+      "owner": "Lucas",
+      "closure": "license, security contact, release decision",
+      "state": "OPEN"
+    }
+  ]
+}
