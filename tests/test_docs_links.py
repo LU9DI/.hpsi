@@ -24,8 +24,6 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ALLOWED_DANGLING = {
     ".github/workflows/ci.yml":
         "blocked task T014; no .github/ until Workflows permission",
-    ".github/workflows/tests.yml":
-        "future CI destination in docs/ci/README.md, not yet created",
     "docs/activation-calibration.md":
         "cited as on branch v0.2 in the ideas inventory",
     "docs/audits/2026-12-04-hpsi-d15ac-r2-implementation-readiness-plan.md":

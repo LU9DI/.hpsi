@@ -98,9 +98,9 @@ def validate(data, root=ROOT):
     if ci["workflow_source"] != "docs/ci/tests.yml" or \
             not (root / ci["workflow_source"]).is_file():
         raise GateError("ci.workflow_source: missing workflow source")
-    if ci["workflow_installed_path"] is not None:
-        raise GateError("ci.workflow_installed_path: must be null "
-                        "until the owner installs the workflow")
+    if ci["workflow_installed_path"] not in (
+            None, ".github/workflows/tests.yml"):
+        raise GateError("ci.workflow_installed_path: unexpected path")
     fixture = data["canonical_fixture"]
     _exact(fixture, tuple(FIXTURE), "canonical_fixture")
     if fixture != FIXTURE:

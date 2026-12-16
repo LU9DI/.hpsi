@@ -13,7 +13,7 @@
     "statuses_on_pr120_head": 0,
     "blocker": "workflows_permission_missing",
     "workflow_source": "docs/ci/tests.yml",
-    "workflow_installed_path": null
+    "workflow_installed_path": ".github/workflows/tests.yml"
   },
   "canonical_fixture": {
     "model": "EleutherAI/pythia-70m-deduped",
