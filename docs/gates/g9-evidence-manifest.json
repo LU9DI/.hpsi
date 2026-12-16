@@ -36,15 +36,15 @@
       "id": "g9-gate-verifier",
       "path": "tools/g9_gate.py",
       "kind": "verifier",
-      "size_bytes": 6376,
-      "sha256": "fffa214c828f7c1df83cfb2cbaa83572980136735c5b8cb76d3e74c5075e70b7"
+      "size_bytes": 6360,
+      "sha256": "7605bcb31b59a94efe74ff1109bad5bfe5a986aeae5ef30b14cbf74997068547"
     },
     {
       "id": "g9-go-status",
       "path": "docs/gates/g9-go-status.json",
       "kind": "status",
-      "size_bytes": 932,
-      "sha256": "d93c9c8088b3fa0e1389c6387db26e07c979444b645547d8c0be207f7ca0e4ec"
+      "size_bytes": 957,
+      "sha256": "859f4663ead3f6dfa70e85e7bea008f80c300db67c51ca22df5e4f12247dc358"
     }
   ],
   "claim_ledger": [
