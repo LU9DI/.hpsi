@@ -43,6 +43,22 @@ REQUIRED = {
 }
 RECORD_PHRASES = ("g9 is reopened", "no final go",
                   "ci is still not green", "workflows permission")
+# Claim ledger (Claude's ledger idea, combined with the repo ideas
+# inventory): every G9 claim carries an explicit state -- NO-GO,
+# GO-LOCAL (verified only locally, never CI/owner GO), or
+# GO-VERIFICADO (requires green CI + owner final GO; unreachable
+# while both are pinned off below). claim -> (state, scope, evidence)
+CLAIMS = {
+    "canonical-fixture-presence": (
+        "NO-GO", "external",
+        ("canonical-fixture-spec", "g9-go-status")),
+    "ci-green": ("NO-GO", "external",
+                 ("ci-workflow-source", "g9-go-status")),
+    "evidence-integrity": ("GO-LOCAL", "local",
+                           ("evidence-verifier", "g9-gate-verifier")),
+    "g9-final-go": ("NO-GO", "external",
+                    ("decision-record", "g9-go-status")),
+}
 
 
 class EvidenceError(ValueError):
@@ -80,10 +96,53 @@ def _check_status(root):
                             "evidence")
 
 
+def _check_ledger(manifest):
+    ledger = manifest["claim_ledger"]
+    if not isinstance(ledger, list):
+        raise EvidenceError("claim_ledger: must be a list")
+    seen = []
+    for claim in ledger:
+        if not isinstance(claim, dict) or set(claim) != {
+                "claim", "state", "scope", "evidence"}:
+            raise EvidenceError("claim: exact keys required")
+        seen.append(claim["claim"])
+        if claim["state"] not in ("NO-GO", "GO-LOCAL",
+                                  "GO-VERIFICADO"):
+            raise EvidenceError(f"{claim['claim']}: unknown state")
+        if claim["state"] == "GO-VERIFICADO" and not (
+                manifest["ci_status"] == "green"
+                and manifest["final_go"] is True):
+            raise EvidenceError(
+                f"{claim['claim']}: GO-VERIFICADO requires green CI "
+                "+ owner final GO; neither holds (fail closed)")
+        if claim["state"] == "GO-LOCAL" and claim["scope"] != "local":
+            raise EvidenceError(
+                f"{claim['claim']}: GO-LOCAL only for local scope; "
+                "local green is not CI/owner GO")
+        if not isinstance(claim["evidence"], list) or not all(
+                e in REQUIRED for e in claim["evidence"]):
+            raise EvidenceError(
+                f"{claim['claim']}: evidence must reference "
+                "manifest entries")
+    if seen != sorted(CLAIMS):
+        raise EvidenceError(
+            "claim_ledger: must be exactly the pinned claims, "
+            f"sorted, no missing/extra/duplicate; got {seen}")
+    for claim in ledger:
+        state, scope, evidence = CLAIMS[claim["claim"]]
+        if (claim["state"], claim["scope"],
+                tuple(claim["evidence"])) != (state, scope, evidence):
+            raise EvidenceError(
+                f"{claim['claim']}: ledger drift from pinned "
+                f"{state}/{scope} (state changes need a reviewed "
+                "change to this pin)")
+
+
 def validate(manifest, root=ROOT):
     root = Path(root)
     if not isinstance(manifest, dict) or set(manifest) != {
-            "schema", "gate", "final_go", "ci_status", "entries"}:
+            "schema", "gate", "final_go", "ci_status", "entries",
+            "claim_ledger"}:
         raise EvidenceError("manifest: exact keys required")
     if manifest["schema"] != "hpsi-g9-evidence-manifest/1":
         raise EvidenceError("schema: unknown version")
@@ -133,6 +192,7 @@ def validate(manifest, root=ROOT):
         if _sha256(target) != entry["sha256"]:
             raise EvidenceError(f"{entry['id']}: sha256 divergent "
                                 "(tampered or stale manifest)")
+    _check_ledger(manifest)
     _check_status(root)
     record = (root / REQUIRED["decision-record"][0]).read_text(
         encoding="utf-8")

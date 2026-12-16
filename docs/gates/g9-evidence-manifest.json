@@ -29,8 +29,8 @@
       "id": "evidence-verifier",
       "path": "tools/g9_evidence.py",
       "kind": "verifier",
-      "size_bytes": 7008,
-      "sha256": "bfa6073a0d485d566ded5c2d34343502fdea8181d467ec16078a9b9c2987b6c2"
+      "size_bytes": 9810,
+      "sha256": "c32d17a71cecedf372cfc6836c416e3f70a8bf12af63f150580b7e5e7f649588"
     },
     {
       "id": "g9-gate-verifier",
@@ -45,6 +45,44 @@
       "kind": "status",
       "size_bytes": 932,
       "sha256": "d93c9c8088b3fa0e1389c6387db26e07c979444b645547d8c0be207f7ca0e4ec"
+    }
+  ],
+  "claim_ledger": [
+    {
+      "claim": "canonical-fixture-presence",
+      "state": "NO-GO",
+      "scope": "external",
+      "evidence": [
+        "canonical-fixture-spec",
+        "g9-go-status"
+      ]
+    },
+    {
+      "claim": "ci-green",
+      "state": "NO-GO",
+      "scope": "external",
+      "evidence": [
+        "ci-workflow-source",
+        "g9-go-status"
+      ]
+    },
+    {
+      "claim": "evidence-integrity",
+      "state": "GO-LOCAL",
+      "scope": "local",
+      "evidence": [
+        "evidence-verifier",
+        "g9-gate-verifier"
+      ]
+    },
+    {
+      "claim": "g9-final-go",
+      "state": "NO-GO",
+      "scope": "external",
+      "evidence": [
+        "decision-record",
+        "g9-go-status"
+      ]
     }
   ]
 }

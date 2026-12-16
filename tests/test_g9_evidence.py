@@ -48,6 +48,12 @@ class TestG9Evidence(unittest.TestCase):
         data = g9_evidence.validate(load(), root=ROOT)
         self.assertIs(data["final_go"], False)
         self.assertEqual(data["ci_status"], "not_green")
+        states = {c["claim"]: c["state"]
+                  for c in data["claim_ledger"]}
+        self.assertEqual(states["g9-final-go"], "NO-GO")
+        self.assertEqual(states["ci-green"], "NO-GO")
+        self.assertEqual(states["evidence-integrity"], "GO-LOCAL")
+        self.assertNotIn("GO-VERIFICADO", states.values())
         g9_evidence.validate(load(), root=self.root)
 
     def test_manifest_mutations_fail_closed(self):
@@ -72,6 +78,22 @@ class TestG9Evidence(unittest.TestCase):
             lambda d: d["entries"][0].update(kind="synthetic"),
             lambda d: d["entries"][0].update(extra=1),
             lambda d: d["entries"][0].pop("sha256"),
+            # Claim-ledger drift: undue GO in any form fails closed.
+            lambda d: d["claim_ledger"][3].update(
+                state="GO-VERIFICADO"),
+            lambda d: d["claim_ledger"][3].update(state="GO-LOCAL"),
+            lambda d: d["claim_ledger"][1].update(
+                state="GO-VERIFICADO"),
+            lambda d: d["claim_ledger"][1].update(state="GO-LOCAL"),
+            lambda d: d["claim_ledger"][2].update(scope="external"),
+            lambda d: d["claim_ledger"][2].update(state="GO"),
+            lambda d: d["claim_ledger"].pop(),
+            lambda d: d["claim_ledger"].append(
+                dict(d["claim_ledger"][0])),
+            lambda d: d["claim_ledger"][0].update(
+                evidence=["no-such-entry"]),
+            lambda d: d["claim_ledger"][0].update(evidence=[]),
+            lambda d: d.pop("claim_ledger"),
         ]
         for mutate in mutations:
             data = copy.deepcopy(load())
