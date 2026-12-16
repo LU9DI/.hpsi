@@ -1606,3 +1606,64 @@ class ExactTypeInputTests(unittest.TestCase):
             provenance.sign_container_tensors(
                 [TensorInput("w", (4,), Shifting("u8"), b"abcd")],
                 [object()])
+
+    def test_str_subclass_algorithm_cannot_downgrade_policy(self):
+        from hpsi import provenance
+
+        class Shifting(str):
+            def __hash__(self):
+                return hash("ed25519+mldsa65")
+
+            def __eq__(self, other):
+                return other in ("ed25519+mldsa65",
+                                 "ed25519+mldsa44")
+
+        # Before (round 36): validated as mldsa65, yet check()
+        # membership matched mldsa44 -- weaker hybrid never
+        # configured passed the exact allow-list.
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "invalid algorithm"):
+            provenance.ProvenancePolicy(
+                allowed_algorithms=(Shifting("ed25519+mldsa65"),))
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "invalid algorithm"):
+            provenance.ProvenancePolicy().check(
+                Shifting("ed25519+mldsa65"))
+        # Control: exact str policy unchanged.
+        policy = provenance.ProvenancePolicy()
+        self.assertEqual(policy.check("ed25519+mldsa65"),
+                         ("ed25519", "mldsa65"))
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "not allowed by policy"):
+            policy.check("ed25519+mldsa44")
+
+    def test_bytes_subclass_len_cannot_forge_signer_length(self):
+        from hpsi import provenance
+
+        class Lying(bytes):
+            def __len__(self):
+                return 2
+
+        class LyingArray(bytearray):
+            def __len__(self):
+                return 2
+
+        # Before (round 36): len()==2 passed the shape gate over
+        # 8 real bytes; manifest would sign logical_bytes=2 over
+        # the 8-byte hash. Now refused before crypto (object()
+        # key never reached).
+        for data in (Lying(b"12345678"), LyingArray(b"12345678")):
+            with self.subTest(type=type(data).__name__):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError,
+                        "data length 8 != logical bytes 2"):
+                    provenance.sign_container_tensors(
+                        [TensorInput("w", (2,), "u8", data)],
+                        [object()])
+        # Control: subclass with honest length reaches the same
+        # crypto-absent refusal as exact bytes (not length gate).
+        with self.assertRaises(provenance.ProvenanceError) as ctx:
+            provenance.sign_container_tensors(
+                [TensorInput("w", (2,), "u8", Lying(b"12"))],
+                [object()])
+        self.assertNotIn("data length", str(ctx.exception))

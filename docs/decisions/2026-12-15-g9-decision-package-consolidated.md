@@ -628,3 +628,25 @@ SHA-256: `hpsi/format.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 36, 2026-12-16)
+
+Round 35 pushed as remote snapshot `7e73253` over `44ae3b6`
+(connector approval granted, no force/merge). Round 36
+(`2026-12-16-pregate-purpose-evidence-36.md`, local on top of
+`d37c84d`): str-subclass `allowed_algorithms` entry with shifting
+`__eq__` validated as ed25519+mldsa65 yet matched
+ed25519+mldsa44 in `check()` (weaker hybrid never configured
+passed the exact allow-list), and bytes/bytearray-subclass
+`__len__` forged the signer length gate (logical_bytes=2 over an
+8-byte hash); algorithm gate now exact-type, signer length reads
+the true buffer. No format/codec change.
+Directed 130 tests OK, 6 skipped (ML-DSA absent here); wider run
+86 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`f5d4dd431c8de93798dd84c0cf97e280d982b1b39e61fe05f9ff1502c7267d06`;
+`tests/test_file_io_hardening.py`
+`a978f68b2072b57e4ea03d30db2c4478c582e9f1ce4c9ab7e85736e467a0bcfc`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

@@ -116,7 +116,13 @@ def _load_crypto():
 
 def _algorithm_components(algorithm) -> tuple:
     """Validate an algorithm string; return its component tuple."""
-    if not isinstance(algorithm, str) or not algorithm:
+    # Exact type (round 36): a str-subclass allowed_algorithms entry
+    # with shifting __eq__ validated as ed25519+mldsa65 yet matched
+    # ed25519+mldsa44 in check()'s membership test -- the weaker
+    # hybrid the policy never configured passed (downgrade). A
+    # forged split() likewise must not invent components. Envelope
+    # algorithms from JSON are already exact str.
+    if type(algorithm) is not str or not algorithm:
         raise ProvenanceError(f"invalid algorithm {algorithm!r}")
     parts = tuple(algorithm.split("+"))
     if len(parts) > 2 or len(set(parts)) != len(parts):
@@ -738,8 +744,15 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
         except Exception as exc:
             raise ProvenanceError(str(exc)) from exc
         try:
-            actual = (t.data.nbytes if isinstance(t.data, memoryview)
-                      else len(t.data))
+            # True buffer length (round 36): len() on a bytes/
+            # bytearray subclass dispatches to its __len__, so a
+            # subclass claiming 2 over 8 real bytes passed this gate
+            # and would sign logical_bytes=2 over the 8-byte hash
+            # (bytes(t.data) below) -- inconsistent, never
+            # verifiable, mirror of round 34. memoryview().nbytes
+            # reads the buffer, not the override (writer already
+            # plans from a view).
+            actual = memoryview(t.data).nbytes
         except ValueError as exc:
             # Released memoryview: nbytes raises raw ValueError.
             raise ProvenanceError(
