@@ -290,6 +290,11 @@ def generate_signing_keys(algorithm: str = DEFAULT_ALGORITHM) -> tuple:
 
 def public_keys(private_keys) -> tuple:
     keys = _checked_key_collection(private_keys, "private_keys")
+    # Empty silently returned () (round 32), unlike sign/export
+    # which refuse it; a caller pinning that empty tuple only
+    # failed later at verify. Refuse here, before crypto load.
+    if not keys:
+        raise ProvenanceError("keys must be non-empty, one per algorithm")
     for key in keys:
         _key_algorithm(key, "private")
     return tuple(key.public_key() for key in keys)
@@ -407,12 +412,16 @@ def load_private_keys(data) -> tuple:
     keys = []
     for part in parts:
         raw, fingerprint = decoded[part]
-        if part == "ed25519":
-            key = ed25519.Ed25519PrivateKey.from_private_bytes(raw)
-        else:
-            level = part[len("mldsa"):]
-            key = getattr(mldsa, f"MLDSA{level}PrivateKey"
-                          ).from_seed_bytes(raw)
+        try:
+            if part == "ed25519":
+                key = ed25519.Ed25519PrivateKey.from_private_bytes(raw)
+            else:
+                level = part[len("mldsa"):]
+                key = getattr(mldsa, f"MLDSA{level}PrivateKey"
+                              ).from_seed_bytes(raw)
+        except Exception as exc:
+            raise ProvenanceError(
+                f"{part} private key material is invalid") from exc
         if key_fingerprint(key.public_key()) != fingerprint:
             raise ProvenanceError(
                 f"{part} private key fingerprint mismatch")
@@ -428,12 +437,16 @@ def load_public_keys(data) -> tuple:
     keys = []
     for part in parts:
         raw, fingerprint = decoded[part]
-        if part == "ed25519":
-            key = ed25519.Ed25519PublicKey.from_public_bytes(raw)
-        else:
-            level = part[len("mldsa"):]
-            key = getattr(mldsa, f"MLDSA{level}PublicKey"
-                          ).from_public_bytes(raw)
+        try:
+            if part == "ed25519":
+                key = ed25519.Ed25519PublicKey.from_public_bytes(raw)
+            else:
+                level = part[len("mldsa"):]
+                key = getattr(mldsa, f"MLDSA{level}PublicKey"
+                              ).from_public_bytes(raw)
+        except Exception as exc:
+            raise ProvenanceError(
+                f"{part} public key material is invalid") from exc
         if key_fingerprint(key) != fingerprint:
             raise ProvenanceError(f"{part} public key fingerprint mismatch")
         keys.append(key)
@@ -629,6 +642,33 @@ def _manifest_from_entries(entries, claims) -> dict:
     }
 
 
+def _checked_claims(claims) -> None:
+    """Claims must be None/dict, finite JSON, within envelope cap."""
+    if claims is not None and not isinstance(claims, dict):
+        raise ProvenanceError("claims must be a dict or None")
+    try:
+        claims_bytes = len(_canonical_json(
+            claims if claims is not None else {}))
+    except RecursionError as exc:
+        raise ProvenanceError(
+            "provenance claims are nested too deeply to encode"
+        ) from exc
+    except ValueError as exc:
+        # Non-finite/circular claims: canonical encoding refuses
+        # (allow_nan=False / circular reference). A NaN claim
+        # previously signed into an envelope that could never
+        # verify (NaN != NaN manifest match) and was not even
+        # valid JSON for strict parsers.
+        raise ProvenanceError(
+            f"provenance claims are not JSON data: {exc}") from exc
+    except TypeError:
+        claims_bytes = 0  # sign_manifest keeps its error path
+    if claims_bytes > MAX_ENVELOPE_BYTES:
+        raise ProvenanceError(
+            f"provenance claims are {claims_bytes} bytes, over the "
+            f"{MAX_ENVELOPE_BYTES}-byte envelope cap")
+
+
 def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     """Return *tensors* plus a signed provenance envelope tensor.
 
@@ -663,6 +703,7 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     # None/int, shape="x"), and an invalid name/dtype/shape or a
     # reserved manifest name would be signed into a manifest for a
     # container the writer itself refuses to write.
+    actuals = []
     for t in tensors:
         if t.name in identity.RESERVED_NAMES:
             raise ProvenanceError(identity.reserved_name_message(t.name))
@@ -679,51 +720,40 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
                                            DEFAULT_LIMITS)
         except Exception as exc:
             raise ProvenanceError(str(exc)) from exc
-        actual = (t.data.nbytes if isinstance(t.data, memoryview)
-                  else len(t.data))
+        try:
+            actual = (t.data.nbytes if isinstance(t.data, memoryview)
+                      else len(t.data))
+        except ValueError as exc:
+            # Released memoryview: nbytes raises raw ValueError.
+            raise ProvenanceError(
+                f"tensor {t.name!r}: data is a released memoryview"
+            ) from exc
         if actual != expected:
             raise ProvenanceError(
                 f"tensor {t.name!r}: data length {actual} "
                 f"!= logical bytes {expected} for shape {t.shape} "
                 f"{t.dtype}")
+        actuals.append(actual)
     # claims=[]/0/False used to be silently dropped by `claims or {}`
     # (signer believes claims were signed; envelope carries {}), and
     # claims="x" signed a non-object claims field. None or dict only.
-    if claims is not None and not isinstance(claims, dict):
-        raise ProvenanceError("claims must be a dict or None")
-    # Fail fast on claims that alone bust the envelope cap, before
-    # hashing payloads or touching crypto; non-JSON claims keep
-    # sign_manifest's existing error path.
+    _checked_claims(claims)
+    if not private_keys:
+        raise ProvenanceError("at least one signing key is required")
+    # logical_bytes is actuals (nbytes), not len(t.data): a cast
+    # memoryview's len() is its element count (2 for two i32s),
+    # so the signed manifest understated logical/total bytes vs
+    # the reader's 8 and the signed container could never verify
+    # (round 32). Hash the same bytes the writer stores.
     try:
-        claims_bytes = len(_canonical_json(claims if claims is not None else {}))
-    except RecursionError as exc:
-        # Deeply nested claims: RecursionError is not a ValueError
-        # and would escape as a traceback; refuse like oversized
-        # claims, before hashing/crypto. (Non-JSON claims below
-        # still keep sign_manifest's existing error path.)
-        raise ProvenanceError(
-            "provenance claims are nested too deeply to encode"
-        ) from exc
+        entries = [
+            _tensor_entry(t.name, t.shape, t.dtype, CODEC_RAW, actual,
+                          hashlib.sha512(bytes(t.data)).hexdigest())
+            for t, actual in zip(tensors, actuals)
+        ]
     except ValueError as exc:
-        # Non-finite/circular claims: canonical encoding refuses
-        # (allow_nan=False / circular reference). Refuse here,
-        # before hashing/crypto, like oversized/too-deep claims --
-        # a NaN claim previously signed into an envelope that
-        # could never verify (NaN != NaN manifest match) and was
-        # not even valid JSON for strict parsers.
         raise ProvenanceError(
-            f"provenance claims are not JSON data: {exc}") from exc
-    except TypeError:
-        claims_bytes = 0
-    if claims_bytes > MAX_ENVELOPE_BYTES:
-        raise ProvenanceError(
-            f"provenance claims are {claims_bytes} bytes, over the "
-            f"{MAX_ENVELOPE_BYTES}-byte envelope cap")
-    entries = [
-        _tensor_entry(t.name, t.shape, t.dtype, CODEC_RAW, len(t.data),
-                      hashlib.sha512(bytes(t.data)).hexdigest())
-        for t in tensors
-    ]
+            "tensor data is a released memoryview") from exc
     envelope = sign_manifest(_manifest_from_entries(entries, claims),
                              private_keys)
     encoded = _canonical_json(envelope)
@@ -808,6 +838,12 @@ def sign_container_file(in_path, out_path, private_keys, claims=None,
     if not isinstance(no_clobber, bool):
         raise TypeError("no_clobber must be a bool")
     private_keys = _checked_key_collection(private_keys, "private_keys")
+    # Validate before file access (round 32): empty keys / bad
+    # claims were masked by FileNotFoundError on a missing input
+    # (and wasted a full read+CRC verify on a present one).
+    if not private_keys:
+        raise ProvenanceError("at least one signing key is required")
+    _checked_claims(claims)
     with HpsiReader.open(in_path) as reader:
         reader.verify()
         tensors = [

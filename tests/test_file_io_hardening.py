@@ -1401,3 +1401,56 @@ class SignerTensorGateTests(unittest.TestCase):
         with self.assertRaisesRegex(provenance.ProvenanceError,
                                     "non-empty"):
             provenance.export_private_keys([])
+
+
+class MemoryviewAndPreFileValidationTests(unittest.TestCase):
+    """Round 32: cast memoryview signed wrong logical_bytes;
+    released memoryview leaked raw ValueError; sign_container_file
+    masked empty keys/bad claims behind file access; public_keys
+    silently returned ()."""
+
+    def test_cast_memoryview_manifest_uses_nbytes(self):
+        from unittest import mock
+        from hpsi import provenance
+        from hpsi.writer import TensorInput
+        captured = {}
+
+        def fake_sign(manifest, keys):
+            captured.update(manifest)
+            return {"kind": provenance.ENVELOPE_KIND, "version": 1,
+                    "algorithm": "ed25519", "manifest": manifest,
+                    "signatures": []}
+
+        data = memoryview(b"\x01\x00\x00\x00\x02\x00\x00\x00").cast("i")
+        with mock.patch.object(provenance, "sign_manifest", fake_sign):
+            provenance.sign_container_tensors(
+                [TensorInput("w", (2,), "i32", data)], ["k"])
+        # Reader recomputes logical_bytes=8; signer used len()=2.
+        self.assertEqual(captured["total_logical_bytes"], 8)
+
+    def test_released_memoryview_and_empty_public_keys(self):
+        from hpsi import provenance
+        from hpsi.writer import TensorInput
+        released = memoryview(b"abcd")
+        released.release()
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "released memoryview"):
+            provenance.sign_container_tensors(
+                [TensorInput("w", (4,), "u8", released)], ["k"])
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "non-empty"):
+            provenance.public_keys([])
+
+    def test_sign_file_validates_before_opening_input(self):
+        from hpsi import provenance
+        missing = "/nonexistent-hpsi-round32.hpsi"
+        for keys, claims, pattern in (
+                ([], None, "at least one signing key"),
+                (["k"], "x", "claims must be a dict"),
+                (["k"], {"a": float("nan")}, "not JSON data")):
+            with self.subTest(pattern=pattern):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, pattern):
+                    provenance.sign_container_file(
+                        missing, "/tmp/never-written.hpsi", keys,
+                        claims=claims)

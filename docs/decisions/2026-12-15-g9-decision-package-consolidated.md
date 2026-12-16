@@ -539,3 +539,23 @@ SHA-256: `hpsi/provenance.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 32, 2026-12-15)
+
+Round 31 pushed as remote snapshot `f7e47f4` over `049cd082`
+(connector approval granted, no force/merge). Round 32
+(`2026-12-15-pregate-purpose-evidence-32.md`, local on top of
+`dda237a`): cast memoryview signed element count instead of
+nbytes as logical_bytes (signed container could never verify),
+released memoryview leaked raw ValueError, `sign_container_file`
+masked empty keys/bad claims behind file access, `public_keys([])`
+silently returned `()`. No format/codec change.
+Directed 122 tests OK, 6 skipped (ML-DSA absent here); wider run
+82 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`9f1b56c8af7bc89e6eb735f522a0effe92d348833d88f6bfd6c0370122f3133e`;
+`tests/test_file_io_hardening.py`
+`cea4bc818106f860c856f523166c89116e55dd9571450632a2c511b01aa36711`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
