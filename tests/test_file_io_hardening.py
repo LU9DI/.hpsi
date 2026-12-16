@@ -1454,3 +1454,47 @@ class MemoryviewAndPreFileValidationTests(unittest.TestCase):
                     provenance.sign_container_file(
                         missing, "/tmp/never-written.hpsi", keys,
                         claims=claims)
+
+
+class ExactTypeGateTests(unittest.TestCase):
+    """Round 33: subclasses must not override the policy/reader gates."""
+
+    def test_policy_subclass_cannot_configure_downgrade_away(self):
+        from hpsi import provenance
+
+        class Permissive(provenance.ProvenancePolicy):
+            def check(self, algorithm):
+                return ("ed25519",)
+
+        env = {"kind": provenance.ENVELOPE_KIND, "version": 1,
+               "algorithm": "ed25519", "manifest": {},
+               "signatures": [{"algorithm": "ed25519",
+                               "key_fingerprint": "x",
+                               "signature": "AAAA"}]}
+        # Before: reached crypto load (policy accepted single-alg).
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "policy must be a ProvenancePolicy"):
+            provenance.verify_envelope(env, (), policy=Permissive())
+        # Control: exact policy still refuses the downgrade itself.
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "not allowed by policy"):
+            provenance.verify_envelope(
+                env, (), policy=provenance.ProvenancePolicy())
+
+    def test_reader_subclass_cannot_fabricate_payload(self):
+        from hpsi import provenance
+
+        class Fabricated(HpsiReader):
+            def __init__(self):
+                pass
+
+            @property
+            def tensors(self):
+                return []
+
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "reader must be an HpsiReader"):
+            provenance.verify_container_reader(Fabricated(), ())
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "reader must be an HpsiReader"):
+            provenance.provenance_overhead_bytes(Fabricated())

@@ -197,7 +197,11 @@ def _checked_policy(policy) -> ProvenancePolicy:
     """
     if policy is None:
         return ProvenancePolicy()
-    if not isinstance(policy, ProvenancePolicy):
+    # Exact type, not isinstance (round 33): a ProvenancePolicy
+    # subclass overriding check() to return ("ed25519",) passed the
+    # isinstance gate and configured the hybrid downgrade away --
+    # the same bypass the duck-typed refusal above exists to stop.
+    if type(policy) is not ProvenancePolicy:
         raise ProvenanceError(
             "policy must be a ProvenancePolicy instance or None")
     return policy
@@ -221,8 +225,14 @@ def _checked_key_collection(keys, label) -> tuple:
 
 
 def _checked_reader(reader) -> HpsiReader:
-    """Duck-typed readers leaked AttributeError, not fail-closed."""
-    if not isinstance(reader, HpsiReader):
+    """Duck-typed readers leaked AttributeError, not fail-closed.
+
+    Exact type, not isinstance (round 33): an HpsiReader subclass
+    overriding tensors/read_tensor fabricates the payload the
+    manifest is recomputed from, so verification would attest
+    bytes no file ever contained -- mirror of the policy gate.
+    """
+    if type(reader) is not HpsiReader:
         raise ProvenanceError("reader must be an HpsiReader instance")
     return reader
 

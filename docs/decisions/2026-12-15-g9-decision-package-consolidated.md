@@ -559,3 +559,23 @@ SHA-256: `hpsi/provenance.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 33, 2026-12-15)
+
+Round 32 pushed as remote snapshot `2bca55d` over `f7e47f4`
+(connector approval granted, no force/merge). Round 33
+(`2026-12-15-pregate-purpose-evidence-33.md`, local on top of
+`9f3de48`): `ProvenancePolicy` subclass overriding `check()`
+configured the hybrid downgrade away past the isinstance gate,
+and an `HpsiReader` subclass could fabricate the payload the
+manifest is recomputed from; both gates now exact-type. No
+format/codec change.
+Directed 124 tests OK, 6 skipped (ML-DSA absent here); wider run
+82 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`9ac6a691e9507a55f7a2e7dc9b6b74f6ffa09d2aed80c48aecc40130810f4567`;
+`tests/test_file_io_hardening.py`
+`537bc4fde1af0df8b23e589557ebb1ec7f14ffd51eb27940e072f56c7314c6e7`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
