@@ -1803,3 +1803,117 @@ class ExactTypeInputTests(unittest.TestCase):
                 [TensorInput("a", (1,), "u8", b"x"),
                  TensorInput("b", (1,), "u8", b"y")],
                 limits=Limits(max_tensors=1))
+
+    def test_int_subclass_lying_comparisons_cannot_bypass_gates(self):
+        # Round 39: int/str subclasses lying in comparisons or
+        # forging hash/eq identity passed isinstance gates.
+        from hpsi.format import Limits
+
+        class NeverLess(int):
+            def __lt__(self, other):
+                return False
+
+            def __le__(self, other):
+                return True
+
+            def __gt__(self, other):
+                return False
+
+            def __ge__(self, other):
+                return True
+
+        class AlwaysInRange(int):
+            def __lt__(self, other):
+                return True
+
+            def __le__(self, other):
+                return True
+
+            def __gt__(self, other):
+                return False
+
+            def __ge__(self, other):
+                return True
+
+        two = [TensorInput("a", (4,), "u8", b"abcd"),
+               TensorInput("b", (4,), "u8", b"efgh")]
+        # Before: cap field NeverLess(1) made `2 > cap` False and
+        # two tensors built past max_tensors=1.
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            Limits(max_tensors=NeverLess(1))
+        # Before: block_size NeverLess(0) leaked raw
+        # ZeroDivisionError; NeverLess(10**9) built over the cap.
+        for bad in (NeverLess(0), NeverLess(10 ** 9)):
+            with self.assertRaisesRegex(WriterInputError,
+                                        "block_size must be an int"):
+                build_container(two[:1], block_size=bad)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.hpsi"
+            # Before: mode AlwaysInRange(0o1755) passed 0..0o777
+            # and fchmod applied the sticky bit.
+            with self.assertRaisesRegex(WriterInputError,
+                                        "mode must be an int"):
+                write_container(path, two[:1],
+                                mode=AlwaysInRange(0o1755))
+            self.assertFalse(path.exists())
+            path.write_bytes(build_container(two))
+            with HpsiReader.open(path) as reader:
+                # Before: locate_flat(999) returned a payload
+                # offset outside the tensor/file.
+                with self.assertRaisesRegex(KeyError, "not an int"):
+                    reader.locate_flat("a", AlwaysInRange(999))
+                with self.assertRaisesRegex(KeyError, "outside"):
+                    reader.locate("a", [AlwaysInRange(999)])
+                with self.assertRaisesRegex(KeyError, "non-negative"):
+                    reader.read_range("a", 0, NeverLess(-1))
+
+                class ForgeInt(int):
+                    def __hash__(self):
+                        return hash(0)
+
+                    def __eq__(self, other):
+                        return other == 0
+
+                class ForgeStr(str):
+                    def __hash__(self):
+                        return hash("a")
+
+                    def __eq__(self, other):
+                        return other == "a"
+
+                # Before: id 999 read block 0; name "zzz" resolved
+                # to tensor "a" via forged hash/eq.
+                with self.assertRaisesRegex(KeyError, "unknown block"):
+                    reader.read_block(ForgeInt(999))
+                with self.assertRaisesRegex(KeyError, "has no block"):
+                    reader.read_tensor_block("a", ForgeInt(999))
+                with self.assertRaisesRegex(KeyError, "has no block"):
+                    reader.block_summary("a", ForgeInt(999))
+                with self.assertRaisesRegex(KeyError, "unknown tensor"):
+                    reader.tensor(ForgeStr("zzz"))
+
+                class ShiftCoords(list):
+                    def __init__(self):
+                        super().__init__([0])
+                        self.n = 0
+
+                    def __iter__(self):
+                        self.n += 1
+                        return iter([0] if self.n == 1 else [3])
+
+                # Before: located coord 0, reported coords [3].
+                with self.assertRaisesRegex(KeyError, "rank !="):
+                    reader.locate("a", ShiftCoords())
+                # Controls: exact int/str/list unchanged.
+                self.assertEqual(reader.read_block(0), b"abcd")
+                self.assertEqual(reader.tensor("a").name, "a")
+                self.assertEqual(
+                    reader.locate("a", [3])["coords"], [3])
+                self.assertEqual(reader.read_range("a", 1, 2), b"bc")
+        self.assertTrue(build_container(two, block_size=2,
+                                        limits=Limits(max_tensors=2)))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "y.hpsi"
+            write_container(path, two[:1], mode=0o640)
+            self.assertEqual(
+                stat.S_IMODE(path.stat().st_mode), 0o640)

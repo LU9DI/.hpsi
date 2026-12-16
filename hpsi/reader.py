@@ -459,7 +459,10 @@ class HpsiReader:
     def tensor(self, name: str) -> TensorDescriptor:
         # Non-str/unhashable names fail closed as unknown, like every
         # other entry point, instead of leaking TypeError.
-        if not isinstance(name, str):
+        # Exact type (round 39): a str subclass with forged
+        # __hash__/__eq__ resolved a name never in the container
+        # ("zzz") to tensor "a".
+        if type(name) is not str:
             raise KeyError(f"unknown tensor {name!r}")
         try:
             return self._tensor_by_name[name]
@@ -471,7 +474,9 @@ class HpsiReader:
         # bool/float alias int keys (True == 1 == 1.0): reject like
         # read_tensor_block/locate_flat instead of silently reading
         # block 1 for a non-int id.
-        if isinstance(block_id, bool) or not isinstance(block_id, int):
+        # Exact type (round 39): an int subclass with forged
+        # __hash__/__eq__ read block 0 for id 999.
+        if type(block_id) is not int:
             raise KeyError(f"unknown block id {block_id!r}")
         try:
             block = self._block_by_id[block_id]
@@ -486,7 +491,7 @@ class HpsiReader:
 
     def read_tensor_block(self, tensor_name: str, block_index: int) -> bytes:
         tensor = self.tensor(tensor_name)
-        if isinstance(block_index, bool) or not isinstance(block_index, int):
+        if type(block_index) is not int:  # round 39: forged identity
             raise KeyError(f"tensor {tensor_name!r} has no block {block_index!r}")
         block = self._block_by_position.get((tensor.tensor_id, block_index))
         if block is None:
@@ -553,7 +558,10 @@ class HpsiReader:
     def locate_flat(self, tensor_name: str, flat_index: int) -> dict:
         """Locate one element by flat (row-major) index, metadata only."""
         tensor = self.tensor(tensor_name)
-        if isinstance(flat_index, bool) or not isinstance(flat_index, int):
+        # Exact type (round 39): a lying-comparison int subclass
+        # passed 0 <= 999 < 4 and locate_flat returned a payload
+        # offset outside the tensor/file.
+        if type(flat_index) is not int:
             raise KeyError(f"flat index {flat_index!r} is not an int")
         count = tensor.logical_bytes // DTYPE_SIZES[DTYPE_IDS[tensor.dtype]][1]
         if not 0 <= flat_index < count:
@@ -583,7 +591,9 @@ class HpsiReader:
     def locate(self, tensor_name: str, coords: tuple[int, ...]) -> dict:
         """Locate one element by coordinates (row-major strides)."""
         tensor = self.tensor(tensor_name)
-        if not isinstance(coords, (tuple, list)):
+        # Exact container (round 39): a shifting-__iter__ list
+        # located coord 0 but reported coords [3].
+        if type(coords) not in (tuple, list):
             raise KeyError(
                 f"coords {coords!r} rank != shape {tensor.shape!r}")
         if len(coords) != len(tensor.shape):
@@ -591,8 +601,7 @@ class HpsiReader:
                 f"coords {coords!r} rank != shape {tensor.shape!r}")
         flat = 0
         for coord, dim in zip(coords, tensor.shape):
-            if isinstance(coord, bool) or not isinstance(coord, int) \
-                    or not 0 <= coord < dim:
+            if type(coord) is not int or not 0 <= coord < dim:
                 raise KeyError(
                     f"coord {coord!r} outside 0..{dim - 1} "
                     f"for tensor {tensor_name!r}")
@@ -605,8 +614,7 @@ class HpsiReader:
         """Exact logical byte range; reads only overlapping blocks."""
         tensor = self.tensor(tensor_name)
         for value, what in ((start, "start"), (length, "length")):
-            if isinstance(value, bool) or not isinstance(value, int) \
-                    or value < 0:
+            if type(value) is not int or value < 0:
                 raise KeyError(f"{what} {value!r} is not a non-negative int")
         if start + length > tensor.logical_bytes:
             raise KeyError(
@@ -634,7 +642,7 @@ class HpsiReader:
     def block_summary(self, tensor_name: str, block_index: int) -> dict:
         """Per-block summary from the directory alone; no payload read."""
         tensor = self.tensor(tensor_name)
-        if isinstance(block_index, bool) or not isinstance(block_index, int):
+        if type(block_index) is not int:  # round 39: forged identity
             raise KeyError(
                 f"tensor {tensor_name!r} has no block {block_index!r}")
         block = self._block_by_position.get((tensor.tensor_id, block_index))

@@ -132,7 +132,11 @@ class Limits:
                      "max_tensor_bytes", "max_rank", "max_dimension",
                      "max_name_bytes"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            # Exact type (round 39): an int-subclass cap with lying
+            # __lt__ passed value < 1 and then made every
+            # `actual > cap` check False, disabling the cap
+            # (max_tensors=1 built two tensors).
+            if type(value) is not int or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
 
 

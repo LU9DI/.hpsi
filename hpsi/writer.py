@@ -94,7 +94,10 @@ def _plan_container(
     # follow_symlinks/no_clobber.
     if not isinstance(allow_reserved_names, bool):
         raise TypeError("allow_reserved_names must be a bool")
-    if isinstance(block_size, bool) or not isinstance(block_size, int):
+    # Exact type (round 39): an int subclass with lying comparisons
+    # passed the range gate as 0 (raw ZeroDivisionError in planning)
+    # and as 10**9 (over MAX_BLOCK_SIZE, accepted).
+    if type(block_size) is not int:
         raise WriterInputError("block_size must be an int")
     if not (1 <= block_size <= MAX_BLOCK_SIZE):
         raise WriterInputError(f"block_size {block_size} outside 1..{MAX_BLOCK_SIZE}")
@@ -347,7 +350,10 @@ def _target_mode(destination: Path, mode: int | None) -> int:
     not the ``0o600`` ``mkstemp`` creates the temp file with.
     """
     if mode is not None:
-        if isinstance(mode, bool) or not isinstance(mode, int):
+        # Exact type (round 39): a lying-comparison int subclass
+        # carried mode 0o1755 past the 0..0o777 gate and fchmod
+        # applied the sticky bit the cap exists to refuse.
+        if type(mode) is not int:
             raise WriterInputError("mode must be an int or None")
         if not (0 <= mode <= 0o777):
             raise WriterInputError(f"mode {mode:#o} outside 0..0o777")

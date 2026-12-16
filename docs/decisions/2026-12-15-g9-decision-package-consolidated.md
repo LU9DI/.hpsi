@@ -699,3 +699,31 @@ SHA-256: `hpsi/format.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 39, 2026-12-16)
+
+Round 38 pushed as remote snapshot `bd3d405` over `b96dbc5`
+(connector approval granted, no force/merge). Round 39
+(`2026-12-16-pregate-purpose-evidence-39.md`, local on top of
+`525dc8d`): int-subclass `Limits` cap with lying `__lt__`
+disabled `max_tensors=1` (two tensors built); lying
+`block_size` passed as 0 (raw ZeroDivisionError) and 10**9
+(over cap); lying `mode` 0o1755 applied the sticky bit past
+0..0o777; reader `locate_flat` 999 returned an out-of-file
+payload offset, forged hash/eq read block 0 for id 999 and
+resolved name "zzz" to "a", shifting coords reported [3] for
+coord 0. Int/str/container gates now exact-type. No
+format/codec change.
+Directed 133 tests OK, 6 skipped (ML-DSA absent here); wider run
+86 OK, 11 skipped.
+SHA-256: `hpsi/format.py`
+`536614512b64d0228d19f022dfbc2be8dde4b95721f92a89516f26a8e419f9a4`;
+`hpsi/reader.py`
+`ca69fe3628ee250716482460ce64bf7dbbdd92a36ed0f7791ea8f77f307a19b2`;
+`hpsi/writer.py`
+`e9716f467364d187d615efd9376bbb4e5bae125e0c7b5f00985c7fa6e9c99668`;
+`tests/test_file_io_hardening.py`
+`3f628d69c32f65c8fb39772b4f811ba8b5d8cd8d6408043a1b90456dac1dbfbd`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
