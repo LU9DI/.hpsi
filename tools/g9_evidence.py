@@ -10,6 +10,14 @@ or green CI. Updating evidence requires updating the manifest in the
 same reviewed change; the manifest is an integrity pin, not a
 signature, so the no-GO / CI-not-green expectations are also pinned
 in code here and in `tools/g9_gate.py`. Stdlib only, no network.
+
+Repo provenance (not invented backlog): generalizes the G9 package's
+"Verifiable state snapshot" with "SHA-256 of decision inputs"
+(`docs/decisions/2026-12-15-g9-decision-package-consolidated.md`)
+and the ideas inventory's Feature 024 pattern (manifest regenerated
+byte-identical, digests checked; `docs/ideas-inventory-2026-12-11.md`),
+combined with the Gemini/GPT fail-closed gate direction of PR #123.
+This is an evidence manifest, not the deferred format manifest v3.
 """
 import argparse
 import hashlib

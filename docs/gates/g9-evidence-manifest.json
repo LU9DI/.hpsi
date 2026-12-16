@@ -29,8 +29,8 @@
       "id": "evidence-verifier",
       "path": "tools/g9_evidence.py",
       "kind": "verifier",
-      "size_bytes": 6535,
-      "sha256": "9b9bb8ed5da794c84dd2289b1711999e400e2a3ef1c9fce849e89bf409b6f46d"
+      "size_bytes": 7008,
+      "sha256": "bfa6073a0d485d566ded5c2d34343502fdea8181d467ec16078a9b9c2987b6c2"
     },
     {
       "id": "g9-gate-verifier",
