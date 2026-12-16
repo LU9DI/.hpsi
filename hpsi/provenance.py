@@ -690,8 +690,12 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     # Duck-typed tensors leaked AttributeError on t.name (and a
     # duck with name/shape/dtype/data would be hashed/signed before
     # the writer's TensorInput gate refused it); mirror that gate.
+    # Exact type (round 34, mirror round 33): a TensorInput subclass
+    # with a data property returning 4 bytes at validation and 8 at
+    # hashing signed a manifest with logical_bytes=4 over the 8-byte
+    # hash -- inconsistent, never verifiable.
     if not isinstance(tensors, (list, tuple)) or any(
-            not isinstance(t, TensorInput) for t in tensors):
+            type(t) is not TensorInput for t in tensors):
         raise ProvenanceError(
             "tensors must be a list/tuple of TensorInput")
     tensors = list(tensors)

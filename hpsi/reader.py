@@ -68,7 +68,7 @@ class HpsiReader:
         # Mirror writer/kernel: a duck-typed limits object bypasses
         # Limits.__post_init__, so inf/bool caps could silently
         # disable the allocation limits (FR-009).
-        if not isinstance(limits, Limits):
+        if type(limits) is not Limits:  # round 34: subclass caps
             raise TypeError("limits must be a Limits instance")
         self._handle = handle
         self._limits = limits

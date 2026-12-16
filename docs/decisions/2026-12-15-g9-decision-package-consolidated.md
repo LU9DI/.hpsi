@@ -579,3 +579,28 @@ SHA-256: `hpsi/provenance.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 34, 2026-12-15)
+
+Round 33 pushed as remote snapshot `9a222e0` over `2bca55d`
+(connector approval granted, no force/merge). Round 34
+(`2026-12-15-pregate-purpose-evidence-34.md`, local on top of
+`39d55a7`): `TensorInput` subclass with shifting `data` signed
+`logical_bytes=4` over an 8-byte hash, and `Limits`/`KernelLimits`
+subclass properties could return inf caps after validation; all
+gates now exact-type. No format/codec change.
+Directed 126 tests OK, 6 skipped (ML-DSA absent here); wider run
+86 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`41c6b2299c1137e6a5de3a0f378a1710c4b4d9e2aa6de2fbc7bf9c84b12bfdd0`;
+`hpsi/writer.py`
+`b04da274f1433f26107d6325dde62bb80fa997b44cc0172a0c122a26de14f839`;
+`hpsi/reader.py`
+`81097aee6d345c798e0c4617b3e99058d46513977632eb85320464338fe1753e`;
+`hpsi/codec.py`
+`e53537121cfa4b1a0eafd25e860ab25e1a50c14848b74fd957063d1480bead4b`;
+`tests/test_file_io_hardening.py`
+`ed41228bb7afb363b5add587e038405dfebe83a5e312a95636580e401f614cc4`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

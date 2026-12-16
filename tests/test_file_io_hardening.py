@@ -1498,3 +1498,67 @@ class ExactTypeGateTests(unittest.TestCase):
         with self.assertRaisesRegex(provenance.ProvenanceError,
                                     "reader must be an HpsiReader"):
             provenance.provenance_overhead_bytes(Fabricated())
+
+
+class ExactTypeInputTests(unittest.TestCase):
+    """Round 34: subclasses must not mutate validated inputs/caps."""
+
+    def test_tensor_subclass_data_cannot_change_after_validation(self):
+        from hpsi import provenance
+
+        class Shifting(TensorInput):
+            @property
+            def data(self):
+                n = self.__dict__.get("_n", 0) + 1
+                self.__dict__["_n"] = n
+                return b"AAAA" if n < 5 else b"BBBBBBBB"
+
+            @data.setter
+            def data(self, value):
+                pass
+
+        evil = Shifting("w", (4,), "u8", b"AAAA")
+        # Before: validation saw 4 bytes, hashing 8, manifest would
+        # sign logical_bytes=4 over the 8-byte hash (crypto load hit).
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "list/tuple of TensorInput"):
+            provenance.sign_container_tensors([evil], [object()])
+        with self.assertRaisesRegex(WriterInputError, "TensorInput"):
+            build_container([Shifting("w", (4,), "u8", b"AAAA")])
+
+    def test_limits_subclass_cannot_raise_caps(self):
+        import io
+
+        from hpsi.codec import KernelLimits, _check_kernel_limits
+        from hpsi.format import Limits
+
+        class Lax(Limits):
+            @property
+            def max_tensors(self):
+                # Valid during __post_init__, inf when caps are read.
+                n = self.__dict__.get("_n", 0) + 1
+                self.__dict__["_n"] = n
+                return 100_000 if n == 1 else float("inf")
+
+            @max_tensors.setter
+            def max_tensors(self, value):
+                pass
+
+        with self.assertRaisesRegex(WriterInputError, "Limits"):
+            build_container(TENSORS, limits=Lax())
+        with self.assertRaisesRegex(TypeError, "Limits"):
+            HpsiReader(io.BytesIO(b""), limits=Lax())
+
+        class LaxKernel(KernelLimits):
+            @property
+            def max_m(self):
+                n = self.__dict__.get("_n", 0) + 1
+                self.__dict__["_n"] = n
+                return 1 << 20 if n == 1 else float("inf")
+
+            @max_m.setter
+            def max_m(self, value):
+                pass
+
+        with self.assertRaisesRegex(TypeError, "KernelLimits"):
+            _check_kernel_limits(LaxKernel(), 1, 1, 1)

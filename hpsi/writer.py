@@ -98,7 +98,9 @@ def _plan_container(
         raise WriterInputError("block_size must be an int")
     if not (1 <= block_size <= MAX_BLOCK_SIZE):
         raise WriterInputError(f"block_size {block_size} outside 1..{MAX_BLOCK_SIZE}")
-    if not isinstance(limits, Limits):
+    # Exact type (round 34): a Limits subclass property can return
+    # inf caps after __post_init__ validated finite ones.
+    if type(limits) is not Limits:
         raise WriterInputError("limits must be a Limits instance")
     if not isinstance(tensors, (list, tuple)):
         raise WriterInputError("tensors must be a list/tuple of TensorInput")
@@ -106,7 +108,7 @@ def _plan_container(
         raise WriterInputError("tensor count exceeds limit")
     normalized: list[tuple[str, tuple[int, ...], str, memoryview]] = []
     for tensor in tensors:
-        if not isinstance(tensor, TensorInput):
+        if type(tensor) is not TensorInput:  # round 34: see provenance
             raise WriterInputError("each tensor must be a TensorInput")
         if not is_valid_tensor_name(tensor.name):
             raise WriterInputError(f"invalid tensor name {tensor.name!r}")

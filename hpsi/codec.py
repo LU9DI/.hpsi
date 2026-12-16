@@ -240,7 +240,7 @@ def _check_kernel_limits(limits: KernelLimits | None, m: int, n: int,
                          batch: int, stages: int = 1) -> None:
     if limits is None:
         return
-    if not isinstance(limits, KernelLimits):
+    if type(limits) is not KernelLimits:  # round 34: subclass caps
         raise TypeError("limits must be a KernelLimits or None")
     for name, value, cap in (
         ("m", m, limits.max_m),
