@@ -73,6 +73,10 @@ def strict_json_loads(raw):
     canonical re-encoding cannot represent as JSON and which
     poison equality checks (NaN != NaN). Raises
     IdentityError/ValueError."""
+    if not isinstance(raw, (str, bytes, bytearray)):
+        raise IdentityError(
+            "JSON input must be str/bytes; "
+            "rejected before identity checks")
     def hook(pairs):
         obj = {}
         for key, value in pairs:
@@ -132,6 +136,16 @@ def check_identity_claims(claims) -> None:
     distinct entries is rejected with the D4 message. Deterministic
     and document-order invariant: claims are sorted before checking,
     so inverted documents yield the identical message."""
+    # Malformed claims fail closed whole-message, never a bare
+    # TypeError/ValueError from unpacking/sorting (round 30); a bare
+    # string/dict would otherwise iterate per-character/per-key.
+    if not isinstance(claims, (list, tuple)) or any(
+            not isinstance(claim, (list, tuple)) or len(claim) != 2
+            or not all(isinstance(part, str) for part in claim)
+            for claim in claims):
+        raise IdentityError("malformed identity claim list; "
+                            "one name belongs to one parameter")
+    _reject_surrogates([part for claim in claims for part in claim])
     seen = {}
     for name, entry in sorted(claims):
         owner = seen.setdefault(name, entry)

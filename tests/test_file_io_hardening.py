@@ -692,9 +692,20 @@ class ProvenanceMalformedTypeTests(unittest.TestCase):
 
         policy = provenance.ProvenancePolicy(
             ("ed25519",), require_hybrid=False)
+        # Round 28: key identity is isinstance against the backend
+        # classes, so the stub must present its key class AS the
+        # backend class (a same-named spoof is now refused).
+        ed25519 = SimpleNamespace(
+            Ed25519PrivateKey=type("Ed25519PrivateKey", (), {}),
+            Ed25519PublicKey=Ed25519PublicKey)
+        mldsa = SimpleNamespace(**{
+            f"MLDSA{level}{kind}Key": type(
+                f"MLDSA{level}{kind}Key", (), {})
+            for level in (44, 65, 87)
+            for kind in ("Private", "Public")})
         with mock.patch.object(
                 provenance, "_load_crypto",
-                return_value=(None, None, serialization,
+                return_value=(ed25519, mldsa, serialization,
                               InvalidSignature)):
             return provenance.verify_envelope(
                 envelope, (Ed25519PublicKey(),), policy)
@@ -914,3 +925,425 @@ class TypeConfusionTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("duplicate --claim", err.getvalue())
             self.assertFalse(out.exists())
+
+
+class BoolFlagTypeConfusionTests(unittest.TestCase):
+    """Round 26: truthiness is not consent on security flags."""
+
+    RESERVED = [TensorInput("hpsi.provenance.envelope", (1,), "u8", b"x")]
+
+    def test_allow_reserved_names_must_be_bool(self):
+        for value in ("false", "true", 1, 0, 0.0, None, [], [True]):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                        TypeError, "allow_reserved_names must be a bool"):
+                    build_container(self.RESERVED,
+                                    allow_reserved_names=value)
+        # Controls: explicit True claims, explicit False refuses
+        # with the reserved-name whole message.
+        self.assertTrue(build_container(self.RESERVED,
+                                        allow_reserved_names=True))
+        with self.assertRaisesRegex(WriterInputError, "reserved tensor"):
+            build_container(self.RESERVED, allow_reserved_names=False)
+
+    def test_write_container_flag_checked_before_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out.hpsi"
+            dest.write_bytes(b"previous")
+            with self.assertRaisesRegex(
+                    TypeError, "allow_reserved_names must be a bool"):
+                write_container(dest, TENSORS, allow_reserved_names="false")
+            self.assertEqual(dest.read_bytes(), b"previous")
+
+    def test_require_hybrid_must_be_bool(self):
+        from hpsi import provenance
+        for value in (0, 1, None, "", "false"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                        ValueError, "require_hybrid must be a bool"):
+                    provenance.ProvenancePolicy(
+                        allowed_algorithms=("ed25519",),
+                        require_hybrid=value)
+        # Controls: explicit False is the only way to allow single;
+        # explicit True still rejects it at construction.
+        policy = provenance.ProvenancePolicy(
+            allowed_algorithms=("ed25519",), require_hybrid=False)
+        self.assertEqual(policy.check("ed25519"), ("ed25519",))
+        with self.assertRaisesRegex(ValueError, "require_hybrid"):
+            provenance.ProvenancePolicy(
+                allowed_algorithms=("ed25519",), require_hybrid=True)
+
+    def test_allowed_algorithms_must_be_sequence_of_names(self):
+        from hpsi import provenance
+        for value in ("ed25519+mldsa65", b"ed25519", None, 1, (),
+                      iter(("ed25519+mldsa65",))):
+            with self.subTest(value=repr(value)):
+                with self.assertRaisesRegex(
+                        ValueError, "allowed_algorithms"):
+                    provenance.ProvenancePolicy(allowed_algorithms=value)
+        # Control: default policy unchanged.
+        self.assertEqual(provenance.ProvenancePolicy().check(
+            "ed25519+mldsa65"), ("ed25519", "mldsa65"))
+
+
+class ProvenancePolicyIntegrityTests(unittest.TestCase):
+    """Round 27: a constructed policy cannot be rewritten by alias."""
+
+    def test_allowed_algorithms_list_is_copied_not_aliased(self):
+        from hpsi import provenance
+        allowed = ["ed25519+mldsa65"]
+        policy = provenance.ProvenancePolicy(allowed_algorithms=allowed)
+        # Mutating the caller-held list used to rewrite the exact
+        # allow-list: the weaker hybrid passed, the configured
+        # algorithm was rejected.
+        allowed[:] = ["ed25519+mldsa44"]
+        self.assertEqual(policy.allowed_algorithms,
+                         ("ed25519+mldsa65",))
+        self.assertEqual(policy.check("ed25519+mldsa65"),
+                         ("ed25519", "mldsa65"))
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "not allowed by policy"):
+            policy.check("ed25519+mldsa44")
+        hash(policy)  # list-backed frozen policy was unhashable
+
+    def test_non_policy_rejected_fail_closed(self):
+        from hpsi import provenance
+
+        class Permissive:
+            def check(self, algorithm):
+                return ("ed25519",)
+
+        for value in (False, True, "strict", 0, Permissive()):
+            with self.subTest(value=repr(value)):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError,
+                        "policy must be a ProvenancePolicy"):
+                    provenance.verify_envelope({}, (), policy=value)
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError,
+                        "policy must be a ProvenancePolicy"):
+                    provenance.verify_container_file(
+                        "does-not-exist.hpsi", (), policy=value)
+        # Control: None still means the default policy (reaches the
+        # crypto/envelope stage, not the policy refusal).
+        with self.assertRaises(provenance.ProvenanceError) as ctx:
+            provenance.verify_envelope({}, (), policy=None)
+        self.assertNotIn("policy must be", str(ctx.exception))
+
+    def test_claims_must_be_dict_or_none_not_silently_dropped(self):
+        from hpsi import provenance
+        for value in ([], 0, False, "", "producer=x", [("k", "v")]):
+            with self.subTest(value=repr(value)):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError,
+                        "claims must be a dict or None"):
+                    provenance.sign_container_tensors(
+                        TENSORS, (), claims=value)
+        # Controls: None/{} keep the existing path (refused later for
+        # missing keys/crypto, not for claims type).
+        for value in (None, {}):
+            with self.assertRaises(provenance.ProvenanceError) as ctx:
+                provenance.sign_container_tensors(
+                    TENSORS, (), claims=value)
+            self.assertNotIn("claims must be", str(ctx.exception))
+
+
+class KeyIdentityTests(unittest.TestCase):
+    """Round 28: key identity is isinstance, never the class name.
+
+    A spoof class named Ed25519PublicKey with a no-op verify() and
+    attacker-chosen public_bytes() passed as a pinned trusted key
+    and verified a forged envelope; a spoof Ed25519PrivateKey could
+    mint one. Private/public were also interchangeable until an
+    AttributeError leaked.
+    """
+
+    def _backend(self):
+        import hashlib
+
+        class InvalidSignature(Exception):
+            pass
+
+        class Ed25519PublicKey:
+            def __init__(self, raw=b"\x01" * 32, accept=False):
+                self.raw, self.accept = raw, accept
+
+            def public_bytes(self, encoding, fmt):
+                return self.raw
+
+            def verify(self, signature, message):
+                if not self.accept:
+                    raise InvalidSignature
+
+        class Ed25519PrivateKey:
+            def __init__(self, raw=b"\x01" * 32):
+                self.raw = raw
+
+            def public_key(self):
+                return Ed25519PublicKey(self.raw, accept=True)
+
+            def sign(self, message):
+                return b"\x02" * 64
+
+            def private_bytes(self, *args):
+                return b"\x03" * 32
+
+        mldsa = SimpleNamespace(**{
+            f"MLDSA{level}{kind}Key": type(
+                f"MLDSA{level}{kind}Key", (), {})
+            for level in (44, 65, 87)
+            for kind in ("Private", "Public")})
+        backend = (SimpleNamespace(
+                       Ed25519PrivateKey=Ed25519PrivateKey,
+                       Ed25519PublicKey=Ed25519PublicKey),
+                   mldsa,
+                   SimpleNamespace(
+                       Encoding=SimpleNamespace(Raw="raw"),
+                       PublicFormat=SimpleNamespace(Raw="raw"),
+                       PrivateFormat=SimpleNamespace(Raw="raw"),
+                       NoEncryption=lambda: None),
+                   InvalidSignature)
+        return backend, Ed25519PrivateKey, Ed25519PublicKey, hashlib
+
+    def test_spoof_named_key_cannot_verify_forged_envelope(self):
+        import base64
+        from hpsi import provenance
+        backend, _, genuine_public, hashlib = self._backend()
+
+        class Ed25519PublicKey:  # spoof: same name, no-op verify
+            def public_bytes(self, encoding, fmt):
+                return b"\x01" * 32
+
+            def verify(self, signature, message):
+                pass
+
+        envelope = {
+            "kind": provenance.ENVELOPE_KIND, "version": 1,
+            "algorithm": "ed25519", "manifest": {"x": 1},
+            "signatures": [{
+                "algorithm": "ed25519",
+                "key_fingerprint": hashlib.sha256(
+                    b"\x01" * 32).hexdigest(),
+                "signature": base64.b64encode(
+                    b"\x00" * 64).decode("ascii")}]}
+        policy = provenance.ProvenancePolicy(
+            allowed_algorithms=("ed25519",), require_hybrid=False)
+        with mock.patch.object(provenance, "_load_crypto",
+                               return_value=backend):
+            with self.assertRaisesRegex(
+                    provenance.ProvenanceError,
+                    "unsupported public key type"):
+                provenance.verify_envelope(
+                    envelope, (Ed25519PublicKey(),), policy)
+            # Controls: genuine key, bad signature refused; genuine
+            # key accepting returns the manifest.
+            with self.assertRaisesRegex(provenance.ProvenanceError,
+                                        "does not verify"):
+                provenance.verify_envelope(
+                    envelope, (genuine_public(),), policy)
+            self.assertEqual(
+                provenance.verify_envelope(
+                    envelope, (genuine_public(accept=True),), policy),
+                {"x": 1})
+
+    def test_spoof_and_wrong_kind_keys_refused_everywhere(self):
+        from hpsi import provenance
+        backend, genuine_private, genuine_public, _ = self._backend()
+
+        class Ed25519PrivateKey:  # spoof: mints arbitrary signatures
+            def public_key(self):
+                return genuine_public()
+
+            def sign(self, message):
+                return b"\x02" * 64
+
+        with mock.patch.object(provenance, "_load_crypto",
+                               return_value=backend):
+            for call in (
+                    lambda: provenance.sign_manifest(
+                        {"x": 1}, (Ed25519PrivateKey(),)),
+                    lambda: provenance.public_keys(
+                        (Ed25519PrivateKey(),)),
+                    lambda: provenance.export_private_keys(
+                        (Ed25519PrivateKey(),)),
+                    lambda: provenance.sign_manifest(
+                        {"x": 1}, (genuine_public(),)),
+                    lambda: provenance.public_keys((genuine_public(),)),
+                    lambda: provenance.export_public_keys(
+                        (genuine_private(),)),
+                    lambda: provenance.key_fingerprint(
+                        genuine_private())):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError,
+                        "unsupported (private|public) key type"):
+                    call()
+            # Controls: genuine keys keep working.
+            envelope = provenance.sign_manifest(
+                {"x": 1}, (genuine_private(),))
+            self.assertEqual(envelope["algorithm"], "ed25519")
+            self.assertEqual(
+                len(provenance.public_keys((genuine_private(),))), 1)
+            self.assertEqual(
+                provenance.export_public_keys(
+                    (genuine_public(),))["algorithm"], "ed25519")
+
+    def test_sign_container_file_no_clobber_must_be_bool_early(self):
+        from hpsi import provenance
+        for value in ("false", 1, None):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                        TypeError, "no_clobber must be a bool"):
+                    provenance.sign_container_file(
+                        "does-not-exist.hpsi", "out.hpsi", (),
+                        no_clobber=value)
+
+
+class EntryPointIdentityTests(unittest.TestCase):
+    """Round 29: duck-typed containers fail closed at provenance
+    entry points. None/int key collections leaked raw TypeError, a
+    bare string/dict iterated per-character/per-key, duck tensors
+    leaked AttributeError on .name (or were hashed before the
+    writer's TensorInput gate), and duck readers leaked
+    AttributeError on .tensors (mirror rounds 26-28).
+    """
+
+    def test_key_collections_must_be_key_iterables(self):
+        from hpsi import provenance
+        for value in (None, 123, "ab", b"ab", {"a": 1}):
+            with self.subTest(value=repr(value)):
+                for call in (
+                        lambda: provenance.public_keys(value),
+                        lambda: provenance.export_private_keys(value),
+                        lambda: provenance.export_public_keys(value),
+                        lambda: provenance.sign_manifest({}, value)):
+                    with self.assertRaisesRegex(
+                            provenance.ProvenanceError,
+                            "private_keys|public_keys"):
+                        call()
+                if value is not None:  # None = no pinned keys, below
+                    with self.assertRaisesRegex(
+                            provenance.ProvenanceError,
+                            "trusted_public_keys"):
+                        provenance.verify_envelope({}, value)
+        # Controls: tuple/list/generator collections pass the gate
+        # (refused later, empty, not for collection type); trusted
+        # None keeps the pinned-keys refusal.
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "non-empty"):
+            provenance.export_public_keys(iter(()))
+        with self.assertRaises(provenance.ProvenanceError) as ctx:
+            provenance.verify_envelope({}, None)
+        self.assertNotIn("trusted_public_keys must", str(ctx.exception))
+
+    def test_tensors_and_reader_must_be_real(self):
+        import io
+        from hpsi import provenance
+        for value in (None, "w", [object()], [{"name": "w"}],
+                      [TensorInput("w", (1,), "u8", b"a"), object()]):
+            with self.subTest(value=repr(value)):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError,
+                        "list/tuple of TensorInput"):
+                    provenance.sign_container_tensors(value, ())
+        for value in (None, object(), "reader"):
+            with self.subTest(value=repr(value)):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "HpsiReader instance"):
+                    provenance.verify_container_reader(value, ())
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "HpsiReader instance"):
+                    provenance.provenance_overhead_bytes(value)
+        # Controls: real tensors reach the keys refusal; a real
+        # unsigned reader has zero provenance overhead.
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "private_keys"):
+            provenance.sign_container_tensors(TENSORS, None)
+        with HpsiReader(io.BytesIO(build_container(TENSORS))) as reader:
+            self.assertEqual(
+                provenance.provenance_overhead_bytes(reader), 0)
+
+    def test_key_collection_checked_before_file_access(self):
+        from hpsi import provenance
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "private_keys"):
+            provenance.sign_container_file(
+                "does-not-exist.hpsi", "out.hpsi", None)
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "trusted_public_keys"):
+            provenance.verify_container_file(
+                "does-not-exist.hpsi", 123)
+
+
+class ValidationBeforeCryptoTests(unittest.TestCase):
+    """Round 30: malformed input refused as malformed, not masked by
+    absent crypto backend; non-dict envelope / malformed identity
+    claims / non-text JSON fail closed whole-message."""
+
+    def test_generate_algorithm_validated_before_crypto(self):
+        from hpsi import provenance
+        for bad in (None, 1, True, b"ed25519", ["ed25519"], "",
+                    "ED25519", "ed25519+ed25519", "mldsa65+ed25519"):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(provenance.ProvenanceError) as ctx:
+                    provenance.generate_signing_keys(bad)
+                self.assertNotIsInstance(
+                    ctx.exception,
+                    provenance.ProvenanceUnavailableError)
+
+    def test_load_key_file_schema_before_crypto(self):
+        from hpsi import provenance
+        for bad in (None, "x", b"x", [], 1, True, {"version": 1},
+                    {"kind": "k", "version": True,
+                     "algorithm": "ed25519", "keys": []}):
+            with self.subTest(bad=repr(bad)):
+                for loader in (provenance.load_private_keys,
+                               provenance.load_public_keys):
+                    with self.assertRaises(
+                            provenance.ProvenanceError) as ctx:
+                        loader(bad)
+                    self.assertNotIsInstance(
+                        ctx.exception,
+                        provenance.ProvenanceUnavailableError)
+
+    def test_verify_envelope_schema_before_crypto(self):
+        from hpsi import provenance
+        for bad in (None, "x", [], 1, {},
+                    {"kind": "k", "version": 1, "algorithm": "ed25519",
+                     "manifest": {}, "signatures": []}):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaises(provenance.ProvenanceError) as ctx:
+                    provenance.verify_envelope(bad, ())
+                self.assertNotIsInstance(
+                    ctx.exception,
+                    provenance.ProvenanceUnavailableError)
+
+    def test_envelope_tensor_bytes_requires_dict(self):
+        from hpsi import provenance
+        for bad in (None, "x", [], 1, True):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "must be a dict"):
+                    provenance.envelope_tensor_bytes(bad)
+        self.assertEqual(provenance.envelope_tensor_bytes({"a": 1}),
+                         len(b'{"a":1}'))
+
+    def test_identity_claims_and_strict_json_types(self):
+        from hpsi import identity
+        for bad in (None, "ab", {"a": 1}, 123, [1], [None],
+                    [("a",)], [("a", "b", "c")], [(1, "b")],
+                    [("a", None)], ["ab"]):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaisesRegex(
+                        identity.IdentityError, "malformed identity"):
+                    identity.check_identity_claims(bad)
+        # Controls: valid claims pass; cross-entry still D4 message.
+        identity.check_identity_claims([("a", "x"), ("b", "y")])
+        with self.assertRaises(identity.IdentityError):
+            identity.check_identity_claims([("a", "x"), ("a", "y")])
+        for bad in (None, 1, [], {"a": 1}):
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaisesRegex(
+                        identity.IdentityError, "str/bytes"):
+                    identity.strict_json_loads(bad)
+        self.assertEqual(identity.strict_json_loads(b'{"a":1}'),
+                         {"a": 1})

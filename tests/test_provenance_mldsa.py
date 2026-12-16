@@ -169,8 +169,16 @@ class ProvenanceFailClosedTests(unittest.TestCase):
                 side_effect=ProvenanceUnavailableError("absent")):
             with self.assertRaises(ProvenanceUnavailableError):
                 provenance.generate_signing_keys()
-            with self.assertRaises(ProvenanceUnavailableError):
+            # Round 30: malformed envelope refused as malformed
+            # before crypto; a schema-valid one still fails closed
+            # as unavailable when the backend is absent.
+            with self.assertRaises(ProvenanceError):
                 provenance.verify_envelope({}, ())
+            with self.assertRaises(ProvenanceUnavailableError):
+                provenance.verify_envelope(
+                    {"kind": provenance.ENVELOPE_KIND, "version": 1,
+                     "algorithm": "ed25519+mldsa65", "manifest": {},
+                     "signatures": [{}, {}]}, ())
 
     def test_hybrid_policy_rejects_single_algorithm_config(self):
         with self.assertRaises(ValueError):

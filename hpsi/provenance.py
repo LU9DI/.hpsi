@@ -143,14 +143,32 @@ class ProvenancePolicy:
     require_hybrid: bool = True
 
     def __post_init__(self):
-        if not self.allowed_algorithms:
-            raise ValueError("allowed_algorithms must be non-empty")
+        # Truthiness is not consent: require_hybrid=0/None/"" (e.g.
+        # a config value that was never a bool) used to switch the
+        # hybrid requirement off, configuring the downgrade away by
+        # accident -- exactly what this policy promises cannot
+        # happen. A bare string allowed_algorithms likewise iterated
+        # per-character instead of naming one algorithm.
+        if not isinstance(self.require_hybrid, bool):
+            raise ValueError("require_hybrid must be a bool")
+        if not isinstance(self.allowed_algorithms, (tuple, list)) \
+                or not self.allowed_algorithms:
+            raise ValueError(
+                "allowed_algorithms must be a non-empty tuple/list")
         for algorithm in self.allowed_algorithms:
             parts = _algorithm_components(algorithm)
             if self.require_hybrid and len(parts) != 2:
                 raise ValueError(
                     "require_hybrid policy cannot allow "
                     f"single-algorithm {algorithm!r}")
+        # Copy to a tuple: the frozen dataclass only blocks rebinding,
+        # so a caller-held list stayed aliased -- mutating it after
+        # construction rewrote the exact allow-list (e.g. swapping
+        # ed25519+mldsa65 for the weaker ed25519+mldsa44, which then
+        # passed check() while the configured algorithm was rejected)
+        # and made the policy unhashable.
+        object.__setattr__(self, "allowed_algorithms",
+                           tuple(self.allowed_algorithms))
 
     def check(self, algorithm: str) -> tuple:
         parts = _algorithm_components(algorithm)
@@ -165,15 +183,76 @@ class ProvenancePolicy:
         return parts
 
 
-def _key_algorithm(key) -> str:
-    name = type(key).__name__
-    if name in ("Ed25519PrivateKey", "Ed25519PublicKey"):
-        return "ed25519"
+def _checked_policy(policy) -> ProvenancePolicy:
+    """None -> default policy; anything else must be a real policy.
+
+    A duck-typed object with a permissive check() bypassed the
+    allow-list/hybrid rules entirely, and policy=False/"strict"
+    leaked AttributeError instead of failing closed (mirror of the
+    Limits isinstance gate in reader/writer).
+    """
+    if policy is None:
+        return ProvenancePolicy()
+    if not isinstance(policy, ProvenancePolicy):
+        raise ProvenanceError(
+            "policy must be a ProvenancePolicy instance or None")
+    return policy
+
+
+def _checked_key_collection(keys, label) -> tuple:
+    """A key collection must be an iterable of keys, nothing else.
+
+    None/int leaked raw TypeError from tuple()/iteration, and a
+    bare string/dict iterated per-character/per-key into the key
+    identity gate (mirror of the round-26/27 container refusals).
+    Generators keep working: they are materialised once here.
+    """
+    if keys is None or isinstance(keys, (str, bytes, bytearray, dict)):
+        raise ProvenanceError(f"{label} must be a tuple/list of keys")
+    try:
+        return tuple(keys)
+    except TypeError as exc:
+        raise ProvenanceError(
+            f"{label} must be a tuple/list of keys") from exc
+
+
+def _checked_reader(reader) -> HpsiReader:
+    """Duck-typed readers leaked AttributeError, not fail-closed."""
+    if not isinstance(reader, HpsiReader):
+        raise ProvenanceError("reader must be an HpsiReader instance")
+    return reader
+
+
+def _key_algorithm(key, kind=None) -> str:
+    """Algorithm of a real backend key; *kind* is private/public.
+
+    Identity is isinstance against the backend classes, never the
+    class name: a spoof class named ``Ed25519PublicKey`` with a
+    no-op ``verify()`` and attacker-chosen ``public_bytes()`` used
+    to pass as a pinned trusted key and verify a forged envelope,
+    and a spoof ``Ed25519PrivateKey`` could mint one (mirror of
+    the round-27 duck-typed policy refusal). Private/public are
+    also distinguished: a public key handed to signing (or a
+    private key to verification/export) leaked AttributeError
+    instead of failing closed.
+    """
+    ed25519, mldsa, _, _ = _load_crypto()
+    classes = {
+        "ed25519": (ed25519.Ed25519PrivateKey,
+                    ed25519.Ed25519PublicKey),
+    }
     for level in _MLDSA_LEVELS:
-        if name in (f"MLDSA{level}PrivateKey",
-                    f"MLDSA{level}PublicKey"):
-            return f"mldsa{level}"
-    raise ProvenanceError(f"unsupported key type {name!r}")
+        classes[f"mldsa{level}"] = (
+            getattr(mldsa, f"MLDSA{level}PrivateKey"),
+            getattr(mldsa, f"MLDSA{level}PublicKey"))
+    for algorithm, (private_cls, public_cls) in classes.items():
+        if kind != "public" and isinstance(key, private_cls):
+            return algorithm
+        if kind != "private" and isinstance(key, public_cls):
+            return algorithm
+    label = f"{kind} " if kind else ""
+    raise ProvenanceError(
+        f"unsupported {label}key type {type(key).__name__!r}")
 
 
 def _public_raw_bytes(public_key) -> bytes:
@@ -184,15 +263,19 @@ def _public_raw_bytes(public_key) -> bytes:
 
 def key_fingerprint(public_key) -> str:
     """SHA-256 fingerprint (hex) of a public key's raw encoding."""
-    _key_algorithm(public_key)
+    _key_algorithm(public_key, "public")
     return hashlib.sha256(_public_raw_bytes(public_key)).hexdigest()
 
 
 def generate_signing_keys(algorithm: str = DEFAULT_ALGORITHM) -> tuple:
     """Generate fresh private keys for *algorithm* (hybrid by default)."""
+    # Validate before loading crypto: a malformed algorithm must be
+    # refused as such even where the backend is absent, not masked
+    # by ProvenanceUnavailableError (round 30).
+    parts = _algorithm_components(algorithm)
     ed25519, mldsa, _, _ = _load_crypto()
     keys = []
-    for part in _algorithm_components(algorithm):
+    for part in parts:
         if part == "ed25519":
             keys.append(ed25519.Ed25519PrivateKey.generate())
         else:
@@ -202,7 +285,10 @@ def generate_signing_keys(algorithm: str = DEFAULT_ALGORITHM) -> tuple:
 
 
 def public_keys(private_keys) -> tuple:
-    return tuple(key.public_key() for key in private_keys)
+    keys = _checked_key_collection(private_keys, "private_keys")
+    for key in keys:
+        _key_algorithm(key, "private")
+    return tuple(key.public_key() for key in keys)
 
 
 # Key-file format (CLI keygen/sign/verify-provenance). Private keys
@@ -218,8 +304,8 @@ _PUBLIC_KEY_BYTES = {"ed25519": 32, "mldsa44": 1312, "mldsa65": 1952,
                      "mldsa87": 2592}
 
 
-def _ordered_keys(keys):
-    algorithms = [_key_algorithm(key) for key in keys]
+def _ordered_keys(keys, kind):
+    algorithms = [_key_algorithm(key, kind) for key in keys]
     if not algorithms or len(set(algorithms)) != len(algorithms):
         raise ProvenanceError("keys must be non-empty, one per algorithm")
     ordered = sorted(zip(algorithms, keys),
@@ -235,8 +321,9 @@ def export_private_keys(private_keys) -> dict:
     The caller owns protecting the result (CLI writes it 0600,
     refusing to overwrite). Never embed this in an artifact.
     """
+    keys = _checked_key_collection(private_keys, "private_keys")
     _, _, serialization, _ = _load_crypto()
-    algorithm, ordered = _ordered_keys(tuple(private_keys))
+    algorithm, ordered = _ordered_keys(keys, "private")
     return {
         "kind": PRIVATE_KEY_FILE_KIND, "version": 1,
         "algorithm": algorithm,
@@ -253,7 +340,8 @@ def export_private_keys(private_keys) -> dict:
 
 def export_public_keys(public) -> dict:
     """Serialise trusted public keys to the key-file dict."""
-    algorithm, ordered = _ordered_keys(tuple(public))
+    algorithm, ordered = _ordered_keys(
+        _checked_key_collection(public, "public_keys"), "public")
     return {
         "kind": PUBLIC_KEY_FILE_KIND, "version": 1,
         "algorithm": algorithm,
@@ -307,9 +395,9 @@ def load_private_keys(data) -> tuple:
     must match the file, so a corrupted/mixed key file fails here
     rather than producing an unverifiable signature.
     """
-    ed25519, mldsa, _, _ = _load_crypto()
     parts, decoded = _load_key_file(
         data, PRIVATE_KEY_FILE_KIND, "private_key", _PRIVATE_KEY_BYTES)
+    ed25519, mldsa, _, _ = _load_crypto()
     keys = []
     for part in parts:
         raw, fingerprint = decoded[part]
@@ -328,9 +416,9 @@ def load_private_keys(data) -> tuple:
 
 def load_public_keys(data) -> tuple:
     """Load trusted public keys from an :func:`export_public_keys` dict."""
-    ed25519, mldsa, _, _ = _load_crypto()
     parts, decoded = _load_key_file(
         data, PUBLIC_KEY_FILE_KIND, "public_key", _PUBLIC_KEY_BYTES)
+    ed25519, mldsa, _, _ = _load_crypto()
     keys = []
     for part in parts:
         raw, fingerprint = decoded[part]
@@ -367,19 +455,20 @@ def _signed_bytes(algorithm: str, manifest: dict) -> bytes:
 
 def sign_manifest(manifest: dict, private_keys) -> dict:
     """Sign *manifest* with every key in *private_keys*; return envelope."""
-    _load_crypto()
     if not isinstance(manifest, dict):
         raise ProvenanceError("manifest must be a dict")
+    private_keys = _checked_key_collection(private_keys, "private_keys")
+    _load_crypto()
     # Round-trip check: only plain JSON values may be signed, so the
     # verifier recomputes byte-identical canonical form.
     try:
         manifest = json.loads(_canonical_json(manifest))
     except (TypeError, ValueError, RecursionError) as exc:
         raise ProvenanceError(f"manifest is not JSON data: {exc}") from exc
-    private_keys = tuple(private_keys)
     if not private_keys:
         raise ProvenanceError("at least one signing key is required")
-    algorithms = [_key_algorithm(key) for key in private_keys]
+    algorithms = [_key_algorithm(key, "private")
+                  for key in private_keys]
     if len(set(algorithms)) != len(algorithms):
         raise ProvenanceError("duplicate signing algorithm")
     ordered = sorted(zip(algorithms, private_keys),
@@ -410,8 +499,10 @@ def verify_envelope(envelope, trusted_public_keys,
     unpinned fingerprint, wrong key, or invalid signature. Returns
     the verified manifest.
     """
-    _, _, _, invalid_signature = _load_crypto()
-    policy = policy if policy is not None else ProvenancePolicy()
+    policy = _checked_policy(policy)
+    trusted_keys = () if trusted_public_keys is None else \
+        _checked_key_collection(trusted_public_keys,
+                                "trusted_public_keys")
     if not isinstance(envelope, dict) or set(envelope) != {
             "kind", "version", "algorithm", "manifest", "signatures"}:
         raise ProvenanceError("malformed provenance envelope")
@@ -428,9 +519,13 @@ def verify_envelope(envelope, trusted_public_keys,
     if not isinstance(signatures, list) or len(signatures) != len(parts):
         raise ProvenanceError(
             "signature components do not match envelope algorithm")
+    # Schema/policy refused above before crypto load, so malformed
+    # envelopes fail as malformed even without the backend (r30).
+    _, _, _, invalid_signature = _load_crypto()
     trusted = {}
-    for key in trusted_public_keys or ():
-        trusted[(_key_algorithm(key), key_fingerprint(key))] = key
+    for key in trusted_keys:
+        trusted[(_key_algorithm(key, "public"),
+                 key_fingerprint(key))] = key
     if not trusted:
         raise ProvenanceError(
             "no trusted public keys pinned; refusing to verify "
@@ -515,7 +610,7 @@ def _manifest_from_entries(entries, claims) -> dict:
         "tensor_count": len(entries),
         "total_logical_bytes": sum(e["logical_bytes"] for e in entries),
         "tensors_root_sha512": _root_digest(entries),
-        "claims": claims or {},
+        "claims": claims if claims is not None else {},
     }
 
 
@@ -527,7 +622,15 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     producer *claims* (plain JSON; signed, therefore attributable,
     but still only as true as the signer). Input list is not mutated.
     """
+    # Duck-typed tensors leaked AttributeError on t.name (and a
+    # duck with name/shape/dtype/data would be hashed/signed before
+    # the writer's TensorInput gate refused it); mirror that gate.
+    if not isinstance(tensors, (list, tuple)) or any(
+            not isinstance(t, TensorInput) for t in tensors):
+        raise ProvenanceError(
+            "tensors must be a list/tuple of TensorInput")
     tensors = list(tensors)
+    private_keys = _checked_key_collection(private_keys, "private_keys")
     # R-2c closure: duplicate names rejected at this public entry
     # point, exact duplicate-name whole message, not only later at
     # the writer. Checked before the pre-existing-envelope check so
@@ -540,11 +643,16 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
         raise ProvenanceError(str(exc)) from exc
     if any(t.name == PROVENANCE_TENSOR_NAME for t in tensors):
         raise ProvenanceError("container already carries provenance")
+    # claims=[]/0/False used to be silently dropped by `claims or {}`
+    # (signer believes claims were signed; envelope carries {}), and
+    # claims="x" signed a non-object claims field. None or dict only.
+    if claims is not None and not isinstance(claims, dict):
+        raise ProvenanceError("claims must be a dict or None")
     # Fail fast on claims that alone bust the envelope cap, before
     # hashing payloads or touching crypto; non-JSON claims keep
     # sign_manifest's existing error path.
     try:
-        claims_bytes = len(_canonical_json(claims or {}))
+        claims_bytes = len(_canonical_json(claims if claims is not None else {}))
     except RecursionError as exc:
         # Deeply nested claims: RecursionError is not a ValueError
         # and would escape as a traceback; refuse like oversized
@@ -608,6 +716,8 @@ def verify_container_reader(reader: HpsiReader, trusted_public_keys,
     keys. Any tampering with a tensor, the manifest, or a signature
     is rejected.
     """
+    policy = _checked_policy(policy)
+    reader = _checked_reader(reader)
     names = [t.name for t in reader.tensors]
     if names.count(PROVENANCE_TENSOR_NAME) != 1:
         raise ProvenanceError(
@@ -650,6 +760,11 @@ def sign_container_file(in_path, out_path, private_keys, claims=None,
     not just when checked -- so signing never overwrites a file
     created while the input was being read and hashed.
     """
+    # Truthiness is not consent (round 26): refuse a non-bool flag
+    # before reading/hashing/signing, not only at the writer.
+    if not isinstance(no_clobber, bool):
+        raise TypeError("no_clobber must be a bool")
+    private_keys = _checked_key_collection(private_keys, "private_keys")
     with HpsiReader.open(in_path) as reader:
         reader.verify()
         tensors = [
@@ -665,6 +780,10 @@ def sign_container_file(in_path, out_path, private_keys, claims=None,
 def verify_container_file(path, trusted_public_keys,
                           policy: ProvenancePolicy | None = None) -> dict:
     """Open, CRC-verify and provenance-verify a container file."""
+    policy = _checked_policy(policy)
+    if trusted_public_keys is not None:
+        trusted_public_keys = _checked_key_collection(
+            trusted_public_keys, "trusted_public_keys")
     with HpsiReader.open(path) as reader:
         reader.verify()
         return verify_container_reader(reader, trusted_public_keys, policy)
@@ -677,7 +796,7 @@ def provenance_overhead_bytes(reader: HpsiReader) -> int:
     provenance tensor (directories, block entries and alignment
     padding included), so payload accounting stays honest.
     """
-    descriptors = list(reader.tensors)
+    descriptors = list(_checked_reader(reader).tensors)
     if PROVENANCE_TENSOR_NAME not in {t.name for t in descriptors}:
         return 0
 
@@ -699,6 +818,8 @@ def provenance_overhead_bytes(reader: HpsiReader) -> int:
 
 def envelope_tensor_bytes(envelope: dict) -> int:
     """Stored size of an envelope as a container tensor (logical bytes)."""
+    if not isinstance(envelope, dict):
+        raise ProvenanceError("envelope must be a dict")
     try:
         return len(_canonical_json(envelope))
     except (TypeError, ValueError, RecursionError) as exc:

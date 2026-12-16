@@ -405,3 +405,117 @@ SHA-256: `hpsi/cli.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 26, 2026-12-15)
+
+Base HEAD before round 26: `9e11f70d4b853f229a555fea549d920c7b5b0ce5`.
+Round 26 (`2026-12-15-pregate-purpose-evidence-26.md`) closes
+truthiness-as-consent on security flags: `allow_reserved_names=
+"false"`/`1` silently claimed the reserved namespace (R-2a), and
+`ProvenancePolicy(require_hybrid=0/None/"")` switched the hybrid
+requirement off so a single-algorithm downgrade constructed and
+passed `check()`. Both flags must now be real bools (explicit
+`True`/`False` unchanged); `allowed_algorithms` must be a non-empty
+tuple/list, not a bare string/generator. No format/codec change.
+Directed 151 tests OK, 6 skipped (ML-DSA absent here); wider run
+82 OK, 11 skipped.
+SHA-256: `hpsi/writer.py`
+`aea93585d88176012877515b6da4e7525135d6ba6da762d2c5f10fa01c102780`;
+`hpsi/provenance.py`
+`d37699db3d1004b8ff950d80993919144fc168f19b3bd70a049fd3c86a319e83`;
+`tests/test_file_io_hardening.py`
+`a5fb1f440712c3a437ba4078ea472f1ee4cf56f26d668ae0139e8d2c20bad2e8`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 27, 2026-12-15)
+
+Base HEAD before round 27: `fc8c68a0c7fdd2993364ac4d0471237d971420de`.
+Round 27 (`2026-12-15-pregate-purpose-evidence-27.md`) closes
+provenance-policy rewriting by alias: a caller-held
+`allowed_algorithms` list stayed aliased in the frozen policy, so
+mutating it swapped `ed25519+mldsa65` for the weaker
+`ed25519+mldsa44`, which then passed `check()`; now copied to a
+tuple at construction. Non-policy objects (duck-typed permissive
+`check()`, `False`, `"strict"`) are refused fail-closed at all
+verify entry points before crypto/file access, and non-dict
+`claims` are refused instead of silently dropped by `claims or {}`.
+No format/codec change. Directed 106 tests OK, 6 skipped (ML-DSA
+absent here); wider run 82 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`6adb381b0dc9175e2370777e5621f56440222b623f1ad5035c6cdd0e6ade81c3`;
+`tests/test_file_io_hardening.py`
+`41106958514f2d7f0c378f07757e8371ae284b471a380254a31e0e6bb5190a1b`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 28, 2026-12-15)
+
+Base HEAD before round 28: `ad361d6a64743b93e6d5e95a9420aacc559ff3ed`.
+Round 28 (`2026-12-15-pregate-purpose-evidence-28.md`) closes
+key-identity spoofing by class name: `_key_algorithm` trusted
+`type(key).__name__`, so a spoof `Ed25519PublicKey` with a no-op
+`verify()` verified a forged envelope as a pinned trusted key and
+a spoof `Ed25519PrivateKey` could mint one; identity is now
+isinstance against the backend classes, private/public
+distinguished at every entry point, and
+`sign_container_file(no_clobber=...)` must be a real bool before
+file access. No format/codec change. Directed 109 tests OK, 6
+skipped (ML-DSA absent here); wider run 82 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`1d24b16a7f18b61a2413077690eb901435a23077b50f7e7f6db23834175dc63d`;
+`tests/test_file_io_hardening.py`
+`21d006ba5618c54e24a559919b02c4faeeeb0ffab2a3a104f3aa4133d9d90461`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 29, 2026-12-15)
+
+Base HEAD before round 29: `6b4ebd1a13f2fc31e021b5d70b0b27f8edb283b3`
+(rounds 26–28 still local over remote snapshot `887e700`; connector
+push approval expired again, Lucas asleep — push pending approval,
+not forced/merged). Round 29
+(`2026-12-15-pregate-purpose-evidence-29.md`) closes duck-typed
+container leaks at provenance entry points: `None`/int key
+collections leaked raw `TypeError`, bare string/dict iterated
+per-character/per-key, duck tensors leaked `AttributeError` (or
+were hashed before the writer's `TensorInput` gate), duck readers
+leaked `AttributeError`; all now refuse fail-closed with
+`ProvenanceError` before crypto/file access, generators and
+trusted-`None` semantics preserved. No format/codec change.
+Directed 112 tests OK, 6 skipped (ML-DSA absent here); wider run
+82 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`4b915f2e48333c17b1680e21afd36947faa61212377c6c57819b66978f13403c`;
+`tests/test_file_io_hardening.py`
+`e453467dffa47f9420cc46d7854870b280e1cdc6c8b1d947b99c0325dcefbc70`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 30, 2026-12-15)
+
+Base HEAD before round 30: `0289c0fdc2040d0aaee651ef08f4c4c978854cc1`
+(rounds 26–29 still local over remote snapshot `887e700`; connector
+push approval expired again, Lucas asleep — push pending approval,
+not forced/merged). Round 30
+(`2026-12-15-pregate-purpose-evidence-30.md`) closes validation
+masking by absent crypto: algorithm/key-file/envelope schema and
+policy now refused as malformed before crypto load in
+generate/load/verify, `envelope_tensor_bytes` requires a dict,
+`check_identity_claims` and `strict_json_loads` fail closed
+whole-message on malformed types. No format/codec change.
+Directed 117 tests OK, 6 skipped (ML-DSA absent here); wider run
+82 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`3c8f69f5063368751cade1772d6d8c8422102de097d938a3f3973e0fee216696`;
+`hpsi/identity.py`
+`c979d923ac1d69116a4826e77ec67e94e6ab9b6143234137ac4f9941b716b7a2`;
+`tests/test_file_io_hardening.py`
+`52ff9ae973604de66313ce8a07c713808cfcca461860409e323033a5cc0eef20`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

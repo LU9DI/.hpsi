@@ -88,6 +88,12 @@ def _plan_container(
     block_size=1 peak at ~623 MB in the pre-B-05 code). Data views
     alias the caller's bytes; nothing is copied.
     """
+    # Truthiness is not consent: allow_reserved_names="false"/1 (e.g.
+    # a stringly-typed config value) used to claim the reserved
+    # namespace silently, defeating R-2a. Same bool gate as
+    # follow_symlinks/no_clobber.
+    if not isinstance(allow_reserved_names, bool):
+        raise TypeError("allow_reserved_names must be a bool")
     if isinstance(block_size, bool) or not isinstance(block_size, int):
         raise WriterInputError("block_size must be an int")
     if not (1 <= block_size <= MAX_BLOCK_SIZE):
@@ -402,6 +408,8 @@ def write_container(
     """
     if not isinstance(no_clobber, bool):
         raise TypeError("no_clobber must be a bool")
+    if not isinstance(allow_reserved_names, bool):
+        raise TypeError("allow_reserved_names must be a bool")
     destination = Path(path)
     # Refuse an existing non-regular destination (FIFO/device/socket):
     # os.replace would silently destroy that node and put a regular
