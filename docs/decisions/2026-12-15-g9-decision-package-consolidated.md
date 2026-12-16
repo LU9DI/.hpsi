@@ -772,3 +772,26 @@ SHA-256: `hpsi/experimental_pipeline.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 42, 2026-12-16)
+
+Round 41 pushed as remote snapshot `952b889` over `b26bb27`
+(connector approval granted, no force/merge). Round 42
+(`2026-12-16-pregate-purpose-evidence-42.md`, local on top of
+`faff794`): derived entropy shapes in a hostile manifest were
+trusted by the rANS decoders before rep validation -- tiny
+container with `codes_shape=[1,10**5,10**5]` forced a 9.31 GiB
+allocation (raw MemoryError past the ValueError contract); aux
+scales/codebooks shapes likewise, missing derived shape leaked
+KeyError. Derived shapes now must match their spec (writer
+invariants) in the spec schema after R-2 identity claims. No
+format/codec change.
+Directed 146 tests OK, 6 skipped (ML-DSA absent here); wider run
+81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`c67f0c1ff4b31f3e1d3d58bcd744d80495a9c8b18aa199dc8cce8573c1b07c69`;
+`tests/test_identity_uniqueness.py`
+`30526860fa4e995a496a1970c834b27319a7fe0cd036cce572e9234765b28d9f`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

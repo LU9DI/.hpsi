@@ -424,7 +424,37 @@ class TestMalformedManifestSchema(unittest.TestCase):
                  {**BASE, "coded": {"a": {"shape": [2], "dim": 1,
                                           "group": 1, "stages": 1}}},
                  {**BASE, "raw": {"a": [2]}},
-                 {**BASE, "kind": "experimental-pipeline-v4"}]
+                 {**BASE, "kind": "experimental-pipeline-v4"},
+                 # Round 42: inconsistent derived entropy shapes
+                 # forced huge allocations (MemoryError) before rep
+                 # validation; missing derived shape leaked KeyError.
+                 {**BASE, "coded": {"a": {
+                     "shape": [2, 2], "dim": 1, "group": 2, "stages": 1,
+                     "entropy_lengths": [4],
+                     "codes_shape": [1, 10**5, 10**5]}}},
+                 {**BASE, "coded": {"a": {
+                     "shape": [2, 2], "dim": 1, "group": 2, "stages": 1,
+                     "entropy_lengths": [4]}}},
+                 {**BASE, "coded": {"a": {
+                     "shape": [2, 2], "dim": 1, "group": 2, "stages": 1,
+                     "entropy_lengths": [-4],
+                     "codes_shape": [1, 2, 2]}}},
+                 {**BASE, "coded": {"a": {
+                     "shape": [2, 2], "dim": 1, "group": 2, "stages": 1,
+                     "aux_lengths": {"scales": [4, 4],
+                                     "codebooks": [4, 4]},
+                     "scales_shape": [10**5, 10**5],
+                     "codebooks_shape": [1, 2, 1]}}},
+                 {**BASE, "coded": {"a": {
+                     "shape": [2, 2], "dim": 1, "group": 2, "stages": 1,
+                     "aux_lengths": {"scales": [4, 4],
+                                     "codebooks": [4, 4]},
+                     "scales_shape": [2, 1],
+                     "codebooks_shape": [1, 10**5, 1]}}},
+                 {**BASE, "coded": {"a": {
+                     "shape": [2, 2], "dim": 1, "group": 2, "stages": 1,
+                     "aux_lengths": {"scales": [4, 4],
+                                     "codebooks": [4, 4]}}}}]
         for manifest in cases:
             with tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaises(ValueError, msg=repr(manifest)):

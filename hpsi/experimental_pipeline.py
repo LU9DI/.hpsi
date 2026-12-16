@@ -609,6 +609,39 @@ def _check_manifest_specs(manifest) -> None:
                     int_list(spec["aux_lengths"].get(k))
                     for k in ("scales", "codebooks"))):
             bad(f"coded spec aux_lengths for {name!r}")
+        # Round 42: derived entropy shapes were trusted before the
+        # rep validation that would reject them, so a tiny container
+        # with codes_shape=[1,10**5,10**5] forced a 9.31 GiB
+        # allocation (MemoryError past the ValueError contract);
+        # aux scales/codebooks shapes likewise, and a missing
+        # codes_shape/scales_shape leaked raw KeyError. Derived
+        # shapes must match the spec they derive from (writer
+        # invariant: codes (stages,m,n/dim), scales (m,n/group),
+        # codebooks (stages,K,dim), 1<=K<=256 uint8 codes; each
+        # rANS plane stream is at least its 4-byte state).
+        if "entropy_lengths" in spec or "aux_lengths" in spec:
+            shape, dim = spec["shape"], spec["dim"]
+            group, stages = spec["group"], spec["stages"]
+            if len(shape) != 2 or shape[0] < 1 or shape[1] < 1 \
+                    or dim < 1 or shape[1] % dim or stages < 1 \
+                    or group < 1 or shape[1] % group:
+                bad(f"coded spec shape/dim/group/stages for {name!r}")
+            m, n = shape
+            if "entropy_lengths" in spec and (
+                    spec.get("codes_shape") != [stages, m, n // dim]
+                    or len(spec["entropy_lengths"]) != stages
+                    or any(v < 4 for v in spec["entropy_lengths"])):
+                bad(f"coded spec entropy_lengths/codes_shape for {name!r}")
+            if "aux_lengths" in spec:
+                cb = spec.get("codebooks_shape")
+                if spec.get("scales_shape") != [m, n // group] \
+                        or type(cb) is not list or len(cb) != 3 \
+                        or cb[0] != stages or not 1 <= cb[1] <= 256 \
+                        or cb[2] != dim or any(
+                            len(spec["aux_lengths"][k]) != 2 or any(
+                                v < 4 for v in spec["aux_lengths"][k])
+                            for k in ("scales", "codebooks")):
+                    bad(f"coded spec aux_lengths/shapes for {name!r}")
     for name, spec in manifest.get("embeddings", {}).items():
         # Round 41: missing/unknown kind leaked raw KeyError (the
         # unknown-kind check sat behind tensor lookups for a kind
