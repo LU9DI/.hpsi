@@ -39,8 +39,7 @@ class TestG9Gate(unittest.TestCase):
             lambda d: d["g9"].update(executed=1),
             lambda d: d["ci"].update(status="green"),
             lambda d: d["ci"].update(check_runs_on_pr120_head=1),
-            lambda d: d["ci"].update(
-                workflow_installed_path=".github/workflows/tests.yml"),
+            lambda d: d["ci"].update(workflow_installed_path=None),
             lambda d: d.update(extra=True),
             lambda d: d.pop("ci"),
             lambda d: d["canonical_fixture"].update(sha256="0" * 64),

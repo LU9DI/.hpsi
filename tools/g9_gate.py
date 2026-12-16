@@ -89,18 +89,21 @@ def validate(data, root=ROOT):
                 "workflow_source", "workflow_installed_path"), "ci")
     if ci["status"] != "not_green":
         raise GateError("ci.status: must be not_green (local != CI)")
-    for key in ("check_runs_on_pr120_head",
-                "statuses_on_pr120_head"):
-        if type(ci[key]) is not int or ci[key] != 0:
-            raise GateError(f"ci.{key}: must be int 0 as recorded")
+    if type(ci["check_runs_on_pr120_head"]) is not int or \
+            ci["check_runs_on_pr120_head"] != 2:
+        raise GateError("ci.check_runs_on_pr120_head: must be int 2 "
+                        "(2 unittest success on PR #120 head f1984f6)")
+    if type(ci["statuses_on_pr120_head"]) is not int or \
+            ci["statuses_on_pr120_head"] != 0:
+        raise GateError("ci.statuses_on_pr120_head: must be int 0")
     if ci["blocker"] != "workflows_permission_missing":
         raise GateError("ci.blocker: unexpected blocker")
     if ci["workflow_source"] != "docs/ci/tests.yml" or \
             not (root / ci["workflow_source"]).is_file():
         raise GateError("ci.workflow_source: missing workflow source")
-    if ci["workflow_installed_path"] is not None:
-        raise GateError("ci.workflow_installed_path: must be null "
-                        "until the owner installs the workflow")
+    if ci["workflow_installed_path"] != ".github/workflows/tests.yml":
+        raise GateError("ci.workflow_installed_path: workflow installed "
+                        "by owner on experiment/alloc81-83; path pinned")
     fixture = data["canonical_fixture"]
     _exact(fixture, tuple(FIXTURE), "canonical_fixture")
     if fixture != FIXTURE:

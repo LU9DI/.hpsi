@@ -1,88 +1,88 @@
 {
-  "schema": "hpsi-g9-evidence-manifest/1",
-  "gate": "G9",
-  "final_go": false,
-  "ci_status": "not_green",
-  "entries": [
-    {
-      "id": "canonical-fixture-spec",
-      "path": "specs/024-real-tensor-canonical-fixture/spec.md",
-      "kind": "spec",
-      "size_bytes": 4391,
-      "sha256": "002f9c5a526c5d1128471901c8d567626c3c88d607b7eec61c3dcef4e3dae482"
-    },
-    {
-      "id": "ci-workflow-source",
-      "path": "docs/ci/tests.yml",
-      "kind": "workflow_source",
-      "size_bytes": 328,
-      "sha256": "74310b0badcaf29877cab9843f2768e56eabe5415376a673a4f3ecfdd3f524ee"
-    },
-    {
-      "id": "decision-record",
-      "path": "docs/decisions/2026-12-16-pr121-decisions.md",
-      "kind": "decision_record",
-      "size_bytes": 823,
-      "sha256": "f9336116a444e8e0f882fb9f5707c993bb113dc9e9d4b2d3cdb140accb498b94"
-    },
-    {
-      "id": "evidence-verifier",
-      "path": "tools/g9_evidence.py",
-      "kind": "verifier",
-      "size_bytes": 9810,
-      "sha256": "c32d17a71cecedf372cfc6836c416e3f70a8bf12af63f150580b7e5e7f649588"
-    },
-    {
-      "id": "g9-gate-verifier",
-      "path": "tools/g9_gate.py",
-      "kind": "verifier",
-      "size_bytes": 6376,
-      "sha256": "fffa214c828f7c1df83cfb2cbaa83572980136735c5b8cb76d3e74c5075e70b7"
-    },
-    {
-      "id": "g9-go-status",
-      "path": "docs/gates/g9-go-status.json",
-      "kind": "status",
-      "size_bytes": 932,
-      "sha256": "d93c9c8088b3fa0e1389c6387db26e07c979444b645547d8c0be207f7ca0e4ec"
-    }
-  ],
-  "claim_ledger": [
-    {
-      "claim": "canonical-fixture-presence",
-      "state": "NO-GO",
-      "scope": "external",
-      "evidence": [
-        "canonical-fixture-spec",
-        "g9-go-status"
-      ]
-    },
-    {
-      "claim": "ci-green",
-      "state": "NO-GO",
-      "scope": "external",
-      "evidence": [
-        "ci-workflow-source",
-        "g9-go-status"
-      ]
-    },
-    {
-      "claim": "evidence-integrity",
-      "state": "GO-LOCAL",
-      "scope": "local",
-      "evidence": [
-        "evidence-verifier",
-        "g9-gate-verifier"
-      ]
-    },
-    {
-      "claim": "g9-final-go",
-      "state": "NO-GO",
-      "scope": "external",
-      "evidence": [
-        "decision-record",
-        "g9-go-status"
-      ]
-    }
-  ]
+ "schema": "hpsi-g9-evidence-manifest/1",
+ "gate": "G9",
+ "final_go": false,
+ "ci_status": "not_green",
+ "entries": [
+  {
+   "id": "canonical-fixture-spec",
+   "path": "specs/024-real-tensor-canonical-fixture/spec.md",
+   "kind": "spec",
+   "size_bytes": 4391,
+   "sha256": "002f9c5a526c5d1128471901c8d567626c3c88d607b7eec61c3dcef4e3dae482"
+  },
+  {
+   "id": "ci-workflow-source",
+   "path": "docs/ci/tests.yml",
+   "kind": "workflow_source",
+   "size_bytes": 328,
+   "sha256": "74310b0badcaf29877cab9843f2768e56eabe5415376a673a4f3ecfdd3f524ee"
+  },
+  {
+   "id": "decision-record",
+   "path": "docs/decisions/2026-12-16-pr121-decisions.md",
+   "kind": "decision_record",
+   "size_bytes": 823,
+   "sha256": "f9336116a444e8e0f882fb9f5707c993bb113dc9e9d4b2d3cdb140accb498b94"
+  },
+  {
+   "id": "evidence-verifier",
+   "path": "tools/g9_evidence.py",
+   "kind": "verifier",
+   "size_bytes": 9810,
+   "sha256": "c32d17a71cecedf372cfc6836c416e3f70a8bf12af63f150580b7e5e7f649588"
+  },
+  {
+   "id": "g9-gate-verifier",
+   "path": "tools/g9_gate.py",
+   "kind": "verifier",
+   "size_bytes": 6628,
+   "sha256": "0a6f1cc743b0e7ed8f21c1644b59a70b2dea3a53ad204cf51ac8ad120cdb08ac"
+  },
+  {
+   "id": "g9-go-status",
+   "path": "docs/gates/g9-go-status.json",
+   "kind": "status",
+   "size_bytes": 957,
+   "sha256": "20af19a8678e09b52e0c3068ab838a6d8a5f901dc04737cbea9de11c44c58f5e"
+  }
+ ],
+ "claim_ledger": [
+  {
+   "claim": "canonical-fixture-presence",
+   "state": "NO-GO",
+   "scope": "external",
+   "evidence": [
+    "canonical-fixture-spec",
+    "g9-go-status"
+   ]
+  },
+  {
+   "claim": "ci-green",
+   "state": "NO-GO",
+   "scope": "external",
+   "evidence": [
+    "ci-workflow-source",
+    "g9-go-status"
+   ]
+  },
+  {
+   "claim": "evidence-integrity",
+   "state": "GO-LOCAL",
+   "scope": "local",
+   "evidence": [
+    "evidence-verifier",
+    "g9-gate-verifier"
+   ]
+  },
+  {
+   "claim": "g9-final-go",
+   "state": "NO-GO",
+   "scope": "external",
+   "evidence": [
+    "decision-record",
+    "g9-go-status"
+   ]
+  }
+ ]
 }
