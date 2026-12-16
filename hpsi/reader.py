@@ -149,6 +149,26 @@ class HpsiReader:
 
     # -- parsing ---------------------------------------------------------
 
+    @staticmethod
+    def _checked_chunk(chunk: object, requested: int, what: str) -> bytes:
+        # Out-of-contract handle: read(n) returning >n bytes drove the
+        # callers' remaining counter negative and looped forever
+        # appending (unbounded allocation/hang); non-bytes leaked
+        # TypeError. Fail closed deterministically instead.
+        if type(chunk) is bytes:
+            data = chunk
+        elif type(chunk) is bytearray or (
+                type(chunk) is memoryview and chunk.itemsize == 1):
+            data = bytes(chunk)
+        else:
+            raise CorruptFileError(
+                f"{what}: handle returned {type(chunk).__name__}, not bytes")
+        if len(data) > requested:
+            raise CorruptFileError(
+                f"{what}: handle returned {len(data)} bytes, "
+                f"more than the {requested} requested")
+        return data
+
     def _read_exact_at(self, offset: int, length: int, what: str) -> bytes:
         # BinaryIO.read(n) may return fewer than n bytes (raw/unbuffered
         # handles); loop like verify() instead of misreporting a short
@@ -157,7 +177,8 @@ class HpsiReader:
         chunks = []
         remaining = length
         while remaining:
-            chunk = self._handle.read(remaining)
+            chunk = self._checked_chunk(
+                self._handle.read(remaining), remaining, what)
             if not chunk:
                 raise TruncatedFileError(
                     f"{what}: expected {length} bytes at {offset}, "
@@ -526,7 +547,10 @@ class HpsiReader:
             remaining = block.stored_length
             self._handle.seek(block.payload_offset)
             while remaining:
-                chunk = self._handle.read(min(_READ_CHUNK, remaining))
+                want = min(_READ_CHUNK, remaining)
+                chunk = self._checked_chunk(
+                    self._handle.read(want), want,
+                    f"block {block.block_id} payload")
                 if not chunk:
                     raise TruncatedFileError(
                         f"block {block.block_id} payload truncated during verify"
