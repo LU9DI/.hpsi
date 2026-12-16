@@ -408,7 +408,23 @@ class TestMalformedManifestSchema(unittest.TestCase):
                                                "shape": [2],
                                                "group": 1}}},
                  {**BASE, "raw": {"a": 5}},
-                 {**BASE, "raw": {"a": [True]}}]
+                 {**BASE, "raw": {"a": [True]}},
+                 # Round 41: missing residual / embedding kind and
+                 # manifest tensors absent from the container leaked
+                 # raw KeyError past the ValueError contract.
+                 {k: v for k, v in BASE.items() if k != "residual"},
+                 {**BASE, "embeddings": {"a": {"shape": [2],
+                                               "group": 1}}},
+                 {**BASE, "embeddings": {"a": {"kind": "bogus",
+                                               "shape": [2],
+                                               "group": 1}}},
+                 {**BASE, "embeddings": {"a": {"kind": 123,
+                                               "shape": [2],
+                                               "group": 1}}},
+                 {**BASE, "coded": {"a": {"shape": [2], "dim": 1,
+                                          "group": 1, "stages": 1}}},
+                 {**BASE, "raw": {"a": [2]}},
+                 {**BASE, "kind": "experimental-pipeline-v4"}]
         for manifest in cases:
             with tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaises(ValueError, msg=repr(manifest)):

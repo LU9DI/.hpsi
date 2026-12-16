@@ -580,6 +580,11 @@ def _check_manifest_schema(manifest, tensor_count: int) -> None:
             bad(f"{section} must be an object")
     if type(manifest.get("embeddings", {})) is not dict:
         bad("embeddings must be an object")
+    # Round 41: a missing residual leaked raw KeyError at the
+    # partition check; non-list residual keeps check_unique_names'
+    # exact IdentityError message, so only absence is schema here.
+    if "residual" not in manifest:
+        bad("residual must be present")
 
 
 def _check_manifest_specs(manifest) -> None:
@@ -605,7 +610,12 @@ def _check_manifest_specs(manifest) -> None:
                     for k in ("scales", "codebooks"))):
             bad(f"coded spec aux_lengths for {name!r}")
     for name, spec in manifest.get("embeddings", {}).items():
-        if type(spec) is not dict or not int_list(spec.get("shape")) \
+        # Round 41: missing/unknown kind leaked raw KeyError (the
+        # unknown-kind check sat behind tensor lookups for a kind
+        # that was never validated).
+        if type(spec) is not dict or spec.get("kind") not in (
+                "int", "scaled_additive") \
+                or not int_list(spec.get("shape")) \
                 or type(spec.get("group")) is not int or (
                     spec.get("kind") == "int"
                     and type(spec.get("bits")) is not int) or (
@@ -616,6 +626,17 @@ def _check_manifest_specs(manifest) -> None:
     for name, shape in manifest["raw"].items():
         if not int_list(shape):
             bad(f"raw shape for {name!r}")
+
+
+def _manifest_tensor(reader, name):
+    """Round 41: a manifest referencing a tensor absent from the
+    container leaked reader.tensor's raw KeyError past load_encoded's
+    ValueError contract."""
+    try:
+        return reader.tensor(name)
+    except KeyError:
+        raise ValueError(
+            f"manifest tensor missing from container: {name}") from None
 
 
 def load_encoded(path, *, provenance_policy=None,
@@ -673,6 +694,7 @@ def load_encoded(path, *, provenance_policy=None,
             aux_freqs = []
             for freq_name in AUX_FREQ_NAMES:
                 expected.add(freq_name)
+                _manifest_tensor(reader, freq_name)
                 table = np.frombuffer(reader.read_tensor(freq_name),
                                       dtype=np.uint8)
                 if table.nbytes != 512:
@@ -692,7 +714,7 @@ def load_encoded(path, *, provenance_policy=None,
             for suffix, dtype in suffixes + aux_suffixes:
                 tensor_name = f"{name}.{suffix}"
                 expected.add(tensor_name)
-                desc = reader.tensor(tensor_name)
+                desc = _manifest_tensor(reader, tensor_name)
                 parts[suffix] = np.frombuffer(
                     reader.read_tensor(tensor_name), dtype=dtype
                 ).reshape(desc.shape).copy()
@@ -739,7 +761,7 @@ def load_encoded(path, *, provenance_policy=None,
             for suffix, dtype in suffixes:
                 tensor_name = f"{name}.{suffix}"
                 expected.add(tensor_name)
-                desc = reader.tensor(tensor_name)
+                desc = _manifest_tensor(reader, tensor_name)
                 parts[suffix] = np.frombuffer(
                     reader.read_tensor(tensor_name), dtype=dtype
                 ).reshape(desc.shape).copy()
@@ -760,7 +782,7 @@ def load_encoded(path, *, provenance_policy=None,
         raw = {}
         for name, shape in manifest["raw"].items():
             expected.add(name)
-            desc = reader.tensor(name)
+            desc = _manifest_tensor(reader, name)
             if list(desc.shape) != list(shape) or desc.dtype != "f16":
                 raise ValueError(f"{name}: shape/dtype mismatch with manifest")
             raw[name] = np.frombuffer(

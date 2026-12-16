@@ -751,3 +751,24 @@ SHA-256: `hpsi/experimental_pipeline.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 41, 2026-12-16)
+
+Round 40 pushed as remote snapshot `b26bb27` over `12d7c1d`
+(connector approval granted, no force/merge). Round 41
+(`2026-12-16-pregate-purpose-evidence-41.md`, local on top of
+`adecc1a`): manifest without `residual`, embedding spec with
+missing/unknown `kind` (unknown-kind check sat behind tensor
+lookups), and manifest tensors absent from the container leaked
+raw KeyError past `load_encoded`'s ValueError contract. Now
+fail-closed (kind validated in spec schema after R-2 identity
+claims; missing tensors refuse as ValueError). No format/codec
+change. Directed 139 tests OK, 6 skipped (ML-DSA absent here);
+wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`f4d7f458fac66ad943b7444a776b74592b359bbbc8bc10d1b83093c9d815d5e5`;
+`tests/test_identity_uniqueness.py`
+`ab76afc767e9354349ddf19d7e4ee0a62eac4f6cd0a9a9f32993760fe7993839`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
