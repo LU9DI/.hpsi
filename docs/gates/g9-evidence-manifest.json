@@ -15,8 +15,8 @@
       "id": "ci-workflow-source",
       "path": "docs/ci/tests.yml",
       "kind": "workflow_source",
-      "size_bytes": 328,
-      "sha256": "74310b0badcaf29877cab9843f2768e56eabe5415376a673a4f3ecfdd3f524ee"
+      "size_bytes": 351,
+      "sha256": "6d184c5645ebd5c9c2c0e0ffab58c3a308ab6096892ffa7e89f60c404abdc2ee"
     },
     {
       "id": "decision-record",
