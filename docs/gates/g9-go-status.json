@@ -1,0 +1,30 @@
+{
+  "schema": "hpsi-g9-go-status/1",
+  "g9": {
+    "status": "reopened_not_approved",
+    "approved": false,
+    "executed": false,
+    "decision_record": "docs/decisions/2026-12-16-pr121-decisions.md"
+  },
+  "final_go": false,
+  "ci": {
+    "status": "not_green",
+    "check_runs_on_pr120_head": 0,
+    "statuses_on_pr120_head": 0,
+    "blocker": "workflows_permission_missing",
+    "workflow_source": "docs/ci/tests.yml",
+    "workflow_installed_path": null
+  },
+  "canonical_fixture": {
+    "model": "EleutherAI/pythia-70m-deduped",
+    "revision": "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c",
+    "file": "model.safetensors",
+    "size_bytes": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd",
+    "license": "Apache-2.0",
+    "provenance": "specs/024-real-tensor-canonical-fixture/spec.md",
+    "in_git": false,
+    "presence_verified": false,
+    "synthetic_is_evidence": false
+  }
+}
