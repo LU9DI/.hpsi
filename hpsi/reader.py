@@ -169,16 +169,62 @@ class HpsiReader:
                 f"more than the {requested} requested")
         return data
 
+    # Out-of-contract seek/tell: a non-int tell() leaked TypeError
+    # (str/None) or was silently accepted (float length); a seek
+    # landing elsewhere read the wrong region and relied on CRC
+    # luck; a lying tell() hid trailing bytes past the reported
+    # EOF; seek/tell/read raising leaked ValueError/OSError
+    # (use-after-close keeps its pinned ValueError). Validate
+    # position via tell() -- seek()'s return value is ignored, so
+    # handles returning None stay
+    # accepted -- and fail closed deterministically.
+    def _handle_error(self, what: str, op: str, exc: Exception):
+        # Pinned contract: use-after-close surfaces the handle's
+        # ValueError; every other seek/tell/read failure is a
+        # deterministic CorruptFileError.
+        if isinstance(exc, ValueError) and \
+                getattr(self._handle, "closed", False) is True:
+            raise exc
+        raise CorruptFileError(
+            f"{what}: handle {op} failed: {exc}") from exc
+
+    def _tell(self, what: str) -> int:
+        try:
+            pos = self._handle.tell()
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error(what, "tell", exc)
+        if type(pos) is not int or pos < 0:
+            raise CorruptFileError(
+                f"{what}: handle tell returned {pos!r}, not a "
+                f"non-negative int")
+        return pos
+
+    def _seek_to(self, offset: int, what: str) -> None:
+        try:
+            self._handle.seek(offset)
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error(what, "seek", exc)
+        pos = self._tell(what)
+        if pos != offset:
+            raise CorruptFileError(
+                f"{what}: handle seek landed at {pos}, expected {offset}")
+
+    def _read_raw(self, requested: int, what: str) -> bytes:
+        try:
+            chunk = self._handle.read(requested)
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error(what, "read", exc)
+        return self._checked_chunk(chunk, requested, what)
+
     def _read_exact_at(self, offset: int, length: int, what: str) -> bytes:
         # BinaryIO.read(n) may return fewer than n bytes (raw/unbuffered
         # handles); loop like verify() instead of misreporting a short
         # read as truncation. Only a genuine EOF (empty read) truncates.
-        self._handle.seek(offset)
+        self._seek_to(offset, what)
         chunks = []
         remaining = length
         while remaining:
-            chunk = self._checked_chunk(
-                self._handle.read(remaining), remaining, what)
+            chunk = self._read_raw(remaining, what)
             if not chunk:
                 raise TruncatedFileError(
                     f"{what}: expected {length} bytes at {offset}, "
@@ -190,8 +236,11 @@ class HpsiReader:
 
     def _parse(self) -> tuple[Header, list[TensorDescriptor], list[BlockDescriptor]]:
         limits = self._limits
-        self._handle.seek(0, 2)
-        file_length = self._handle.tell()
+        try:
+            self._handle.seek(0, 2)
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error("file length", "seek", exc)
+        file_length = self._tell("file length")
         if file_length > limits.max_file_bytes:
             raise LimitExceededError(
                 f"file length {file_length} exceeds limit {limits.max_file_bytes}"
@@ -200,6 +249,13 @@ class HpsiReader:
             raise TruncatedFileError(
                 f"file length {file_length} smaller than header {HEADER_SIZE}"
             )
+        # A tell() understating the real length would hide trailing
+        # bytes past the reported EOF; seek to the reported EOF
+        # (seek(0, 2) landed at the real one) and probe one byte.
+        self._seek_to(file_length, "trailing bytes")
+        if self._read_raw(1, "trailing bytes"):
+            raise CorruptFileError(
+                f"bytes beyond reported file length {file_length}")
         raw_header = self._read_exact_at(0, HEADER_SIZE, "header")
         (magic, major, minor, flags, header_size, t_off, t_len,
          b_off, b_len, declared_length, header_crc, reserved) = (
@@ -545,12 +601,12 @@ class HpsiReader:
         for block in self.blocks:
             crc = 0
             remaining = block.stored_length
-            self._handle.seek(block.payload_offset)
+            self._seek_to(block.payload_offset,
+                          f"block {block.block_id} payload")
             while remaining:
                 want = min(_READ_CHUNK, remaining)
-                chunk = self._checked_chunk(
-                    self._handle.read(want), want,
-                    f"block {block.block_id} payload")
+                chunk = self._read_raw(
+                    want, f"block {block.block_id} payload")
                 if not chunk:
                     raise TruncatedFileError(
                         f"block {block.block_id} payload truncated during verify"
