@@ -1,17 +1,23 @@
-# ML-DSA skips resolved in CI + audit-g9 single command (2026-12-16)
+# ML-DSA skips: exact fix, workflow blocker + audit-g9 command (2026-12-16)
 
 Stacked on PR #131. No GO, no G9 approval, FINAL_GO BLOCKED.
 
-## 17 ML-DSA skips: cause and fix
-CI installed only numpy; 17 provenance tests (ProvenanceTests 10 +
+## 17 ML-DSA skips: cause, fix, blocker
+CI installs only numpy; 17 provenance tests (ProvenanceTests 10 +
 PipelineProvenanceTests 1 + CliProvenanceTests 6) skipUnless
 cryptography with ML-DSA. pyproject already pins extra
 provenance = ["cryptography>=51,<52"] (51.0.1, ML-DSA-44/65/87).
-Fix: both .github/workflows/tests.yml and docs/ci/tests.yml now
-pip install "numpy>=1.26,<3" "cryptography>=51,<52".
-Expected skips 17 -> 0. R-MLDSA-SKIPS closes only when this PR CI
-shows 0 ML-DSA skips; if CI still skips, restriction stays open.
-No test weakened, no skip removed by hand.
+Exact fix, one line in BOTH .github/workflows/tests.yml and its
+mirror docs/ci/tests.yml:
+  pip install "numpy>=1.26,<3" "cryptography>=51,<52"
+Attempted here: GitHub App PUT on .github/workflows/tests.yml
+returned 403 (no workflows permission). Changing only the mirror
+broke CI (runs 49893946849, 49894008863) because a test enforces
+mirror equality, so the mirror change was reverted in this PR.
+Lucas/GPT: apply the one line to both files via web. Expected
+skips 17 -> 0; R-MLDSA-SKIPS closes only when CI shows 0 ML-DSA
+skips. No test weakened, no skip removed by hand. Alternative:
+formal skip acceptance by Lucas recorded in the event log.
 
 ## Fixture (re-verified this round, before any campaign)
 EleutherAI/pythia-70m-deduped @ e93a9faa9c77e5d09219f6c868bfc7a1bd65593c
@@ -19,7 +25,8 @@ outside Git ~/workspace/.hpsi-fixture/: model.safetensors 166029852 B
 SHA256 3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd
 = pin exact; tokenizer.json 2113710 B SHA256
 c24618a1b3e6a38167beff1c72cffd126c3a66254347304b50547d12c5f25624.
-Deterministic package: docs/gates/audit-g9-package.json (PR #131).
+Deterministic package: docs/gates/audit-g9-package.json (PR #131,
+CI green 3/3).
 
 ## audit-g9 single reproducible command (after PRESENT-LOCAL flip + Lucas execution go-ahead)
 ```bash
@@ -45,5 +52,5 @@ pre-registered before the campaign. PASS != G9 != FINAL_GO.
 Campaign not executed: local cloned code failed workspace
 execution-risk check (needs Lucas go-ahead, ~20-30min) and
 PRESENT-LOCAL flip must land with g9_gate/g9_evidence verifier
-updates. Lucas decides: execution, G9, FINAL_GO. Nothing here
-declares GO.
+updates. Lucas decides: workflow line, execution, G9, FINAL_GO.
+Nothing here declares GO.
