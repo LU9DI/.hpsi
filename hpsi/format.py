@@ -68,7 +68,11 @@ def is_valid_tensor_name(name: str) -> bool:
     tensor name can never act as a path-traversal component if a
     consumer maps names onto filesystem paths.
     """
-    return (isinstance(name, str) and name not in (".", "..")
+    # Exact type (round 35): a str subclass can pass validation as
+    # "good" yet override encode() to write a reserved name
+    # (hpsi.provenance.envelope) into the directory, bypassing the
+    # reserved-name gate; reader names are exact str from the file.
+    return (type(name) is str and name not in (".", "..")
             and NAME_RE.match(name) is not None)
 U32_MAX = 0xFFFFFFFF
 U64_MAX = 0xFFFFFFFFFFFFFFFF

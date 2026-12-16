@@ -112,7 +112,10 @@ def _plan_container(
             raise WriterInputError("each tensor must be a TensorInput")
         if not is_valid_tensor_name(tensor.name):
             raise WriterInputError(f"invalid tensor name {tensor.name!r}")
-        if not isinstance(tensor.dtype, str) or tensor.dtype not in DTYPE_IDS:
+        # Exact type (round 35): a str-subclass dtype with shifting
+        # __eq__ passed the membership gate then leaked raw KeyError
+        # (or could select a different dtype id) at directory build.
+        if type(tensor.dtype) is not str or tensor.dtype not in DTYPE_IDS:
             raise WriterInputError(f"unknown dtype {tensor.dtype!r}")
         if not isinstance(tensor.data, (bytes, bytearray, memoryview)):
             raise WriterInputError(

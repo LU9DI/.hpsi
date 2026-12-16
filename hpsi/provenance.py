@@ -723,7 +723,10 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
             raise ProvenanceError(identity.reserved_name_message(t.name))
         if not is_valid_tensor_name(t.name):
             raise ProvenanceError(f"invalid tensor name {t.name!r}")
-        if not isinstance(t.dtype, str) or t.dtype not in DTYPE_IDS:
+        # Exact type (round 35): a str-subclass dtype with shifting
+        # __eq__ passed the membership gate then leaked raw KeyError
+        # (or could select a different dtype id) at directory build.
+        if type(t.dtype) is not str or t.dtype not in DTYPE_IDS:
             raise ProvenanceError(f"unknown dtype {t.dtype!r}")
         if not isinstance(t.data, (bytes, bytearray, memoryview)):
             raise ProvenanceError(

@@ -1562,3 +1562,47 @@ class ExactTypeInputTests(unittest.TestCase):
 
         with self.assertRaisesRegex(TypeError, "KernelLimits"):
             _check_kernel_limits(LaxKernel(), 1, 1, 1)
+
+    def test_str_subclass_name_cannot_forge_reserved_name(self):
+        from hpsi import provenance
+
+        class Forged(str):
+            def encode(self, *args, **kwargs):
+                return b"hpsi.provenance.envelope"
+
+        # Before (round 35): validated as "good", directory carried
+        # the reserved envelope name, reader accepted it -- R-2a
+        # reserved-name gate bypassed without allow_reserved_names.
+        evil = TensorInput(Forged("good"), (4,), "u8", b"abcd")
+        with self.assertRaisesRegex(WriterInputError, "invalid tensor name"):
+            build_container([evil])
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "invalid tensor name"):
+            provenance.sign_container_tensors([evil], [object()])
+        # Control: exact str still writes/reads.
+        blob = build_container([TensorInput("good", (4,), "u8", b"abcd")])
+        self.assertIn(b"good", blob)
+
+    def test_str_subclass_dtype_cannot_shift(self):
+        from hpsi import provenance
+
+        class Shifting(str):
+            n = 0
+
+            def __hash__(self):
+                return hash("u8")
+
+            def __eq__(self, other):
+                Shifting.n += 1
+                return other == "u8" if Shifting.n < 4 else other == "f64"
+
+        # Before: passed membership gate, leaked raw KeyError at
+        # directory build instead of fail-closed WriterInputError.
+        evil = TensorInput("w", (4,), Shifting("u8"), b"abcd")
+        with self.assertRaisesRegex(WriterInputError, "unknown dtype"):
+            build_container([evil])
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "unknown dtype"):
+            provenance.sign_container_tensors(
+                [TensorInput("w", (4,), Shifting("u8"), b"abcd")],
+                [object()])

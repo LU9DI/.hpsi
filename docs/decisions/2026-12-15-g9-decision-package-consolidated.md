@@ -604,3 +604,27 @@ SHA-256: `hpsi/provenance.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 35, 2026-12-16)
+
+Round 34 pushed as remote snapshot `44ae3b6` over `9a222e0`
+(connector approval granted, no force/merge). Round 35
+(`2026-12-16-pregate-purpose-evidence-35.md`, local on top of
+`4d52ee6`): str-subclass tensor name with forged `encode()` wrote
+the reserved `hpsi.provenance.envelope` directory name bypassing
+the R-2a gate, and str-subclass dtype with shifting `__eq__`
+leaked raw `KeyError`; name/dtype gates now exact-type. No
+format/codec change.
+Directed 128 tests OK, 6 skipped (ML-DSA absent here); wider run
+86 OK, 11 skipped.
+SHA-256: `hpsi/format.py`
+`b6c6fe473736bc5722efe1c1649a7695e44dac5462d3803074f14adbcf6304d5`;
+`hpsi/provenance.py`
+`0d13dbeffdf15ed471208cd8885ce43efb1c06857ac24d64b803d8bdb6ac4db4`;
+`hpsi/writer.py`
+`c0213e5c2692f300d3c0102e9fd457892d4a38d0b01baaefdebb17f17033eadf`;
+`tests/test_file_io_hardening.py`
+`b2fa6130d7a67d31888a8ee63a32bde8b69efb74ff47d3f615980dfa59eb8129`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
