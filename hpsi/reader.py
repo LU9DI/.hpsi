@@ -657,6 +657,11 @@ class HpsiReader:
         names raise ``KeyError`` before any payload read.
         """
         tensor = self.tensor(tensor_name)
+        if tensor.block_count == 0:
+            # Empty tensor: no read_block() would re-pin, so a
+            # post-open mutation/close passed silently as b"".
+            self._check_unchanged(
+                f"tensor {tensor_name!r} blocks", directories=True)
         for index in range(tensor.block_count):
             yield self.read_tensor_block(tensor_name, index)
 
@@ -779,6 +784,11 @@ class HpsiReader:
                 f"range {start}+{length} exceeds {tensor.logical_bytes} "
                 f"logical bytes of {tensor_name!r}")
         if length == 0:
+            # Zero-length read touches no block, so no read_block()
+            # re-pin ran: append/swap/close after open returned b""
+            # as if from the parsed file. Fail closed like any read.
+            self._check_unchanged(
+                f"tensor {tensor_name!r} range", directories=True)
             return b""
         out = bytearray()
         for block in self._tensor_blocks(tensor):

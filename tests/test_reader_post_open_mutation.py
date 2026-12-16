@@ -230,3 +230,30 @@ class PostOpenMutationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ZeroLengthReadMutationTests(unittest.TestCase):
+    """Zero-length reads bypassed every re-pin (no block touched):
+    append after open and use-after-close both returned b""."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = build_container(sample_tensors(), block_size=32)
+
+    def test_honest_zero_range_still_empty(self):
+        reader = HpsiReader(io.BytesIO(self.data))
+        self.assertEqual(reader.read_range(reader.tensors[0].name, 0, 0), b"")
+
+    def test_zero_range_after_append_rejected(self):
+        bio = io.BytesIO(self.data)
+        reader = HpsiReader(bio)
+        bio.seek(0, 2)
+        bio.write(b"EVIL")
+        with self.assertRaises(CorruptFileError):
+            reader.read_range(reader.tensors[0].name, 0, 0)
+
+    def test_zero_range_after_close_rejected(self):
+        reader = HpsiReader(io.BytesIO(self.data))
+        reader.close()
+        with self.assertRaises(ValueError):
+            reader.read_range(reader.tensors[0].name, 0, 0)
