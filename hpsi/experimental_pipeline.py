@@ -851,8 +851,13 @@ def load_encoded(path, *, provenance_policy=None,
                 f"container tensors != manifest: {sorted(names ^ expected)}")
         qkv = set(residual_names(manifest["layers"]))
         residual = set(manifest["residual"])
+        # Round 45: residual absent from raw loaded (writer already
+        # refused it): linears_payload_bytes then leaked raw KeyError
+        # (v1/v2) and the v3/v4 stored-payload sum raised it during
+        # load itself, past the ValueError contract.
         if not residual <= qkv or residual & set(reps) or \
-                residual | (qkv & set(reps)) != qkv:
+                residual | (qkv & set(reps)) != qkv or \
+                not residual <= set(raw):
             raise ValueError("manifest residual/coded QKV partition invalid")
         if manifest["kind"] in (MANIFEST_KIND_V3, MANIFEST_KIND_V4):
             stored_payload += sum(raw[n].size * 2 for n in residual)

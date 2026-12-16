@@ -565,6 +565,36 @@ class TestMalformedManifestSchema(unittest.TestCase):
                           [t for n in EMBED_NAMES for t in coded(n)])
             self.assertEqual(model.embeddings_payload_bytes, 32)
 
+    def test_residual_absent_from_raw_refused(self):
+        # Round 45: residual QKV with no raw tensor loaded (writer
+        # already refused it); linears_payload_bytes leaked raw
+        # KeyError under v1 and the v3 stored-payload sum raised it
+        # during load, past the ValueError contract.
+        import numpy as np
+        from hpsi.experimental_pipeline import load_encoded, residual_names
+        qkv = residual_names(1)[0]
+        def build(tmp, manifest, tensors=()):
+            raw = json.dumps(manifest).encode()
+            path = pathlib.Path(tmp) / "m.hpsi"
+            write_container(path, [TensorInput(
+                "hpsi.experimental.manifest", (len(raw),), "u8", raw),
+                *tensors], allow_reserved_names=True)
+            return load_encoded(path)
+        for kind in ("experimental-pipeline-v1",
+                     "experimental-pipeline-v3"):
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(ValueError, "partition"):
+                    build(tmp, {**BASE, "kind": kind, "layers": 1,
+                                "residual": [qkv]})
+        # Control: residual present in raw loads and is counted.
+        with tempfile.TemporaryDirectory() as tmp:
+            model = build(tmp, {**BASE, "layers": 1, "residual": [qkv],
+                                "raw": {qkv: [2, 2]}},
+                          [TensorInput(qkv, (2, 2), "f16",
+                                       np.ones((2, 2),
+                                               np.float16).tobytes())])
+            self.assertEqual(model.linears_payload_bytes, 8)
+
 
 if __name__ == "__main__":
     unittest.main()

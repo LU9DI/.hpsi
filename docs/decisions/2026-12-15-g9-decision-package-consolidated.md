@@ -839,3 +839,23 @@ SHA-256: `hpsi/experimental_pipeline.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 45, 2026-12-16)
+
+Round 44 pushed as remote snapshot `4134d4c` over `c1f1784`
+(connector approval granted, no force/merge). Round 45
+(`2026-12-16-pregate-purpose-evidence-45.md`, local on top of
+`91864e7`): a residual QKV absent from `raw` loaded though the
+writer already refused it -- `linears_payload_bytes` leaked raw
+KeyError under v1, and the v3 stored-payload sum raised it during
+load, past the ValueError contract. Load partition check now
+requires residual present in raw. No format/codec change.
+Directed 149 tests OK, 6 skipped (ML-DSA absent here); wider run
+81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`92bb3edbc4050946b194db167fb195cc3e6c772793498b5810e286f06ca1114f`;
+`tests/test_identity_uniqueness.py`
+`fd1c13806609e992689221e570f43421d28c9661cae548fb38b4642e4bf4f0ea`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
