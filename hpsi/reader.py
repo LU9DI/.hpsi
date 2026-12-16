@@ -591,14 +591,18 @@ class HpsiReader:
             block = self._block_by_id[block_id]
         except KeyError:
             raise KeyError(f"unknown block id {block_id}") from None
-        self._check_unchanged(f"block {block_id} payload")
+        # Directory digest too, not just length: a same-size
+        # header/directory swap after open left read_block()
+        # returning payload under a directory no longer in the
+        # file (only verify() re-pinned the digest).
+        self._check_unchanged(f"block {block_id} payload", directories=True)
         data = self._read_exact_at(
             block.payload_offset, block.stored_length, f"block {block_id} payload"
         )
         # Re-pin after the read too (mirrors verify()'s end re-pin):
         # an append/truncate landing mid-read must not return bytes
         # as if from the file that was parsed at open.
-        self._check_unchanged(f"block {block_id} payload")
+        self._check_unchanged(f"block {block_id} payload", directories=True)
         if zlib.crc32(data) & 0xFFFFFFFF != block.crc32:
             raise ChecksumError(f"block {block_id} CRC-32 mismatch")
         return data
