@@ -9,7 +9,7 @@
   "final_go": false,
   "ci": {
     "status": "not_green",
-    "check_runs_on_pr120_head": 2,
+    "check_runs_on_pr120_head": 0,
     "statuses_on_pr120_head": 0,
     "blocker": "workflows_permission_missing",
     "workflow_source": "docs/ci/tests.yml",

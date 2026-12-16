@@ -28,12 +28,13 @@ class TestCiReadiness(unittest.TestCase):
             dest = self.root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / rel, dest)
-        # Baseline since 2026-12-16: owner installed the workflow
-        # (experiment/alloc81-83, PR #120 CI green); records say
-        # READY-LOCAL. Mirror the installed copy in the temp root.
-        dest = self.root / ".github/workflows/tests.yml"
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / "docs/ci/tests.yml", dest)
+        status = self._json("docs/gates/g9-go-status.json")
+        status["ci"]["workflow_installed_path"] = None
+        self._write_json("docs/gates/g9-go-status.json", status)
+        record = self._json("docs/gates/ci-readiness.json")
+        record["state"] = "NOT-INSTALLED"
+        record["workflow_installed_path"] = None
+        self._write_json("docs/gates/ci-readiness.json", record)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -62,14 +63,16 @@ class TestCiReadiness(unittest.TestCase):
             ".github/workflows/tests.yml")
         self._write_json("docs/gates/ci-readiness.json", record)
 
-    def test_recorded_state_ready_local_no_green_no_go(self):
-        for root in (ROOT, self.root):
+    def test_recorded_state_installed_no_green_no_go(self):
+        result = ci_readiness.validate(ROOT)
+        self.assertEqual(result["state"], "READY-LOCAL")
+        for root in (self.root,):
             result = ci_readiness.validate(root)
-            self.assertEqual(result["state"], "READY-LOCAL")
+            self.assertEqual(result["state"], "NOT-INSTALLED")
             self.assertIs(result["ci_green"], False)
             self.assertIs(result["final_go"], False)
         self.assertEqual(
-            ci_readiness.main(["--root", str(self.root)]), 0)
+            ci_readiness.main(["--root", str(self.root)]), 2)
 
     def test_exact_install_with_records_updated_ready_local(self):
         self._install()
@@ -81,21 +84,14 @@ class TestCiReadiness(unittest.TestCase):
             ci_readiness.main(["--root", str(self.root)]), 0)
 
     def test_install_without_record_update_is_drift(self):
-        # Installed file present but records reverted: drift.
-        status = self._json("docs/gates/g9-go-status.json")
-        status["ci"]["workflow_installed_path"] = None
-        self._write_json("docs/gates/g9-go-status.json", status)
-        record = self._json("docs/gates/ci-readiness.json")
-        record["state"] = "NOT-INSTALLED"
-        record["workflow_installed_path"] = None
-        self._write_json("docs/gates/ci-readiness.json", record)
+        self._install()
         with self.assertRaises(ci_readiness.ReadinessError):
             ci_readiness.validate(self.root)
         self.assertEqual(
             ci_readiness.main(["--root", str(self.root)]), 1)
 
     def test_records_claiming_install_without_file_is_drift(self):
-        (self.root / ".github/workflows/tests.yml").unlink()
+        self._mark_installed()
         with self.assertRaises(ci_readiness.ReadinessError):
             ci_readiness.validate(self.root)
 
