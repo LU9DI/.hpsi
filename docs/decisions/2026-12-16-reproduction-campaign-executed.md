@@ -66,11 +66,16 @@ ML-DSA present (0 skips in those suites locally).
 
 ## ML-DSA skips
 
-CI still installs only NumPy, so the 17 provenance tests still
-skip in CI. R-MLDSA-SKIPS stays open until the one-line workflow
-fix lands in both `.github/workflows/tests.yml` and
-`docs/ci/tests.yml` (403 without Workflows permission) and a CI
-run shows 0 skips, or Lucas formally accepts the skips.
+Update (same PR): Lucas approved applying the ML-DSA backend via
+the GitHub web UI. Both `.github/workflows/tests.yml` and
+`docs/ci/tests.yml` now install the pinned
+`cryptography>=51,<52` alongside NumPy (351 bytes, SHA-256
+`6d184c5645ebd5c9c2c0e0ffab58c3a308ab6096892ffa7e89f60c404abdc2ee`),
+and the guard/manifest/readiness pins were updated to those exact
+bytes without weakening fail-closed checks. The first CI run with
+the backend showed 0 ML-DSA skips but failed on the stale 328-byte
+pins; R-MLDSA-SKIPS closes only when a green CI run on the updated
+pins shows 0 skips. No formal skip acceptance was used.
 
 ## States (no conflation)
 
