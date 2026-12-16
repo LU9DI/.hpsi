@@ -232,7 +232,24 @@ class HpsiReader:
             raise CorruptFileError(
                 f"{what}: file length changed after open: "
                 f"{self.header.file_length} -> {length}")
+        # A tell() capping at the opened length hid a post-open
+        # append from the length re-pin above (the open-time probe
+        # in _parse had no counterpart here); probe one byte past
+        # the pinned EOF like _parse does.
+        self._seek_to(self.header.file_length, what)
+        if self._read_raw(1, what):
+            raise CorruptFileError(
+                f"{what}: bytes beyond file length "
+                f"{self.header.file_length} after open")
         if directories:
+            # Non-zero alignment padding is hidden data verify()
+            # rejects; read_block() must not return payload from a
+            # file whose padding was flipped after open either.
+            for start, stop in self._padding_ranges:
+                if any(self._read_exact_at(start, stop - start, what)):
+                    raise CorruptFileError(
+                        f"{what}: non-zero alignment padding at "
+                        f"offset {start} after open")
             digest = 0
             for offset, size in self._directory_regions:
                 digest = zlib.crc32(

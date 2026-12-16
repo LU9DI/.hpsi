@@ -145,6 +145,37 @@ class PostOpenMutationTests(unittest.TestCase):
         with self.assertRaises(CorruptFileError):
             reader.read_block(reader.blocks[0].block_id)
 
+    def test_lying_tell_cannot_hide_post_open_append(self):
+        # tell() capped at the opened length hid an append from
+        # the length re-pin; the re-pin now probes past pinned EOF.
+        class Lying(io.BytesIO):
+            cap = None
+
+            def tell(self):
+                pos = super().tell()
+                return min(pos, self.cap) if self.cap is not None else pos
+
+        bio = Lying(self.data)
+        reader = HpsiReader(bio)
+        bio.cap = len(self.data)
+        bio.seek(0, 2)
+        bio.write(b"EVIL")
+        with self.assertRaises(CorruptFileError):
+            reader.verify()
+        with self.assertRaises(CorruptFileError):
+            reader.read_block(reader.blocks[0].block_id)
+
+    def test_nonzero_padding_after_open_rejected_at_read_block(self):
+        bio, reader = self._reader()
+        self.assertTrue(reader._padding_ranges)
+        start, _ = reader._padding_ranges[0]
+        bio.seek(start)
+        bio.write(b"\xff")
+        with self.assertRaises(CorruptFileError):
+            reader.read_block(reader.blocks[0].block_id)
+        with self.assertRaises(CorruptFileError):
+            reader.verify()
+
     def test_restoring_original_bytes_verifies_again(self):
         bio, reader = self._reader()
         bio.seek(0, 2)
