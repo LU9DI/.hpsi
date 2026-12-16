@@ -73,6 +73,37 @@ class PostOpenMutationTests(unittest.TestCase):
         with self.assertRaises(ChecksumError):
             reader.read_block(block.block_id)
 
+    def test_mutation_landing_mid_read_block_rejected(self):
+        # verify() already re-pins at the end; read_block() only
+        # re-pinned before the payload read, so an append/truncate
+        # landing during the read returned bytes as if from the
+        # file parsed at open.
+        for mutate in ("append", "truncate"):
+            with self.subTest(mutate=mutate):
+                outer = self
+
+                class Mutating(io.BytesIO):
+                    armed = False
+
+                    def read(self, n=-1):
+                        out = super().read(n)
+                        if self.armed:
+                            self.armed = False
+                            pos = self.tell()
+                            if mutate == "append":
+                                self.seek(0, 2)
+                                self.write(b"EVIL")
+                            else:
+                                self.truncate(len(outer.data) - 1)
+                            self.seek(pos)
+                        return out
+
+                bio = Mutating(self.data)
+                reader = HpsiReader(bio)
+                bio.armed = True
+                with self.assertRaises(CorruptFileError):
+                    reader.read_block(reader.blocks[0].block_id)
+
     def test_restoring_original_bytes_verifies_again(self):
         bio, reader = self._reader()
         bio.seek(0, 2)
