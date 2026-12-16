@@ -1,0 +1,89 @@
+{
+  "allocation_gain_ppl": 0.561,
+  "avg_bits_budget": 4.0,
+  "base_ppl_synthetic": 73.8571,
+  "bits_oracle_allocated": [
+    6,
+    4,
+    5,
+    2,
+    4,
+    3
+  ],
+  "bits_uniform": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+  ],
+  "claims": {
+    "canonical_fixture_presence": "NO-GO",
+    "ci_green": "NO-GO",
+    "g9_final_go": "NO-GO",
+    "method_rehearsal": "GO-LOCAL",
+    "real_ppl": "NO-GO"
+  },
+  "elapsed_s": 0.788,
+  "final_go": false,
+  "fixture": {
+    "canonical_fixture": "NOT-PRESENT (unchanged)",
+    "dim": 24,
+    "layers": 6,
+    "schema": "hpsi-fixture-v1-minimal/1",
+    "seed": 20261216,
+    "sha256": "59a22950ae00a36eeaf51ffad74cf20db8a0b466f1d0702740e862ffc1b462d9",
+    "synthetic": true,
+    "synthetic_is_evidence": false,
+    "tokens": 512,
+    "vocab": 64,
+    "weight_bytes": 36864
+  },
+  "g0_approved": false,
+  "offline": true,
+  "oracle_ablation": [
+    {
+      "bits": 2,
+      "delta_ppl": 5.2899,
+      "layer": 0,
+      "ppl": 79.1469
+    },
+    {
+      "bits": 2,
+      "delta_ppl": 0.3166,
+      "layer": 1,
+      "ppl": 74.1737
+    },
+    {
+      "bits": 2,
+      "delta_ppl": 3.5681,
+      "layer": 2,
+      "ppl": 77.4251
+    },
+    {
+      "bits": 2,
+      "delta_ppl": -0.1081,
+      "layer": 3,
+      "ppl": 73.749
+    },
+    {
+      "bits": 2,
+      "delta_ppl": 0.9894,
+      "layer": 4,
+      "ppl": 74.8465
+    },
+    {
+      "bits": 2,
+      "delta_ppl": 0.0648,
+      "layer": 5,
+      "ppl": 73.9219
+    }
+  ],
+  "ppl_oracle_allocated_synthetic": 73.7301,
+  "ppl_uniform_synthetic": 74.2911,
+  "schema": "hpsi-fixture-v1-minimal-gate/1",
+  "synthetic_is_evidence": false,
+  "time_budget_s": 30.0,
+  "verdict": "PASS-LOCAL-SYNTHETIC"
+}
