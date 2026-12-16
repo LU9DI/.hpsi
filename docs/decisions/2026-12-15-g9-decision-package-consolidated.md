@@ -356,3 +356,27 @@ SHA-256: `hpsi/provenance.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 24, 2026-12-15)
+
+Base HEAD before round 24: `185c2aa1e68bd8bc3bd021fb1d58aa2231476a18`.
+Round 24 (`2026-12-15-pregate-purpose-evidence-24.md`) closes the
+non-finite-JSON gap: `strict_json_loads` accepted the non-JSON
+tokens NaN/Infinity/-Infinity and overflow literals (1e999 -> inf)
+in envelope/key-file/experimental-manifest parsing, and canonical
+encoding emitted them back, so sign accepted NaN claims into an
+envelope that could never verify (NaN != NaN manifest match).
+Parse now refuses non-finite numbers with `IdentityError`;
+`_canonical_json` uses `allow_nan=False` and sign refuses
+non-finite claims before crypto. No format/codec change.
+Directed 143 tests OK, 6 skipped (ML-DSA absent here); wider run
+82 OK, 11 skipped.
+SHA-256: `hpsi/identity.py`
+`57accacd1da06c4641d514ca45c316952a305568a95b460c9e7e6c14353c4d1e`;
+`hpsi/provenance.py`
+`dc4a17c86a48c9da3eb7eebb6c250e4b611b852ad8798d8ec5848dc857b24db5`;
+`tests/test_file_io_hardening.py`
+`45ee7d15edfd553dfcb4dfecef459f54929ceedef57cedabfea8c120e6ba0bcb`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

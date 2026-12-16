@@ -749,3 +749,75 @@ class ProvenanceMalformedTypeTests(unittest.TestCase):
         # Control: ordinary envelope size unchanged.
         self.assertEqual(
             provenance.envelope_tensor_bytes({"a": 1}), len(b'{"a":1}'))
+
+
+class NonFiniteJsonTests(unittest.TestCase):
+    """Round 24: NaN/Infinity are not JSON, on either side.
+
+    Python's parser accepts the non-JSON tokens NaN/Infinity/
+    -Infinity and overflow literals (1e999 -> inf), and its
+    encoder emits them back, so a hostile envelope/key file
+    parsed as "strict" JSON, and sign accepted NaN claims into
+    an envelope that could never verify (NaN != NaN in the
+    manifest match) and strict parsers reject outright.
+    """
+
+    def test_strict_json_loads_refuses_non_finite(self):
+        from hpsi import identity
+        for raw in (b'{"x":NaN}', b'{"x":Infinity}',
+                    b'{"x":-Infinity}', b'{"x":1e999}',
+                    b'{"x":-1e999}', b'[NaN]'):
+            with self.subTest(raw=raw):
+                with self.assertRaisesRegex(
+                        identity.IdentityError, "non-finite"):
+                    identity.strict_json_loads(raw)
+        # Controls: large-but-finite and -0.0 still parse.
+        self.assertEqual(
+            identity.strict_json_loads(b'{"x":1e308}'), {"x": 1e308})
+        self.assertEqual(
+            identity.strict_json_loads(b'{"x":-0.0}'), {"x": -0.0})
+
+    def test_verify_envelope_with_nan_claims_refused_at_parse(self):
+        from hpsi import provenance
+        payload = b'{"kind":"x","claims":{"x":NaN}}'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(
+                Path(tmp) / "m.hpsi",
+                TENSORS + [TensorInput(
+                    provenance.PROVENANCE_TENSOR_NAME,
+                    (len(payload),), "u8", payload)],
+                allow_reserved_names=True)
+            with HpsiReader.open(path) as reader:
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "non-finite"):
+                    provenance.verify_container_reader(reader, ())
+
+    def test_cli_nan_key_file_returns_1_not_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS)
+            key = Path(tmp) / "k.json"
+            key.write_bytes(b'{"x":NaN}')
+            self.assertEqual(
+                cli_main(["verify-provenance", str(path),
+                          "--public-key", str(key)]), 1)
+
+    def test_sign_non_finite_claims_refused_before_crypto(self):
+        # Holds with or without ML-DSA: refusal precedes key use,
+        # so signing cannot mint an unverifiable envelope.
+        from hpsi import provenance
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "not JSON data"):
+                    provenance.sign_container_tensors(
+                        TENSORS, (), claims={"x": value})
+
+    def test_envelope_tensor_bytes_refuses_non_finite(self):
+        from hpsi import provenance
+        for value in (float("nan"), float("inf")):
+            with self.assertRaisesRegex(
+                    provenance.ProvenanceError, "not JSON data"):
+                provenance.envelope_tensor_bytes({"x": value})
+        self.assertEqual(
+            provenance.envelope_tensor_bytes({"x": 1.5}),
+            len(b'{"x":1.5}'))

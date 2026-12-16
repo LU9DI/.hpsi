@@ -344,8 +344,15 @@ def load_public_keys(data) -> tuple:
 
 
 def _canonical_json(value) -> bytes:
+    # allow_nan=False: NaN/Infinity are not JSON (RFC 8259); the
+    # default emitted bare NaN/Infinity tokens strict parsers
+    # reject, and a NaN claim could never verify (NaN != NaN in
+    # the manifest match), so signing minted unverifiable
+    # envelopes. ValueError here is wrapped as ProvenanceError by
+    # every caller.
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False).encode("utf-8")
+                      ensure_ascii=False,
+                      allow_nan=False).encode("utf-8")
 
 
 def _signed_bytes(algorithm: str, manifest: dict) -> bytes:
@@ -541,7 +548,16 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
         raise ProvenanceError(
             "provenance claims are nested too deeply to encode"
         ) from exc
-    except (TypeError, ValueError):
+    except ValueError as exc:
+        # Non-finite/circular claims: canonical encoding refuses
+        # (allow_nan=False / circular reference). Refuse here,
+        # before hashing/crypto, like oversized/too-deep claims --
+        # a NaN claim previously signed into an envelope that
+        # could never verify (NaN != NaN manifest match) and was
+        # not even valid JSON for strict parsers.
+        raise ProvenanceError(
+            f"provenance claims are not JSON data: {exc}") from exc
+    except TypeError:
         claims_bytes = 0
     if claims_bytes > MAX_ENVELOPE_BYTES:
         raise ProvenanceError(

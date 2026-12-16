@@ -14,6 +14,7 @@ no trim, case folding or Unicode normalization anywhere.
 from __future__ import annotations
 
 import json
+import math
 
 
 def q(value: str) -> str:
@@ -66,7 +67,12 @@ def _reject_surrogates(value):
 
 def strict_json_loads(raw):
     """json.loads that rejects duplicate keys at any depth (never
-    last-wins) and lone surrogates. Raises IdentityError/ValueError."""
+    last-wins), lone surrogates and non-finite numbers: Python's
+    parser otherwise accepts the non-JSON tokens NaN/Infinity/
+    -Infinity and overflow literals like 1e999 (-> inf), which
+    canonical re-encoding cannot represent as JSON and which
+    poison equality checks (NaN != NaN). Raises
+    IdentityError/ValueError."""
     def hook(pairs):
         obj = {}
         for key, value in pairs:
@@ -80,9 +86,23 @@ def strict_json_loads(raw):
     # ValueError, so it escaped every caller's error handling as a
     # traceback. Fail closed with the same whole-message class as
     # duplicate keys / lone surrogates.
+    def reject_constant(token):
+        raise IdentityError(f"non-finite JSON number {token}; "
+                            "rejected before identity checks")
+
+    def finite_float(text):
+        value = float(text)
+        if not math.isfinite(value):
+            raise IdentityError(
+                f"non-finite JSON number {text}; "
+                "rejected before identity checks")
+        return value
+
     try:
         return _reject_surrogates(
-            json.loads(raw, object_pairs_hook=hook))
+            json.loads(raw, object_pairs_hook=hook,
+                       parse_constant=reject_constant,
+                       parse_float=finite_float))
     except RecursionError as exc:
         raise IdentityError("JSON nesting too deep; "
                             "rejected before identity checks") from exc
