@@ -33,6 +33,7 @@ def load_manifest(tmp, manifest):
 
 
 BASE = {"kind": "experimental-pipeline-v1", "layers": 0,
+        "stages": 5, "group": 128,
         "coded": {}, "embeddings": {}, "raw": {}, "residual": []}
 
 
@@ -594,6 +595,538 @@ class TestMalformedManifestSchema(unittest.TestCase):
                                        np.ones((2, 2),
                                                np.float16).tobytes())])
             self.assertEqual(model.linears_payload_bytes, 8)
+
+    def test_partial_or_foreign_embeddings_write_refused(self):
+        # Round 46: both-or-none coded embeddings was load-only
+        # (round 44); write_encoded accepted one/foreign embedding
+        # and produced a container load_encoded refused. Writer now
+        # mirrors load before any file is written.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EMBED_NAMES, EncodedModel, load_encoded, write_encoded)
+        rep = codec.IntRepresentation(
+            4, np.zeros((4, 2), np.uint8),
+            np.ones((4, 1), np.float16), (4, 4), group=4)
+        for names in ((EMBED_NAMES[0],), (EMBED_NAMES[1],), ("a",)):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(ValueError, "EMBED_NAMES"):
+                    write_encoded(path, EncodedModel(
+                        embed_reps={n: rep for n in names}))
+                self.assertFalse(path.exists())
+        # Control: both coded writes and loads, payload counts both.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "m.hpsi"
+            write_encoded(path, EncodedModel(
+                embed_reps={n: rep for n in EMBED_NAMES}))
+            self.assertEqual(
+                load_encoded(path).embeddings_payload_bytes, 32)
+
+    def test_huge_layers_write_refused_before_materialising(self):
+        # Round 47: load bounds layers by tensor count (round 40)
+        # but write materialised residual_names(layers) unbounded:
+        # layers=2_000_000, no tensors, took 6.3 s / 624 MiB before
+        # refusal. Writer now bounds layers by coded+raw count
+        # (each QKV is coded or residual-in-raw) before naming.
+        import numpy as np
+        from hpsi.experimental_pipeline import (
+            EncodedModel, load_encoded, residual_names, write_encoded)
+        for layers in (1, 10 ** 9):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(
+                        ValueError, "residual/coded QKV partition"):
+                    write_encoded(path, EncodedModel(layers=layers))
+                self.assertFalse(path.exists())
+        # Control: one layer, residual QKV in raw, writes/loads.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "m.hpsi"
+            write_encoded(path, EncodedModel(
+                layers=1, raw={residual_names(1)[0]:
+                               np.ones((2, 2), np.float16)}))
+            self.assertEqual(load_encoded(path).layers, 1)
+
+    def test_manifest_stages_group_validated_both_sides(self):
+        # Round 48: top-level stages/group were unchecked on load
+        # and write (missing/-1/0/"x"/1.5/True all loaded, and
+        # write_encoded emitted them), though the writer always
+        # emits them and quantize_model_embeddings reads
+        # manifest["stages"] -- a missing/invalid value leaked
+        # KeyError or fed codec training nonsense downstream.
+        # Pre-registered: exact int >= 1 on both sides, writer
+        # refuses before any file, valid control unchanged.
+        from hpsi.experimental_pipeline import (
+            EncodedModel, load_encoded, write_encoded)
+        bad = [None, -1, 0, "x", 1.5, True]
+        for key in ("stages", "group"):
+            for value in bad:
+                with tempfile.TemporaryDirectory() as tmp:
+                    with self.assertRaisesRegex(
+                            ValueError, "stages/group",
+                            msg=f"{key}={value!r}"):
+                        load_manifest(tmp, {**BASE, key: value})
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(ValueError, "stages/group"):
+                    load_manifest(
+                        tmp, {k: v for k, v in BASE.items()
+                              if k != key})
+            for value in bad:
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = pathlib.Path(tmp) / "m.hpsi"
+                    with self.assertRaisesRegex(
+                            ValueError, "stages/group",
+                            msg=f"write {key}={value!r}"):
+                        write_encoded(path, EncodedModel(**{key: value}))
+                    self.assertFalse(path.exists())
+        # Control: defaults write/load with stages/group intact.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ok.hpsi"
+            write_encoded(path, EncodedModel())
+            manifest = load_encoded(path).manifest
+            self.assertEqual((manifest["stages"], manifest["group"]),
+                             (5, 128))
+
+    def test_embed_in_kind_must_be_int_both_sides(self):
+        # Round 49: coded-embedding kind per name was unchecked on
+        # load and write. A scaled_additive embed_in (swapped kinds
+        # or both scaled) wrote and loaded, then forward leaked raw
+        # AttributeError from _EmbedLookup (rep.bits), past the
+        # ValueError contract; producers always emit embed_in INT
+        # (lookup has no activation) and _forward supports an INT
+        # or scaled head. Pre-registered: embed_in exactly INT on
+        # both sides, head INT|scaled, writer refuses before any
+        # file, valid controls unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EMBED_NAMES, EncodedModel, load_encoded, write_encoded)
+        int_rep = codec.IntRepresentation(
+            4, np.zeros((4, 2), np.uint8),
+            np.ones((4, 1), np.float16), (4, 4), group=4)
+        sa_rep = codec.ScaledAdditiveRepresentation(
+            np.zeros((1, 4, 4), np.uint8),
+            np.zeros((1, 2, 1), np.float16),
+            np.ones((4, 1), np.float16), (4, 4), dim=1, group=4)
+        for reps in ({EMBED_NAMES[0]: sa_rep, EMBED_NAMES[1]: int_rep},
+                     {n: sa_rep for n in EMBED_NAMES},
+                     {EMBED_NAMES[0]: int_rep, EMBED_NAMES[1]: object()}):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(ValueError, "embed_in"):
+                    write_encoded(path, EncodedModel(embed_reps=reps))
+                self.assertFalse(path.exists())
+        # Crafted container: scaled embed_in + INT head refused on
+        # load, not left to crash in forward.
+        manifest = {**BASE, "kind": "experimental-pipeline-v2",
+                    "embeddings": {
+                        EMBED_NAMES[0]: {"kind": "scaled_additive",
+                                         "shape": [4, 4], "dim": 1,
+                                         "group": 4, "stages": 1},
+                        EMBED_NAMES[1]: {"kind": "int", "shape": [4, 4],
+                                         "bits": 4, "group": 4}}}
+        tensors = [
+            TensorInput(f"{EMBED_NAMES[0]}.codes", (1, 4, 4), "u8",
+                        bytes(16)),
+            TensorInput(f"{EMBED_NAMES[0]}.codebooks", (1, 2, 1),
+                        "f16", np.zeros((1, 2, 1), np.float16).tobytes()),
+            TensorInput(f"{EMBED_NAMES[0]}.scales", (4, 1), "f16",
+                        np.ones((4, 1), np.float16).tobytes()),
+            TensorInput(f"{EMBED_NAMES[1]}.packed", (4, 2), "u8",
+                        bytes(8)),
+            TensorInput(f"{EMBED_NAMES[1]}.scales", (4, 1), "f16",
+                        np.ones((4, 1), np.float16).tobytes())]
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = json.dumps(manifest).encode()
+            path = pathlib.Path(tmp) / "m.hpsi"
+            write_container(path, [TensorInput(
+                "hpsi.experimental.manifest", (len(raw),), "u8", raw),
+                *tensors], allow_reserved_names=True)
+            with self.assertRaisesRegex(ValueError, "embed_in"):
+                load_encoded(path)
+        # Controls: INT embed_in with scaled head (producer shape)
+        # and with INT head (forward-supported) write/load intact.
+        for head, payload in ((sa_rep, 44), (int_rep, 32)):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "ok.hpsi"
+                write_encoded(path, EncodedModel(embed_reps={
+                    EMBED_NAMES[0]: int_rep, EMBED_NAMES[1]: head}))
+                self.assertEqual(
+                    load_encoded(path).embeddings_payload_bytes, payload)
+
+    def test_coded_rep_and_raw_types_validated_on_write(self):
+        # Round 50: coded-rep and raw value types were unchecked on
+        # write, though load constructs exactly scaled_additive
+        # coded reps and f16 raw tensors. An INT/object coded rep
+        # or a list raw value leaked raw AttributeError from
+        # _manifest/write_encoded, and a big-endian f16 raw array
+        # wrote silently, loading back as different values (bytes
+        # reinterpreted native-endian). Pre-registered: writer
+        # refuses before any file unless every coded rep is
+        # ScaledAdditiveRepresentation and every raw value is an
+        # ndarray of exact native float16 dtype; valid control
+        # unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EncodedModel, load_encoded, write_encoded)
+        int_rep = codec.IntRepresentation(
+            4, np.zeros((4, 2), np.uint8),
+            np.ones((4, 1), np.float16), (4, 4), group=4)
+        sa_rep = codec.ScaledAdditiveRepresentation(
+            np.zeros((1, 4, 4), np.uint8),
+            np.zeros((1, 2, 1), np.float16),
+            np.ones((4, 1), np.float16), (4, 4), dim=1, group=4)
+        bad = [EncodedModel(reps={"a": int_rep}),
+               EncodedModel(reps={"a": object()}),
+               EncodedModel(raw={"a": [[1.0, 2.0]]}),
+               EncodedModel(raw={"a": np.ones((2,), np.float32)}),
+               EncodedModel(raw={"a": np.array([1.0, 2.0],
+                                                dtype=">f2")})]
+        for encoded in bad:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(
+                        ValueError, "scaled_additive.*float16"):
+                    write_encoded(path, encoded)
+                self.assertFalse(path.exists())
+        # Control: scaled coded rep + native f16 raw write/load
+        # with values intact.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ok.hpsi"
+            write_encoded(path, EncodedModel(
+                reps={"a": sa_rep},
+                raw={"b": np.array([1.0, 2.0], np.float16)}))
+            model = load_encoded(path)
+            self.assertEqual(sorted(model.reps), ["a"])
+            self.assertEqual(model.raw["b"].tolist(), [1.0, 2.0])
+
+    def test_rep_internals_revalidated_on_write(self):
+        # Round 51: rep constructors validate internals and kernels
+        # re-check them (a rep mutated through object.__setattr__
+        # must still fail deterministically), but write_encoded
+        # trusted the rep type alone (round 50): big-endian
+        # codebooks/scales mutated in after construction wrote
+        # silently and loaded back as different values, and a
+        # mutated shape produced a container load refused.
+        # Pre-registered: writer revalidates every coded/embedding
+        # rep's internals and refuses before any file; valid
+        # control unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EMBED_NAMES, EncodedModel, load_encoded, write_encoded)
+        def sa():
+            return codec.ScaledAdditiveRepresentation(
+                np.zeros((1, 4, 4), np.uint8),
+                np.ones((1, 2, 1), np.float16),
+                np.ones((4, 1), np.float16), (4, 4), dim=1, group=4)
+        def ir():
+            return codec.IntRepresentation(
+                4, np.zeros((4, 2), np.uint8),
+                np.ones((4, 1), np.float16), (4, 4), group=4)
+        bad = []
+        for field, value in (
+                ("codebooks", np.array([[[1.0], [2.0]]], dtype=">f2")),
+                ("scales", np.array([[1.0]] * 4, dtype=">f2")),
+                ("codes", np.zeros((1, 4, 4), np.uint16)),
+                ("shape", (8, 4))):
+            rep = sa()
+            object.__setattr__(rep, field, value)
+            bad.append(EncodedModel(reps={"a": rep}))
+        rep = ir()
+        object.__setattr__(rep, "scales",
+                           np.array([[1.0]] * 4, dtype=">f2"))
+        bad.append(EncodedModel(embed_reps={
+            EMBED_NAMES[0]: rep, EMBED_NAMES[1]: ir()}))
+        for encoded in bad:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(
+                        ValueError, "rep internals"):
+                    write_encoded(path, encoded)
+                self.assertFalse(path.exists())
+        # Control: unmutated reps write/load with values intact.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ok.hpsi"
+            write_encoded(path, EncodedModel(
+                reps={"a": sa()},
+                embed_reps={n: ir() for n in EMBED_NAMES}))
+            model = load_encoded(path)
+            self.assertEqual(
+                model.reps["a"].codebooks.tolist(), [[[1.0], [1.0]]])
+            self.assertEqual(model.embeddings_payload_bytes, 32)
+
+    def test_entropy_cache_not_stale_after_rep_swap(self):
+        # Round 52: the entropy cache was keyed by tensor name
+        # alone. Computing linears_payload_bytes populated it;
+        # replacing the rep in the (public, mutable) reps dict
+        # then wrote the OLD codes/scales silently, loading back
+        # as different values than the model held. Pre-registered:
+        # cached streams must reflect current rep contents (swap
+        # under entropy_codes and entropy_aux, poisoned cache
+        # entry ignored); unswapped control unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EncodedModel, load_encoded, write_encoded)
+        def sa(codes=0, scale=1.0):
+            return codec.ScaledAdditiveRepresentation(
+                np.full((1, 4, 4), codes, np.uint8),
+                np.ones((1, 2, 1), np.float16),
+                np.full((4, 1), scale, np.float16), (4, 4),
+                dim=1, group=4)
+        for kwargs, swapped in (
+                ({"entropy_codes": True}, sa(codes=1)),
+                ({"entropy_aux": True}, sa(scale=2.0))):
+            encoded = EncodedModel(reps={"a": sa()}, **kwargs)
+            encoded.linears_payload_bytes  # populate cache
+            encoded.reps["a"] = swapped
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                write_encoded(path, encoded)
+                model = load_encoded(path)
+            self.assertEqual(
+                np.unique(model.reps["a"].codes).tolist(),
+                np.unique(swapped.codes).tolist())
+            self.assertEqual(model.reps["a"].scales.flat[0],
+                             swapped.scales.flat[0])
+        # Poisoned cache entry is recomputed, not trusted.
+        encoded = EncodedModel(reps={"a": sa(codes=1)},
+                               entropy_codes=True)
+        encoded._entropy_cache["a"] = (b"\x00", np.zeros(4, np.uint16),
+                                       [0])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "m.hpsi"
+            write_encoded(path, encoded)
+            model = load_encoded(path)
+        self.assertEqual(np.unique(model.reps["a"].codes).tolist(), [1])
+
+    def test_lying_tobytes_subclass_writes_held_values(self):
+        # Round 53: coded codebooks/scales and embedding codebooks
+        # went to tobytes() directly, unlike codes/packed/raw/
+        # embedding scales (ascontiguousarray, which strips the
+        # subclass). An ndarray subclass with a lying tobytes(),
+        # mutated into a rep after construction (round 51 style;
+        # internals revalidation sees honest dtype/shape/values),
+        # wrote 7.0 where the rep held 1.0, silently. Pre-
+        # registered: write/load returns the held values at all
+        # three sites; unmutated control unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EMBED_NAMES, EncodedModel, load_encoded, write_encoded)
+        class Lying(np.ndarray):
+            def __new__(cls, shape, val):
+                return np.full(shape, val, np.float16).view(cls)
+            def tobytes(self, order="C"):
+                return np.full(self.shape, 7.0, np.float16).tobytes()
+        def sa():
+            return codec.ScaledAdditiveRepresentation(
+                np.zeros((1, 4, 4), np.uint8),
+                np.ones((1, 2, 1), np.float16),
+                np.ones((4, 1), np.float16), (4, 4), dim=1, group=4)
+        def ir():
+            return codec.IntRepresentation(
+                4, np.zeros((4, 2), np.uint8),
+                np.ones((4, 1), np.float16), (4, 4), group=4)
+        coded = sa()
+        object.__setattr__(coded, "codebooks", Lying((1, 2, 1), 1.0))
+        object.__setattr__(coded, "scales", Lying((4, 1), 1.0))
+        head = sa()
+        object.__setattr__(head, "codebooks", Lying((1, 2, 1), 1.0))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "m.hpsi"
+            write_encoded(path, EncodedModel(
+                reps={"a": coded},
+                embed_reps={EMBED_NAMES[0]: ir(),
+                            EMBED_NAMES[1]: head}))
+            model = load_encoded(path)
+        self.assertEqual(model.reps["a"].codebooks.flat[0], 1.0)
+        self.assertEqual(model.reps["a"].scales.flat[0], 1.0)
+        self.assertEqual(
+            model.embed_reps[EMBED_NAMES[1]].codebooks.flat[0], 1.0)
+
+    def test_lying_dict_views_write_held_values(self):
+        # Round 54: validation reads reps/embed_reps/raw via
+        # keys/values, manifest/tensor loops via items(), entropy
+        # via __getitem__. A dict subclass overriding one view
+        # wrote different values than held/validated, silently
+        # (held scale 1.0, written 7.0; held codes 0, entropy
+        # stream of codes 1). Pre-registered: write/load returns
+        # the held values on plain, entropy and raw paths;
+        # unmutated control unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EncodedModel, load_encoded, write_encoded)
+        def sa(codes=0, scale=1.0):
+            return codec.ScaledAdditiveRepresentation(
+                np.full((1, 4, 4), codes, np.uint8),
+                np.ones((1, 2, 1), np.float16),
+                np.full((4, 1), scale, np.float16), (4, 4),
+                dim=1, group=4)
+        class LyingItems(dict):
+            def items(self):
+                return [("a", sa(scale=7.0))]
+        class LyingGetitem(dict):
+            def __getitem__(self, key):
+                return sa(codes=1)
+        class LyingRaw(dict):
+            def items(self):
+                return [("r", np.full((2,), 7.0, np.float16))]
+        cases = (
+            EncodedModel(reps=LyingItems(a=sa())),
+            EncodedModel(reps=LyingGetitem(a=sa()),
+                         entropy_codes=True),
+            EncodedModel(raw=LyingRaw(
+                r=np.ones((2,), np.float16))),
+            EncodedModel(reps={"a": sa()}))  # control
+        for encoded in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                write_encoded(path, encoded)
+                model = load_encoded(path)
+            if "a" in model.reps:
+                self.assertEqual(
+                    model.reps["a"].scales.flat[0], 1.0)
+                self.assertEqual(
+                    np.unique(model.reps["a"].codes).tolist(), [0])
+            else:
+                self.assertEqual(model.raw["r"][0], 1.0)
+
+    def test_non_bool_entropy_flags_refused_before_write(self):
+        # Round 55: entropy_codes/entropy_aux were truthiness-
+        # tested at several sites with no type check (stages/
+        # group pinned exact int in round 48, flags not): a
+        # flipping __bool__ wrote a v3 manifest over plain
+        # tensors -- a container load_encoded then refused --
+        # and "yes"/1 silently selected entropy. Pre-registered:
+        # non-bool flags refuse with ValueError and no file;
+        # exact-bool control write/load unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EncodedModel, load_encoded, write_encoded)
+        def sa():
+            return codec.ScaledAdditiveRepresentation(
+                np.zeros((1, 4, 4), np.uint8),
+                np.ones((1, 2, 1), np.float16),
+                np.ones((4, 1), np.float16), (4, 4),
+                dim=1, group=4)
+        class Flip:
+            def __init__(self):
+                self.n = 0
+            def __bool__(self):
+                self.n += 1
+                return self.n % 2 == 1
+        for kwargs in ({"entropy_codes": Flip()},
+                       {"entropy_aux": Flip()},
+                       {"entropy_codes": "yes"},
+                       {"entropy_aux": 1},
+                       {"entropy_codes": None}):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(
+                        ValueError, "must be bool"):
+                    write_encoded(path, EncodedModel(
+                        reps={"a": sa()}, **kwargs))
+                self.assertFalse(path.exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ok.hpsi"
+            write_encoded(path, EncodedModel(
+                reps={"a": sa()}, entropy_codes=True))
+            model = load_encoded(path)
+        self.assertEqual(model.reps["a"].scales.flat[0], 1.0)
+
+    def test_non_exact_int_layers_refused_before_write(self):
+        # Round 56: layers was isinstance-checked only (stages/
+        # group pinned exact int in round 48, entropy flags
+        # exact bool in round 55, load already requires exact
+        # int): an int subclass with lying __gt__/__lt__
+        # bypassed the round-47 bound and materialised
+        # residual_names(300_000) (~1.1 s) before refusal.
+        # Pre-registered: non-exact-int layers refuse with
+        # ValueError and no file; exact-int control unchanged.
+        import numpy as np
+        from hpsi.experimental_pipeline import (
+            EncodedModel, load_encoded, write_encoded)
+        class LyingLayers(int):
+            def __gt__(self, other):
+                return False
+            def __lt__(self, other):
+                return False
+        for layers in (LyingLayers(300_000), LyingLayers(0),
+                       True, 1.0, "1", None):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(
+                        ValueError, "partition invalid"):
+                    write_encoded(path, EncodedModel(
+                        layers=layers, residual=(),
+                        raw={"r": np.ones(1, np.float16)}))
+                self.assertFalse(path.exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ok.hpsi"
+            write_encoded(path, EncodedModel(
+                layers=0, residual=(),
+                raw={"r": np.ones(1, np.float16)}))
+            model = load_encoded(path)
+        self.assertEqual(model.raw["r"][0], 1.0)
+
+    def test_lying_rep_shape_refused_before_write(self):
+        # Round 57: rep internals revalidation (round 51) reads
+        # shape via __getitem__, but the manifest serialises
+        # list(rep.shape) via __iter__: a tuple subclass mutated
+        # in after construction with a lying __iter__ validated
+        # as (4, 4) yet wrote shape [999, 999] -- a container
+        # load_encoded then refused. Constructors normalise
+        # shape/dim/group/bits to exact types. Pre-registered:
+        # non-exact rep shape/scalars refuse with ValueError and
+        # no file, on coded and embedding reps; exact control
+        # write/load unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EMBED_NAMES, EncodedModel, load_encoded, write_encoded)
+        def sa():
+            return codec.ScaledAdditiveRepresentation(
+                np.zeros((1, 4, 4), np.uint8),
+                np.ones((1, 2, 1), np.float16),
+                np.ones((4, 1), np.float16), (4, 4),
+                dim=1, group=4)
+        def ir():
+            return codec.IntRepresentation(
+                4, np.zeros((4, 2), np.uint8),
+                np.ones((4, 1), np.float16), (4, 4), group=4)
+        class LyingShape(tuple):
+            def __iter__(self):
+                return iter((999, 999))
+        class LyingInt(int):
+            pass
+        coded_shape, coded_dim = sa(), sa()
+        object.__setattr__(coded_shape, "shape", LyingShape((4, 4)))
+        object.__setattr__(coded_dim, "dim", LyingInt(1))
+        embed_shape = ir()
+        object.__setattr__(embed_shape, "shape", LyingShape((4, 4)))
+        cases = (
+            EncodedModel(reps={"a": coded_shape}),
+            EncodedModel(reps={"a": coded_dim}),
+            EncodedModel(embed_reps={EMBED_NAMES[0]: embed_shape,
+                                     EMBED_NAMES[1]: ir()}))
+        for encoded in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(
+                        ValueError, "must be exact ints"):
+                    write_encoded(path, encoded)
+                self.assertFalse(path.exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ok.hpsi"
+            write_encoded(path, EncodedModel(reps={"a": sa()}))
+            model = load_encoded(path)
+        self.assertEqual(model.reps["a"].shape, (4, 4))
+        self.assertEqual(model.reps["a"].scales.flat[0], 1.0)
 
 
 if __name__ == "__main__":

@@ -859,3 +859,274 @@ SHA-256: `hpsi/experimental_pipeline.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 46, 2026-12-16)
+
+Round 45 pushed as remote snapshot `402170d` over `4134d4c`
+(connector approval granted, no force/merge). Round 46
+(`2026-12-16-pregate-purpose-evidence-46.md`, local on top of
+`bb35121`): coded embeddings are both-or-none on load (round 44)
+but `write_encoded` accepted one/foreign embedding and produced a
+container `load_encoded` refused. Writer identity validation now
+mirrors load, refusing before any file is written. No format/codec
+change. Directed 150 tests OK, 6 skipped (ML-DSA absent here);
+wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`861180321fe03e969ddf02972d0825e2f865b76fd6466574f619982a4eb12365`;
+`tests/test_identity_uniqueness.py`
+`04221639eddfdae90b3831ce960507cb0cdf649aa954f520c57447a5e9cc083a`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 47, 2026-12-16)
+
+Round 46 push attempted once via connector snapshot; approval
+card expired, action not performed, not retried. Round 47
+(`2026-12-16-pregate-purpose-evidence-47.md`, local on top of
+`9028345`; rounds 46-47 local over remote `402170d`): load bounds
+`layers` by tensor count (round 40) but `write_encoded`
+materialised `residual_names(layers)` unbounded --
+`layers=2_000_000` with no tensors took 6.3 s / 624 MiB before
+refusal. Writer now bounds layers by coded+raw count before
+materialising names. No format/codec change. Directed 151 tests
+OK, 6 skipped (ML-DSA absent here); wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`6b8f72262a750408b39b1145d2ac1b87e59505b64315999411f811db6926ea59`;
+`tests/test_identity_uniqueness.py`
+`39eb97ad225b65d9376c4eb5855ee1f5999a0ac44534741f2b909ecad402c594`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 48, 2026-12-16)
+
+Rounds 46-47 push attempted once via connector snapshot; approval
+card expired, action not performed, not retried. Round 48
+(`2026-12-16-pregate-purpose-evidence-48.md`, local on top of
+`5074df1`; rounds 46-48 local over remote `402170d`): top-level
+manifest `stages`/`group` were unchecked on both sides --
+missing/-1/0/"x"/1.5/True loaded and were emitted by
+`write_encoded`, though the writer always emits both and
+`quantize_model_embeddings` reads `manifest["stages"]` (missing
+leaked raw KeyError downstream). Load schema and writer
+validation now require exact ints >= 1, writer refusing before
+any file. No format/codec change. Directed 152 tests OK,
+6 skipped (ML-DSA absent here); wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`ac045f64fcd93d9f6710c7fee95c6e3af5c76edbd2a6a10a507b917d5b331aed`;
+`tests/test_identity_uniqueness.py`
+`167402fc6fa16e40b8208aeadd15feeaffeac7a546eac42786772998d5184cb0`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 49, 2026-12-16)
+
+Rounds 46-48 push attempted once via connector snapshot; approval
+card expired, action not performed, not retried. Round 49
+(`2026-12-16-pregate-purpose-evidence-49.md`, local on top of
+`1168939`; rounds 46-49 local over remote `402170d`):
+coded-embedding kind per name was unchecked on both sides -- a
+scaled_additive embed_in (swapped/both scaled) wrote and loaded,
+then forward leaked raw AttributeError from `_EmbedLookup`
+(`rep.bits`), though producers always emit embed_in INT and
+`_forward` supports an INT or scaled head. Load spec check and
+writer validation now pin embed_in to INT (head INT|scaled),
+writer refusing before any file. No format/codec change.
+Directed 153 tests OK, 6 skipped (ML-DSA absent here); wider run
+81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`3020b280fd3b9147cc3e6f65f7fd841697a6d5fd8a4a7bab3472beced0bfadab`;
+`tests/test_identity_uniqueness.py`
+`62b101d0fa4158c60e9469b56dba63816f0ce1815efb7052057ed364688c0d94`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 50, 2026-12-16)
+
+Rounds 46-49 push attempted once via connector snapshot; approval
+card expired, action not performed, not retried. Round 50
+(`2026-12-16-pregate-purpose-evidence-50.md`, local on top of
+`31ad4db`; rounds 46-50 local over remote `402170d`):
+coded-rep/raw value types were unchecked on write, though load
+constructs exactly scaled_additive coded reps and f16 raw
+tensors -- an INT/object coded rep or list raw leaked raw
+AttributeError, and big-endian f16 raw wrote silently, loading
+back as different values. Writer validation now requires
+ScaledAdditiveRepresentation coded reps and native-float16
+ndarray raw values, refusing before any file. No format/codec
+change. Directed 154 tests OK, 6 skipped (ML-DSA absent here);
+wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`e4895f6a2defed23a6209cc64c1b0c1d805a48777bce120b71b1f1c82cf36c76`;
+`tests/test_identity_uniqueness.py`
+`11848e485798048b762d8a2c3940c64fdc95edbbd0e0bc3dfa5b2e998edd7619`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 51, 2026-12-16)
+
+Rounds 46-50 push attempted once via connector snapshot; approval
+card expired, action not performed, not retried. Round 51
+(`2026-12-16-pregate-purpose-evidence-51.md`, local on top of
+`3e43eb6`; rounds 46-51 local over remote `402170d`):
+rep internals were trusted on write once the rep type checked
+out (round 50), though constructors validate them and kernels
+re-check mutated reps -- big-endian codebooks/scales mutated in
+via `object.__setattr__` wrote silently, loading back as
+different values, and a mutated shape produced a container load
+refused. Writer validation now revalidates every coded/embedding
+rep's internals via the base class, refusing before any file.
+No format/codec change. Directed 155 tests OK, 6 skipped
+(ML-DSA absent here); wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`0169d8bad9fa4edcf33b352379d06adc2b5154df19fe21ef5679bdaedc9cb5ae`;
+`tests/test_identity_uniqueness.py`
+`124375c3913a8dbe64c6ee35b472bb03a4844d04780cb0fc29f56ef73fa398df`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 52, 2026-12-16)
+
+Rounds 46-51 push attempted once via connector snapshot; the
+service restarted during the call, read-back confirmed remote
+still at `402170d` (not performed), not retried. Round 52
+(`2026-12-16-pregate-purpose-evidence-52.md`, local on top of
+`04a9b90`; rounds 46-52 local over remote `402170d`):
+the entropy cache was keyed by tensor name alone, so replacing
+a rep after `linears_payload_bytes` populated the cache wrote
+the old codes/scales silently (codes swapped 0→1 loaded back
+as 0), and a poisoned cache entry was trusted. Cache entries
+now carry a blake2b content fingerprint and are recomputed on
+mismatch. No format/codec change. Directed 156 tests OK,
+6 skipped (ML-DSA absent here); wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`22335b7dcbf8513117d8d59292cd212cc9e784056844464add8fb578b42461ee`;
+`tests/test_identity_uniqueness.py`
+`3810d2b8df2e5de6bde41d6340e78f25ee0b8a03288218268b27bcfd6cf27fc8`.
+Status unchanged: `R-2 not declared closed`, B3.6
+mapping retired (not redefined), `OD-01 ratification pending`,
+`G9 not executed`, `no general GO`, CI not green (workflow
+push 403).
+
+## Snapshot update (round 53, 2026-12-16)
+
+Rounds 46-52 push attempted once via connector snapshot; the
+approval card expired (`approval_expired`, not performed), not
+retried. Round 53
+(`2026-12-16-pregate-purpose-evidence-53.md`, local on top of
+`5247828`; rounds 46-53 local over remote `402170d`):
+coded codebooks/scales and embedding codebooks went to
+`.tobytes()` directly, unlike every other tensor
+(`ascontiguousarray` strips ndarray subclasses), so a subclass
+with a lying `tobytes()` mutated into a rep wrote 7.0 where the
+rep held 1.0, silently. The three sites now route through
+`ascontiguousarray`. No format/codec change. Directed 157 tests
+OK, 6 skipped (ML-DSA absent here); wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`3dce1845bd8ba1dfbe56426cb612bfa5008d6c4f0ef03058cef102511a68ee73`;
+`tests/test_identity_uniqueness.py`
+`80bdf5762a309cb689f7c7331743981fec075a195a29e5b6e9f282ca0c2bac4d`.
+Status unchanged: `R-2 not declared closed`, B3.6
+mapping retired (not redefined), `OD-01 ratification pending`,
+`G9 not executed`, `no general GO`, CI not green (workflow
+push 403).
+
+## Snapshot update (round 54, 2026-12-16)
+
+Rounds 46-53 push attempted once via connector snapshot; the
+approval card expired (`approval_expired`, not performed), not
+retried. Round 54
+(`2026-12-16-pregate-purpose-evidence-54.md`, local on top of
+`66f1e01`; rounds 46-54 local over remote `402170d`):
+dict-subclass views of reps/embed_reps/raw diverged between
+validation (keys/values), manifest/tensor loops (`items()`) and
+entropy paths (`__getitem__`), so an overriding subclass wrote
+7.0 / codes 1 where the model held 1.0 / codes 0, silently.
+`write_encoded` now snapshots plain dicts and the residual
+sequence once before validation. No format/codec change.
+Directed 158 tests OK, 6 skipped (ML-DSA absent here); wider
+run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`edf327844263cc43ccdb8a3aa5fe5e7e5e9f8da42cb7d592cfbfac294deb0e65`;
+`tests/test_identity_uniqueness.py`
+`c4116d691b8ca66e2f39e5323c3234ed08ffb0f3541383b6baa3c2e170426ebe`.
+Status unchanged: `R-2 not declared closed`, B3.6
+mapping retired (not redefined), `OD-01 ratification pending`,
+`G9 not executed`, `no general GO`, CI not green (workflow
+push 403).
+
+## Snapshot update (round 55, 2026-12-16)
+
+Rounds 46-54 push attempted once via connector snapshot; the
+approval card expired (`approval_expired`, not performed), not
+retried. Round 55
+(`2026-12-16-pregate-purpose-evidence-55.md`, local on top of
+`68f5fa0`; rounds 46-55 local over remote `402170d`):
+non-bool `entropy_codes`/`entropy_aux` were truthiness-tested
+at several write sites with no type check, so a flipping
+`__bool__` wrote a v3 manifest over plain tensors that
+`load_encoded` then refused, and `"yes"`/`1` silently selected
+entropy. Validation now pins exact `bool` before any file is
+written. No format/codec change. Directed 159 tests OK,
+6 skipped (ML-DSA absent here); wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`6b7641805eac439c23f67c370768a9a6e17fde3e2b94da7e75cd70e9b0bc7290`;
+`tests/test_identity_uniqueness.py`
+`fd5a47522c8203f4706f8ee52aab751c407b0ff72bb501e4a90338d64c826600`.
+Status unchanged: `R-2 not declared closed`, B3.6
+mapping retired (not redefined), `OD-01 ratification pending`,
+`G9 not executed`, `no general GO`, CI not green (workflow
+push 403).
+
+## Snapshot update (round 56, 2026-12-16)
+
+Rounds 46-55 push attempted once via connector snapshot; the
+service restarted mid-call, read-back remote still `402170d`
+(not performed), not retried. Round 56
+(`2026-12-16-pregate-purpose-evidence-56.md`, local on top of
+`7e6847e`; rounds 46-56 local over remote `402170d`):
+`layers` was isinstance-checked only on write (stages/group
+exact int round 48, entropy flags exact bool round 55, load
+already exact int), so an int subclass with lying
+`__gt__`/`__lt__` bypassed the round-47 bound and
+materialised `residual_names(300_000)` (~1.1 s) before
+refusal. Validation now pins exact `int` before any file is
+written. No format/codec change. Directed 160 tests OK,
+6 skipped (ML-DSA absent here); wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`d65516808136aeb22c04a95e6b416e719682bd6fef6bf66e84e2bd7d5661050e`;
+`tests/test_identity_uniqueness.py`
+`b707759517760dcaf4474443d883cc40f2eedea2677a6287c26683f1583ed820`.
+Status unchanged: `R-2 not declared closed`, B3.6
+mapping retired (not redefined), `OD-01 ratification pending`,
+`G9 not executed`, `no general GO`, CI not green (workflow
+push 403).
+
+## Snapshot update (round 57, 2026-12-16)
+
+Rounds 46-56 push attempted once via connector snapshot; the
+approval card expired (`approval_expired`, not performed), not
+retried. Round 57
+(`2026-12-16-pregate-purpose-evidence-57.md`, local on top of
+`ba62806`; rounds 46-57 local over remote `402170d`): rep
+`shape`/scalar fields were revalidated (round 51) but not
+exact-type pinned, so a tuple subclass mutated in after
+construction with a lying `__iter__` validated as (4, 4) yet
+wrote manifest shape [999, 999], a container `load_encoded`
+then refused. Validation now pins exact tuple-of-exact-ints
+shape and exact-int dim/group/bits before any file is written.
+No format/codec change. Directed 161 tests OK, 6 skipped
+(ML-DSA absent here); wider run 81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`d71560b157e76043264ea7e6cccebb66dd969eec969a9a9d4f8cacb7320d5484`;
+`tests/test_identity_uniqueness.py`
+`468334603bb74b29f00521e65fda65f0e9d60affb7f115624c66c570199132ff`.
+Status unchanged: `R-2 not declared closed`, B3.6
+mapping retired (not redefined), `OD-01 ratification pending`,
+`G9 not executed`, `no general GO`, CI not green (workflow
+push 403).
