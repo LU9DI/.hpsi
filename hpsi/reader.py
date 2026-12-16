@@ -216,7 +216,11 @@ class HpsiReader:
             self._handle_error(what, "read", exc)
         return self._checked_chunk(chunk, requested, what)
 
-    def _check_unchanged(self, what: str, directories: bool = False) -> None:
+    def _check_unchanged(self, what: str, directories: bool = False,
+                         file_length: int | None = None,
+                         check_padding: bool = True) -> None:
+        if file_length is None:
+            file_length = self.header.file_length
         # The file may change after open (append/truncate/swap by
         # another writer): payload CRCs catch payload swaps, but an
         # appended tail or swapped header/directory left verify()
@@ -228,24 +232,25 @@ class HpsiReader:
         except (OSError, ValueError, TypeError) as exc:
             self._handle_error(what, "seek", exc)
         length = self._tell(what)
-        if length != self.header.file_length:
+        if length != file_length:
             raise CorruptFileError(
                 f"{what}: file length changed after open: "
-                f"{self.header.file_length} -> {length}")
+                f"{file_length} -> {length}")
         # A tell() capping at the opened length hid a post-open
         # append from the length re-pin above (the open-time probe
         # in _parse had no counterpart here); probe one byte past
         # the pinned EOF like _parse does.
-        self._seek_to(self.header.file_length, what)
+        self._seek_to(file_length, what)
         if self._read_raw(1, what):
             raise CorruptFileError(
                 f"{what}: bytes beyond file length "
-                f"{self.header.file_length} after open")
+                f"{file_length} after open")
         if directories:
             # Non-zero alignment padding is hidden data verify()
             # rejects; read_block() must not return payload from a
             # file whose padding was flipped after open either.
-            for start, stop in self._padding_ranges:
+            for start, stop in (self._padding_ranges
+                                if check_padding else ()):
                 if any(self._read_exact_at(start, stop - start, what)):
                     raise CorruptFileError(
                         f"{what}: non-zero alignment padding at "
@@ -364,6 +369,17 @@ class HpsiReader:
         tensors = self._parse_tensors(tensor_dir)
         blocks = self._parse_blocks(block_dir)
         self._cross_validate(header, tensors, blocks)
+        # Torn parse: a mutation landing during open (append/
+        # truncate after the length probe, header/directory flip
+        # after those bytes were read) opened successfully on a
+        # file that was no longer the one parsed; only a later
+        # verify() caught it. Re-pin length+digest at end of
+        # parse like verify()/read_block(). Padding stays
+        # verify-only (pinned contract: open reads header+
+        # directories only), so check_padding=False here.
+        self._check_unchanged("open", directories=True,
+                              file_length=file_length,
+                              check_padding=False)
         return header, tensors, blocks
 
     def _parse_tensors(self, data: bytes) -> list[TensorDescriptor]:

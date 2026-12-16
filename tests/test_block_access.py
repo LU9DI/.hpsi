@@ -30,7 +30,10 @@ class BlockAccessTests(unittest.TestCase):
         handle = CountingBytesIO(data)
         with HpsiReader(handle) as reader:
             after_open = handle.bytes_read
-            self.assertLess(after_open, len(data))  # header+dirs only
+            # header+dirs only, read twice: parse + end-of-parse
+            # torn-parse re-pin (no payload byte)
+            self.assertEqual(after_open, 2 * sum(
+                size for _, size in reader._directory_regions))
             loc = reader.locate("weights", (2, 5))  # flat 21, byte 84
             self.assertEqual(loc["flat_index"], 21)
             self.assertEqual(loc["byte_offset"], 84)

@@ -185,6 +185,48 @@ class PostOpenMutationTests(unittest.TestCase):
         bio.truncate(len(self.data))
         self.assertEqual(reader.verify(), len(reader.blocks))
 
+    def test_mutation_landing_during_open_rejected_at_open(self):
+        # Torn parse: append/truncate/header-or-directory flip
+        # landing after the length probe / after those bytes were
+        # read opened successfully; only a later verify() caught
+        # it. End-of-parse re-pin must reject at open. Triggers
+        # 1..4 = after probe/header/tensor-dir/block-dir reads.
+        _, probe = self._reader()
+        # flip only regions already read by that trigger, so the
+        # end-of-parse re-pin (not header/dir CRC) must catch it
+        flips = {1: (), 2: (0,),
+                 3: (0, probe.header.tensor_dir_offset),
+                 4: (0, probe.header.tensor_dir_offset,
+                     probe.header.block_dir_offset)}
+        for trigger in (1, 2, 3, 4):
+            for kind in ("append", "truncate") + flips[trigger]:
+                with self.subTest(trigger=trigger, kind=kind):
+                    outer = self
+
+                    class Mutating(io.BytesIO):
+                        reads = 0
+
+                        def read(self, n=-1):
+                            out = super().read(n)
+                            self.reads += 1
+                            if self.reads == trigger:
+                                pos = self.tell()
+                                if kind == "append":
+                                    self.seek(0, 2)
+                                    self.write(b"EVIL")
+                                elif kind == "truncate":
+                                    self.truncate(len(outer.data) - 1)
+                                else:
+                                    self.seek(kind)
+                                    byte = super().read(1)
+                                    self.seek(kind)
+                                    self.write(bytes([byte[0] ^ 0xFF]))
+                                self.seek(pos)
+                            return out
+
+                    with self.assertRaises(CorruptFileError):
+                        HpsiReader(Mutating(self.data))
+
 
 if __name__ == "__main__":
     unittest.main()
