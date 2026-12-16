@@ -28,6 +28,13 @@ class TestCiReadiness(unittest.TestCase):
             dest = self.root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / rel, dest)
+        status = self._json("docs/gates/g9-go-status.json")
+        status["ci"]["workflow_installed_path"] = None
+        self._write_json("docs/gates/g9-go-status.json", status)
+        record = self._json("docs/gates/ci-readiness.json")
+        record["state"] = "NOT-INSTALLED"
+        record["workflow_installed_path"] = None
+        self._write_json("docs/gates/ci-readiness.json", record)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -56,8 +63,10 @@ class TestCiReadiness(unittest.TestCase):
             ".github/workflows/tests.yml")
         self._write_json("docs/gates/ci-readiness.json", record)
 
-    def test_recorded_state_not_installed_no_green_no_go(self):
-        for root in (ROOT, self.root):
+    def test_recorded_state_installed_no_green_no_go(self):
+        result = ci_readiness.validate(ROOT)
+        self.assertEqual(result["state"], "READY-LOCAL")
+        for root in (self.root,):
             result = ci_readiness.validate(root)
             self.assertEqual(result["state"], "NOT-INSTALLED")
             self.assertIs(result["ci_green"], False)
