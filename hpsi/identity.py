@@ -74,7 +74,18 @@ def strict_json_loads(raw):
                 raise IdentityError(duplicate_key_message(key))
             obj[key] = value
         return obj
-    return _reject_surrogates(json.loads(raw, object_pairs_hook=hook))
+    # A size cap alone does not bound nesting: 64 KiB of "[[[[..."
+    # (key file) or 400 KiB inside the 1 MiB envelope cap recurses
+    # past the interpreter limit, and RecursionError is not a
+    # ValueError, so it escaped every caller's error handling as a
+    # traceback. Fail closed with the same whole-message class as
+    # duplicate keys / lone surrogates.
+    try:
+        return _reject_surrogates(
+            json.loads(raw, object_pairs_hook=hook))
+    except RecursionError as exc:
+        raise IdentityError("JSON nesting too deep; "
+                            "rejected before identity checks") from exc
 
 
 def check_unique_names(names) -> None:

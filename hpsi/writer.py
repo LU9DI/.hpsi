@@ -380,6 +380,7 @@ def write_container(
     *,
     mode: int | None = None,
     allow_reserved_names: bool = False,
+    no_clobber: bool = False,
 ) -> Path:
     """Write a container atomically (temp file in same directory + rename).
 
@@ -390,7 +391,17 @@ def write_container(
     ``0o666 & ~umask``. A symlink destination is replaced itself,
     never followed. Reserved names are rejected unless
     *allow_reserved_names* explicitly claims them (R-2a closure).
+    With *no_clobber*, any existing destination (regular file,
+    symlink -- including dangling -- FIFO, directory) is refused
+    before a temp file exists, and publishing uses ``os.link``
+    instead of ``os.replace`` so a destination created while the
+    container streams is refused atomically, never overwritten;
+    callers that promise "refusing to overwrite" (CLI ``sign``)
+    need this, a check-then-rename sequence cannot keep that
+    promise.
     """
+    if not isinstance(no_clobber, bool):
+        raise TypeError("no_clobber must be a bool")
     destination = Path(path)
     # Refuse an existing non-regular destination (FIFO/device/socket):
     # os.replace would silently destroy that node and put a regular
@@ -403,6 +414,10 @@ def write_container(
         existing = os.lstat(destination)
     except FileNotFoundError:
         existing = None
+    if no_clobber and existing is not None:
+        raise WriterInputError(
+            f"destination {destination} already exists; "
+            "refusing to overwrite")
     if (existing is not None and not stat.S_ISREG(existing.st_mode)
             and not stat.S_ISLNK(existing.st_mode)):
         raise WriterInputError(
@@ -419,7 +434,21 @@ def write_container(
             _write_container_stream(handle, plan, block_size)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_name, destination)
+        if no_clobber:
+            try:
+                # link() fails if the destination appeared meanwhile:
+                # no-clobber stays atomic, unlike check-then-rename.
+                os.link(tmp_name, destination)
+            except FileExistsError as exc:
+                raise WriterInputError(
+                    f"destination {destination} already exists; "
+                    "refusing to overwrite") from exc
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass  # destination is published; temp litter only
+        else:
+            os.replace(tmp_name, destination)
         _fsync_directory(destination.parent)
     except BaseException:
         try:

@@ -18,6 +18,7 @@ from unittest import mock
 from hpsi import HpsiReader, TensorInput, build_container, write_container
 from types import SimpleNamespace
 
+from hpsi import writer as writer_module
 from hpsi.cli import _extract, main as cli_main
 from hpsi.format import CorruptFileError, WriterInputError
 
@@ -462,3 +463,289 @@ class CliBrokenPipeTests(unittest.TestCase):
                 timeout=60)
             self.assertEqual(proc.returncode, 0)
             self.assertIn("OK:", proc.stdout)
+
+
+class WriterNoClobberTests(unittest.TestCase):
+    """Round 20: CLI ``sign`` promises "refusing to overwrite", but
+    its ``Path.exists()`` check missed a dangling symlink (the
+    writer's rename then silently destroyed the link) and could not
+    cover a destination created while signing read/hashed the
+    input (check-then-rename clobbered it). ``no_clobber`` refuses
+    any existing node up front and publishes with ``os.link``.
+    """
+
+    def test_existing_regular_and_dangling_symlink_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real.hpsi"
+            real.write_bytes(b"keep me")
+            os.chmod(real, 0o640)
+            with self.assertRaises(WriterInputError):
+                write_container(real, TENSORS, no_clobber=True)
+            self.assertEqual(real.read_bytes(), b"keep me")
+            self.assertEqual(stat.S_IMODE(real.stat().st_mode), 0o640)
+            if hasattr(os, "symlink"):
+                link = Path(tmp) / "signed.hpsi"
+                link.symlink_to(Path(tmp) / "missing-target")
+                self.assertFalse(link.exists())  # the old check's blind spot
+                with self.assertRaises(WriterInputError):
+                    write_container(link, TENSORS, no_clobber=True)
+                self.assertTrue(link.is_symlink())
+                self.assertFalse((Path(tmp) / "missing-target").exists())
+            # No temp litter left behind by the refusals.
+            expected = ["real.hpsi"]
+            if hasattr(os, "symlink"):
+                expected.append("signed.hpsi")
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()),
+                             sorted(expected))
+
+    def test_destination_created_during_write_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "signed.hpsi"
+            original = writer_module._write_container_stream
+
+            def create_then_write(handle, plan, block_size):
+                out.write_bytes(b"created meanwhile")
+                return original(handle, plan, block_size)
+
+            with mock.patch.object(writer_module,
+                                   "_write_container_stream",
+                                   create_then_write):
+                with self.assertRaises(WriterInputError):
+                    write_container(out, TENSORS, no_clobber=True)
+            self.assertEqual(out.read_bytes(), b"created meanwhile")
+            self.assertEqual([p.name for p in Path(tmp).iterdir()],
+                             ["signed.hpsi"])
+
+    def test_new_destination_still_works_and_bool_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "signed.hpsi"
+            write_container(out, TENSORS, no_clobber=True)
+            with HpsiReader.open(out) as reader:
+                self.assertEqual(reader.verify(), 1)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()],
+                             ["signed.hpsi"])
+            other = Path(tmp) / "other.hpsi"
+            with self.assertRaises(TypeError):
+                write_container(other, TENSORS, no_clobber=1)
+            self.assertFalse(other.exists())
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "POSIX only")
+    def test_cli_sign_refuses_dangling_symlink_output(self):
+        # Refused before the key file is even read, so this holds
+        # with or without ML-DSA in the environment.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS)
+            out = Path(tmp) / "signed.hpsi"
+            out.symlink_to(Path(tmp) / "missing-target")
+            self.assertEqual(
+                cli_main(["sign", str(path), str(out),
+                          "--private-key", str(Path(tmp) / "nope.json")]),
+                1)
+            self.assertTrue(out.is_symlink())
+            self.assertFalse((Path(tmp) / "missing-target").exists())
+
+
+class ProvenanceEnvelopeCapTests(unittest.TestCase):
+    """Round 21: verify must not load a hostile envelope into RAM.
+
+    A legitimate envelope is a fixed-size manifest plus signatures
+    and claims (a few KiB), but the reader's tensor limit alone
+    allowed materialising 8 GiB before any signature check.
+    """
+
+    def _container_with_envelope(self, tmp, size):
+        from hpsi import provenance
+        payload = b"x" * size
+        return write_container(
+            Path(tmp) / "m.hpsi",
+            TENSORS + [TensorInput(provenance.PROVENANCE_TENSOR_NAME,
+                                   (size,), "u8", payload)],
+            allow_reserved_names=True)
+
+    def test_oversized_envelope_refused_without_reading_it(self):
+        from hpsi import provenance
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._container_with_envelope(
+                tmp, provenance.MAX_ENVELOPE_BYTES + 1)
+            with HpsiReader.open(path) as reader:
+                def forbidden(name):
+                    raise AssertionError(
+                        f"envelope payload read despite cap: {name}")
+                reader.read_tensor = forbidden
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "over the .* cap"):
+                    provenance.verify_container_reader(reader, ())
+
+    def test_envelope_at_cap_still_reaches_parse(self):
+        # Boundary control: exactly at the cap is loaded and then
+        # rejected as non-JSON, not by the size refusal.
+        from hpsi import provenance
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._container_with_envelope(
+                tmp, provenance.MAX_ENVELOPE_BYTES)
+            with HpsiReader.open(path) as reader:
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "not JSON"):
+                    provenance.verify_container_reader(reader, ())
+
+    def test_sign_refuses_claims_over_cap_before_crypto(self):
+        # Holds with or without ML-DSA: the refusal precedes key use,
+        # so signing cannot mint an envelope verify would refuse.
+        from hpsi import provenance
+        claims = {"x": "A" * (provenance.MAX_ENVELOPE_BYTES + 1)}
+        with self.assertRaisesRegex(
+                provenance.ProvenanceError, "claims are .* over"):
+            provenance.sign_container_tensors(TENSORS, (), claims=claims)
+
+
+class DeepJsonNestingTests(unittest.TestCase):
+    """Round 22: size caps do not bound JSON nesting depth.
+
+    400 KiB of "[[[[..." sits inside the 1 MiB envelope cap and
+    60 KiB inside the 64 KiB key-file cap, yet both recursed past
+    the interpreter limit; RecursionError is not a ValueError, so
+    it escaped verify/CLI error handling as a traceback instead of
+    a clean refusal. Deeply nested sign claims had the mirror gap
+    on the encode side.
+    """
+
+    DEEP = b"[" * 200000 + b"]" * 200000
+
+    def test_strict_json_loads_refuses_deep_nesting(self):
+        from hpsi import identity
+        with self.assertRaisesRegex(identity.IdentityError,
+                                    "nesting too deep"):
+            identity.strict_json_loads(self.DEEP)
+        # Boundary control: ordinary nesting still parses.
+        value = identity.strict_json_loads(b"[" * 100 + b"]" * 100)
+        depth = 0
+        while isinstance(value, list) and value:
+            depth += 1
+            value = value[0]
+        self.assertEqual(depth, 99)
+
+    def test_verify_deep_envelope_is_provenance_error(self):
+        from hpsi import provenance
+        self.assertLess(len(self.DEEP), provenance.MAX_ENVELOPE_BYTES)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(
+                Path(tmp) / "m.hpsi",
+                TENSORS + [TensorInput(
+                    provenance.PROVENANCE_TENSOR_NAME,
+                    (len(self.DEEP),), "u8", self.DEEP)],
+                allow_reserved_names=True)
+            with HpsiReader.open(path) as reader:
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError, "nesting too deep"):
+                    provenance.verify_container_reader(reader, ())
+
+    def test_cli_deep_key_file_returns_1_not_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_container(Path(tmp) / "m.hpsi", TENSORS)
+            key = Path(tmp) / "k.json"
+            key.write_bytes(b"[" * 30000 + b"]" * 30000)
+            self.assertEqual(
+                cli_main(["verify-provenance", str(path),
+                          "--public-key", str(key)]), 1)
+
+    def test_sign_deep_claims_refused_before_crypto(self):
+        # Holds with or without ML-DSA: refusal precedes key use.
+        from hpsi import provenance
+        claims = {}
+        cur = claims
+        for _ in range(100000):
+            cur["a"] = {}
+            cur = cur["a"]
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "nested too deeply"):
+            provenance.sign_container_tensors(TENSORS, (),
+                                              claims=claims)
+
+
+class ProvenanceMalformedTypeTests(unittest.TestCase):
+    """Round 23: hostile envelope field types fail closed.
+
+    A parsed envelope can carry an unhashable key_fingerprint
+    ([]/{}): using it as a dict key raised raw TypeError, which
+    the CLI does not catch, so verify-provenance died with a
+    traceback in crypto-present environments. A programmatically
+    built deep/non-JSON manifest (round 22's pinned limitation)
+    likewise leaked RecursionError/TypeError from canonical
+    encoding in verify_envelope and envelope_tensor_bytes.
+    """
+
+    def _verify(self, envelope):
+        # Crypto is absent here; stub only the backend load so the
+        # malformed-envelope paths (which run before any signature
+        # check) are exercised exactly as in a crypto-present env.
+        from hpsi import provenance
+        serialization = SimpleNamespace(
+            Encoding=SimpleNamespace(Raw=1),
+            PublicFormat=SimpleNamespace(Raw=2))
+
+        class Ed25519PublicKey:
+            def public_bytes(self, *args):
+                return b"\x00" * 32
+
+        class InvalidSignature(Exception):
+            pass
+
+        policy = provenance.ProvenancePolicy(
+            ("ed25519",), require_hybrid=False)
+        with mock.patch.object(
+                provenance, "_load_crypto",
+                return_value=(None, None, serialization,
+                              InvalidSignature)):
+            return provenance.verify_envelope(
+                envelope, (Ed25519PublicKey(),), policy)
+
+    def _envelope(self, manifest, fingerprint="x"):
+        from hpsi import provenance
+        return {
+            "kind": provenance.ENVELOPE_KIND, "version": 1,
+            "algorithm": "ed25519", "manifest": manifest,
+            "signatures": [{
+                "algorithm": "ed25519",
+                "key_fingerprint": fingerprint,
+                "signature": "AA=="}],
+        }
+
+    def test_unhashable_fingerprint_is_provenance_error(self):
+        from hpsi import provenance
+        for fingerprint in ([], {}, 7, None):
+            with self.subTest(fingerprint=fingerprint):
+                with self.assertRaisesRegex(
+                        provenance.ProvenanceError,
+                        "malformed signature entry"):
+                    self._verify(self._envelope({}, fingerprint))
+
+    def test_deep_or_non_json_manifest_is_provenance_error(self):
+        from hpsi import provenance
+        deep = {}
+        cur = deep
+        for _ in range(100000):
+            cur["a"] = {}
+            cur = cur["a"]
+        circular = {}
+        circular["self"] = circular
+        for manifest in (deep, {"x": b"y"}, {"x": {1}}, circular):
+            with self.assertRaisesRegex(
+                    provenance.ProvenanceError, "not JSON data"):
+                self._verify(self._envelope(manifest))
+
+    def test_envelope_tensor_bytes_refuses_non_json(self):
+        from hpsi import provenance
+        deep = {}
+        cur = deep
+        for _ in range(100000):
+            cur["a"] = {}
+            cur = cur["a"]
+        circular = {}
+        circular["self"] = circular
+        for envelope in (deep, {"x": b"y"}, circular):
+            with self.assertRaisesRegex(
+                    provenance.ProvenanceError, "not JSON data"):
+                provenance.envelope_tensor_bytes(envelope)
+        # Control: ordinary envelope size unchanged.
+        self.assertEqual(
+            provenance.envelope_tensor_bytes({"a": 1}), len(b'{"a":1}'))

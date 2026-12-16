@@ -237,7 +237,11 @@ def _provenance_command(args) -> int:
                 print("error: sign output must differ from input",
                       file=sys.stderr)
                 return 1
-            if Path(args.output).exists():
+            # lexists, not exists: a dangling symlink at the output
+            # path is still an existing node the writer's rename
+            # would silently destroy. The no_clobber publish below
+            # covers a destination created after this early check.
+            if os.path.lexists(args.output):
                 print(f"error: {args.output} already exists; "
                       "refusing to overwrite", file=sys.stderr)
                 return 1
@@ -252,7 +256,8 @@ def _provenance_command(args) -> int:
             keys = provenance.load_private_keys(
                 _read_key_file(args.private_key, private=True))
             provenance.sign_container_file(args.path, args.output, keys,
-                                           claims=claims or None)
+                                           claims=claims or None,
+                                           no_clobber=True)
             print(f"OK: signed container written to {args.output}")
             return 0
         # verify-provenance

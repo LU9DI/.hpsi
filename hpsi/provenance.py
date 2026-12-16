@@ -66,6 +66,15 @@ _SIGNATURE_BYTES = {
 _MLDSA_LEVELS = (44, 65, 87)
 DEFAULT_ALGORITHM = "ed25519+mldsa65"
 
+# A legitimate envelope is a fixed-size manifest (tensor root digest,
+# no per-tensor entries) plus at most two signatures and producer
+# claims: a few KiB. Cap it well above that so verification never
+# materialises a hostile envelope tensor (reader limits alone allow
+# 8 GiB) into RAM before any signature is checked, and signing never
+# produces an envelope verification would refuse. Same class as the
+# CLI key-file and inspect --json caps.
+MAX_ENVELOPE_BYTES = 1024 * 1024
+
 
 class ProvenanceError(HpsiError):
     """Provenance envelope missing, malformed, or does not verify."""
@@ -355,7 +364,7 @@ def sign_manifest(manifest: dict, private_keys) -> dict:
     # verifier recomputes byte-identical canonical form.
     try:
         manifest = json.loads(_canonical_json(manifest))
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise ProvenanceError(f"manifest is not JSON data: {exc}") from exc
     private_keys = tuple(private_keys)
     if not private_keys:
@@ -414,7 +423,19 @@ def verify_envelope(envelope, trusted_public_keys,
         raise ProvenanceError(
             "no trusted public keys pinned; refusing to verify "
             "against artifact-supplied keys")
-    message = _signed_bytes(algorithm, manifest)
+    try:
+        message = _signed_bytes(algorithm, manifest)
+    except (TypeError, ValueError, RecursionError) as exc:
+        # Programmatically built manifest that is not plain JSON
+        # (bytes/set values, circular refs, nesting past the
+        # interpreter limit): canonical encoding raises raw
+        # TypeError/ValueError/RecursionError, none of which is a
+        # ProvenanceError, so it escaped fail-closed handling as a
+        # traceback. Mirror sign_manifest's refusal. (A parsed
+        # envelope cannot carry non-JSON values, and round 22
+        # already bounds its nesting at parse time.)
+        raise ProvenanceError(
+            f"envelope manifest is not JSON data: {exc}") from exc
     seen = set()
     for entry in signatures:
         if not isinstance(entry, dict) or set(entry) != {
@@ -426,6 +447,11 @@ def verify_envelope(envelope, trusted_public_keys,
                 "signature components do not match envelope algorithm")
         seen.add(part)
         fingerprint = entry["key_fingerprint"]
+        if not isinstance(fingerprint, str):
+            # A hostile parsed envelope can carry []/{} here; using
+            # it as a dict key raised raw TypeError (unhashable),
+            # escaping the CLI's error handling as a traceback.
+            raise ProvenanceError("malformed signature entry")
         key = trusted.get((part, fingerprint))
         if key is None:
             raise ProvenanceError(
@@ -502,6 +528,25 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
         raise ProvenanceError(str(exc)) from exc
     if any(t.name == PROVENANCE_TENSOR_NAME for t in tensors):
         raise ProvenanceError("container already carries provenance")
+    # Fail fast on claims that alone bust the envelope cap, before
+    # hashing payloads or touching crypto; non-JSON claims keep
+    # sign_manifest's existing error path.
+    try:
+        claims_bytes = len(_canonical_json(claims or {}))
+    except RecursionError as exc:
+        # Deeply nested claims: RecursionError is not a ValueError
+        # and would escape as a traceback; refuse like oversized
+        # claims, before hashing/crypto. (Non-JSON claims below
+        # still keep sign_manifest's existing error path.)
+        raise ProvenanceError(
+            "provenance claims are nested too deeply to encode"
+        ) from exc
+    except (TypeError, ValueError):
+        claims_bytes = 0
+    if claims_bytes > MAX_ENVELOPE_BYTES:
+        raise ProvenanceError(
+            f"provenance claims are {claims_bytes} bytes, over the "
+            f"{MAX_ENVELOPE_BYTES}-byte envelope cap")
     entries = [
         _tensor_entry(t.name, t.shape, t.dtype, CODEC_RAW, len(t.data),
                       hashlib.sha512(bytes(t.data)).hexdigest())
@@ -510,6 +555,10 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     envelope = sign_manifest(_manifest_from_entries(entries, claims),
                              private_keys)
     encoded = _canonical_json(envelope)
+    if len(encoded) > MAX_ENVELOPE_BYTES:
+        raise ProvenanceError(
+            f"provenance envelope is {len(encoded)} bytes, over the "
+            f"{MAX_ENVELOPE_BYTES}-byte cap verification enforces")
     return tensors + [TensorInput(PROVENANCE_TENSOR_NAME,
                                   (len(encoded),), "u8", encoded)]
 
@@ -543,6 +592,14 @@ def verify_container_reader(reader: HpsiReader, trusted_public_keys,
         raise ProvenanceError(
             "container has no provenance envelope (unsigned artifact "
             "rejected under provenance policy)")
+    # Refuse by descriptor size before reading: read_tensor would
+    # otherwise materialise up to the reader's 8 GiB tensor limit
+    # from a hostile artifact before any signature check.
+    envelope_bytes = reader.tensor(PROVENANCE_TENSOR_NAME).logical_bytes
+    if envelope_bytes > MAX_ENVELOPE_BYTES:
+        raise ProvenanceError(
+            f"provenance envelope is {envelope_bytes} bytes, over "
+            f"the {MAX_ENVELOPE_BYTES}-byte cap; refusing to load it")
     raw = reader.read_tensor(PROVENANCE_TENSOR_NAME)
     try:
         envelope = identity.strict_json_loads(raw)
@@ -560,8 +617,14 @@ def verify_container_reader(reader: HpsiReader, trusted_public_keys,
     return manifest
 
 
-def sign_container_file(in_path, out_path, private_keys, claims=None):
-    """Copy a container to *out_path* with a provenance envelope added."""
+def sign_container_file(in_path, out_path, private_keys, claims=None,
+                        *, no_clobber: bool = False):
+    """Copy a container to *out_path* with a provenance envelope added.
+
+    With *no_clobber* the output must not exist -- at publish time,
+    not just when checked -- so signing never overwrites a file
+    created while the input was being read and hashed.
+    """
     with HpsiReader.open(in_path) as reader:
         reader.verify()
         tensors = [
@@ -571,7 +634,7 @@ def sign_container_file(in_path, out_path, private_keys, claims=None):
         ]
     return write_container(
         out_path, sign_container_tensors(tensors, private_keys, claims),
-        allow_reserved_names=True)
+        allow_reserved_names=True, no_clobber=no_clobber)
 
 
 def verify_container_file(path, trusted_public_keys,
@@ -611,4 +674,8 @@ def provenance_overhead_bytes(reader: HpsiReader) -> int:
 
 def envelope_tensor_bytes(envelope: dict) -> int:
     """Stored size of an envelope as a container tensor (logical bytes)."""
-    return len(_canonical_json(envelope))
+    try:
+        return len(_canonical_json(envelope))
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ProvenanceError(
+            f"envelope is not JSON data: {exc}") from exc

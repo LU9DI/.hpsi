@@ -277,3 +277,82 @@ previous output. No format/codec change. Directed 124 tests OK,
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 20, 2026-12-15)
+
+Base HEAD before round 20: `fc1be30ec19906fc5b7415c6e82246e31edd0d86`.
+Round 20 (`2026-12-15-pregate-purpose-evidence-20.md`) makes CLI
+`sign` keep its refusing-to-overwrite promise atomically: the
+`Path.exists()` check missed a dangling symlink (rename destroyed
+the link) and could not cover a destination created while signing;
+`write_container(no_clobber=True)` refuses any existing node and
+publishes via `os.link`. No format/codec change. Directed 128
+tests OK, 6 skipped (ML-DSA absent here); wider run 64 OK.
+SHA-256: `hpsi/writer.py`
+`42f04d2fef28955b271f514980eb4014848d8713f9c7f321d94934e1559a4efc`;
+`hpsi/cli.py`
+`8a5833124dc775f20c3441455b31359cf3e65a45a2e1d8ec79b1286a7bd9011c`;
+`hpsi/provenance.py`
+`9273d11bf4de43fa8262fbe417d9f53467c44530236ddd5feb84dbc662657ae4`;
+`tests/test_file_io_hardening.py`
+`edd81642776dd3548de974bb0b3a4f6cf1f43fa55b68dab0bf32a55fd0eb52a9`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 21, 2026-12-15)
+
+Base HEAD before round 21: `2078a0b87252dd20a155330eed4229991715ba44`.
+Round 21 (`2026-12-15-pregate-purpose-evidence-21.md`) caps the
+provenance envelope at 1 MiB: verification refused nothing before
+materialising the envelope tensor (reader limits allow 8 GiB) ahead
+of any signature check, and signing accepted unbounded claims.
+Verify now refuses by descriptor size before reading; sign refuses
+oversized claims/envelope. No format/codec change. Directed 131
+tests OK, 6 skipped (ML-DSA absent here); wider run 64 OK.
+SHA-256: `hpsi/provenance.py`
+`6329ba0d51d47a3ab78b771275cbe8c5f2ec078d77cb8b9fb5c0ddcff07ccbbe`;
+`tests/test_file_io_hardening.py`
+`174063f6142a7b803b8ec1bcf6e4fb48246adb013f0bda709a45413e02eb2df7`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 22, 2026-12-15)
+
+Base HEAD before round 22: `ed283c01d492d1d8884d3cbb74442d1ba14ed7e2`.
+Round 22 (`2026-12-15-pregate-purpose-evidence-22.md`) closes the
+JSON-nesting crash: size caps (1 MiB envelope, 64 KiB key file) do
+not bound depth, and `RecursionError` escaped verify/CLI error
+handling as a traceback; deep sign claims had the mirror encode
+gap. `strict_json_loads` now fails closed with `IdentityError`;
+sign refuses too-deep claims before crypto. No format/codec
+change. Directed 135 tests OK, 6 skipped (ML-DSA absent here);
+wider run 82 OK, 11 skipped.
+SHA-256: `hpsi/identity.py` `9251ccd8ee40cce3175778e2844a450f29424d65a8ca7122ebcbb449f601f7c3`;
+`hpsi/provenance.py` `6947251ae098eefcca7efc58335a4e1214fb5e91b16520cda02994767e34fa37`;
+`tests/test_file_io_hardening.py` `41ba67ee62131f693c03cad9e993e0b93dfff8a22e14680bd311878b711d6c21`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 23, 2026-12-15)
+
+Base HEAD before round 23: `63238e14efd9355f2be0cf6f80e650181c8a4b58`.
+Round 23 (`2026-12-15-pregate-purpose-evidence-23.md`) closes
+hostile-envelope field-type crashes: an unhashable parsed
+`key_fingerprint` (`[]`/`{}`) raised raw `TypeError` in the
+pinned-key lookup (CLI traceback in crypto-present environments),
+and a programmatically built deep/non-JSON manifest leaked
+`RecursionError`/`TypeError` from canonical encoding in
+`verify_envelope`/`envelope_tensor_bytes` (round 22's pinned
+limitation). All now refuse with `ProvenanceError`. No
+format/codec change. Directed 138 tests OK, 6 skipped (ML-DSA
+absent here); wider run 82 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`9561b50d9cc01e25504d8e56825f8523558d98d0208d71dbb6ffec01e078f5cc`;
+`tests/test_file_io_hardening.py`
+`98867d1ba52d7395ada1de4ebe4aac1e9be14ace96f6a5c60dc7231b3a17824e`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
