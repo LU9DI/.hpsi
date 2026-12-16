@@ -678,6 +678,19 @@ class HpsiReader:
     def verify(self) -> int:
         """Stream-verify every block checksum; return number of blocks."""
         self._check_unchanged("verify", directories=True)
+        # Two CRC passes: a payload flipped after its block was
+        # checked in the first pass (concurrent writer) escaped
+        # the end re-pin, which only re-pins length/directory/
+        # padding, so verify() reported success on a now-corrupt
+        # file. The second pass catches flips landing during the
+        # first; a flip during the second pass itself remains an
+        # inherent TOCTOU window (no snapshot/locking in format).
+        for _pass in range(2):
+            self._verify_blocks_once()
+            self._check_unchanged("verify", directories=True)
+        return len(self.blocks)
+
+    def _verify_blocks_once(self) -> None:
         for block in self.blocks:
             crc = 0
             remaining = block.stored_length
@@ -704,10 +717,6 @@ class HpsiReader:
                 raise CorruptFileError(
                     f"non-zero alignment padding at offset {start}"
                 )
-        # Re-pin at the end too: a mutation landing mid-verify must
-        # not ride on the check made before streaming started.
-        self._check_unchanged("verify", directories=True)
-        return len(self.blocks)
 
     # -- mathematical location / exact-item access -----------------------
     # Location is pure arithmetic on shape, dtype and the block

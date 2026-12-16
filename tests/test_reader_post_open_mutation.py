@@ -257,3 +257,48 @@ class ZeroLengthReadMutationTests(unittest.TestCase):
         reader.close()
         with self.assertRaises(ValueError):
             reader.read_range(reader.tensors[0].name, 0, 0)
+
+
+class VerifyMidPassPayloadFlipTests(unittest.TestCase):
+    """Payload flipped after its block CRC passed in verify()'s
+    first pass escaped the end re-pin (length/directory/padding
+    only): verify() reported success on a now-corrupt file."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = build_container(sample_tensors(), block_size=32)
+
+    def test_flip_after_block_checked_rejected_then_restore_ok(self):
+        probe = HpsiReader(io.BytesIO(self.data))
+        first = probe.blocks[0]
+        end = first.payload_offset + first.stored_length
+        outer = self
+
+        class Mutating(io.BytesIO):
+            armed = False
+            done = False
+
+            def read(self, n=-1):
+                out = super().read(n)
+                if self.armed and not self.done and self.tell() == end:
+                    self.done = True
+                    pos = self.tell()
+                    self.seek(first.payload_offset)
+                    byte = super().read(1)
+                    self.seek(first.payload_offset)
+                    self.write(bytes([byte[0] ^ 0xFF]))
+                    self.seek(pos)
+                return out
+
+        bio = Mutating(self.data)
+        reader = HpsiReader(bio)
+        bio.armed = True
+        with self.assertRaises(ChecksumError):
+            reader.verify()
+        self.assertTrue(bio.done)
+        bio.seek(first.payload_offset)
+        byte = bio.read(1)
+        bio.seek(first.payload_offset)
+        bio.write(bytes([byte[0] ^ 0xFF]))  # restore: no sticky fail
+        bio.armed = False
+        self.assertEqual(reader.verify(), len(reader.blocks))
