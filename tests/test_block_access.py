@@ -54,13 +54,13 @@ class BlockAccessTests(unittest.TestCase):
             self.assertEqual(reader.read_item("weights", (2, 5)),
                              struct.pack("<f", 21.0))
             # Containing 32-byte block payload plus read_block()'s
-            # start/end re-pins (header+directories+padding; the
+            # single end re-pin (header+directories+padding; the
             # past-EOF probe reads 0 bytes). No other payload read.
             repin = sum(size for _, size in reader._directory_regions)
             repin += sum(stop - start
                          for start, stop in reader._padding_ranges)
             self.assertEqual(handle.bytes_read - after_open,
-                             32 + 2 * repin)
+                             32 + repin)
             self.assertEqual(reader.read_range("weights", 30, 8),
                              weights[30:38])  # straddles two blocks
             self.assertEqual(reader.read_range("weights", 0, 0), b"")

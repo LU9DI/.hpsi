@@ -624,17 +624,16 @@ class HpsiReader:
             block = self._block_by_id[block_id]
         except KeyError:
             raise KeyError(f"unknown block id {block_id}") from None
-        # Directory digest too, not just length: a same-size
-        # header/directory swap after open left read_block()
-        # returning payload under a directory no longer in the
-        # file (only verify() re-pinned the digest).
-        self._check_unchanged(f"block {block_id} payload", directories=True)
         data = self._read_exact_at(
             block.payload_offset, block.stored_length, f"block {block_id} payload"
         )
-        # Re-pin after the read too (mirrors verify()'s end re-pin):
-        # an append/truncate landing mid-read must not return bytes
-        # as if from the file that was parsed at open.
+        # One end re-pin, not start+end: it runs before any byte is
+        # returned, so it catches a length/directory/padding
+        # mutation landing before or during the payload read (a
+        # pre-read truncation surfaces as TruncatedFileError from
+        # the payload read itself). The start re-pin only doubled
+        # the header+directory bytes read per block (FR-008 cost)
+        # without changing what can be returned.
         self._check_unchanged(f"block {block_id} payload", directories=True)
         if zlib.crc32(data) & 0xFFFFFFFF != block.crc32:
             raise ChecksumError(f"block {block_id} CRC-32 mismatch")
@@ -677,7 +676,8 @@ class HpsiReader:
 
     def verify(self) -> int:
         """Stream-verify every block checksum; return number of blocks."""
-        self._check_unchanged("verify", directories=True)
+        # No start re-pin: each pass ends with one before success
+        # can be reported, catching pre-pass mutation too.
         # Two CRC passes: a payload flipped after its block was
         # checked in the first pass (concurrent writer) escaped
         # the end re-pin, which only re-pins length/directory/

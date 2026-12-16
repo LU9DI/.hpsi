@@ -38,6 +38,13 @@ class CountingBytesIO(io.BytesIO):
         return data
 
 
+def repin(reader):
+    # Bytes one end re-pin reads: header+directories+padding
+    # (past-EOF probe reads 0 on an unchanged file).
+    return (sum(size for _, size in reader._directory_regions)
+            + sum(stop - start for start, stop in reader._padding_ranges))
+
+
 def sample():
     weights = struct.pack("<256f", *[i * 0.5 for i in range(256)])
     return build_container(
@@ -78,7 +85,9 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
             self.assertEqual(handle.bytes_read, after_open)
             self.assertEqual(reader.read_item("w", (15, 15)),
                              struct.pack("<f", 127.5))
-            self.assertEqual(handle.bytes_read - after_open, 64)  # 1 block
+            # 1 block payload + its single end re-pin
+            self.assertEqual(handle.bytes_read - after_open,
+                             64 + repin(reader))
 
     def test_corruption_detected_by_verify(self):
         data, _ = sample()
@@ -124,8 +133,10 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
         with HpsiReader(handle) as reader:
             after_open = handle.bytes_read
             self.assertEqual(reader.read_range("a", 14, 6), raw[14:20])
-            # Spans blocks 0+1 only: 32 payload bytes, never block 2.
-            self.assertEqual(handle.bytes_read - after_open, 32)
+            # Spans blocks 0+1 only: 32 payload bytes + 2 re-pins,
+            # never block 2 payload.
+            self.assertEqual(handle.bytes_read - after_open,
+                             32 + 2 * repin(reader))
 
     def test_corruption_isolated_to_affected_block(self):
         a = TensorInput("a", (10,), "f32", struct.pack("<10f", *range(10)))
@@ -190,9 +201,11 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
         with HpsiReader(handle) as reader:
             after_open = handle.bytes_read
             self.assertEqual(reader.read_item("a", (1,)), raw[4:8])
-            self.assertEqual(handle.bytes_read - after_open, 12)  # 2 blocks
+            self.assertEqual(handle.bytes_read - after_open,
+                             12 + 2 * repin(reader))  # 2 blocks
             self.assertEqual(reader.read_item("a", (3,)), raw[12:16])
-            self.assertEqual(handle.bytes_read - after_open, 16)  # +short blk
+            self.assertEqual(handle.bytes_read - after_open,
+                             16 + 3 * repin(reader))  # +short blk
 
     def test_iter_tensor_blocks_is_lazy_and_incremental(self):
         data, weights = sample()
@@ -202,9 +215,11 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
             it = reader.iter_tensor_blocks("w")
             self.assertEqual(handle.bytes_read, after_open)  # nothing yet
             self.assertEqual(next(it), weights[:64])
-            self.assertEqual(handle.bytes_read - after_open, 64)
+            self.assertEqual(handle.bytes_read - after_open,
+                             64 + repin(reader))
             self.assertEqual(b"".join(it), weights[64:])
-            self.assertEqual(handle.bytes_read - after_open, len(weights))
+            self.assertEqual(handle.bytes_read - after_open,
+                             len(weights) + 16 * repin(reader))
 
     def test_invalid_access_fails_closed_without_payload_read(self):
         data, _ = sample()
@@ -223,7 +238,8 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                     bad()
             self.assertEqual(handle.bytes_read, after_open)
             self.assertEqual(reader.read_range("w", 1024, 0), b"")
-            self.assertEqual(handle.bytes_read, after_open)
+            # zero-length read still re-pins (fail closed), no payload
+            self.assertEqual(handle.bytes_read - after_open, repin(reader))
 
     def test_metadata_consistent_and_payload_free(self):
         a = TensorInput("a", (10,), "f32", struct.pack("<10f", *range(10)))
@@ -307,7 +323,7 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                 # only blocks overlapping the element (i64 straddles two 4 B blocks)
                 overlap = (2*size + size - 1)//4 - (2*size)//4 + 1
                 self.assertLessEqual(handle.bytes_read - after_open,
-                                     4 * overlap)
+                                     overlap * (4 + repin(reader)))
 
     def test_versioning_contract_fail_closed(self):
         base = build_container(
@@ -546,6 +562,11 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                     want = sum(n for i, n in enumerate(lengths)
                                if length and i * 8 < start + length
                                and (i + 1) * 8 > start)
+                    blocks_read = sum(
+                        1 for i in range(len(lengths))
+                        if length and i * 8 < start + length
+                        and (i + 1) * 8 > start)
+                    want += repin(reader) * max(blocks_read, 1)
                     self.assertEqual(handle.bytes_read - before, want,
                                      (start, length))
                     checked += 1
@@ -709,7 +730,8 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                 out[name][start:start + len(block)] = block
             self.assertEqual({n: bytes(v) for n, v in out.items()}, raw)
             self.assertEqual(handle.bytes_read - after_open,
-                             sum(len(r) for r in raw.values()))
+                             sum(len(r) for r in raw.values())
+                             + len(jobs) * repin(reader))
         handle = CountingBytesIO(data)
         with HpsiReader(handle) as reader:
             after_open = handle.bytes_read
@@ -721,7 +743,7 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                     block = reader.read_tensor_block(name, i)
                     start = summ["logical_offset"]
                     out[start:start + len(block)] = block
-                    want_bytes += len(block)
+                    want_bytes += len(block) + repin(reader)
                     self.assertEqual(block, r[start:start + len(block)])
                 for i in range(1, counts[name], 2):
                     start = i * 16
@@ -729,7 +751,10 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
                         bytes(out[start:start + min(16, len(r) - start)]),
                         b"\xee" * min(16, len(r) - start))
             self.assertEqual(handle.bytes_read - after_open, want_bytes)
-            self.assertLess(want_bytes, sum(len(r) for r in raw.values()))
+            # subset payload (want minus re-pins) < whole tensors
+            self.assertLess(want_bytes - repin(reader) * sum(
+                (c + 1) // 2 for c in counts.values()),
+                sum(len(r) for r in raw.values()))
 
     def test_independent_readers_corruption_and_close_isolated(self):
         # Two readers (separate handles, one over a corrupted copy)
@@ -1013,21 +1038,23 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
         handle = io.BytesIO(data)
         reader = HpsiReader(handle)
         handle.seek(0, io.SEEK_END)
-        handle.write(b"XXXX")  # extension beyond parsed length: inert
-        self.assertEqual(reader.verify(), 2)
-        self.assertEqual(reader.read_tensor("w"), weights)
+        handle.write(b"XXXX")  # extension after open: fail closed
+        with self.assertRaises(CorruptFileError):
+            reader.verify()
+        with self.assertRaises(CorruptFileError):
+            reader.read_tensor("w")
 
-        # Pinned limitation: directories are parsed once, so mutating
-        # directory bytes after open is not re-detected by verify()
-        # (payload CRCs still guard the served bytes); reopening the
-        # mutated bytes is rejected by the 0.2 directory CRC.
+        # Directory bytes mutated after open are re-detected by
+        # verify()'s directory-digest re-pin; reopening the mutated
+        # bytes is also rejected by the 0.2 directory CRC.
         mutated = bytearray(data)
         mutated[100] ^= 0xFF
         handle = io.BytesIO(data)
         reader = HpsiReader(handle)
         handle.seek(100)
         handle.write(bytes([mutated[100]]))
-        self.assertEqual(reader.verify(), 2)
+        with self.assertRaises(CorruptFileError):
+            reader.verify()
         with self.assertRaises(HpsiError):
             HpsiReader(io.BytesIO(bytes(mutated)))
 
@@ -1088,7 +1115,8 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
         self.assertEqual(reader.locate("w", (15, 15))["flat_index"], 255)
         self.assertEqual(reader.block_summary("w", 0)["logical_offset"], 0)
         self.assertEqual(reader.metadata()["format"], "0.2")
-        self.assertEqual(reader.read_range("w", 0, 0), b"")  # pinned
+        with self.assertRaises(ValueError):
+            reader.read_range("w", 0, 0)  # zero-length re-pins too
 
     def test_writer_input_matrix_and_empty_container(self):
         good = TensorInput("a", (1,), "f32", b"1234")
@@ -1113,7 +1141,8 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
     def test_nonzero_alignment_padding_rejected_by_verify(self):
         # Padding is hidden-data surface: flipping the byte just
         # before the first payload (alignment padding in this
-        # fixture) opens and reads exact, but verify() rejects it.
+        # fixture) opens (padding is not read at open), but
+        # read_tensor()/verify() reject it via the re-pin.
         raw = struct.pack("<10f", *range(10))
         data = build_container(
             [TensorInput("a", (10,), "f32", raw)], block_size=16)
@@ -1123,7 +1152,8 @@ class PreGatePurposeEvidenceTests(unittest.TestCase):
         bad = bytearray(data)
         bad[payload - 1] ^= 0xFF
         with HpsiReader(io.BytesIO(bytes(bad))) as reader:
-            self.assertEqual(reader.read_tensor("a"), raw)
+            with self.assertRaises(CorruptFileError):
+                reader.read_tensor("a")
             with self.assertRaises(CorruptFileError):
                 reader.verify()
 

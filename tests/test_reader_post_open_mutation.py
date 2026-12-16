@@ -3,8 +3,9 @@
 Payload CRCs already caught payload swaps, but appending trailing
 bytes after open left verify() reporting success on a file that was
 no longer the one parsed, and a same-size header/directory swap was
-never re-read. verify() now re-pins file length and a header+
-directory digest at start and end; read_block() re-pins length and the same digest.
+never re-read. verify() re-pins file length and a header+
+directory digest at the end of each CRC pass; read_block() re-pins
+length and the same digest once, before returning bytes.
 Restoring the original bytes verifies again (no sticky failure).
 G9 reopened, no final GO; in-tree corpus, not an external audit.
 """
@@ -12,7 +13,7 @@ import io
 import unittest
 
 from hpsi import HpsiReader, build_container
-from hpsi.format import ChecksumError, CorruptFileError
+from hpsi.format import ChecksumError, CorruptFileError, TruncatedFileError
 from tests.test_container import sample_tensors
 
 
@@ -44,7 +45,10 @@ class PostOpenMutationTests(unittest.TestCase):
             with self.subTest(size=size):
                 bio, reader = self._reader()
                 bio.truncate(size)
-                with self.assertRaises(CorruptFileError):
+                # end re-pin catches append/swap; a pre-verify
+                # truncation surfaces from the payload read itself
+                with self.assertRaises(
+                        (CorruptFileError, TruncatedFileError)):
                     reader.verify()
 
     def test_same_size_header_and_directory_swap_rejected(self):
@@ -226,6 +230,35 @@ class PostOpenMutationTests(unittest.TestCase):
 
                     with self.assertRaises(CorruptFileError):
                         HpsiReader(Mutating(self.data))
+
+
+class SingleEndRepinCostTests(unittest.TestCase):
+    """Start+end re-pins doubled header+directory bytes per block
+    read (FR-008 cost) with no semantic gain: the end re-pin runs
+    before bytes/assurance are returned, so it alone catches
+    pre-read and mid-read mutation. Pin exactly one re-pin."""
+
+    def test_read_block_reads_payload_plus_one_repin(self):
+        data = build_container(sample_tensors(), block_size=32)
+
+        class Counting(io.BytesIO):
+            bytes_read = 0
+
+            def read(self, n=-1):
+                out = super().read(n)
+                self.bytes_read += len(out)
+                return out
+
+        handle = Counting(data)
+        reader = HpsiReader(handle)
+        after_open = handle.bytes_read
+        block = reader.blocks[0]
+        self.assertTrue(reader.read_block(block.block_id))
+        repin = (sum(size for _, size in reader._directory_regions)
+                 + sum(stop - start
+                       for start, stop in reader._padding_ranges))
+        self.assertEqual(handle.bytes_read - after_open,
+                         block.stored_length + repin)
 
 
 if __name__ == "__main__":
