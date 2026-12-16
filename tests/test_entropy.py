@@ -1,7 +1,7 @@
 import time
 
 import numpy as np
-import pytest
+import unittest
 
 from hpsi import entropy
 
@@ -44,9 +44,9 @@ def test_skewed_plane_shrinks_and_bad_stream_rejected():
     assert np.array_equal(
         entropy.decode_plane(stream, freq, plane.size).reshape(plane.shape),
         plane)
-    with pytest.raises(ValueError):
+    with unittest.TestCase().assertRaises(ValueError):
         entropy.decode_plane(stream[:-1], freq, plane.size)
-    with pytest.raises(ValueError):
+    with unittest.TestCase().assertRaises(ValueError):
         entropy.decode_plane(stream + b"\x00", freq, plane.size)
 
 
