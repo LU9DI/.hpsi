@@ -39,12 +39,16 @@ from pathlib import Path
 from .format import (
     BLOCK_STRUCT,
     CODEC_RAW,
+    DEFAULT_LIMITS,
+    DTYPE_IDS,
     FORMAT_MAJOR,
     FORMAT_MINOR,
     HEADER_SIZE,
     TENSOR_FIXED_STRUCT,
     TENSOR_TAIL_STRUCT,
     HpsiError,
+    is_valid_tensor_name,
+    shape_logical_bytes,
 )
 from . import identity
 from .reader import HpsiReader
@@ -322,8 +326,10 @@ def export_private_keys(private_keys) -> dict:
     refusing to overwrite). Never embed this in an artifact.
     """
     keys = _checked_key_collection(private_keys, "private_keys")
-    _, _, serialization, _ = _load_crypto()
+    # Empty collection refused before crypto load, like
+    # export_public_keys; backend absence must not mask it.
     algorithm, ordered = _ordered_keys(keys, "private")
+    _, _, serialization, _ = _load_crypto()
     return {
         "kind": PRIVATE_KEY_FILE_KIND, "version": 1,
         "algorithm": algorithm,
@@ -458,15 +464,24 @@ def sign_manifest(manifest: dict, private_keys) -> dict:
     if not isinstance(manifest, dict):
         raise ProvenanceError("manifest must be a dict")
     private_keys = _checked_key_collection(private_keys, "private_keys")
-    _load_crypto()
+    # Validate before loading crypto (round 30/31): a malformed
+    # manifest or empty key set must be refused as such, not masked
+    # by ProvenanceUnavailableError where the backend is absent.
     # Round-trip check: only plain JSON values may be signed, so the
-    # verifier recomputes byte-identical canonical form.
+    # verifier recomputes byte-identical canonical form; a manifest
+    # the round trip rewrites (int keys -> strings, tuples -> lists)
+    # would sign a different manifest than the caller passed.
     try:
-        manifest = json.loads(_canonical_json(manifest))
+        round_tripped = json.loads(_canonical_json(manifest))
     except (TypeError, ValueError, RecursionError) as exc:
         raise ProvenanceError(f"manifest is not JSON data: {exc}") from exc
+    if round_tripped != manifest:
+        raise ProvenanceError(
+            "manifest is not plain JSON data (round trip rewrites it)")
+    manifest = round_tripped
     if not private_keys:
         raise ProvenanceError("at least one signing key is required")
+    _load_crypto()
     algorithms = [_key_algorithm(key, "private")
                   for key in private_keys]
     if len(set(algorithms)) != len(algorithms):
@@ -643,6 +658,34 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
         raise ProvenanceError(str(exc)) from exc
     if any(t.name == PROVENANCE_TENSOR_NAME for t in tensors):
         raise ProvenanceError("container already carries provenance")
+    # Mirror the writer's TensorInput gate before hashing/crypto:
+    # malformed fields leaked raw TypeError/ValueError (data="x"/
+    # None/int, shape="x"), and an invalid name/dtype/shape or a
+    # reserved manifest name would be signed into a manifest for a
+    # container the writer itself refuses to write.
+    for t in tensors:
+        if t.name in identity.RESERVED_NAMES:
+            raise ProvenanceError(identity.reserved_name_message(t.name))
+        if not is_valid_tensor_name(t.name):
+            raise ProvenanceError(f"invalid tensor name {t.name!r}")
+        if not isinstance(t.dtype, str) or t.dtype not in DTYPE_IDS:
+            raise ProvenanceError(f"unknown dtype {t.dtype!r}")
+        if not isinstance(t.data, (bytes, bytearray, memoryview)):
+            raise ProvenanceError(
+                f"tensor {t.name!r}: data must be bytes-like, "
+                f"got {type(t.data).__name__}")
+        try:
+            expected = shape_logical_bytes(t.shape, t.dtype,
+                                           DEFAULT_LIMITS)
+        except Exception as exc:
+            raise ProvenanceError(str(exc)) from exc
+        actual = (t.data.nbytes if isinstance(t.data, memoryview)
+                  else len(t.data))
+        if actual != expected:
+            raise ProvenanceError(
+                f"tensor {t.name!r}: data length {actual} "
+                f"!= logical bytes {expected} for shape {t.shape} "
+                f"{t.dtype}")
     # claims=[]/0/False used to be silently dropped by `claims or {}`
     # (signer believes claims were signed; envelope carries {}), and
     # claims="x" signed a non-object claims field. None or dict only.

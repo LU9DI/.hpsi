@@ -1347,3 +1347,57 @@ class ValidationBeforeCryptoTests(unittest.TestCase):
                     identity.strict_json_loads(bad)
         self.assertEqual(identity.strict_json_loads(b'{"a":1}'),
                          {"a": 1})
+
+
+class SignerTensorGateTests(unittest.TestCase):
+    """Round 31: signer mirrors writer TensorInput gate before
+    hashing/crypto; sign_manifest/export validation before crypto."""
+
+    def test_malformed_tensor_fields_fail_closed(self):
+        from hpsi import provenance
+        from hpsi.writer import TensorInput
+        bad = [
+            TensorInput("a", (1,), "u8", "x"),
+            TensorInput("a", (1,), "u8", None),
+            TensorInput("a", (1,), "u8", 5),
+            TensorInput("a", (1,), "u8", [1]),
+            TensorInput("a", "x", "u8", b"x"),
+            TensorInput("a", (True,), "u8", b"x"),
+            TensorInput("a", (0,), "u8", b""),
+            TensorInput("a", (2,), "u8", b"x"),
+            TensorInput("a", (1,), None, b"x"),
+            TensorInput("a", (1,), "zz", b"x"),
+            TensorInput("a b", (1,), "u8", b"x"),
+            TensorInput("hpsi.experimental.manifest", (1,), "u8", b"x"),
+        ]
+        for tensor in bad:
+            with self.subTest(tensor=repr(tensor)):
+                with self.assertRaises(
+                        provenance.ProvenanceError) as ctx:
+                    provenance.sign_container_tensors([tensor], [])
+                self.assertNotIsInstance(
+                    ctx.exception,
+                    provenance.ProvenanceUnavailableError)
+        # Control: valid tensor reaches the empty-key refusal.
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "at least one signing key"):
+            provenance.sign_container_tensors(
+                [TensorInput("a", (1,), "u8", bytearray(b"x"))], [])
+
+    def test_sign_manifest_and_export_before_crypto(self):
+        from hpsi import provenance
+        for manifest in ({"x": float("nan")}, {"x": "\ud800"},
+                         {1: "a"}, {"x": (1,)}, {"x": {1: 2}}):
+            with self.subTest(manifest=repr(manifest)):
+                with self.assertRaises(
+                        provenance.ProvenanceError) as ctx:
+                    provenance.sign_manifest(manifest, ["k"])
+                self.assertNotIsInstance(
+                    ctx.exception,
+                    provenance.ProvenanceUnavailableError)
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "at least one signing key"):
+            provenance.sign_manifest({}, [])
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "non-empty"):
+            provenance.export_private_keys([])

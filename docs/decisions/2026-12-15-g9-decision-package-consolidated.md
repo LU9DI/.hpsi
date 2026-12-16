@@ -519,3 +519,23 @@ SHA-256: `hpsi/provenance.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 31, 2026-12-15)
+
+Rounds 26–30 pushed as remote snapshot `049cd082` over `887e700`
+(connector approval granted, no force/merge). Round 31
+(`2026-12-15-pregate-purpose-evidence-31.md`, local on top of
+`7679576`): signer mirrors the writer TensorInput gate before
+hashing/crypto (malformed fields leaked raw TypeError/ValueError;
+invalid/reserved tensors would be signed), `sign_manifest` and
+`export_private_keys` validation before crypto load, round-trip-
+rewritten manifests refused. No format/codec change.
+Directed 119 tests OK, 6 skipped (ML-DSA absent here); wider run
+82 OK, 11 skipped.
+SHA-256: `hpsi/provenance.py`
+`0b4e858955db3ee0417f92839f4e34af356648683bb107c4ce6a8f5ae699a6c4`;
+`tests/test_file_io_hardening.py`
+`1e273cb18cabd04a33e22d143a47fa776436a309fefbbfc3efd859c3dfbe1d83`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
