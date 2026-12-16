@@ -795,3 +795,25 @@ SHA-256: `hpsi/experimental_pipeline.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 43, 2026-12-16)
+
+Round 42 pushed as remote snapshot `0a5e713` over `952b889`
+(connector approval granted, no force/merge). Round 43
+(`2026-12-16-pregate-purpose-evidence-43.md`, local on top of
+`f2f8b4b`): manifest kind and per-spec entropy flags were
+independent on load though the writer derives kind from them --
+a v3 manifest with plain coded tensors (12 stored bytes) loaded
+with stored payload 0, zeroing the honest-payload number by
+relabelling. Spec schema now requires entropy_lengths iff
+v3/v4, aux_lengths iff v4, no embeddings under v1. No
+format/codec change.
+Directed 147 tests OK, 6 skipped (ML-DSA absent here); wider run
+81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`11bed848ad58c80954278957e2d1f17a7cc4cdaed729e5232283199ebfb1bb58`;
+`tests/test_identity_uniqueness.py`
+`c5cb42cc8380420a31dcd9433c0a3c8c2bc28b1cff1d0468efb03fe728551976`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

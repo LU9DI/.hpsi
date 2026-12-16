@@ -463,6 +463,55 @@ class TestMalformedManifestSchema(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(load_manifest(tmp, BASE).layers, 0)
 
+    def test_kind_spec_entropy_mismatch_refused(self):
+        # Round 43: kind and per-spec entropy flags were independent
+        # on load; a v3 manifest with plain coded tensors loaded
+        # with stored payload 0 for 12 stored bytes (plain parts are
+        # only counted under entropy). Writer derives kind from the
+        # flags, so any mismatch is malformed.
+        import numpy as np
+        from hpsi.experimental_pipeline import load_encoded
+        spec = {"shape": [2, 2], "dim": 1, "group": 2, "stages": 1}
+        plain = [TensorInput("a.codes", (1, 2, 2), "u8",
+                             bytes([0, 1, 1, 0])),
+                 TensorInput("a.codebooks", (1, 2, 1), "f16",
+                             np.zeros((1, 2, 1), np.float16).tobytes()),
+                 TensorInput("a.scales", (2, 1), "f16",
+                             np.ones((2, 1), np.float16).tobytes())]
+        def build(tmp, manifest, tensors=()):
+            raw = json.dumps(manifest).encode()
+            path = pathlib.Path(tmp) / "m.hpsi"
+            write_container(path, [TensorInput(
+                "hpsi.experimental.manifest", (len(raw),), "u8", raw),
+                *tensors], allow_reserved_names=True)
+            return load_encoded(path)
+        for kind in ("experimental-pipeline-v3",
+                     "experimental-pipeline-v4"):
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(ValueError, "manifest kind"):
+                    build(tmp, {**BASE, "kind": kind,
+                                "coded": {"a": spec}}, plain)
+        ent = {**spec, "entropy_lengths": [4], "codes_shape": [1, 2, 2]}
+        aux = {**ent, "aux_lengths": {"scales": [4, 4],
+                                      "codebooks": [4, 4]},
+               "scales_shape": [2, 1], "codebooks_shape": [1, 2, 1]}
+        for manifest in (
+                {**BASE, "coded": {"a": ent}},               # v1+entropy
+                {**BASE, "kind": "experimental-pipeline-v2",
+                 "coded": {"a": ent}},                       # v2+entropy
+                {**BASE, "kind": "experimental-pipeline-v3",
+                 "coded": {"a": aux}},                       # v3+aux
+                {**BASE, "embeddings": {"a": {               # v1+embed
+                    "kind": "int", "shape": [2, 2], "bits": 4,
+                    "group": 2}}}):
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError, msg=repr(manifest)):
+                    build(tmp, manifest)
+        # Control: the same plain parts under v1 load as before.
+        with tempfile.TemporaryDirectory() as tmp:
+            model = build(tmp, {**BASE, "coded": {"a": spec}}, plain)
+            self.assertIsNone(model.stored_linears_payload_bytes)
+
 
 if __name__ == "__main__":
     unittest.main()

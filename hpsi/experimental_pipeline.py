@@ -595,11 +595,26 @@ def _check_manifest_specs(manifest) -> None:
         raise ValueError(f"malformed experimental manifest: {what}")
     def int_list(value):
         return type(value) is list and all(type(v) is int for v in value)
+    # Round 43: manifest kind and per-spec entropy flags were
+    # independent on load, though the writer derives kind from them
+    # (v3 = entropy codes, v4 = + aux, embeddings => v2+). A v3
+    # manifest with plain (non-entropy) coded tensors loaded with
+    # stored_linears_payload_bytes=0 for 12 stored bytes: the plain
+    # parts are only counted under entropy, so kind/spec mismatch
+    # silently undercounts the honest payload. Fail closed on any
+    # mismatch (writer invariant, not a new criterion).
+    kind = manifest.get("kind")
+    if kind == MANIFEST_KIND and manifest.get("embeddings"):
+        bad("v1 manifest must not code embeddings")
     for name, spec in manifest["coded"].items():
         if type(spec) is not dict or not int_list(spec.get("shape")) \
                 or any(type(spec.get(k)) is not int
                        for k in ("dim", "group", "stages")):
             bad(f"coded spec for {name!r}")
+        if ("entropy_lengths" in spec) != (kind in (
+                MANIFEST_KIND_V3, MANIFEST_KIND_V4)) or (
+                "aux_lengths" in spec) != (kind == MANIFEST_KIND_V4):
+            bad(f"coded spec entropy/aux vs manifest kind for {name!r}")
         for key in ("entropy_lengths", "codes_shape",
                     "scales_shape", "codebooks_shape"):
             if key in spec and not int_list(spec[key]):
