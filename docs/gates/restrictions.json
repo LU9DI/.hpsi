@@ -32,10 +32,10 @@
       "id": "R-MLDSA-SKIPS",
       "gate": "CI",
       "severity": "medium",
-      "evidence": "tests/test_provenance_mldsa.py; tests/test_cli_provenance.py",
+      "evidence": "https://github.com/LU9DI/.hpsi/actions/runs/49930079794 (unittest success, cryptography>=51,<52 in workflow, 0 ML-DSA skips)",
       "owner": "Lucas",
-      "closure": "cryptography ML-DSA backend in CI or formal acceptance of skips",
-      "state": "OPEN"
+      "closure": "closed 2026-12-16: pinned cryptography backend in both workflow files (351 bytes, sha256 6d184c5645ebd5c9c2c0e0ffab58c3a308ab6096892ffa7e89f60c404abdc2ee), guard pins updated, green CI with 0 skips; no formal skip acceptance used",
+      "state": "CLOSED"
     },
     {
       "id": "R-FIXTURE-REPRO",

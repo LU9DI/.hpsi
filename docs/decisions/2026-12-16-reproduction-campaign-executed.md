@@ -75,14 +75,17 @@ and the guard/manifest/readiness pins were updated to those exact
 bytes without weakening fail-closed checks. The first CI run with
 the backend showed 0 ML-DSA skips but failed on the stale 328-byte
 pins; R-MLDSA-SKIPS closes only when a green CI run on the updated
-pins shows 0 skips. No formal skip acceptance was used.
+pins shows 0 skips. That green run landed (Actions run
+49930079794, unittest success), so R-MLDSA-SKIPS is CLOSED in
+`docs/gates/restrictions.json` with a CI_GREEN event appended to
+the event log. No formal skip acceptance was used.
 
 ## States (no conflation)
 
 - G0 historical: PASS in stated scope.
 - Fixture reproduction: PASS_WITH_RESTRICTIONS (this campaign;
-  restrictions R-G1-BLOCK, R-G467, R-G8, R-MLDSA-SKIPS, R-RELEASE
-  remain open).
+  restrictions R-G1-BLOCK, R-G467, R-G8, R-RELEASE remain open;
+  R-MLDSA-SKIPS closed by the green cryptography CI run).
 - G9: NOT_APPROVED. FINAL_GO: BLOCKED.
 - PASS of reproduction is not G9 approval and not final GO.
   Independent final audit (R-G8) on the candidate SHA and Lucas's
