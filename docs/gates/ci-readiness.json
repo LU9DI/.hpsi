@@ -1,0 +1,1 @@
+{"blocker":"workflows_permission_missing","ci_green":false,"final_go":false,"schema":"hpsi-ci-readiness/1","state":"NOT-INSTALLED","workflow_installed_path":null,"workflow_sha256":"74310b0badcaf29877cab9843f2768e56eabe5415376a673a4f3ecfdd3f524ee","workflow_size_bytes":328,"workflow_source":"docs/ci/tests.yml"}
