@@ -15,11 +15,13 @@ from .format import DEFAULT_LIMITS, STRICT_LIMITS, HpsiError
 from .reader import HpsiReader
 from .writer import _fsync_directory, _target_mode
 
-# Default cap on `inspect --json` output (audit M-06): metadata() lists
-# every tensor/block, so a hostile-but-valid file near the reader limits
-# could otherwise make the CLI emit hundreds of MB. 16 MiB is far above
-# any current artifact; --max-json-bytes raises it explicitly. Refusing
-# (instead of truncating) keeps stdout either valid JSON or empty.
+# Default cap on `inspect --json` output (audit M-06): the metadata
+# lists every tensor/block, so a hostile-but-valid file near the reader
+# limits could otherwise make the CLI emit hundreds of MB. 16 MiB is
+# far above any current artifact; --max-json-bytes raises it
+# explicitly. Refusing (instead of truncating) keeps stdout either
+# valid JSON or empty, and _metadata_json_chunks enforces the cap
+# while streaming so refusing does not first materialise the output.
 DEFAULT_MAX_JSON_BYTES = 16 * 1024**2
 
 
@@ -282,6 +284,61 @@ def _provenance_command(args) -> int:
         return 1
 
 
+def _metadata_json_chunks(reader: HpsiReader):
+    """Yield ``json.dumps(reader.metadata(), indent=2, sort_keys=True)``
+    piece by piece, one descriptor at a time.
+
+    The cap check used to run only after ``metadata()`` built a dict
+    per tensor/block *and* ``json.dumps`` built the whole string, so
+    a hostile-but-valid file near the reader limits (1M blocks)
+    forced hundreds of MB of allocation before the CLI refused the
+    output it was never going to print. Streaming lets the caller
+    stop at the cap: peak extra memory is the cap itself plus one
+    entry, and stdout stays either valid JSON or empty.
+    """
+    def entry(obj: dict) -> str:
+        text = json.dumps(obj, indent=2, sort_keys=True)
+        return "\n".join("    " + line for line in text.split("\n"))
+
+    yield '{\n  "blocks": '
+    if not reader.blocks:
+        yield "[]"
+    else:
+        yield "[\n"
+        for index, block in enumerate(reader.blocks):
+            yield entry({
+                "id": block.block_id,
+                "tensor_id": block.tensor_id,
+                "index": block.block_index,
+                "logical_offset": block.logical_offset,
+                "payload_offset": block.payload_offset,
+                "stored_length": block.stored_length,
+                "logical_length": block.logical_length,
+                "crc32": f"{block.crc32:08x}",
+            }) + (",\n" if index + 1 < len(reader.blocks) else "\n")
+        yield "  ]"
+    yield f',\n  "file_length": {reader.header.file_length}'
+    yield ',\n  "format": ' + json.dumps(
+        f"{reader.header.major}.{reader.header.minor}")
+    yield ',\n  "tensors": '
+    if not reader.tensors:
+        yield "[]"
+    else:
+        yield "[\n"
+        for index, tensor in enumerate(reader.tensors):
+            yield entry({
+                "id": tensor.tensor_id,
+                "name": tensor.name,
+                "shape": list(tensor.shape),
+                "dtype": tensor.dtype,
+                "codec": tensor.codec,
+                "logical_bytes": tensor.logical_bytes,
+                "block_count": tensor.block_count,
+            }) + (",\n" if index + 1 < len(reader.tensors) else "\n")
+        yield "  ]"
+    yield "\n}"
+
+
 def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="hpsi", description="HPSI container tools")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -366,35 +423,42 @@ def _main(argv: list[str] | None = None) -> int:
             if args.command == "extract":
                 return _extract(reader, args.tensor, Path(args.output),
                                 force=args.force, source=Path(args.path))
-            metadata = reader.metadata()
+            if args.json:
+                parts: list[str] = []
+                size = 1  # trailing newline print() adds
+                for chunk in _metadata_json_chunks(reader):
+                    size += len(chunk.encode("utf-8"))
+                    if size > args.max_json_bytes:
+                        print(
+                            "error: inspect --json output would exceed "
+                            f"the {args.max_json_bytes}-byte cap; "
+                            "raise it with --max-json-bytes",
+                            file=sys.stderr,
+                        )
+                        return 1
+                    parts.append(chunk)
+                print("".join(parts))
+                return 0
+            # Text inspect needs no per-block dicts either: it used
+            # to materialise metadata() (a dict per block) only to
+            # print len(blocks).
+            print(f"format: {reader.header.major}.{reader.header.minor}")
+            print(f"file_length: {reader.header.file_length}")
+            for tensor in reader.tensors:
+                print(
+                    f"tensor {tensor.tensor_id}: {tensor.name} "
+                    f"shape={list(tensor.shape)} dtype={tensor.dtype} "
+                    f"codec={tensor.codec} "
+                    f"logical_bytes={tensor.logical_bytes} "
+                    f"blocks={tensor.block_count}"
+                )
+            print(f"blocks: {len(reader.blocks)}")
+            return 0
+    except BrokenPipeError:
+        raise  # main() owns the closed-pipe contract; not an error line
     except (HpsiError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-
-    if args.json:
-        encoded = json.dumps(metadata, indent=2, sort_keys=True)
-        size = len(encoded.encode("utf-8")) + 1  # trailing newline
-        if size > args.max_json_bytes:
-            print(
-                f"error: inspect --json output would be {size} bytes, "
-                f"over the {args.max_json_bytes}-byte cap; "
-                "raise it with --max-json-bytes",
-                file=sys.stderr,
-            )
-            return 1
-        print(encoded)
-    else:
-        print(f"format: {metadata['format']}")
-        print(f"file_length: {metadata['file_length']}")
-        for tensor in metadata["tensors"]:
-            print(
-                f"tensor {tensor['id']}: {tensor['name']} "
-                f"shape={tensor['shape']} dtype={tensor['dtype']} "
-                f"codec={tensor['codec']} logical_bytes={tensor['logical_bytes']} "
-                f"blocks={tensor['block_count']}"
-            )
-        print(f"blocks: {len(metadata['blocks'])}")
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

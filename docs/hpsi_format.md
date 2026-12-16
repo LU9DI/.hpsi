@@ -73,7 +73,10 @@ bytes (only codec in v0; stored length must equal logical length).
   containers from untrusted sources. Block lookup by
   (tensor, block index) is O(1). The `inspect --json` CLI refuses output
   over a byte cap (16 MiB by default, `--max-json-bytes` to raise it)
-  instead of emitting unbounded metadata.
+  instead of emitting unbounded metadata, enforcing the cap while
+  streaming descriptor-by-descriptor so refusal does not first
+  materialise the metadata dicts or the JSON string
+  (`tests/test_cli_inspect_json_bounded.py`).
 - Opening reads header + directories only. Block reads seek to the payload
   and verify CRC-32 before returning bytes. `read_tensor` joins a
   tensor's blocks (materialising it, bounded by limits);
