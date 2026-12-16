@@ -90,7 +90,7 @@ class FixtureReadiness(unittest.TestCase):
             with self.subTest(mutation=name):
                 with self.assertRaises(fr.FixtureError):
                     fr.verify(self.root, self._candidate(data, name))
-    def x_mutation_invalid_version_and_identity_refused(self):
+    def test_mutation_invalid_version_and_identity_refused(self):
         cases = {"schema_v2": {"schema": "hpsi-fixture-readiness/2"},
                  "schema_none": {"schema": None},
                  "revision_swapped": {"revision": "0" * 40},
@@ -98,7 +98,6 @@ class FixtureReadiness(unittest.TestCase):
                  "license_swapped": {"license": "MIT"},
                  "file_swapped": {"file": "other.safetensors"},
                  "size_off_by_one": {"size_bytes": fr.SIZE + 1},
-                 "state_invalid": {"state": "PRESENT"},
                  "presence_flip": {"presence_verified": True},
                  "in_git_true": {"in_git": True},
                  "synthetic_evidence_true": {"synthetic_is_evidence": True}}
@@ -106,6 +105,11 @@ class FixtureReadiness(unittest.TestCase):
             with self.subTest(mutation=name):
                 self.write_records("NOT-PRESENT", **over)
                 with self.assertRaises(fr.FixtureError): fr.verify(self.root)
+        self.write_records("NOT-PRESENT")
+        doc = json.loads((self.root / fr.RECORD).read_text())
+        doc["state"] = "PRESENT"
+        (self.root / fr.RECORD).write_text(json.dumps(doc))
+        with self.assertRaises(fr.FixtureError): fr.verify(self.root)
         # schema key deleted outright (record and status)
         for rel in (fr.RECORD, fr.STATUS):
             with self.subTest(mutation=f"schema_deleted:{rel}"):
@@ -113,7 +117,7 @@ class FixtureReadiness(unittest.TestCase):
                 doc = json.loads((self.root / rel).read_text()); del doc["schema"]
                 (self.root / rel).write_text(json.dumps(doc))
                 with self.assertRaises(fr.FixtureError): fr.verify(self.root)
-    def x_mutation_hash_absent_or_swapped_refused(self):
+    def test_mutation_hash_absent_or_swapped_refused(self):
         for name, val in {"hash_none": None, "hash_empty": "",
                           "hash_zero": "0" * 64,
                           "hash_uppercase": fr.SHA256.upper(),
@@ -130,7 +134,7 @@ class FixtureReadiness(unittest.TestCase):
         doc["canonical_fixture"]["sha256"] = "f" * 64
         (self.root / fr.STATUS).write_text(json.dumps(doc))
         with self.assertRaises(fr.FixtureError): fr.verify(self.root)
-    def x_mutation_integrity_fields_absent_refused(self):
+    def test_mutation_integrity_fields_absent_refused(self):
         for key in ("final_go", "g0_approved", "presence_verified"):
             with self.subTest(mutation=f"record_{key}_deleted"):
                 self.write_records("NOT-PRESENT")
@@ -142,7 +146,7 @@ class FixtureReadiness(unittest.TestCase):
         del doc["canonical_fixture"]
         (self.root / fr.STATUS).write_text(json.dumps(doc))
         with self.assertRaises(fr.FixtureError): fr.verify(self.root)
-    def x_mutation_repinned_header_variants_refused(self):
+    def test_mutation_repinned_header_variants_refused(self):
         # Even with SIZE/SHA256 repinned to the mutated blob (records
         # rewritten to match), header/tensor checks must still refuse:
         # no false PRESENT-LOCAL, hence no false GO downstream.
