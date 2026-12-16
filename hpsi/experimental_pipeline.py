@@ -506,6 +506,18 @@ def _validate_encoded_identity(encoded: EncodedModel) -> None:
             raise ValueError(
                 "malformed experimental manifest: rep internals "
                 f"invalid: {exc}") from None
+        # Round 58: scaled rep.stages is a derived property
+        # (codes.shape[0]) serialised into the manifest, but a
+        # subclass overriding it validated via the base class
+        # (round 51) yet wrote stages=999 over 1-stage tensors,
+        # a container load_encoded then refused. Pin it to the
+        # exact validated stage count before any file is written.
+        if isinstance(rep, codec.ScaledAdditiveRepresentation) and (
+                type(rep.stages) is not int
+                or rep.stages != int(rep.codes.shape[0])):
+            raise ValueError(
+                "malformed experimental manifest: rep stages "
+                "must equal coded stage count")
     # R-2 audit restriction 3: validate the residual partition itself,
     # mirroring load_encoded, so write_encoded cannot produce a
     # container load_encoded rejects (reserved/out-of-QKV residual,

@@ -1128,6 +1128,49 @@ class TestMalformedManifestSchema(unittest.TestCase):
         self.assertEqual(model.reps["a"].shape, (4, 4))
         self.assertEqual(model.reps["a"].scales.flat[0], 1.0)
 
+    def test_lying_rep_stages_refused_before_write(self):
+        # Round 58: scaled rep.stages is a derived property
+        # serialised into the manifest; a subclass overriding it
+        # validated via the base class yet wrote stages=999 over
+        # 1-stage tensors, a container load_encoded then refused.
+        # Pre-registered: lying stages refuse with ValueError and
+        # no file, on coded and scaled-head reps; exact control
+        # write/load unchanged.
+        import numpy as np
+        from hpsi import codec
+        from hpsi.experimental_pipeline import (
+            EMBED_NAMES, EncodedModel, load_encoded, write_encoded)
+        class LyingStages(codec.ScaledAdditiveRepresentation):
+            @property
+            def stages(self):
+                return 999
+        def sa(cls=codec.ScaledAdditiveRepresentation):
+            return cls(np.zeros((1, 4, 4), np.uint8),
+                       np.ones((1, 2, 1), np.float16),
+                       np.ones((4, 1), np.float16), (4, 4),
+                       dim=1, group=4)
+        def ir():
+            return codec.IntRepresentation(
+                4, np.zeros((4, 2), np.uint8),
+                np.ones((4, 1), np.float16), (4, 4), group=4)
+        cases = (
+            EncodedModel(reps={"a": sa(LyingStages)}),
+            EncodedModel(embed_reps={EMBED_NAMES[0]: ir(),
+                                     EMBED_NAMES[1]: sa(LyingStages)}))
+        for encoded in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = pathlib.Path(tmp) / "m.hpsi"
+                with self.assertRaisesRegex(
+                        ValueError, "rep stages must equal"):
+                    write_encoded(path, encoded)
+                self.assertFalse(path.exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "ok.hpsi"
+            write_encoded(path, EncodedModel(reps={"a": sa()}))
+            model = load_encoded(path)
+        self.assertEqual(model.reps["a"].stages, 1)
+        self.assertEqual(model.reps["a"].scales.flat[0], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

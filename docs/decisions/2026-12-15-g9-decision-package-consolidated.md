@@ -1130,3 +1130,27 @@ Status unchanged: `R-2 not declared closed`, B3.6
 mapping retired (not redefined), `OD-01 ratification pending`,
 `G9 not executed`, `no general GO`, CI not green (workflow
 push 403).
+
+## Snapshot update (round 58, 2026-12-16)
+
+Rounds 46-57 push attempted once via connector snapshot and
+approved: remote `437b33d` over `402170d`, no force/merge.
+Round 58
+(`2026-12-16-pregate-purpose-evidence-58.md`, local on top of
+`3e50b75`; remote `437b33d`): scaled rep `stages` is a derived
+property serialised into the manifest but was not pinned to the
+validated stage count, so a subclass overriding it to 999
+validated via the base class yet wrote manifest stages=999 over
+1-stage tensors, a container `load_encoded` then refused.
+Validation now pins exact-int stages equal to `codes.shape[0]`
+before any file is written. No format/codec change. Directed
+162 tests OK, 6 skipped (ML-DSA absent here); wider run 81 OK,
+11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`4b369fe49694b432a6f6c66cb051cdd3b82e1595cadd5cc59a1b026605c0df82`;
+`tests/test_identity_uniqueness.py`
+`11198a39a790fa328b546dc76a7e7062e5699b987b9156f00ec944e92fe4b395`.
+Status unchanged: `R-2 not declared closed`, B3.6
+mapping retired (not redefined), `OD-01 ratification pending`,
+`G9 not executed`, `no general GO`, CI not green (workflow
+push 403).
