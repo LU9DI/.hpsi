@@ -34,24 +34,22 @@
       G2-G7 approved (G4/G6/G7 with restrictions), G8 independent
       audit approved with restrictions
       (docs/decisions/2026-12-15-g8-independent-audit.md);
-      G9 BLOCKED by owner decision until R-2 and B3.6 close with
-      auditable evidence (record + closure plan:
-      docs/decisions/2026-12-15-g9-owner-decision-package.md);
+      per PR #121 decisions
+      (docs/decisions/2026-12-16-pr121-decisions.md): R-2 is closed,
+      OD-01 is ratified, and G9 is reopened — G9 is not approved or
+      executed and there is no final GO;
       R-2/R-2a/R-2b/R-2c closure evidence passed independent audit
       with restrictions; 3 non-blocking restrictions fixed and
       independent re-audit of the fixes PASS (remaining restriction:
-      CI not green — workflow push 403)
-      (docs/decisions/2026-12-15-r2-independent-audit.md; R-2 not
-      declared closed — joint team+GPT declaration pending);
+      CI not green — Workflows permission missing)
+      (docs/decisions/2026-12-15-r2-independent-audit.md);
       B3.6 mapping retired as undefined, no criterion invented,
       GPT concurrence via bridge
       (docs/decisions/2026-12-15-b36-mapping-retirement.md);
       consolidated G9 prep package:
       docs/decisions/2026-12-15-g9-decision-package-consolidated.md
-      (consistency sweep PASS:
-      docs/decisions/2026-12-15-g9-consistency-sweep.md; who declares
-      R-2 closed — owner vs joint team+GPT — is an owner meaning
-      item, not corrected; G9 not executed, no general GO)
+      (historical prep record; superseded on R-2/OD-01/G9 status by
+      the PR #121 record above)
 - [ ] Final license chosen and applied by the owner (AGPL probable,
       NOT applied yet; no LICENSE file until he decides)
 - [ ] Monetization route decided (none implemented; intent: earn

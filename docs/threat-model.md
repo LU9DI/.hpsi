@@ -25,13 +25,13 @@ checklist document, not a security audit; no audit has been performed.
 
 | Threat | Mitigation in tree | Residual risk |
 |---|---|---|
-| Malformed container (bad offsets/lengths, overlaps, trailing bytes) | Bounds-checked parsing, checked arithmetic, allocation caps, deterministic errors (`docs/hpsi_format.md` invariants), CLI fuzz tests | Parser bugs remain possible; no external audit/fuzz campaign recorded |
+| Malformed container (bad offsets/lengths, overlaps, trailing bytes) | Bounds-checked parsing, checked arithmetic, allocation caps, deterministic errors (`docs/hpsi_format.md` invariants), CLI fuzz tests, exhaustive single-byte mutation corpus (`tests/test_reader_mutation_fuzz.py`: every offset, truncation and trailing append either rejected at open or fails `verify()`, never silently corrupt) | Parser bugs remain possible; in-tree corpus is not an external audit/fuzz campaign, none recorded |
 | Unknown version/flags/codec silently misread | Rejected (`UnsupportedVersionError`), never guessed (constitution §7) | Future minor-version additions need the same discipline |
 | Corrupted payload reaching kernels | Block checksum verification before payload use; `hpsi verify` | CRC-32 is corruption detection, not tamper resistance |
 | Forged/tampered artifact presented as genuine | Opt-in provenance verification, fail-closed when policy set; overhead counted in compression | Default path does not verify; key management is the operator's problem |
 | Resource exhaustion via crafted shapes | Shape/product checks, kernel limits (`KernelLimits`), input validation on token ids | Whole-model encode/inference memory on real artifacts not yet bounded by measurement (G0/T18) |
 | Overclaimed results (compression/quality/speed) | Measured-never-claimed discipline, pre-registered thresholds, negative results recorded, G0 explicitly not approved | Social/process risk; mitigated by review, not code |
-| Supply chain (dependencies) | Core is stdlib-only; NumPy only for codec/benchmarks (`numpy>=1.26,<3`); `cryptography` only for opt-in provenance | No lockfile/SBOM yet; CI not yet green on GitHub |
+| Supply chain (dependencies) | Core is stdlib-only; NumPy only for codec/benchmarks (`numpy>=1.26,<3`); `cryptography` only for opt-in provenance; declared-dependency SBOM in tree (`sbom.cdx.json`, CycloneDX, regenerated/pinned by `tools/sbom.py` + `tests/test_sbom.py`) | SBOM records declared ranges only — no resolved lockfile, pinned versions or hashes yet; CI not yet green on GitHub |
 
 ## Out of scope (today)
 

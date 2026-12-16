@@ -1,7 +1,13 @@
 # Security policy (alpha / research preview)
 
-HPSI is an alpha research preview; gate G0 is not approved and no
-security audit has been performed. See `docs/threat-model.md`.
+HPSI is an alpha research preview, not a release. Gate G0 is
+approved within its stated scope only; that is not a general GO.
+Per PR #121 decisions recorded in
+`docs/decisions/2026-12-16-pr121-decisions.md`: R-2 is closed,
+OD-01 is ratified, and G9 is reopened — G9 is not approved or
+executed and there is no final GO; CI not green (Workflows
+permission missing). No dedicated security audit has been
+performed. See `docs/threat-model.md`.
 
 ## Reporting a vulnerability
 
