@@ -389,5 +389,34 @@ class TestR2AuditRestrictions(unittest.TestCase):
             self.assertEqual(load_encoded(path).residual, (self.QKV,))
 
 
+class TestMalformedManifestSchema(unittest.TestCase):
+    """Round 40: malformed manifest structure fails closed as
+    ValueError; layers=-1 previously loaded, huge layers forced
+    residual_names() to materialise that many strings."""
+
+    def test_malformed_manifests_refused_valueerror(self):
+        cases = [b"[1,2]", b'"x"', b"5",
+                 {**BASE, "layers": -1}, {**BASE, "layers": True},
+                 {**BASE, "layers": 1.5}, {**BASE, "layers": 10**9},
+                 {k: v for k, v in BASE.items() if k != "coded"},
+                 {**BASE, "coded": []}, {**BASE, "raw": []},
+                 {**BASE, "embeddings": []},
+                 {**BASE, "coded": {"a": {}}},
+                 {**BASE, "coded": {"a": {"shape": [2], "dim": True,
+                                          "group": 1, "stages": 1}}},
+                 {**BASE, "embeddings": {"a": {"kind": "int",
+                                               "shape": [2],
+                                               "group": 1}}},
+                 {**BASE, "raw": {"a": 5}},
+                 {**BASE, "raw": {"a": [True]}}]
+        for manifest in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(ValueError, msg=repr(manifest)):
+                    load_manifest(tmp, manifest)
+        # Exact-type control: the empty valid manifest still loads.
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(load_manifest(tmp, BASE).layers, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

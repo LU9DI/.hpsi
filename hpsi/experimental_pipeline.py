@@ -558,6 +558,66 @@ class ExperimentalModel:
         return float(np.exp(nll)), float(nll)
 
 
+def _check_manifest_schema(manifest, tensor_count: int) -> None:
+    """Fail closed (ValueError) on a structurally malformed manifest
+    (round 40). Previously a non-object manifest, a missing/non-object
+    section or a float ``layers`` leaked raw AttributeError/KeyError/
+    TypeError past load_encoded's ValueError contract, ``layers=-1``
+    loaded as a model (empty range, empty partition), and a huge
+    ``layers`` made residual_names() materialise that many strings
+    before the partition check could refuse it. Each layer needs at
+    least one QKV tensor in the container, so ``layers`` is bounded
+    by the tensor count. Parsed JSON already has exact types."""
+    def bad(what):
+        raise ValueError(f"malformed experimental manifest: {what}")
+    if type(manifest) is not dict:
+        bad("manifest must be an object")
+    layers = manifest.get("layers")
+    if type(layers) is not int or not 0 <= layers <= tensor_count:
+        bad("layers must be an int within the container tensor count")
+    for section in ("coded", "raw"):
+        if type(manifest.get(section)) is not dict:
+            bad(f"{section} must be an object")
+    if type(manifest.get("embeddings", {})) is not dict:
+        bad("embeddings must be an object")
+
+
+def _check_manifest_specs(manifest) -> None:
+    """Spec-level schema (round 40), checked after the R-2 identity
+    claims so identity collisions keep their exact D4/duplicate
+    messages even when the colliding spec is also malformed."""
+    def bad(what):
+        raise ValueError(f"malformed experimental manifest: {what}")
+    def int_list(value):
+        return type(value) is list and all(type(v) is int for v in value)
+    for name, spec in manifest["coded"].items():
+        if type(spec) is not dict or not int_list(spec.get("shape")) \
+                or any(type(spec.get(k)) is not int
+                       for k in ("dim", "group", "stages")):
+            bad(f"coded spec for {name!r}")
+        for key in ("entropy_lengths", "codes_shape",
+                    "scales_shape", "codebooks_shape"):
+            if key in spec and not int_list(spec[key]):
+                bad(f"coded spec {key} for {name!r}")
+        if "aux_lengths" in spec and (
+                type(spec["aux_lengths"]) is not dict or not all(
+                    int_list(spec["aux_lengths"].get(k))
+                    for k in ("scales", "codebooks"))):
+            bad(f"coded spec aux_lengths for {name!r}")
+    for name, spec in manifest.get("embeddings", {}).items():
+        if type(spec) is not dict or not int_list(spec.get("shape")) \
+                or type(spec.get("group")) is not int or (
+                    spec.get("kind") == "int"
+                    and type(spec.get("bits")) is not int) or (
+                    spec.get("kind") == "scaled_additive" and any(
+                        type(spec.get(k)) is not int
+                        for k in ("dim", "stages"))):
+            bad(f"embedding spec for {name!r}")
+    for name, shape in manifest["raw"].items():
+        if not int_list(shape):
+            bad(f"raw shape for {name!r}")
+
+
 def load_encoded(path, *, provenance_policy=None,
                  trusted_public_keys=None) -> ExperimentalModel:
     """Open + verify a container written by :func:`write_encoded` and
@@ -589,6 +649,7 @@ def load_encoded(path, *, provenance_policy=None,
             raise ValueError("container has no experimental manifest")
         manifest = identity.strict_json_loads(
             reader.read_tensor(MANIFEST_NAME))
+        _check_manifest_schema(manifest, len(reader.tensors))
         if manifest.get("kind") not in (MANIFEST_KIND, MANIFEST_KIND_V2,
                                         MANIFEST_KIND_V3, MANIFEST_KIND_V4):
             raise ValueError(f"unknown manifest kind {manifest.get('kind')!r}")
@@ -601,6 +662,7 @@ def load_encoded(path, *, provenance_policy=None,
         # R-2b closure: duplicate residual entries rejected, not
         # masked by set(); exact duplicate-name whole message.
         identity.check_unique_names(manifest.get("residual", []))
+        _check_manifest_specs(manifest)
         expected = {MANIFEST_NAME}
         if _provenance.PROVENANCE_TENSOR_NAME in names:
             expected.add(_provenance.PROVENANCE_TENSOR_NAME)

@@ -727,3 +727,27 @@ SHA-256: `hpsi/format.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 40, 2026-12-16)
+
+Round 39 pushed as remote snapshot `12d7c1d` over `bd3d405`
+(connector approval granted, no force/merge). Round 40
+(`2026-12-16-pregate-purpose-evidence-40.md`, local on top of
+`af68e6e`): hostile experimental-manifest structure trusted by
+`load_encoded` -- `layers=-1` loaded as a model (vacuous QKV
+partition), huge `layers` forced `residual_names()` to
+materialise that many strings (allocation DoS), non-object
+manifest/sections and malformed specs leaked raw
+AttributeError/KeyError/TypeError past the ValueError contract.
+Manifest schema now fail-closed (layers exact int bounded by
+tensor count; spec schema after R-2 identity claims so D4
+messages keep precedence). No format/codec change.
+Directed 139 tests OK, 6 skipped (ML-DSA absent here); wider run
+81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`077be4a6e4a15bb4d69d10b9d417cf8b138a9a7af14c0955667458fbbea47249`;
+`tests/test_identity_uniqueness.py`
+`26c6266faca2d5691daf5951d0ce414f1f2665891d0c0fba70e5b8acad797e60`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
