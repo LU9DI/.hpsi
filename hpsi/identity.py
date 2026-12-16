@@ -119,8 +119,13 @@ def check_unique_names(names) -> None:
     strings -- e.g. a bare string, mixed types, null entries) fails
     closed with a whole message, never a bare TypeError or a
     per-character scan (R-2 audit restriction 2)."""
-    if not isinstance(names, (list, tuple)) or \
-            any(not isinstance(name, str) for name in names):
+    # Exact types, not isinstance (round 37): a str subclass with a
+    # lying __hash__ made two identical names distinct set members
+    # (duplicate admitted, R-2b bypass), and a list subclass with
+    # shifting __iter__ showed ["a"] to validation, ["a", "a"] to
+    # the scan. JSON/internal callers already pass exact types.
+    if type(names) not in (list, tuple) or \
+            any(type(name) is not str for name in names):
         raise IdentityError("malformed tensor name list; "
                             "one name belongs to one parameter")
     _reject_surrogates(list(names))
@@ -139,9 +144,13 @@ def check_identity_claims(claims) -> None:
     # Malformed claims fail closed whole-message, never a bare
     # TypeError/ValueError from unpacking/sorting (round 30); a bare
     # string/dict would otherwise iterate per-character/per-key.
-    if not isinstance(claims, (list, tuple)) or any(
-            not isinstance(claim, (list, tuple)) or len(claim) != 2
-            or not all(isinstance(part, str) for part in claim)
+    # Exact types (round 37, mirror above): lying-__hash__ name
+    # subclasses made one name claimed by two entries look like two
+    # names (cross-claim admitted); shifting-__iter__ containers
+    # could likewise change claims between validation and scan.
+    if type(claims) not in (list, tuple) or any(
+            type(claim) not in (list, tuple) or len(claim) != 2
+            or not all(type(part) is str for part in claim)
             for claim in claims):
         raise IdentityError("malformed identity claim list; "
                             "one name belongs to one parameter")

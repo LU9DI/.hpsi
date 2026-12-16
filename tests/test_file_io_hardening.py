@@ -1667,3 +1667,49 @@ class ExactTypeInputTests(unittest.TestCase):
                 [TensorInput("w", (2,), "u8", Lying(b"12"))],
                 [object()])
         self.assertNotIn("data length", str(ctx.exception))
+
+    def test_lying_hash_name_cannot_bypass_identity_uniqueness(self):
+        from hpsi import identity
+
+        class LyingHash(str):
+            def __new__(cls, value, forged):
+                obj = super().__new__(cls, value)
+                obj._forged = forged
+                return obj
+
+            def __hash__(self):
+                return self._forged
+
+        class ShiftingList(list):
+            calls = 0
+
+            def __iter__(self):
+                ShiftingList.calls += 1
+                return iter(["a"]) if ShiftingList.calls % 2 \
+                    else iter(["a", "a"])
+
+        # Before (round 37): identical names with distinct forged
+        # hashes were distinct set/dict members -- duplicate and
+        # cross-entry claim both admitted (R-2 bypass); shifting
+        # list iteration hid the duplicate from validation.
+        with self.assertRaisesRegex(identity.IdentityError,
+                                    "malformed tensor name"):
+            identity.check_unique_names(
+                [LyingHash("w", 1), LyingHash("w", 2)])
+        with self.assertRaisesRegex(identity.IdentityError,
+                                    "malformed identity claim"):
+            identity.check_identity_claims(
+                [(LyingHash("w", 1), "a"), (LyingHash("w", 2), "b")])
+        with self.assertRaisesRegex(identity.IdentityError,
+                                    "malformed tensor name"):
+            identity.check_unique_names(ShiftingList())
+        # Controls: exact types unchanged -- valid passes, real
+        # duplicate/cross-claim keep their whole messages.
+        identity.check_unique_names(["a", "b"])
+        identity.check_identity_claims([("a", "x"), ("b", "y")])
+        with self.assertRaisesRegex(identity.IdentityError,
+                                    "duplicate tensor name"):
+            identity.check_unique_names(["w", "w"])
+        with self.assertRaisesRegex(identity.IdentityError,
+                                    "names the canonical tensor"):
+            identity.check_identity_claims([("w", "a"), ("w", "b")])

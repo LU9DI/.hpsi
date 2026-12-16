@@ -650,3 +650,26 @@ SHA-256: `hpsi/provenance.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 37, 2026-12-16)
+
+Round 36 pushed as remote snapshot `a3450da` over `7e73253`
+(connector approval granted, no force/merge). Round 37
+(`2026-12-16-pregate-purpose-evidence-37.md`, local on top of
+`fa8c351`): str-subclass names with lying `__hash__` were distinct
+set/dict members, so `check_unique_names` admitted duplicates and
+`check_identity_claims` admitted one name claimed by two entries
+(R-2 bypass); shifting-`__iter__` list hid duplicates from
+validation. Identity gates now exact-type; signer keeps round-35
+invalid-name message. No format/codec change.
+Directed 131 tests OK, 6 skipped (ML-DSA absent here); wider run
+86 OK, 11 skipped.
+SHA-256: `hpsi/identity.py`
+`bdcac383493e69f5607adf65d542a1f9413c2f9c4154db1e91a4c1d7583b89f9`;
+`hpsi/provenance.py`
+`81da5b34052c0f4692f4f24e71945684868cff6c515f2fc8aaca1676dd69a532`;
+`tests/test_file_io_hardening.py`
+`6ecc77845985eb6d3c1c67bf1bd3209c0c3b8efc2f31301c5d666f5075f840a4`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

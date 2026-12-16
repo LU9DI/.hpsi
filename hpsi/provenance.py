@@ -712,6 +712,12 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     # duplicate envelope tensors also get the exact duplicate-name
     # message (R-2 audit restriction 1); a single envelope still
     # fails with "container already carries provenance" below.
+    # Exact-str name first (round 37): identity gate now refuses
+    # str subclasses as malformed; keep the round-35 invalid-name
+    # message for this entry point.
+    for t in tensors:
+        if type(t.name) is not str:
+            raise ProvenanceError(f"invalid tensor name {t.name!r}")
     try:
         identity.check_unique_names([t.name for t in tensors])
     except identity.IdentityError as exc:
