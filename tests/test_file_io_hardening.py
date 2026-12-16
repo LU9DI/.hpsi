@@ -1713,3 +1713,93 @@ class ExactTypeInputTests(unittest.TestCase):
         with self.assertRaisesRegex(identity.IdentityError,
                                     "names the canonical tensor"):
             identity.check_identity_claims([("w", "a"), ("w", "b")])
+
+    def test_shifting_containers_cannot_bypass_gates(self):
+        from hpsi import provenance
+        from hpsi.format import Limits
+
+        class ShiftAlg(list):
+            def __init__(self):
+                self.n = 0
+
+            def __len__(self):
+                return 1
+
+            def __iter__(self):
+                self.n += 1
+                return iter(["ed25519+mldsa65"]) if self.n == 1 \
+                    else iter(["ed25519+mldsa44"])
+
+        class LyingLen(list):
+            def __len__(self):
+                return 1
+
+        class ShiftShape(list):
+            def __init__(self):
+                self.n = 0
+
+            def __len__(self):
+                return 1
+
+            def __iter__(self):
+                self.n += 1
+                return iter([4]) if self.n == 1 else iter([8])
+
+        class EvilTensor(TensorInput):
+            @property
+            def data(self):
+                n = self.__dict__.get("_n", 0) + 1
+                self.__dict__["_n"] = n
+                return b"AAAA" if n < 3 else b"BBBBBBBB"
+
+            @data.setter
+            def data(self, value):
+                pass
+
+        class ShiftTensors(list):
+            def __init__(self, good, evil):
+                self.good, self.evil, self.n = good, evil, 0
+
+            def __iter__(self):
+                self.n += 1
+                return iter([self.good]) if self.n == 1 \
+                    else iter([self.evil])
+
+        # Before (round 38): shifting allowed_algorithms validated
+        # as mldsa65 then stored mldsa44, which check() accepted
+        # (downgrade never configured); lying-__len__ tensors
+        # iterated 2 past max_tensors=1; shifting shape validated
+        # (4,) then stored (8,) over 4 bytes (reader rejects it);
+        # shifting signer tensors hid a TensorInput subclass from
+        # the exact-type gate and reached crypto load.
+        with self.assertRaisesRegex(ValueError, "allowed_algorithms"):
+            provenance.ProvenancePolicy(allowed_algorithms=ShiftAlg())
+        two = LyingLen([TensorInput("a", (1,), "u8", b"x"),
+                        TensorInput("b", (1,), "u8", b"y")])
+        with self.assertRaisesRegex(WriterInputError, "list/tuple"):
+            build_container(two, limits=Limits(max_tensors=1))
+        with self.assertRaisesRegex(WriterInputError, "shape must be"):
+            build_container(
+                [TensorInput("w", ShiftShape(), "u8", b"abcd")])
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "list/tuple of TensorInput"):
+            provenance.sign_container_tensors(
+                ShiftTensors(
+                    TensorInput("w", (4,), "u8", b"AAAA"),
+                    EvilTensor("w", (4,), "u8", b"AAAA")),
+                [object()])
+        # Controls: exact list/tuple containers unchanged.
+        policy = provenance.ProvenancePolicy(
+            allowed_algorithms=["ed25519+mldsa65"])
+        self.assertEqual(policy.check("ed25519+mldsa65"),
+                         ("ed25519", "mldsa65"))
+        with self.assertRaisesRegex(provenance.ProvenanceError,
+                                    "not allowed by policy"):
+            policy.check("ed25519+mldsa44")
+        self.assertTrue(build_container(
+            [TensorInput("w", [4], "u8", b"abcd")]))
+        with self.assertRaisesRegex(WriterInputError, "tensor count"):
+            build_container(
+                [TensorInput("a", (1,), "u8", b"x"),
+                 TensorInput("b", (1,), "u8", b"y")],
+                limits=Limits(max_tensors=1))

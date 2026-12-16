@@ -102,7 +102,9 @@ def _plan_container(
     # inf caps after __post_init__ validated finite ones.
     if type(limits) is not Limits:
         raise WriterInputError("limits must be a Limits instance")
-    if not isinstance(tensors, (list, tuple)):
+    # Exact container type (round 38): a list subclass with lying
+    # __len__=1 iterated two tensors past a max_tensors=1 cap.
+    if type(tensors) not in (list, tuple):
         raise WriterInputError("tensors must be a list/tuple of TensorInput")
     if len(tensors) > limits.max_tensors:
         raise WriterInputError("tensor count exceeds limit")

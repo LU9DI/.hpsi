@@ -161,7 +161,11 @@ class ProvenancePolicy:
         # per-character instead of naming one algorithm.
         if not isinstance(self.require_hybrid, bool):
             raise ValueError("require_hybrid must be a bool")
-        if not isinstance(self.allowed_algorithms, (tuple, list)) \
+        # Exact container type (round 38): a list subclass with
+        # shifting __iter__ validated as ed25519+mldsa65 in the loop
+        # below, then tuple(...) stored ed25519+mldsa44 -- the weaker
+        # hybrid never configured passed check() (downgrade).
+        if type(self.allowed_algorithms) not in (tuple, list) \
                 or not self.allowed_algorithms:
             raise ValueError(
                 "allowed_algorithms must be a non-empty tuple/list")
@@ -700,7 +704,11 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     # with a data property returning 4 bytes at validation and 8 at
     # hashing signed a manifest with logical_bytes=4 over the 8-byte
     # hash -- inconsistent, never verifiable.
-    if not isinstance(tensors, (list, tuple)) or any(
+    # Exact container type (round 38): a list subclass with shifting
+    # __iter__ showed a valid TensorInput to the any() gate, then
+    # list(...) materialised a TensorInput subclass the exact-type
+    # gate exists to refuse.
+    if type(tensors) not in (list, tuple) or any(
             type(t) is not TensorInput for t in tensors):
         raise ProvenanceError(
             "tensors must be a list/tuple of TensorInput")

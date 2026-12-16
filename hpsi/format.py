@@ -206,20 +206,25 @@ def checked_mul(a: int, b: int, what: str) -> int:
 
 def shape_logical_bytes(shape: tuple[int, ...], dtype: str, limits: Limits) -> int:
     """Validate a shape and return its logical byte length (checked)."""
-    if not isinstance(shape, (tuple, list)):
+    # Exact container/dim types (round 38): a list subclass with
+    # shifting __iter__ validated shape (4,) here, then the writer's
+    # tuple(shape) stored (8,) over 4 logical bytes -- a container
+    # the reader itself rejects; an int-subclass dim can likewise
+    # lie in comparisons/__index__.
+    if type(shape) not in (tuple, list):
         raise CorruptFileError("shape must be a tuple/list of dimensions")
     if not (1 <= len(shape) <= limits.max_rank):
         raise CorruptFileError(f"rank {len(shape)} outside 1..{limits.max_rank}")
     elements = 1
     for dim in shape:
-        if isinstance(dim, bool) or not isinstance(dim, int):
+        if type(dim) is not int:
             raise CorruptFileError(f"dimension {dim!r} is not an int")
         if not (1 <= dim <= limits.max_dimension):
             raise CorruptFileError(
                 f"dimension {dim} outside 1..{limits.max_dimension}"
             )
         elements = checked_mul(elements, dim, "shape element count")
-    if dtype not in DTYPE_IDS:
+    if type(dtype) is not str or dtype not in DTYPE_IDS:
         raise CorruptFileError(f"unknown dtype {dtype!r}")
     total = checked_mul(elements, DTYPE_SIZES[DTYPE_IDS[dtype]][1], "logical bytes")
     if total > limits.max_tensor_bytes:

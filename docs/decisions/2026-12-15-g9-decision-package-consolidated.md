@@ -673,3 +673,29 @@ SHA-256: `hpsi/identity.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 38, 2026-12-16)
+
+Round 37 pushed as remote snapshot `b96dbc5` over `a3450da`
+(connector approval granted, no force/merge). Round 38
+(`2026-12-16-pregate-purpose-evidence-38.md`, local on top of
+`1b65f48`): shifting-`__iter__` `allowed_algorithms` validated as
+ed25519+mldsa65 then stored ed25519+mldsa44, which `check()`
+accepted (downgrade never configured); lying-`__len__` writer
+tensors iterated 2 past `max_tensors=1`; shifting shape validated
+(4,) then stored (8,) over 4 bytes (reader rejects it); shifting
+signer tensors hid a TensorInput subclass from the exact-type
+gate. Container/shape gates now exact-type. No format/codec change.
+Directed 132 tests OK, 6 skipped (ML-DSA absent here); wider run
+86 OK, 11 skipped.
+SHA-256: `hpsi/format.py`
+`511d507630437dec5fa7de07ef5a2b1db58e597d4646904f361522efe02b01a5`;
+`hpsi/provenance.py`
+`977488004716322a86ba916651a3902543a49f5eaf368954a8c7d85ed456f550`;
+`hpsi/writer.py`
+`cb8cb1ac8a27f37a02171d009f1480d67a42ec9722047272d0f713fbbc0d2828`;
+`tests/test_file_io_hardening.py`
+`3cf9d9b6d4db185eaee3528886aa0d54a42823ca19a649ff95b68f9bb79ad593`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).
