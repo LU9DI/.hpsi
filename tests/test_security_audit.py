@@ -78,8 +78,11 @@ class TensorNameTests(unittest.TestCase):
             t_off = struct.unpack_from("<Q", data, 16)[0]
             name_pos = t_off + 4 + 10  # count + fixed record
             data[name_pos:name_pos + len(good)] = bad.encode("ascii")
+            # Recompute directory/header CRCs (0.2) so the name rule,
+            # not the checksum, is what rejects the crafted container.
+            from tests.test_container import fix_directory_crc
             with self.assertRaises(CorruptFileError, msg=repr(bad)):
-                HpsiReader(io.BytesIO(bytes(data)))
+                HpsiReader(io.BytesIO(fix_directory_crc(data)))
 
     def test_normal_dotted_names_still_accepted(self):
         data = build_container(

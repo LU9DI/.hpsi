@@ -14,11 +14,15 @@ import zlib
 from pathlib import Path
 from typing import BinaryIO
 
+from . import identity
 from .format import (
     BLOCK_STRUCT,
     CODEC_RAW,
     DEFAULT_LIMITS,
+    DTYPE_IDS,
+    directory_crc32,
     DTYPE_SIZES,
+    FLAG_DIRECTORY_CRC32,
     FORMAT_MAJOR,
     FORMAT_MINOR,
     HEADER_CRC_OFFSET,
@@ -64,12 +68,20 @@ class HpsiReader:
         # Mirror writer/kernel: a duck-typed limits object bypasses
         # Limits.__post_init__, so inf/bool caps could silently
         # disable the allocation limits (FR-009).
-        if not isinstance(limits, Limits):
+        if type(limits) is not Limits:  # round 34: subclass caps
             raise TypeError("limits must be a Limits instance")
         self._handle = handle
         self._limits = limits
         self._padding_ranges: list[tuple[int, int]] = []
-        self.header, self.tensors, self.blocks = self._parse()
+        header, tensors, blocks = self._parse()
+        self.header = header
+        # Tuples, not lists: verify()/metadata() iterate these, so a
+        # mutable public list let caller code (accidental or hostile)
+        # clear() the directory and make verify() return 0 -- a false
+        # integrity assurance on a corrupt file. Descriptors are
+        # already frozen; the directory itself now is too.
+        self.tensors = tuple(tensors)
+        self.blocks = tuple(blocks)
         self._tensor_by_name = {t.name: t for t in self.tensors}
         self._block_by_id = {b.block_id: b for b in self.blocks}
         # (tensor_id, block_index) -> block, so read_tensor_block() is O(1)
@@ -137,19 +149,145 @@ class HpsiReader:
 
     # -- parsing ---------------------------------------------------------
 
-    def _read_exact_at(self, offset: int, length: int, what: str) -> bytes:
-        self._handle.seek(offset)
-        data = self._handle.read(length)
-        if len(data) != length:
-            raise TruncatedFileError(
-                f"{what}: expected {length} bytes at {offset}, got {len(data)}"
-            )
+    @staticmethod
+    def _checked_chunk(chunk: object, requested: int, what: str) -> bytes:
+        # Out-of-contract handle: read(n) returning >n bytes drove the
+        # callers' remaining counter negative and looped forever
+        # appending (unbounded allocation/hang); non-bytes leaked
+        # TypeError. Fail closed deterministically instead.
+        if type(chunk) is bytes:
+            data = chunk
+        elif type(chunk) is bytearray or (
+                type(chunk) is memoryview and chunk.itemsize == 1):
+            data = bytes(chunk)
+        else:
+            raise CorruptFileError(
+                f"{what}: handle returned {type(chunk).__name__}, not bytes")
+        if len(data) > requested:
+            raise CorruptFileError(
+                f"{what}: handle returned {len(data)} bytes, "
+                f"more than the {requested} requested")
         return data
+
+    # Out-of-contract seek/tell: a non-int tell() leaked TypeError
+    # (str/None) or was silently accepted (float length); a seek
+    # landing elsewhere read the wrong region and relied on CRC
+    # luck; a lying tell() hid trailing bytes past the reported
+    # EOF; seek/tell/read raising leaked ValueError/OSError
+    # (use-after-close keeps its pinned ValueError). Validate
+    # position via tell() -- seek()'s return value is ignored, so
+    # handles returning None stay
+    # accepted -- and fail closed deterministically.
+    def _handle_error(self, what: str, op: str, exc: Exception):
+        # Pinned contract: use-after-close surfaces the handle's
+        # ValueError; every other seek/tell/read failure is a
+        # deterministic CorruptFileError.
+        if isinstance(exc, ValueError) and \
+                getattr(self._handle, "closed", False) is True:
+            raise exc
+        raise CorruptFileError(
+            f"{what}: handle {op} failed: {exc}") from exc
+
+    def _tell(self, what: str) -> int:
+        try:
+            pos = self._handle.tell()
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error(what, "tell", exc)
+        if type(pos) is not int or pos < 0:
+            raise CorruptFileError(
+                f"{what}: handle tell returned {pos!r}, not a "
+                f"non-negative int")
+        return pos
+
+    def _seek_to(self, offset: int, what: str) -> None:
+        try:
+            self._handle.seek(offset)
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error(what, "seek", exc)
+        pos = self._tell(what)
+        if pos != offset:
+            raise CorruptFileError(
+                f"{what}: handle seek landed at {pos}, expected {offset}")
+
+    def _read_raw(self, requested: int, what: str) -> bytes:
+        try:
+            chunk = self._handle.read(requested)
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error(what, "read", exc)
+        return self._checked_chunk(chunk, requested, what)
+
+    def _check_unchanged(self, what: str, directories: bool = False,
+                         file_length: int | None = None,
+                         check_padding: bool = True) -> None:
+        if file_length is None:
+            file_length = self.header.file_length
+        # The file may change after open (append/truncate/swap by
+        # another writer): payload CRCs catch payload swaps, but an
+        # appended tail or swapped header/directory left verify()
+        # reporting success on a file that is no longer the one that
+        # was parsed. Re-pin length (and, for verify, the directory
+        # digest) against the values proven at open.
+        try:
+            self._handle.seek(0, 2)
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error(what, "seek", exc)
+        length = self._tell(what)
+        if length != file_length:
+            raise CorruptFileError(
+                f"{what}: file length changed after open: "
+                f"{file_length} -> {length}")
+        # A tell() capping at the opened length hid a post-open
+        # append from the length re-pin above (the open-time probe
+        # in _parse had no counterpart here); probe one byte past
+        # the pinned EOF like _parse does.
+        self._seek_to(file_length, what)
+        if self._read_raw(1, what):
+            raise CorruptFileError(
+                f"{what}: bytes beyond file length "
+                f"{file_length} after open")
+        if directories:
+            # Non-zero alignment padding is hidden data verify()
+            # rejects; read_block() must not return payload from a
+            # file whose padding was flipped after open either.
+            for start, stop in (self._padding_ranges
+                                if check_padding else ()):
+                if any(self._read_exact_at(start, stop - start, what)):
+                    raise CorruptFileError(
+                        f"{what}: non-zero alignment padding at "
+                        f"offset {start} after open")
+            digest = 0
+            for offset, size in self._directory_regions:
+                digest = zlib.crc32(
+                    self._read_exact_at(offset, size, what), digest)
+            if digest & 0xFFFFFFFF != self._directory_digest:
+                raise CorruptFileError(
+                    f"{what}: header/directory changed after open")
+
+    def _read_exact_at(self, offset: int, length: int, what: str) -> bytes:
+        # BinaryIO.read(n) may return fewer than n bytes (raw/unbuffered
+        # handles); loop like verify() instead of misreporting a short
+        # read as truncation. Only a genuine EOF (empty read) truncates.
+        self._seek_to(offset, what)
+        chunks = []
+        remaining = length
+        while remaining:
+            chunk = self._read_raw(remaining, what)
+            if not chunk:
+                raise TruncatedFileError(
+                    f"{what}: expected {length} bytes at {offset}, "
+                    f"got {length - remaining}"
+                )
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
 
     def _parse(self) -> tuple[Header, list[TensorDescriptor], list[BlockDescriptor]]:
         limits = self._limits
-        self._handle.seek(0, 2)
-        file_length = self._handle.tell()
+        try:
+            self._handle.seek(0, 2)
+        except (OSError, ValueError, TypeError) as exc:
+            self._handle_error("file length", "seek", exc)
+        file_length = self._tell("file length")
         if file_length > limits.max_file_bytes:
             raise LimitExceededError(
                 f"file length {file_length} exceeds limit {limits.max_file_bytes}"
@@ -158,6 +296,13 @@ class HpsiReader:
             raise TruncatedFileError(
                 f"file length {file_length} smaller than header {HEADER_SIZE}"
             )
+        # A tell() understating the real length would hide trailing
+        # bytes past the reported EOF; seek to the reported EOF
+        # (seek(0, 2) landed at the real one) and probe one byte.
+        self._seek_to(file_length, "trailing bytes")
+        if self._read_raw(1, "trailing bytes"):
+            raise CorruptFileError(
+                f"bytes beyond reported file length {file_length}")
         raw_header = self._read_exact_at(0, HEADER_SIZE, "header")
         (magic, major, minor, flags, header_size, t_off, t_len,
          b_off, b_len, declared_length, header_crc, reserved) = (
@@ -169,12 +314,23 @@ class HpsiReader:
             raise UnsupportedVersionError(
                 f"unsupported major version {major} (reader supports {FORMAT_MAJOR}.x)"
             )
-        if flags != 0:
+        if flags & ~FLAG_DIRECTORY_CRC32:
             raise UnsupportedVersionError(f"unknown mandatory header flags {flags:#x}")
         if header_size != HEADER_SIZE:
             raise CorruptFileError(f"header size {header_size} != {HEADER_SIZE}")
-        if reserved != 0:
-            raise CorruptFileError("reserved header field must be zero in v0")
+        # Directory CRC-32 (format 0.2, flag bit 0; reserved field):
+        # legacy minor <= 1 must carry neither flag nor CRC; minor 2
+        # must carry both (a flag-less 0.2 header is a downgrade);
+        # a newer minor may carry the flag, verified identically.
+        if minor <= 1 and flags:
+            raise UnsupportedVersionError(
+                f"directory-CRC flag in legacy format {major}.{minor}")
+        if minor == 2 and not flags & FLAG_DIRECTORY_CRC32:
+            raise CorruptFileError(
+                "format 0.2 header missing directory-CRC flag")
+        if not flags & FLAG_DIRECTORY_CRC32 and reserved != 0:
+            raise CorruptFileError(
+                "reserved header field must be zero without directory CRC")
         crc_input = bytearray(raw_header)
         struct.pack_into("<I", crc_input, HEADER_CRC_OFFSET, 0)
         if zlib.crc32(bytes(crc_input)) & 0xFFFFFFFF != header_crc:
@@ -198,13 +354,32 @@ class HpsiReader:
             raise CorruptFileError("tensor and block directories overlap")
 
         header = Header(major, minor, flags, t_off, t_len, b_off, b_len, file_length)
-        tensors = self._parse_tensors(
-            self._read_exact_at(t_off, t_len, "tensor directory")
-        )
-        blocks = self._parse_blocks(
-            self._read_exact_at(b_off, b_len, "block directory")
-        )
+        tensor_dir = self._read_exact_at(t_off, t_len, "tensor directory")
+        block_dir = self._read_exact_at(b_off, b_len, "block directory")
+        if flags & FLAG_DIRECTORY_CRC32 and \
+                directory_crc32(tensor_dir, block_dir) != reserved:
+            raise ChecksumError("directory CRC-32 mismatch")
+        # Post-open mutation pin: verify() re-reads header+directories
+        # and compares this digest, so a same-size swap after open
+        # cannot keep a stale directory's integrity assurance.
+        self._directory_regions = (
+            (0, HEADER_SIZE), (t_off, t_len), (b_off, b_len))
+        self._directory_digest = zlib.crc32(
+            raw_header + tensor_dir + block_dir) & 0xFFFFFFFF
+        tensors = self._parse_tensors(tensor_dir)
+        blocks = self._parse_blocks(block_dir)
         self._cross_validate(header, tensors, blocks)
+        # Torn parse: a mutation landing during open (append/
+        # truncate after the length probe, header/directory flip
+        # after those bytes were read) opened successfully on a
+        # file that was no longer the one parsed; only a later
+        # verify() caught it. Re-pin length+digest at end of
+        # parse like verify()/read_block(). Padding stays
+        # verify-only (pinned contract: open reads header+
+        # directories only), so check_padding=False here.
+        self._check_unchanged("open", directories=True,
+                              file_length=file_length,
+                              check_padding=False)
         return header, tensors, blocks
 
     def _parse_tensors(self, data: bytes) -> list[TensorDescriptor]:
@@ -257,7 +432,7 @@ class HpsiReader:
             if tensor_id in seen_ids:
                 raise CorruptFileError(f"duplicate tensor id {tensor_id}")
             if name in seen_names:
-                raise CorruptFileError(f"duplicate tensor name {name!r}")
+                raise CorruptFileError(identity.duplicate_name_message(name))
             seen_ids.add(tensor_id)
             seen_names.add(name)
             tensors.append(TensorDescriptor(
@@ -424,6 +599,13 @@ class HpsiReader:
     # -- access ----------------------------------------------------------
 
     def tensor(self, name: str) -> TensorDescriptor:
+        # Non-str/unhashable names fail closed as unknown, like every
+        # other entry point, instead of leaking TypeError.
+        # Exact type (round 39): a str subclass with forged
+        # __hash__/__eq__ resolved a name never in the container
+        # ("zzz") to tensor "a".
+        if type(name) is not str:
+            raise KeyError(f"unknown tensor {name!r}")
         try:
             return self._tensor_by_name[name]
         except KeyError:
@@ -431,6 +613,13 @@ class HpsiReader:
 
     def read_block(self, block_id: int) -> bytes:
         """Read one block by id, verifying CRC-32 before returning."""
+        # bool/float alias int keys (True == 1 == 1.0): reject like
+        # read_tensor_block/locate_flat instead of silently reading
+        # block 1 for a non-int id.
+        # Exact type (round 39): an int subclass with forged
+        # __hash__/__eq__ read block 0 for id 999.
+        if type(block_id) is not int:
+            raise KeyError(f"unknown block id {block_id!r}")
         try:
             block = self._block_by_id[block_id]
         except KeyError:
@@ -438,13 +627,21 @@ class HpsiReader:
         data = self._read_exact_at(
             block.payload_offset, block.stored_length, f"block {block_id} payload"
         )
+        # One end re-pin, not start+end: it runs before any byte is
+        # returned, so it catches a length/directory/padding
+        # mutation landing before or during the payload read (a
+        # pre-read truncation surfaces as TruncatedFileError from
+        # the payload read itself). The start re-pin only doubled
+        # the header+directory bytes read per block (FR-008 cost)
+        # without changing what can be returned.
+        self._check_unchanged(f"block {block_id} payload", directories=True)
         if zlib.crc32(data) & 0xFFFFFFFF != block.crc32:
             raise ChecksumError(f"block {block_id} CRC-32 mismatch")
         return data
 
     def read_tensor_block(self, tensor_name: str, block_index: int) -> bytes:
         tensor = self.tensor(tensor_name)
-        if isinstance(block_index, bool) or not isinstance(block_index, int):
+        if type(block_index) is not int:  # round 39: forged identity
             raise KeyError(f"tensor {tensor_name!r} has no block {block_index!r}")
         block = self._block_by_position.get((tensor.tensor_id, block_index))
         if block is None:
@@ -459,6 +656,11 @@ class HpsiReader:
         names raise ``KeyError`` before any payload read.
         """
         tensor = self.tensor(tensor_name)
+        if tensor.block_count == 0:
+            # Empty tensor: no read_block() would re-pin, so a
+            # post-open mutation/close passed silently as b"".
+            self._check_unchanged(
+                f"tensor {tensor_name!r} blocks", directories=True)
         for index in range(tensor.block_count):
             yield self.read_tensor_block(tensor_name, index)
 
@@ -474,12 +676,30 @@ class HpsiReader:
 
     def verify(self) -> int:
         """Stream-verify every block checksum; return number of blocks."""
+        # No start re-pin: each pass ends with one before success
+        # can be reported, catching pre-pass mutation too.
+        # Two CRC passes: a payload flipped after its block was
+        # checked in the first pass (concurrent writer) escaped
+        # the end re-pin, which only re-pins length/directory/
+        # padding, so verify() reported success on a now-corrupt
+        # file. The second pass catches flips landing during the
+        # first; a flip during the second pass itself remains an
+        # inherent TOCTOU window (no snapshot/locking in format).
+        for _pass in range(2):
+            self._verify_blocks_once()
+            self._check_unchanged("verify", directories=True)
+        return len(self.blocks)
+
+    def _verify_blocks_once(self) -> None:
         for block in self.blocks:
             crc = 0
             remaining = block.stored_length
-            self._handle.seek(block.payload_offset)
+            self._seek_to(block.payload_offset,
+                          f"block {block.block_id} payload")
             while remaining:
-                chunk = self._handle.read(min(_READ_CHUNK, remaining))
+                want = min(_READ_CHUNK, remaining)
+                chunk = self._read_raw(
+                    want, f"block {block.block_id} payload")
                 if not chunk:
                     raise TruncatedFileError(
                         f"block {block.block_id} payload truncated during verify"
@@ -497,7 +717,126 @@ class HpsiReader:
                 raise CorruptFileError(
                     f"non-zero alignment padding at offset {start}"
                 )
-        return len(self.blocks)
+
+    # -- mathematical location / exact-item access -----------------------
+    # Location is pure arithmetic on shape, dtype and the block
+    # directory: no payload byte is read to find where an item lives,
+    # and item/range reads touch only the overlapping block payloads.
+
+    def _tensor_blocks(self, tensor: TensorDescriptor) -> list[BlockDescriptor]:
+        return [self._block_by_position[(tensor.tensor_id, i)]
+                for i in range(tensor.block_count)]
+
+    def locate_flat(self, tensor_name: str, flat_index: int) -> dict:
+        """Locate one element by flat (row-major) index, metadata only."""
+        tensor = self.tensor(tensor_name)
+        # Exact type (round 39): a lying-comparison int subclass
+        # passed 0 <= 999 < 4 and locate_flat returned a payload
+        # offset outside the tensor/file.
+        if type(flat_index) is not int:
+            raise KeyError(f"flat index {flat_index!r} is not an int")
+        count = tensor.logical_bytes // DTYPE_SIZES[DTYPE_IDS[tensor.dtype]][1]
+        if not 0 <= flat_index < count:
+            raise KeyError(
+                f"flat index {flat_index} outside 0..{count - 1} "
+                f"for tensor {tensor_name!r}")
+        byte_offset = flat_index * DTYPE_SIZES[DTYPE_IDS[tensor.dtype]][1]
+        blocks = self._tensor_blocks(tensor)
+        # Binary search over logical offsets (directory arithmetic).
+        lo, hi = 0, len(blocks) - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if blocks[mid].logical_offset <= byte_offset:
+                lo = mid
+            else:
+                hi = mid - 1
+        block = blocks[lo]
+        within = byte_offset - block.logical_offset
+        return {
+            "tensor": tensor.name, "flat_index": flat_index,
+            "byte_offset": byte_offset, "block_id": block.block_id,
+            "block_index": block.block_index, "offset_in_block": within,
+            "payload_offset": block.payload_offset + within,
+            "element_bytes": DTYPE_SIZES[DTYPE_IDS[tensor.dtype]][1],
+        }
+
+    def locate(self, tensor_name: str, coords: tuple[int, ...]) -> dict:
+        """Locate one element by coordinates (row-major strides)."""
+        tensor = self.tensor(tensor_name)
+        # Exact container (round 39): a shifting-__iter__ list
+        # located coord 0 but reported coords [3].
+        if type(coords) not in (tuple, list):
+            raise KeyError(
+                f"coords {coords!r} rank != shape {tensor.shape!r}")
+        if len(coords) != len(tensor.shape):
+            raise KeyError(
+                f"coords {coords!r} rank != shape {tensor.shape!r}")
+        flat = 0
+        for coord, dim in zip(coords, tensor.shape):
+            if type(coord) is not int or not 0 <= coord < dim:
+                raise KeyError(
+                    f"coord {coord!r} outside 0..{dim - 1} "
+                    f"for tensor {tensor_name!r}")
+            flat = flat * dim + coord
+        result = self.locate_flat(tensor_name, flat)
+        result["coords"] = list(coords)
+        return result
+
+    def read_range(self, tensor_name: str, start: int, length: int) -> bytes:
+        """Exact logical byte range; reads only overlapping blocks."""
+        tensor = self.tensor(tensor_name)
+        for value, what in ((start, "start"), (length, "length")):
+            if type(value) is not int or value < 0:
+                raise KeyError(f"{what} {value!r} is not a non-negative int")
+        if start + length > tensor.logical_bytes:
+            raise KeyError(
+                f"range {start}+{length} exceeds {tensor.logical_bytes} "
+                f"logical bytes of {tensor_name!r}")
+        if length == 0:
+            # Zero-length read touches no block, so no read_block()
+            # re-pin ran: append/swap/close after open returned b""
+            # as if from the parsed file. Fail closed like any read.
+            self._check_unchanged(
+                f"tensor {tensor_name!r} range", directories=True)
+            return b""
+        out = bytearray()
+        for block in self._tensor_blocks(tensor):
+            b_start = block.logical_offset
+            b_end = b_start + block.logical_length
+            if b_end <= start or b_start >= start + length:
+                continue
+            data = self.read_block(block.block_id)  # CRC-verified
+            out += data[max(start, b_start) - b_start:
+                        min(start + length, b_end) - b_start]
+        return bytes(out)
+
+    def read_item(self, tensor_name: str, coords: tuple[int, ...]) -> bytes:
+        """Exact bytes of one element, from its block(s) only."""
+        loc = self.locate(tensor_name, coords)
+        return self.read_range(tensor_name, loc["byte_offset"],
+                               loc["element_bytes"])
+
+    def block_summary(self, tensor_name: str, block_index: int) -> dict:
+        """Per-block summary from the directory alone; no payload read."""
+        tensor = self.tensor(tensor_name)
+        if type(block_index) is not int:  # round 39: forged identity
+            raise KeyError(
+                f"tensor {tensor_name!r} has no block {block_index!r}")
+        block = self._block_by_position.get((tensor.tensor_id, block_index))
+        if block is None:
+            raise KeyError(f"tensor {tensor_name!r} has no block {block_index}")
+        return {
+            "tensor": tensor.name, "block_id": block.block_id,
+            "block_index": block.block_index,
+            "logical_offset": block.logical_offset,
+            "logical_length": block.logical_length,
+            "payload_offset": block.payload_offset,
+            "stored_length": block.stored_length,
+            "stored_over_logical": (
+                block.stored_length / block.logical_length
+                if block.logical_length else None),
+            "crc32": f"{block.crc32:08x}", "codec": block.codec,
+        }
 
     def metadata(self) -> dict:
         """Metadata only; never touches payload bytes."""

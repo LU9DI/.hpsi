@@ -23,11 +23,14 @@ SAMPLE = [
     TensorInput("bias", (8,), "f16", b"\x01\x02" * 8),
     TensorInput("ids", (3,), "i64", struct.pack("<3q", 10, -20, 30)),
 ]
-# sha256 da saída da implementação com cópias múltiplas (antes do B-05)
+# sha256 da saída atual (formato 0.2, CRC de diretório). Os hashes
+# pré-0.2 (ceb5aa49..., 41cf969b..., 0094de56...) são reproduzidos
+# exatamente ao rebaixar o header para 0.1 (minor/flags/reserved +
+# CRC do header): layout e tamanho inalterados, crescimento zero.
 GOLDEN = {
-    256 * 1024: "ceb5aa49503da462f5cb2c1f1b26178d8cc933331510107c13f6d1383a642ef6",
-    16: "41cf969b1ac7af27afe344e644e84495da6317b7a4424b944f3d3bc589281406",
-    7: "0094de56589a52e48c627bf3691f0e48f87deead342ea14cfa0e242e3ffd1229",
+    256 * 1024: "b6412257a17656e1fde0e1088efb5d91682e2c1cd05d6ecd395db4bf12287120",
+    16: "ef1e2cdc87a0f072188c0c73a74d08a3d56f8d96f86ae769a0fe7a88fb493ca9",
+    7: "a3911aebdb7e315313add2444e9088fdadc3ee8a97938cdda86c53ba6099634e",
 }
 
 
@@ -39,7 +42,7 @@ class SingleBufferWriterTests(unittest.TestCase):
         empty = build_container([])
         self.assertEqual(
             hashlib.sha256(empty).hexdigest(),
-            "d6d50aa2bd7847760aa9efd0e1b0888220305956d8024546e74f8ae896c85bf4",
+            "c12521c2eea17241246642e26ca36d705c50173b78439db5e6eb5ce993c50106",
         )
 
     def test_peak_is_not_multiple_copies(self) -> None:

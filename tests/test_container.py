@@ -56,7 +56,7 @@ class RoundTripTests(unittest.TestCase):
     def test_empty_container(self):
         data = build_container([])
         with HpsiReader(io.BytesIO(data)) as reader:
-            self.assertEqual(reader.tensors, [])
+            self.assertEqual(reader.tensors, ())  # immutable directory
             self.assertEqual(reader.verify(), 0)
 
 
@@ -90,6 +90,17 @@ def fix_header_crc(data: bytearray) -> bytes:
     struct.pack_into("<I", data, 56, 0)
     struct.pack_into("<I", data, 56, zlib.crc32(bytes(data[:64])) & 0xFFFFFFFF)
     return bytes(data)
+
+
+def fix_directory_crc(data: bytearray) -> bytes:
+    """Recompute format-0.2 directory CRC + header CRC after crafting
+    a directory mutation, so parser validation (not the checksum) is
+    what a malformed-directory test exercises."""
+    t_off, t_len, b_off, b_len = struct.unpack_from("<QQQQ", data, 16)
+    struct.pack_into("<I", data, 60, zlib.crc32(
+        bytes(data[b_off:b_off + b_len]),
+        zlib.crc32(bytes(data[t_off:t_off + t_len]))) & 0xFFFFFFFF)
+    return fix_header_crc(data)
 
 
 class ReadTensorTests(unittest.TestCase):

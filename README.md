@@ -2,7 +2,17 @@
 
 **HPSI is an engineering project to build a compact model format and inference runtime that computes directly on compressed representations of neural-network weights.** The goal is not merely to compress a model and decompress it on demand. HPSI aims to keep weights in a mathematical representation that the runtime can operate on without materializing the full original tensors.
 
-> **Status:** Early-stage implementation project. This repository is being established around a measurable proof of concept. The architecture and targets below are design goals, not claims of already achieved performance or quality.
+> **Status: alpha / research preview — not a release.** Early-stage
+> implementation project built around a measurable proof of concept.
+> The architecture and targets below are design goals, not claims of
+> already achieved performance or quality. **Gate G0 is approved within
+> its stated scope only** (Pythia-70m linears at 3.5032x, fresh-slice
+> quality, disclosed baselines; see
+> `docs/decisions/2026-12-15-g0-validation.md`); that is not a general GO — G1 is approved with restrictions (block access; see `docs/decisions/2026-12-15-g1-validation.md`); under the historical D-15AC plan adopted with changes (see `docs/decisions/2026-12-15-d15ac-adoption-with-changes.md`), G2-G7 are approved (G4/G6/G7 with restrictions) and G8 independent audit is approved with restrictions (see `docs/decisions/2026-12-15-g8-independent-audit.md`); per PR #121 decisions recorded in `docs/decisions/2026-12-16-pr121-decisions.md`: R-2 is closed, OD-01 is ratified, and G9 is reopened — G9 is not approved or executed and there is no final GO; R-2/R-2a/R-2b/R-2c closure evidence passed independent audit with restrictions, the 3 non-blocking restrictions were fixed and the independent re-audit of those fixes is PASS (docs/decisions/2026-12-15-r2-independent-audit.md; remaining restriction: CI not green — Workflows permission missing), and B3.6 mapping is retired as undefined with no criterion invented (docs/decisions/2026-12-15-b36-mapping-retirement.md, GPT concurrence via bridge); format 0.2 directory CRC-32 implemented under owner delegation (docs/decisions/2026-12-15-directory-crc-preregistration.md). Synthetic fixtures in this
+> repo are for code tests only and are never G0 evidence. The full
+> objective is unchanged — direct computation on compressed weights
+> for running heavy models locally at very low memory/GPU cost, gated
+> by G0; alpha is the current stage, not a reduced goal.
 
 ## Repository layout: production, tests, and research
 
@@ -231,9 +241,56 @@ A milestone is complete only when its tests, acceptance criteria, and benchmark 
 - Benchmark against strong baselines; do not present known techniques as HPSI inventions.
 - Do not add model-specific assumptions, including MoE structure, without inspecting the actual model configuration.
 
+## Install and use
+
+Requires Python >= 3.10. The core container/CLI is stdlib-only;
+NumPy is needed only for the codec and benchmarks.
+
+```bash
+pip install .            # core + `hpsi` CLI
+pip install '.[codec]'   # + NumPy codec/benchmarks
+hpsi inspect model.hpsi          # metadata, no payload reads
+hpsi verify model.hpsi           # verify every block checksum
+hpsi extract model.hpsi <tensor> <output-file>
+python3 -m unittest discover -s tests
+```
+
+Model fixtures for the whole-model benchmarks (Pythia-70m weights,
+tokenizer, encoded checkpoints) stay outside Git; benchmark scripts
+take them via `--model-file`/`--tokenizer-file` and fail closed when
+they are absent. No download is performed by the alloc-cycle scripts,
+and no substitute checkpoint is fabricated: G0 runs only as
+pre-registered, with the canonical authorized fixture, and its verdict
+is published pass or fail.
+
+Reproducible example with no external inputs (synthetic, code-test
+only — not model quality, not G0 evidence):
+
+```bash
+python3 -m unittest tests.test_synthetic_fixture tests.test_g0_09_proposal
+```
+
+See `docs/threat-model.md` for the security model and `SECURITY.md`
+for vulnerability disclosure.
+
 ## Current status and contribution
 
-This repository is at the project-foundation stage. The first deliverable is a tested HPSI Core and a matrix-level direct-compute proof of concept. No model compatibility, compression ratio, inference speedup, or quality guarantee is claimed yet.
+Measured so far (recorded in `benchmarks/results/`, Pythia-70m,
+512-token slices, selection only on calibration text CAL_B, verdicts
+only on fresh untouched slices): whole-model linears at **3.5032x**
+honest compression including provenance overhead, dense bytes
+materialized = 0. Best calibration delta: alloc79 (MLP-only Hessian
+refit + attention-only affine correction) CAL_B delta
+-0.018337 vs base; its fresh-slice verdict (alloc80) **failed**:
+slices +1.738% / +6.018% perplexity degradation, pooled +3.856%,
+spread 4.280pp (limits: each <= 5%, pooled <= 5%, spread <= 3pp).
+Earlier cycles passed fresh slices at the same compression
+(e.g. alloc77: +4.286% / +2.033%, pooled +3.151%). The alloc86
+candidate then passed T17 on untouched slices X/Y, T15/T15-C1,
+T18 and T10/CLI: **G0 approved within that stated scope**
+(`docs/decisions/2026-12-15-g0-validation.md`); no general
+compression, speedup, or quality guarantee is claimed, and no
+partial GO is final.
 
 Contributions should begin with or update the relevant specification, include tests, and provide benchmark evidence for performance-related changes. Avoid breaking format changes without a versioning and migration plan.
 

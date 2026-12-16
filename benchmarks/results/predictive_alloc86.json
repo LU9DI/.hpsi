@@ -1,0 +1,76 @@
+{
+  "experiment": "alloc86 veredito candidato 84/85 selecionado por CAL_B em fatias novas intocadas EVAL_X/Y 512+512, signed, not G0",
+  "g0_approved": false,
+  "cycle": 86,
+  "selected": {
+    "tag": "alloc84-shrink1.5-damping3.0-affineattn0.35",
+    "cal_b_delta": -0.02057325839996338,
+    "source": "min CAL_B delta entre elegiveis 84/85"
+  },
+  "thresholds": {
+    "max_each_slice_degradation": 0.05,
+    "max_pooled_degradation": 0.05,
+    "max_spread_pp": 0.03,
+    "min_linears_compression": 3.5,
+    "cal_b_delta_strictly_below_alloc81c": -0.019530296325683594
+  },
+  "inputs": {
+    "eval_x_market": {
+      "text_sha256": "6a7f99eecd37e08daa95a535ba3af616efbb709ad92da15a4de367694f8a9773",
+      "token_ids_sha256": "19314681d966e31fedd866720aa0162d584de799703ed64669e3032d229dd8b0",
+      "tokens": 512
+    },
+    "eval_y_railway": {
+      "text_sha256": "88185217f6c433f9e2694998169b256831eea73d259d77560c427cfe630df07e",
+      "token_ids_sha256": "133b72c3bc5e3ba099f8073ea4a6b68bd4e320690d3c35e175d004515570039a",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "slices": {
+    "eval_x_market": {
+      "tokens": 512,
+      "fp16_ppl": 2.3864378987986776,
+      "fp16_nll": 0.8698018352516496,
+      "ppl": 2.438812732696533,
+      "nll": 0.8915113210678101,
+      "degradation": 0.02194686646747468
+    },
+    "eval_y_railway": {
+      "tokens": 512,
+      "fp16_ppl": 2.3709149983208317,
+      "fp16_nll": 0.8632759558800278,
+      "ppl": 2.3539175987243652,
+      "nll": 0.856080949306488,
+      "degradation": -0.00716913074003267
+    }
+  },
+  "pooled_degradation": 0.007283637203993942,
+  "spread": 0.02911599720750735,
+  "compression": 3.5032325943136593,
+  "margin_bytes": 9952.142857143655,
+  "provenance_overhead_bytes": 5292,
+  "dense_bytes_materialized": 0,
+  "allocation_probe": {
+    "tensor": "gpt_neox.layers.0.mlp.dense_4h_to_h.weight",
+    "kernel_peak_bytes": 635000,
+    "whole_fp16_bytes": 2097152,
+    "dense_bytes": 0
+  },
+  "checks": {
+    "compression_ok": true,
+    "no_dense_ok": true,
+    "allocation_ok": true,
+    "exact_roundtrip_ok": true,
+    "provenance_verified_ok": true,
+    "zero_churn_ok": true,
+    "each_slice_ppl_ok": true,
+    "pooled_ppl_ok": true,
+    "spread_ok": true,
+    "cal_eval_distinct_ok": true
+  },
+  "verdict": "PASSOU"
+}

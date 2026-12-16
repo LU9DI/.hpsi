@@ -81,7 +81,7 @@ def _mutate_envelope(signed_tensors, mutate) -> bytes:
             data = json.dumps(envelope, sort_keys=True).encode()
             tensor = TensorInput(tensor.name, (len(data),), "u8", data)
         out.append(tensor)
-    return build_container(out)
+    return build_container(out, allow_reserved_names=True)
 
 
 def main():
@@ -109,7 +109,8 @@ def main():
             trusted_i = provenance.public_keys(keys_i)
         t = time.perf_counter()
         signed = build_container(provenance.sign_container_tensors(
-            _tensors(i), keys_i, claims={"trial": i}))
+            _tensors(i), keys_i, claims={"trial": i}),
+            allow_reserved_names=True)
         sign_times.append(time.perf_counter() - t)
         t = time.perf_counter()
         ok = _verify(signed, trusted_i, policy)
@@ -135,7 +136,8 @@ def main():
         payload[i * 37 % len(payload)] ^= 1
         tampered = [TensorInput("a.weight", (len(payload),), "u8",
                                 bytes(payload)), _tensors(7)[1]]
-        trial("container_tensor", build_container(tampered + envelope_only))
+        trial("container_tensor", build_container(
+            tampered + envelope_only, allow_reserved_names=True))
         trial("manifest", _mutate_envelope(
             base_signed,
             lambda e, i=i: e["manifest"].update(tensor_count=100 + i)))
@@ -154,7 +156,8 @@ def main():
             lambda e: (e.update(algorithm="mldsa65"),
                        e.update(signatures=e["signatures"][1:]))))
         trial("unsigned", build_container(_tensors(i)))
-        trial("wrong_key", build_container(base_signed),
+        trial("wrong_key", build_container(
+            base_signed, allow_reserved_names=True),
               trusted_keys=wrong_trusted)
     print("rejected", rejected, flush=True)
 

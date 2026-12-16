@@ -41,7 +41,12 @@ conversion, compression claims.
 - FR-007: Opening a container reads only the header and directories, never
   payload bytes. Inspection therefore succeeds even if a payload is corrupt.
 - FR-008: Reading a block seeks directly to its payload, reads exactly the
-  stored length, and verifies CRC-32 before returning bytes.
+  stored length, and verifies CRC-32 before returning bytes. Post-open
+  mutation hardening adds one end re-pin per block read (header +
+  directories + alignment padding + past-EOF probe) before bytes are
+  returned; no other payload is read. That re-pin cost is the accepted
+  trade-off for fail-closed directory/length/padding mutation detection
+  at read time, not only at verify() time.
 - FR-009: Allocation is bounded by configurable limits (file size, tensor
   count, block count, directory bytes, block bytes, rank, name length,
   dimension, logical tensor bytes). Violations raise deterministic errors.

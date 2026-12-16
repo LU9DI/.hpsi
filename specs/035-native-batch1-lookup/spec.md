@@ -31,5 +31,5 @@ cargo; não é substituído por esta feature.
 - FR-002: `benchmarks/feature035.py` compila com cc do sistema
   em diretório temporário (flags registradas, fallback -O3),
   valida entrada no wrapper e grava relatório json/md.
-- FR-003: testes offline em `tests/test_native_batch1_kernel.py`
+- FR-003: testes offline em `tests/test_feature035_native_kernel.py`
   (skip sem cc/NumPy) contra o kernel NumPy de produção.

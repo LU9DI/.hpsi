@@ -5,17 +5,23 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 import sys
+import tempfile
 from pathlib import Path
 
+from . import identity
 from .format import DEFAULT_LIMITS, STRICT_LIMITS, HpsiError
 from .reader import HpsiReader
+from .writer import _fsync_directory, _target_mode
 
-# Default cap on `inspect --json` output (audit M-06): metadata() lists
-# every tensor/block, so a hostile-but-valid file near the reader limits
-# could otherwise make the CLI emit hundreds of MB. 16 MiB is far above
-# any current artifact; --max-json-bytes raises it explicitly. Refusing
-# (instead of truncating) keeps stdout either valid JSON or empty.
+# Default cap on `inspect --json` output (audit M-06): the metadata
+# lists every tensor/block, so a hostile-but-valid file near the reader
+# limits could otherwise make the CLI emit hundreds of MB. 16 MiB is
+# far above any current artifact; --max-json-bytes raises it
+# explicitly. Refusing (instead of truncating) keeps stdout either
+# valid JSON or empty, and _metadata_json_chunks enforces the cap
+# while streaming so refusing does not first materialise the output.
 DEFAULT_MAX_JSON_BYTES = 16 * 1024**2
 
 
@@ -28,41 +34,107 @@ def _positive_int(text: str) -> int:
 
 
 def _extract(reader: HpsiReader, tensor: str, output: Path,
-             *, force: bool) -> int:
+             *, force: bool, source: Path | None = None) -> int:
     """Stream one tensor to *output*; refuse to clobber by default.
 
     Blocks are CRC-verified as they stream (iter_tensor_blocks), so
-    a corrupt payload fails mid-write; the partial output is removed
-    on any error rather than left looking complete. The output path
-    is explicit user input -- the tensor name never becomes a path.
+    a corrupt payload fails mid-write. The tensor therefore streams
+    to a temp file in the output directory (fsynced, then published
+    by ``os.link`` without ``--force`` -- atomic no-clobber -- or
+    ``os.replace`` with it, plus a parent-directory fsync), mirroring
+    ``write_container``: before this, ``--force`` truncated the
+    existing output first, so a corrupt payload destroyed the
+    previous good file and the partial-output cleanup then unlinked
+    it, and a hardlinked output silently rewrote every other name
+    of the inode. Now any failure leaves the previous output (and
+    its other hardlinks) byte-identical and no partial file at the
+    destination. The output path is explicit user input -- the
+    tensor name never becomes a path. *output* must not be the
+    source container itself (same path, ``./`` alias or hardlink);
+    ``sign`` already refuses in-place output, extract does too.
+    An existing output must be a regular file (symlink/FIFO/device/
+    directory refused, never followed or replaced); if it changes
+    while the tensor streams, publishing is refused rather than
+    clobbering the newer content.
     """
     try:
         descriptor = reader.tensor(tensor)
     except KeyError:
         print(f"error: unknown tensor {tensor!r}", file=sys.stderr)
         return 1
-    # O_NOFOLLOW: --force must not follow a pre-planted symlink and
-    # truncate its target (mirrors the writer/reader symlink policy).
-    flags = (os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
-             | (os.O_TRUNC if force else os.O_EXCL))
+
+    def snapshot() -> tuple | None:
+        try:
+            info = os.lstat(output)
+        except FileNotFoundError:
+            return None
+        return (info.st_dev, info.st_ino, info.st_mode,
+                info.st_size, info.st_mtime_ns)
+
     try:
-        fd = os.open(output, flags, 0o666)
+        before = snapshot()
+        if before is not None:
+            if not stat.S_ISREG(before[2]):
+                print(f"error: extract output is not a regular file: "
+                      f"{output}", file=sys.stderr)
+                return 1
+            if not force:
+                print(f"error: {output} already exists; "
+                      "refusing to overwrite (use --force)",
+                      file=sys.stderr)
+                return 1
+            if source is not None:
+                src = os.stat(source)
+                if (src.st_dev, src.st_ino) == (before[0], before[1]):
+                    print("error: extract output must differ from input",
+                          file=sys.stderr)
+                    return 1
+        # Existing regular output keeps its mode; a new file gets
+        # 0o666 & ~umask (writer B-06 policy, shared helper).
+        target_mode = _target_mode(output, None)
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(output.parent), prefix=".hpsi-extract-",
+            suffix=".tmp")
     except OSError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    published = False
     try:
+        os.fchmod(fd, target_mode)
         with os.fdopen(fd, "wb") as handle:
+            fd = -1  # ownership passed to handle
             for block in reader.iter_tensor_blocks(tensor):
                 handle.write(block)
             handle.flush()
             os.fsync(handle.fileno())
+        if snapshot() != before:
+            print(f"error: {output} changed during extract; "
+                  "refusing to overwrite", file=sys.stderr)
+            return 1
+        if force:
+            os.replace(tmp_name, output)
+        else:
+            # link() fails if the destination appeared meanwhile:
+            # no-clobber stays atomic, unlike check-then-rename.
+            os.link(tmp_name, output)
+        published = True
+        if not force:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass  # output is published; temp litter only
+        _fsync_directory(output.parent)
     except (HpsiError, OSError) as exc:
-        try:
-            output.unlink()
-        except OSError:
-            pass
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    finally:
+        if fd >= 0:
+            os.close(fd)
+        if not published:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
     print(f"OK: {descriptor.logical_bytes} byte(s) written to {output}")
     return 0
 
@@ -73,19 +145,33 @@ _MAX_KEY_FILE_BYTES = 64 * 1024
 
 
 def _read_key_file(path: str, *, private: bool) -> dict:
-    p = Path(path)
-    if private and os.name == "posix":
-        mode = p.stat().st_mode & 0o777
-        if mode & 0o077:
-            raise ValueError(
-                f"private key file {path} is group/other accessible "
-                f"(mode {mode:03o}); chmod 600 it first")
-    with open(p, "rb") as handle:
-        raw = handle.read(_MAX_KEY_FILE_BYTES + 1)
+    # O_NONBLOCK + fstat on the opened fd: a FIFO/device key path
+    # otherwise blocks in open() forever (reader B-07 class), and the
+    # private-mode check then applies to the file actually read, not
+    # to a path that could be swapped between stat and open.
+    flags = (os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+             | getattr(os, "O_CLOEXEC", 0))
+    fd = os.open(path, flags)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"key file {path} is not a regular file")
+        if private and os.name == "posix":
+            mode = info.st_mode & 0o777
+            if mode & 0o077:
+                raise ValueError(
+                    f"private key file {path} is group/other accessible "
+                    f"(mode {mode:03o}); chmod 600 it first")
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1  # ownership passed to handle
+            raw = handle.read(_MAX_KEY_FILE_BYTES + 1)
+    finally:
+        if fd >= 0:
+            os.close(fd)
     if len(raw) > _MAX_KEY_FILE_BYTES:
         raise ValueError(f"key file {path} exceeds "
                          f"{_MAX_KEY_FILE_BYTES} bytes")
-    return json.loads(raw)
+    return identity.strict_json_loads(raw)
 
 
 def _write_new_file(path: Path, data: bytes, mode: int) -> None:
@@ -115,7 +201,11 @@ def _provenance_command(args) -> int:
         if args.command == "provenance-keygen":
             private_out, public_out = (Path(args.private_key_out),
                                        Path(args.public_key_out))
-            if private_out == public_out:
+            # resolve(): lexical equality misses aliases such as
+            # sub/../k.json vs k.json, which would write the private
+            # key and then delete it when the public write hits
+            # O_EXCL on the same file.
+            if private_out.resolve() == public_out.resolve():
                 print("error: private/public key paths must differ",
                       file=sys.stderr)
                 return 1
@@ -149,7 +239,11 @@ def _provenance_command(args) -> int:
                 print("error: sign output must differ from input",
                       file=sys.stderr)
                 return 1
-            if Path(args.output).exists():
+            # lexists, not exists: a dangling symlink at the output
+            # path is still an existing node the writer's rename
+            # would silently destroy. The no_clobber publish below
+            # covers a destination created after this early check.
+            if os.path.lexists(args.output):
                 print(f"error: {args.output} already exists; "
                       "refusing to overwrite", file=sys.stderr)
                 return 1
@@ -160,11 +254,18 @@ def _provenance_command(args) -> int:
                     print(f"error: --claim must be KEY=VALUE, got "
                           f"{item!r}", file=sys.stderr)
                     return 1
+                if key in claims:
+                    # Never last-wins: a repeated --claim would
+                    # silently drop the first signed claim.
+                    print(f"error: duplicate --claim key {key!r}",
+                          file=sys.stderr)
+                    return 1
                 claims[key] = value
             keys = provenance.load_private_keys(
                 _read_key_file(args.private_key, private=True))
             provenance.sign_container_file(args.path, args.output, keys,
-                                           claims=claims or None)
+                                           claims=claims or None,
+                                           no_clobber=True)
             print(f"OK: signed container written to {args.output}")
             return 0
         # verify-provenance
@@ -183,7 +284,62 @@ def _provenance_command(args) -> int:
         return 1
 
 
-def main(argv: list[str] | None = None) -> int:
+def _metadata_json_chunks(reader: HpsiReader):
+    """Yield ``json.dumps(reader.metadata(), indent=2, sort_keys=True)``
+    piece by piece, one descriptor at a time.
+
+    The cap check used to run only after ``metadata()`` built a dict
+    per tensor/block *and* ``json.dumps`` built the whole string, so
+    a hostile-but-valid file near the reader limits (1M blocks)
+    forced hundreds of MB of allocation before the CLI refused the
+    output it was never going to print. Streaming lets the caller
+    stop at the cap: peak extra memory is the cap itself plus one
+    entry, and stdout stays either valid JSON or empty.
+    """
+    def entry(obj: dict) -> str:
+        text = json.dumps(obj, indent=2, sort_keys=True)
+        return "\n".join("    " + line for line in text.split("\n"))
+
+    yield '{\n  "blocks": '
+    if not reader.blocks:
+        yield "[]"
+    else:
+        yield "[\n"
+        for index, block in enumerate(reader.blocks):
+            yield entry({
+                "id": block.block_id,
+                "tensor_id": block.tensor_id,
+                "index": block.block_index,
+                "logical_offset": block.logical_offset,
+                "payload_offset": block.payload_offset,
+                "stored_length": block.stored_length,
+                "logical_length": block.logical_length,
+                "crc32": f"{block.crc32:08x}",
+            }) + (",\n" if index + 1 < len(reader.blocks) else "\n")
+        yield "  ]"
+    yield f',\n  "file_length": {reader.header.file_length}'
+    yield ',\n  "format": ' + json.dumps(
+        f"{reader.header.major}.{reader.header.minor}")
+    yield ',\n  "tensors": '
+    if not reader.tensors:
+        yield "[]"
+    else:
+        yield "[\n"
+        for index, tensor in enumerate(reader.tensors):
+            yield entry({
+                "id": tensor.tensor_id,
+                "name": tensor.name,
+                "shape": list(tensor.shape),
+                "dtype": tensor.dtype,
+                "codec": tensor.codec,
+                "logical_bytes": tensor.logical_bytes,
+                "block_count": tensor.block_count,
+            }) + (",\n" if index + 1 < len(reader.tensors) else "\n")
+        yield "  ]"
+    yield "\n}"
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="hpsi", description="HPSI container tools")
     sub = parser.add_subparsers(dest="command", required=True)
     inspect = sub.add_parser("inspect", help="print metadata (no payload reads)")
@@ -266,36 +422,85 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             if args.command == "extract":
                 return _extract(reader, args.tensor, Path(args.output),
-                                force=args.force)
-            metadata = reader.metadata()
+                                force=args.force, source=Path(args.path))
+            if args.json:
+                parts: list[str] = []
+                size = 1  # trailing newline print() adds
+                for chunk in _metadata_json_chunks(reader):
+                    size += len(chunk.encode("utf-8"))
+                    if size > args.max_json_bytes:
+                        print(
+                            "error: inspect --json output would exceed "
+                            f"the {args.max_json_bytes}-byte cap; "
+                            "raise it with --max-json-bytes",
+                            file=sys.stderr,
+                        )
+                        return 1
+                    parts.append(chunk)
+                print("".join(parts))
+                return 0
+            # Text inspect needs no per-block dicts either: it used
+            # to materialise metadata() (a dict per block) only to
+            # print len(blocks).
+            print(f"format: {reader.header.major}.{reader.header.minor}")
+            print(f"file_length: {reader.header.file_length}")
+            for tensor in reader.tensors:
+                print(
+                    f"tensor {tensor.tensor_id}: {tensor.name} "
+                    f"shape={list(tensor.shape)} dtype={tensor.dtype} "
+                    f"codec={tensor.codec} "
+                    f"logical_bytes={tensor.logical_bytes} "
+                    f"blocks={tensor.block_count}"
+                )
+            print(f"blocks: {len(reader.blocks)}")
+            return 0
+    except BrokenPipeError:
+        raise  # main() owns the closed-pipe contract; not an error line
     except (HpsiError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
-    if args.json:
-        encoded = json.dumps(metadata, indent=2, sort_keys=True)
-        size = len(encoded.encode("utf-8")) + 1  # trailing newline
-        if size > args.max_json_bytes:
-            print(
-                f"error: inspect --json output would be {size} bytes, "
-                f"over the {args.max_json_bytes}-byte cap; "
-                "raise it with --max-json-bytes",
-                file=sys.stderr,
-            )
-            return 1
-        print(encoded)
-    else:
-        print(f"format: {metadata['format']}")
-        print(f"file_length: {metadata['file_length']}")
-        for tensor in metadata["tensors"]:
-            print(
-                f"tensor {tensor['id']}: {tensor['name']} "
-                f"shape={tensor['shape']} dtype={tensor['dtype']} "
-                f"codec={tensor['codec']} logical_bytes={tensor['logical_bytes']} "
-                f"blocks={tensor['block_count']}"
-            )
-        print(f"blocks: {len(metadata['blocks'])}")
-    return 0
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point; a closed output pipe is an error, not a crash.
+
+    ``hpsi inspect big.hpsi | head -1`` used to die with a
+    ``BrokenPipeError`` traceback (and, for small outputs buffered
+    until interpreter shutdown, rc 120 from the failed final flush).
+    Flush explicitly inside the guard so both the mid-stream and
+    buffered cases surface here, then point stdout/stderr at devnull
+    so the shutdown flush cannot re-raise. Returns 1, like every
+    other CLI error; the consumer that closed the pipe cannot be
+    told more than that.
+    """
+    def silence() -> int:
+        try:
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            try:
+                os.dup2(devnull, sys.stdout.fileno())
+                os.dup2(devnull, sys.stderr.fileno())
+            finally:
+                os.close(devnull)
+        except (OSError, ValueError, AttributeError):
+            pass
+        return 1
+
+    try:
+        rc = _main(argv)
+        sys.stdout.flush()
+        return rc
+    except BrokenPipeError:
+        return silence()
+    except SystemExit:
+        # argparse --help / usage errors print, then raise SystemExit
+        # before the flush above; a closed pipe would otherwise fail
+        # the shutdown flush (rc 120) instead of reporting cleanly.
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except BrokenPipeError:
+            return silence()
+        raise
 
 
 if __name__ == "__main__":

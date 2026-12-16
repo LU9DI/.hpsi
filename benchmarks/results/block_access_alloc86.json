@@ -1,0 +1,47 @@
+{
+  "container": "hpsi-predictive-alloc86.hpsi",
+  "sha256": "6a658c771e798503192712cd3b8fb38e36dd84ab4f8288a4791cfea7b5e38dc5",
+  "file_length": 113935574,
+  "tensors": 160,
+  "blocks": 574,
+  "bytes_read_at_open": 49152,
+  "open_fraction": 0.00043140169724339126,
+  "tensor": "embed_out.weight",
+  "shape": [
+    50304,
+    512
+  ],
+  "coords": [
+    25152,
+    256
+  ],
+  "locate": {
+    "tensor": "embed_out.weight",
+    "flat_index": 12878080,
+    "byte_offset": 25756160,
+    "block_id": 98,
+    "block_index": 98,
+    "offset_in_block": 66048,
+    "payload_offset": 25801776,
+    "element_bytes": 2,
+    "coords": [
+      25152,
+      256
+    ]
+  },
+  "block_summary": {
+    "tensor": "embed_out.weight",
+    "block_id": 98,
+    "block_index": 98,
+    "logical_offset": 25690112,
+    "logical_length": 262144,
+    "payload_offset": 25735728,
+    "stored_length": 262144,
+    "stored_over_logical": 1.0,
+    "crc32": "9072414c",
+    "codec": 0
+  },
+  "item_hex": "9730",
+  "bytes_read_for_item": 262144,
+  "item_fraction_of_file": 0.0023008090519647533
+}

@@ -18,6 +18,7 @@ change. NumPy required, like ``hpsi.codec``; not imported by
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from dataclasses import dataclass, field
@@ -25,16 +26,25 @@ from pathlib import Path
 
 import numpy as np
 
-from . import codec, entropy
+from . import codec, entropy, identity
 from . import provenance as _provenance
 from .reader import HpsiReader
 from .writer import TensorInput, write_container
 
-MANIFEST_NAME = "hpsi.experimental.manifest"
+MANIFEST_NAME = identity.RESERVED_NAMES[0]
 MANIFEST_KIND = "experimental-pipeline-v1"
 MANIFEST_KIND_V2 = "experimental-pipeline-v2"
 MANIFEST_KIND_V3 = "experimental-pipeline-v3"  # + rANS entropy-coded codes
 MANIFEST_KIND_V4 = "experimental-pipeline-v4"  # + byte-split rANS scales/codebooks
+# The manifest is JSON metadata, not payload: cap it like the CLI
+# inspect --json output (16 MiB, far above any current artifact --
+# the measured Pythia-70m manifest is kilobytes) and refuse by
+# descriptor size before read_tensor materialises it. Reader limits
+# alone allow an 8 GiB tensor, so a hostile-but-valid container
+# could otherwise force that allocation + JSON parse before any
+# schema check. write_encoded enforces the same cap, so it never
+# writes a container load_encoded would refuse.
+MAX_MANIFEST_BYTES = 16 * 1024**2
 AUX_FREQ_NAMES = ("hpsi.entropy.freq.scales_lo", "hpsi.entropy.freq.scales_hi",
                   "hpsi.entropy.freq.codebooks_lo",
                   "hpsi.entropy.freq.codebooks_hi")
@@ -92,28 +102,58 @@ class EncodedModel:
         return (residual_names(self.layers) if self.residual is None
                 else tuple(self.residual))
 
+    # Round 52: cache entries were keyed by name alone, so
+    # replacing a rep after linears_payload_bytes populated the
+    # cache wrote the old codes/scales silently. Entries now
+    # carry a content fingerprint and are recomputed on any
+    # mismatch (a poisoned entry is likewise ignored).
+    @staticmethod
+    def _fingerprint(*arrays):
+        digest = hashlib.blake2b(digest_size=16)
+        for arr in arrays:
+            arr = np.ascontiguousarray(arr)
+            digest.update(repr((arr.shape, arr.dtype.str)).encode())
+            digest.update(arr.tobytes())
+        return digest.digest()
+
+    def _cached(self, key, fingerprint, compute):
+        if not isinstance(self._entropy_cache, dict):
+            self._entropy_cache = {}
+        entry = self._entropy_cache.get(key)
+        if not (isinstance(entry, tuple) and len(entry) == 2
+                and entry[0] == fingerprint):
+            entry = (fingerprint, compute())
+            self._entropy_cache[key] = entry
+        return entry[1]
+
     def entropy_stream(self, name):
-        if name not in self._entropy_cache:
-            self._entropy_cache[name] = entropy.encode_codes(
-                self.reps[name].codes)
-        return self._entropy_cache[name]
+        codes = self.reps[name].codes
+        return self._cached(name, self._fingerprint(codes),
+                            lambda: entropy.encode_codes(codes))
+
+    def _aux_fingerprint(self):
+        arrays = []
+        for name in sorted(self.reps):
+            arrays += [self.reps[name].scales,
+                       self.reps[name].codebooks]
+        return self._fingerprint(*arrays)
 
     def aux_freqs(self):
-        if "_aux_freqs" not in self._entropy_cache:
-            self._entropy_cache["_aux_freqs"] = (
-                entropy.pooled_fp16_freq([r.scales for r in self.reps.values()])
+        return self._cached(
+            "_aux_freqs", self._aux_fingerprint(),
+            lambda: (entropy.pooled_fp16_freq(
+                [r.scales for r in self.reps.values()])
                 + entropy.pooled_fp16_freq(
-                    [r.codebooks for r in self.reps.values()]))
-        return self._entropy_cache["_aux_freqs"]
+                    [r.codebooks for r in self.reps.values()])))
 
     def aux_stream(self, name, kind):
-        key = (name, kind)
-        if key not in self._entropy_cache:
+        arr = getattr(self.reps[name], kind)
+        fingerprint = self._fingerprint(arr) + self._aux_fingerprint()
+        def compute():
             flo, fhi = self.aux_freqs()[0:2] if kind == "scales" \
                 else self.aux_freqs()[2:4]
-            self._entropy_cache[key] = entropy.encode_fp16_split(
-                getattr(self.reps[name], kind), flo, fhi)
-        return self._entropy_cache[key]
+            return entropy.encode_fp16_split(arr, flo, fhi)
+        return self._cached((name, kind), fingerprint, compute)
 
     @property
     def linears_payload_bytes(self) -> int:
@@ -161,10 +201,30 @@ def _rotary(x, cos, sin):
     return np.concatenate([xr * cos + rot * sin, xp], axis=-1)
 
 
+def _validate_ids(ids, vocab=None, min_len=1):
+    """Fail closed on token ids: 1-D integers, long enough, in vocab.
+
+    Without this, empty/short input yielded NaN perplexity and negative
+    ids silently wrapped around the embedding table (wrong tokens, no
+    error) -- a measured number computed on unintended input.
+    """
+    arr = np.asarray(ids)
+    if arr.ndim != 1 or arr.size < min_len:
+        raise ValueError(
+            f"ids must be 1-D with >= {min_len} tokens, got shape {arr.shape}")
+    if arr.dtype == bool or not np.issubdtype(arr.dtype, np.integer):
+        raise ValueError(f"ids must have integer dtype, got {arr.dtype}")
+    if vocab is not None and (int(arr.min()) < 0 or int(arr.max()) >= vocab):
+        raise ValueError(f"ids out of vocabulary [0, {vocab})")
+    return arr
+
+
 def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
     """GPT-NeoX forward. ``linear(name, x) -> x @ W.T`` abstracts dense
     (encode/calibration) vs kernel (inference) execution."""
-    ids = np.asarray(ids)
+    vocab = (embed.shape[0] if embed is not None
+             else raw["gpt_neox.embed_in.weight"].shape[0])
+    ids = _validate_ids(ids, vocab=vocab)
     seq = len(ids)
     hidden = (embed.shape[1] if embed is not None
               else raw["gpt_neox.embed_in.weight"].shape[1])
@@ -335,6 +395,169 @@ def _manifest(encoded: EncodedModel) -> dict:
     }
 
 
+_DERIVED_SUFFIXES = ("codes", "codes_rans", "codes_freq", "codebooks",
+                     "codebooks_rans", "scales", "scales_rans", "packed")
+
+
+def _identity_claims(coded, embeddings, raw):
+    """R-2 claims: reserved names + one logical name per identity
+    section + derived tensor names claimed by exactly one identity."""
+    claims = [(MANIFEST_NAME, "reserved:manifest"),
+              (_provenance.PROVENANCE_TENSOR_NAME, "reserved:provenance")]
+    for section, names in (("coded", coded), ("embeddings", embeddings),
+                           ("raw", raw)):
+        for name in names:
+            claims.append((name, f"{section}:{name}"))
+            if section != "raw":
+                for suffix in _DERIVED_SUFFIXES:
+                    claims.append((f"{name}.{suffix}", f"{section}:{name}"))
+    return claims
+
+
+def _validate_encoded_identity(encoded: EncodedModel) -> None:
+    """R-2b/R-2c closure: write side validates the same identity
+    rules admission enforces, before any file is written."""
+    # Validate the raw residual value, not effective_residual: a bare
+    # string would otherwise be scanned per character and a
+    # non-iterable would raise TypeError (R-2 audit restriction 2).
+    # Round 48: top-level stages/group were unchecked on both
+    # sides (missing/-1/0/"x"/1.5/True loaded, and write emitted
+    # them), though the writer always emits them and
+    # quantize_model_embeddings reads manifest["stages"].
+    if type(encoded.stages) is not int or encoded.stages < 1 or \
+            type(encoded.group) is not int or encoded.group < 1:
+        raise ValueError("malformed experimental manifest: "
+                         "stages/group must be positive ints")
+    # Round 55: entropy flags were truthiness-tested at several
+    # sites (manifest kind, spec fields, tensor loops) with no
+    # type check, unlike stages/group (round 48): a flipping
+    # __bool__ wrote a v3 manifest over plain tensors, a
+    # container load_encoded then refused, and non-bool truthy
+    # values silently selected entropy. Pin exact bool here,
+    # before any file is written.
+    if type(encoded.entropy_codes) is not bool or \
+            type(encoded.entropy_aux) is not bool:
+        raise ValueError("malformed experimental manifest: "
+                         "entropy_codes/entropy_aux must be bool")
+    if encoded.residual is not None:
+        identity.check_unique_names(encoded.residual)
+    identity.check_identity_claims(_identity_claims(
+        encoded.reps, encoded.embed_reps, encoded.raw))
+    # Round 46: coded embeddings are both-or-none on load (round 44)
+    # but write_encoded accepted one/foreign embedding and produced
+    # a container load_encoded then refused. Mirror load here,
+    # before any file is written.
+    if encoded.embed_reps and \
+            set(encoded.embed_reps) != set(EMBED_NAMES):
+        raise ValueError("malformed experimental manifest: coded "
+                         "embeddings must be exactly both EMBED_NAMES")
+    # Round 49: embedding kind per name was unchecked on both
+    # sides: a scaled_additive embed_in wrote/loaded, then forward
+    # leaked raw AttributeError from _EmbedLookup (rep.bits).
+    # Producers always emit embed_in INT (lookup has no
+    # activation); _forward supports an INT or scaled head, so
+    # only embed_in is pinned, plus rep types _embed_spec knows.
+    if encoded.embed_reps and (
+            not isinstance(encoded.embed_reps[EMBED_NAMES[0]],
+                           codec.IntRepresentation) or not isinstance(
+                encoded.embed_reps[EMBED_NAMES[1]],
+                (codec.IntRepresentation,
+                 codec.ScaledAdditiveRepresentation))):
+        raise ValueError("malformed experimental manifest: embed_in "
+                         "must be INT, head INT or scaled_additive")
+    # Round 50: coded-rep/raw value types were unchecked on write,
+    # though load constructs exactly scaled_additive coded reps
+    # and f16 raw tensors: an INT/object coded rep or list raw
+    # leaked raw AttributeError, and big-endian f16 raw wrote
+    # silently, loading back as different values.
+    if any(not isinstance(rep, codec.ScaledAdditiveRepresentation)
+           for rep in encoded.reps.values()) or any(
+               not isinstance(arr, np.ndarray)
+               or arr.dtype != np.dtype(np.float16)
+               for arr in encoded.raw.values()):
+        raise ValueError("malformed experimental manifest: coded "
+                         "reps must be scaled_additive, raw tensors "
+                         "float16 arrays")
+    # Round 51: rep type alone (round 50) does not pin internals:
+    # constructors validate them and kernels re-check (a rep
+    # mutated through object.__setattr__ must still fail
+    # deterministically), but the writer trusted them -- big-endian
+    # codebooks/scales mutated in after construction wrote
+    # silently, loading back as different values, and a mutated
+    # shape produced a container load refused. Revalidate every
+    # coded/embedding rep here, via the base class so a subclass
+    # cannot waive it.
+    for rep in (*encoded.reps.values(), *encoded.embed_reps.values()):
+        # Round 57: rep scalar/shape fields are normalised to
+        # exact types by the constructors, but _validate reads
+        # shape via __getitem__ while the manifest serialises
+        # list(rep.shape) via __iter__: a tuple subclass mutated
+        # in after construction (round 51 style) with a lying
+        # __iter__ validated as (4, 4) yet wrote shape [999, 999],
+        # a container load_encoded then refused. Pin exact
+        # tuple-of-exact-ints shape and exact-int dim/group/bits
+        # (the other manifest-serialised rep fields), as with
+        # stages/group/layers.
+        scalars = ((rep.bits, rep.group)
+                   if isinstance(rep, codec.IntRepresentation)
+                   else (rep.dim, rep.group))
+        if type(rep.shape) is not tuple or len(rep.shape) != 2 or \
+                any(type(v) is not int for v in rep.shape) or \
+                any(type(v) is not int for v in scalars):
+            raise ValueError(
+                "malformed experimental manifest: rep shape/"
+                "dim/group/bits must be exact ints")
+        try:
+            (codec.IntRepresentation._validate(rep)
+             if isinstance(rep, codec.IntRepresentation)
+             else codec.ScaledAdditiveRepresentation._validate(rep))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "malformed experimental manifest: rep internals "
+                f"invalid: {exc}") from None
+        # Round 58: scaled rep.stages is a derived property
+        # (codes.shape[0]) serialised into the manifest, but a
+        # subclass overriding it validated via the base class
+        # (round 51) yet wrote stages=999 over 1-stage tensors,
+        # a container load_encoded then refused. Pin it to the
+        # exact validated stage count before any file is written.
+        if isinstance(rep, codec.ScaledAdditiveRepresentation) and (
+                type(rep.stages) is not int
+                or rep.stages != int(rep.codes.shape[0])):
+            raise ValueError(
+                "malformed experimental manifest: rep stages "
+                "must equal coded stage count")
+    # R-2 audit restriction 3: validate the residual partition itself,
+    # mirroring load_encoded, so write_encoded cannot produce a
+    # container load_encoded rejects (reserved/out-of-QKV residual,
+    # residual also coded, QKV neither residual nor coded, or
+    # residual tensor absent from raw).
+    # Round 56: layers was isinstance-checked only, unlike
+    # stages/group (exact int, round 48) and the entropy flags
+    # (exact bool, round 55): an int subclass with lying
+    # __gt__/__lt__ bypassed the round-47 bound below and
+    # materialised residual_names(300_000) (~1.1 s) before the
+    # partition check refused it. Pin exact int, as on load
+    # (_check_manifest_schema already requires type is int).
+    if type(encoded.layers) is not int or encoded.layers < 0:
+        raise ValueError("manifest residual/coded QKV partition invalid")
+    # Round 47: load bounds layers by the container tensor count
+    # (round 40), but write materialised residual_names(layers)
+    # unbounded first: layers=2_000_000 with no tensors took 6.3 s
+    # and 624 MiB before the partition check refused it. Every
+    # layer's QKV must be coded or residual-in-raw, so layers
+    # cannot exceed the coded+raw tensor count; refuse before
+    # materialising any names.
+    if encoded.layers > len(encoded.reps) + len(encoded.raw):
+        raise ValueError("manifest residual/coded QKV partition invalid")
+    qkv = set(residual_names(encoded.layers))
+    residual = set(encoded.effective_residual)
+    if not residual <= qkv or residual & set(encoded.reps) or \
+            residual | (qkv & set(encoded.reps)) != qkv or \
+            not residual <= set(encoded.raw):
+        raise ValueError("manifest residual/coded QKV partition invalid")
+
+
 def write_encoded(path, encoded: EncodedModel, *,
                   provenance_private_keys=None,
                   provenance_claims=None) -> Path:
@@ -345,8 +568,41 @@ def write_encoded(path, encoded: EncodedModel, *,
     envelope tensor binding every other tensor is added; without it
     the written bytes are exactly the unsigned container as before.
     """
+    # Round 54: validation reads reps/embed_reps/raw via keys/
+    # values, the manifest and tensor loops via items(), and the
+    # entropy paths via __getitem__ -- a dict subclass overriding
+    # one view wrote different values than the model held and
+    # validation saw (held scale 1.0, written 7.0, silently).
+    # Snapshot plain dicts (dict() copies a subclass's underlying
+    # storage, ignoring overridden views) and the residual
+    # sequence once, so validation, manifest and tensors all
+    # describe the same model. Encoded bytes for an unchanged
+    # model are identical; no format/codec change.
+    if not isinstance(encoded, EncodedModel) or not all(
+            isinstance(section, dict) for section in
+            (encoded.reps, encoded.embed_reps, encoded.raw)):
+        raise ValueError("malformed experimental manifest: "
+                         "encoded must be an EncodedModel with "
+                         "dict reps/embed_reps/raw")
+    caller = encoded
+    encoded = EncodedModel(
+        reps=dict(encoded.reps), embed_reps=dict(encoded.embed_reps),
+        raw=dict(encoded.raw), layers=encoded.layers,
+        stages=encoded.stages, group=encoded.group,
+        residual=(tuple(encoded.residual)
+                  if isinstance(encoded.residual, (list, tuple))
+                  else encoded.residual),
+        entropy_codes=encoded.entropy_codes,
+        entropy_aux=encoded.entropy_aux,
+        _entropy_cache=encoded._entropy_cache,
+        provenance_overhead_bytes=encoded.provenance_overhead_bytes)
+    _validate_encoded_identity(encoded)
     tensors = []
     manifest = json.dumps(_manifest(encoded), sort_keys=True).encode()
+    if len(manifest) > MAX_MANIFEST_BYTES:
+        raise ValueError(
+            f"experimental manifest is {len(manifest)} bytes, over "
+            f"the {MAX_MANIFEST_BYTES}-byte cap load_encoded enforces")
     tensors.append(TensorInput(MANIFEST_NAME, (len(manifest),), "u8",
                                manifest))
     if encoded.entropy_aux:
@@ -372,11 +628,18 @@ def write_encoded(path, encoded: EncodedModel, *,
                 tensors.append(TensorInput(f"{name}.{kind}_rans",
                                            (len(aux),), "u8", aux))
         else:
-            tensors.append(TensorInput(f"{name}.codebooks",
-                                       rep.codebooks.shape, "f16",
-                                       rep.codebooks.tobytes()))
-            tensors.append(TensorInput(f"{name}.scales", rep.scales.shape,
-                                       "f16", rep.scales.tobytes()))
+            # Round 53: codebooks/scales went to tobytes() directly,
+            # unlike every other tensor here; an ndarray subclass
+            # with a lying tobytes() (mutated in after construction,
+            # round 51 style) wrote different values than the rep
+            # held. ascontiguousarray strips the subclass, as on
+            # the codes/packed/raw paths.
+            tensors.append(TensorInput(
+                f"{name}.codebooks", rep.codebooks.shape, "f16",
+                np.ascontiguousarray(rep.codebooks).tobytes()))
+            tensors.append(TensorInput(
+                f"{name}.scales", rep.scales.shape, "f16",
+                np.ascontiguousarray(rep.scales).tobytes()))
     for name, rep in sorted(encoded.embed_reps.items()):
         if isinstance(rep, codec.IntRepresentation):
             tensors.append(TensorInput(f"{name}.packed", rep.packed.shape,
@@ -386,9 +649,9 @@ def write_encoded(path, encoded: EncodedModel, *,
             tensors.append(TensorInput(f"{name}.codes", rep.codes.shape,
                                        "u8", np.ascontiguousarray(
                                            rep.codes).tobytes()))
-            tensors.append(TensorInput(f"{name}.codebooks",
-                                       rep.codebooks.shape, "f16",
-                                       rep.codebooks.tobytes()))
+            tensors.append(TensorInput(
+                f"{name}.codebooks", rep.codebooks.shape, "f16",
+                np.ascontiguousarray(rep.codebooks).tobytes()))
         tensors.append(TensorInput(f"{name}.scales", rep.scales.shape, "f16",
                                    np.ascontiguousarray(rep.scales).tobytes()))
     for name, arr in sorted(encoded.raw.items()):
@@ -397,13 +660,15 @@ def write_encoded(path, encoded: EncodedModel, *,
     if provenance_private_keys is not None:
         tensors = _provenance.sign_container_tensors(
             tensors, provenance_private_keys, provenance_claims)
-        written = write_container(path, tensors)
+        written = write_container(path, tensors,
+                                  allow_reserved_names=True)
         with HpsiReader.open(written) as reader:
-            encoded.provenance_overhead_bytes = (
+            caller.provenance_overhead_bytes = (
                 _provenance.provenance_overhead_bytes(reader))
         return written
-    encoded.provenance_overhead_bytes = 0
-    return write_container(path, tensors)
+    caller.provenance_overhead_bytes = 0
+    return write_container(path, tensors,
+                           allow_reserved_names=True)
 
 
 def _embed_payload(rep) -> int:
@@ -478,12 +743,168 @@ class ExperimentalModel:
                         head=(head, self.stats) if head else None)
 
     def perplexity(self, ids):
-        ids = np.asarray(ids)
+        ids = _validate_ids(ids, min_len=2)
         logits = self.forward(ids)
+        if logits.ndim != 2 or logits.shape[0] != len(ids):
+            raise ValueError(f"logits shape {logits.shape} != ({len(ids)}, vocab)")
+        if not np.isfinite(logits).all():
+            raise ValueError("non-finite logits: perplexity is not measurable")
         lp = logits[:-1] - logits[:-1].max(-1, keepdims=True)
         lp = lp - np.log(np.exp(lp).sum(-1, keepdims=True))
         nll = -lp[np.arange(len(ids) - 1), ids[1:]].mean()
         return float(np.exp(nll)), float(nll)
+
+
+def _check_manifest_schema(manifest, tensor_count: int) -> None:
+    """Fail closed (ValueError) on a structurally malformed manifest
+    (round 40). Previously a non-object manifest, a missing/non-object
+    section or a float ``layers`` leaked raw AttributeError/KeyError/
+    TypeError past load_encoded's ValueError contract, ``layers=-1``
+    loaded as a model (empty range, empty partition), and a huge
+    ``layers`` made residual_names() materialise that many strings
+    before the partition check could refuse it. Each layer needs at
+    least one QKV tensor in the container, so ``layers`` is bounded
+    by the tensor count. Parsed JSON already has exact types."""
+    def bad(what):
+        raise ValueError(f"malformed experimental manifest: {what}")
+    if type(manifest) is not dict:
+        bad("manifest must be an object")
+    layers = manifest.get("layers")
+    if type(layers) is not int or not 0 <= layers <= tensor_count:
+        bad("layers must be an int within the container tensor count")
+    # Round 48: stages/group likewise (writer always emits both;
+    # quantize_model_embeddings reads manifest["stages"], so a
+    # missing/invalid value leaked KeyError downstream).
+    if type(manifest.get("stages")) is not int \
+            or manifest["stages"] < 1 \
+            or type(manifest.get("group")) is not int \
+            or manifest["group"] < 1:
+        bad("stages/group must be positive ints")
+    for section in ("coded", "raw"):
+        if type(manifest.get(section)) is not dict:
+            bad(f"{section} must be an object")
+    if type(manifest.get("embeddings", {})) is not dict:
+        bad("embeddings must be an object")
+    # Round 41: a missing residual leaked raw KeyError at the
+    # partition check; non-list residual keeps check_unique_names'
+    # exact IdentityError message, so only absence is schema here.
+    if "residual" not in manifest:
+        bad("residual must be present")
+
+
+def _check_manifest_specs(manifest) -> None:
+    """Spec-level schema (round 40), checked after the R-2 identity
+    claims so identity collisions keep their exact D4/duplicate
+    messages even when the colliding spec is also malformed."""
+    def bad(what):
+        raise ValueError(f"malformed experimental manifest: {what}")
+    def int_list(value):
+        return type(value) is list and all(type(v) is int for v in value)
+    # Round 43: manifest kind and per-spec entropy flags were
+    # independent on load, though the writer derives kind from them
+    # (v3 = entropy codes, v4 = + aux, embeddings => v2+). A v3
+    # manifest with plain (non-entropy) coded tensors loaded with
+    # stored_linears_payload_bytes=0 for 12 stored bytes: the plain
+    # parts are only counted under entropy, so kind/spec mismatch
+    # silently undercounts the honest payload. Fail closed on any
+    # mismatch (writer invariant, not a new criterion).
+    kind = manifest.get("kind")
+    if kind == MANIFEST_KIND and manifest.get("embeddings"):
+        bad("v1 manifest must not code embeddings")
+    # Round 44: the both-embeddings check sat only on v2, so a v3/v4
+    # manifest coding one embedding (or a name outside EMBED_NAMES)
+    # loaded with the other embedding raw yet uncounted:
+    # embeddings_payload_bytes sums embed_reps alone when any exist,
+    # silently undercounting the honest payload (32 raw bytes
+    # dropped in the repro). Coded embeddings are both-or-none
+    # under every kind (writer/quantize invariant).
+    if manifest.get("embeddings") and \
+            set(manifest["embeddings"]) != set(EMBED_NAMES):
+        bad("coded embeddings must be exactly both EMBED_NAMES")
+    for name, spec in manifest["coded"].items():
+        if type(spec) is not dict or not int_list(spec.get("shape")) \
+                or any(type(spec.get(k)) is not int
+                       for k in ("dim", "group", "stages")):
+            bad(f"coded spec for {name!r}")
+        if ("entropy_lengths" in spec) != (kind in (
+                MANIFEST_KIND_V3, MANIFEST_KIND_V4)) or (
+                "aux_lengths" in spec) != (kind == MANIFEST_KIND_V4):
+            bad(f"coded spec entropy/aux vs manifest kind for {name!r}")
+        for key in ("entropy_lengths", "codes_shape",
+                    "scales_shape", "codebooks_shape"):
+            if key in spec and not int_list(spec[key]):
+                bad(f"coded spec {key} for {name!r}")
+        if "aux_lengths" in spec and (
+                type(spec["aux_lengths"]) is not dict or not all(
+                    int_list(spec["aux_lengths"].get(k))
+                    for k in ("scales", "codebooks"))):
+            bad(f"coded spec aux_lengths for {name!r}")
+        # Round 42: derived entropy shapes were trusted before the
+        # rep validation that would reject them, so a tiny container
+        # with codes_shape=[1,10**5,10**5] forced a 9.31 GiB
+        # allocation (MemoryError past the ValueError contract);
+        # aux scales/codebooks shapes likewise, and a missing
+        # codes_shape/scales_shape leaked raw KeyError. Derived
+        # shapes must match the spec they derive from (writer
+        # invariant: codes (stages,m,n/dim), scales (m,n/group),
+        # codebooks (stages,K,dim), 1<=K<=256 uint8 codes; each
+        # rANS plane stream is at least its 4-byte state).
+        if "entropy_lengths" in spec or "aux_lengths" in spec:
+            shape, dim = spec["shape"], spec["dim"]
+            group, stages = spec["group"], spec["stages"]
+            if len(shape) != 2 or shape[0] < 1 or shape[1] < 1 \
+                    or dim < 1 or shape[1] % dim or stages < 1 \
+                    or group < 1 or shape[1] % group:
+                bad(f"coded spec shape/dim/group/stages for {name!r}")
+            m, n = shape
+            if "entropy_lengths" in spec and (
+                    spec.get("codes_shape") != [stages, m, n // dim]
+                    or len(spec["entropy_lengths"]) != stages
+                    or any(v < 4 for v in spec["entropy_lengths"])):
+                bad(f"coded spec entropy_lengths/codes_shape for {name!r}")
+            if "aux_lengths" in spec:
+                cb = spec.get("codebooks_shape")
+                if spec.get("scales_shape") != [m, n // group] \
+                        or type(cb) is not list or len(cb) != 3 \
+                        or cb[0] != stages or not 1 <= cb[1] <= 256 \
+                        or cb[2] != dim or any(
+                            len(spec["aux_lengths"][k]) != 2 or any(
+                                v < 4 for v in spec["aux_lengths"][k])
+                            for k in ("scales", "codebooks")):
+                    bad(f"coded spec aux_lengths/shapes for {name!r}")
+    for name, spec in manifest.get("embeddings", {}).items():
+        # Round 41: missing/unknown kind leaked raw KeyError (the
+        # unknown-kind check sat behind tensor lookups for a kind
+        # that was never validated).
+        if type(spec) is not dict or spec.get("kind") not in (
+                "int", "scaled_additive") \
+                or not int_list(spec.get("shape")) \
+                or type(spec.get("group")) is not int or (
+                    spec.get("kind") == "int"
+                    and type(spec.get("bits")) is not int) or (
+                    spec.get("kind") == "scaled_additive" and any(
+                        type(spec.get(k)) is not int
+                        for k in ("dim", "stages"))):
+            bad(f"embedding spec for {name!r}")
+        # Round 49: scaled_additive embed_in loaded, then forward
+        # leaked AttributeError from _EmbedLookup; pin embed_in to
+        # INT on load as on write (head INT|scaled both supported).
+        if name == EMBED_NAMES[0] and spec["kind"] != "int":
+            bad("embed_in must be INT, head INT or scaled_additive")
+    for name, shape in manifest["raw"].items():
+        if not int_list(shape):
+            bad(f"raw shape for {name!r}")
+
+
+def _manifest_tensor(reader, name):
+    """Round 41: a manifest referencing a tensor absent from the
+    container leaked reader.tensor's raw KeyError past load_encoded's
+    ValueError contract."""
+    try:
+        return reader.tensor(name)
+    except KeyError:
+        raise ValueError(
+            f"manifest tensor missing from container: {name}") from None
 
 
 def load_encoded(path, *, provenance_policy=None,
@@ -515,10 +936,32 @@ def load_encoded(path, *, provenance_policy=None,
                 reader, trusted_public_keys, provenance_policy)
         if MANIFEST_NAME not in names:
             raise ValueError("container has no experimental manifest")
-        manifest = json.loads(reader.read_tensor(MANIFEST_NAME))
+        # Refuse by descriptor size before reading (envelope class):
+        # read_tensor would materialise up to the reader's 8 GiB
+        # tensor limit from a hostile artifact before JSON/schema
+        # checks could refuse it.
+        manifest_bytes = reader.tensor(MANIFEST_NAME).logical_bytes
+        if manifest_bytes > MAX_MANIFEST_BYTES:
+            raise ValueError(
+                f"experimental manifest is {manifest_bytes} bytes, "
+                f"over the {MAX_MANIFEST_BYTES}-byte cap; "
+                "refusing to load it")
+        manifest = identity.strict_json_loads(
+            reader.read_tensor(MANIFEST_NAME))
+        _check_manifest_schema(manifest, len(reader.tensors))
         if manifest.get("kind") not in (MANIFEST_KIND, MANIFEST_KIND_V2,
                                         MANIFEST_KIND_V3, MANIFEST_KIND_V4):
             raise ValueError(f"unknown manifest kind {manifest.get('kind')!r}")
+        # R-2 (D-15AC G2): one logical name, one identity section;
+        # derived tensor names claimed by exactly one identity;
+        # reserved names never a logical identity. Order-invariant.
+        identity.check_identity_claims(_identity_claims(
+            manifest.get("coded", {}), manifest.get("embeddings", {}),
+            manifest.get("raw", {})))
+        # R-2b closure: duplicate residual entries rejected, not
+        # masked by set(); exact duplicate-name whole message.
+        identity.check_unique_names(manifest.get("residual", []))
+        _check_manifest_specs(manifest)
         expected = {MANIFEST_NAME}
         if _provenance.PROVENANCE_TENSOR_NAME in names:
             expected.add(_provenance.PROVENANCE_TENSOR_NAME)
@@ -529,10 +972,14 @@ def load_encoded(path, *, provenance_policy=None,
             aux_freqs = []
             for freq_name in AUX_FREQ_NAMES:
                 expected.add(freq_name)
+                # Exact-size descriptor check before reading: the
+                # table is 512 bytes by construction, so a larger
+                # tensor is refused by size instead of being read
+                # whole (up to the 8 GiB tensor limit) first.
+                if _manifest_tensor(reader, freq_name).logical_bytes != 512:
+                    raise ValueError(f"{freq_name}: bad freq table size")
                 table = np.frombuffer(reader.read_tensor(freq_name),
                                       dtype=np.uint8)
-                if table.nbytes != 512:
-                    raise ValueError(f"{freq_name}: bad freq table size")
                 aux_freqs.append(table.view(np.uint16).copy())
                 stored_payload += table.nbytes
         for name, spec in manifest["coded"].items():
@@ -548,7 +995,7 @@ def load_encoded(path, *, provenance_policy=None,
             for suffix, dtype in suffixes + aux_suffixes:
                 tensor_name = f"{name}.{suffix}"
                 expected.add(tensor_name)
-                desc = reader.tensor(tensor_name)
+                desc = _manifest_tensor(reader, tensor_name)
                 parts[suffix] = np.frombuffer(
                     reader.read_tensor(tensor_name), dtype=dtype
                 ).reshape(desc.shape).copy()
@@ -595,7 +1042,7 @@ def load_encoded(path, *, provenance_policy=None,
             for suffix, dtype in suffixes:
                 tensor_name = f"{name}.{suffix}"
                 expected.add(tensor_name)
-                desc = reader.tensor(tensor_name)
+                desc = _manifest_tensor(reader, tensor_name)
                 parts[suffix] = np.frombuffer(
                     reader.read_tensor(tensor_name), dtype=dtype
                 ).reshape(desc.shape).copy()
@@ -616,7 +1063,7 @@ def load_encoded(path, *, provenance_policy=None,
         raw = {}
         for name, shape in manifest["raw"].items():
             expected.add(name)
-            desc = reader.tensor(name)
+            desc = _manifest_tensor(reader, name)
             if list(desc.shape) != list(shape) or desc.dtype != "f16":
                 raise ValueError(f"{name}: shape/dtype mismatch with manifest")
             raw[name] = np.frombuffer(
@@ -627,8 +1074,13 @@ def load_encoded(path, *, provenance_policy=None,
                 f"container tensors != manifest: {sorted(names ^ expected)}")
         qkv = set(residual_names(manifest["layers"]))
         residual = set(manifest["residual"])
+        # Round 45: residual absent from raw loaded (writer already
+        # refused it): linears_payload_bytes then leaked raw KeyError
+        # (v1/v2) and the v3/v4 stored-payload sum raised it during
+        # load itself, past the ValueError contract.
         if not residual <= qkv or residual & set(reps) or \
-                residual | (qkv & set(reps)) != qkv:
+                residual | (qkv & set(reps)) != qkv or \
+                not residual <= set(raw):
             raise ValueError("manifest residual/coded QKV partition invalid")
         if manifest["kind"] in (MANIFEST_KIND_V3, MANIFEST_KIND_V4):
             stored_payload += sum(raw[n].size * 2 for n in residual)

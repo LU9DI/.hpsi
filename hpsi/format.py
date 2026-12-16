@@ -8,11 +8,17 @@ from __future__ import annotations
 
 import re
 import struct
+import zlib
 from dataclasses import dataclass
 
 MAGIC = b"HPSI"
 FORMAT_MAJOR = 0
-FORMAT_MINOR = 1
+FORMAT_MINOR = 2
+# Header flag bit 0 (minor >= 2): the header reserved field holds
+# CRC-32(tensor_dir_bytes || block_dir_bytes). Mandatory-feature
+# signalling: pre-0.2 readers reject unknown flags / reserved != 0,
+# so they fail closed on 0.2 containers instead of misreading them.
+FLAG_DIRECTORY_CRC32 = 1
 HEADER_SIZE = 64
 # magic, major, minor, flags, header_size,
 # tensor_dir_offset, tensor_dir_length, block_dir_offset, block_dir_length,
@@ -20,6 +26,12 @@ HEADER_SIZE = 64
 HEADER_STRUCT = struct.Struct("<4sHHIIQQQQQII")
 assert HEADER_STRUCT.size == HEADER_SIZE
 HEADER_CRC_OFFSET = 56
+HEADER_RESERVED_OFFSET = 60
+
+
+def directory_crc32(tensor_dir: bytes, block_dir: bytes) -> int:
+    """CRC-32 over the exact stored directory bytes (tensor, then block)."""
+    return zlib.crc32(block_dir, zlib.crc32(tensor_dir)) & 0xFFFFFFFF
 
 # tensor_id, name_len, rank, dtype, codec  (then name bytes, then shape u64s,
 # then logical_bytes u64, first_block u32, block_count u32)
@@ -56,7 +68,11 @@ def is_valid_tensor_name(name: str) -> bool:
     tensor name can never act as a path-traversal component if a
     consumer maps names onto filesystem paths.
     """
-    return (isinstance(name, str) and name not in (".", "..")
+    # Exact type (round 35): a str subclass can pass validation as
+    # "good" yet override encode() to write a reserved name
+    # (hpsi.provenance.envelope) into the directory, bypassing the
+    # reserved-name gate; reader names are exact str from the file.
+    return (type(name) is str and name not in (".", "..")
             and NAME_RE.match(name) is not None)
 U32_MAX = 0xFFFFFFFF
 U64_MAX = 0xFFFFFFFFFFFFFFFF
@@ -116,7 +132,11 @@ class Limits:
                      "max_tensor_bytes", "max_rank", "max_dimension",
                      "max_name_bytes"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            # Exact type (round 39): an int-subclass cap with lying
+            # __lt__ passed value < 1 and then made every
+            # `actual > cap` check False, disabling the cap
+            # (max_tensors=1 built two tensors).
+            if type(value) is not int or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
 
 
@@ -190,20 +210,25 @@ def checked_mul(a: int, b: int, what: str) -> int:
 
 def shape_logical_bytes(shape: tuple[int, ...], dtype: str, limits: Limits) -> int:
     """Validate a shape and return its logical byte length (checked)."""
-    if not isinstance(shape, (tuple, list)):
+    # Exact container/dim types (round 38): a list subclass with
+    # shifting __iter__ validated shape (4,) here, then the writer's
+    # tuple(shape) stored (8,) over 4 logical bytes -- a container
+    # the reader itself rejects; an int-subclass dim can likewise
+    # lie in comparisons/__index__.
+    if type(shape) not in (tuple, list):
         raise CorruptFileError("shape must be a tuple/list of dimensions")
     if not (1 <= len(shape) <= limits.max_rank):
         raise CorruptFileError(f"rank {len(shape)} outside 1..{limits.max_rank}")
     elements = 1
     for dim in shape:
-        if isinstance(dim, bool) or not isinstance(dim, int):
+        if type(dim) is not int:
             raise CorruptFileError(f"dimension {dim!r} is not an int")
         if not (1 <= dim <= limits.max_dimension):
             raise CorruptFileError(
                 f"dimension {dim} outside 1..{limits.max_dimension}"
             )
         elements = checked_mul(elements, dim, "shape element count")
-    if dtype not in DTYPE_IDS:
+    if type(dtype) is not str or dtype not in DTYPE_IDS:
         raise CorruptFileError(f"unknown dtype {dtype!r}")
     total = checked_mul(elements, DTYPE_SIZES[DTYPE_IDS[dtype]][1], "logical bytes")
     if total > limits.max_tensor_bytes:

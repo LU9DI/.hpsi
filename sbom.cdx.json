@@ -1,0 +1,64 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "hpsi",
+      "version": "0.1.0",
+      "properties": [
+        {
+          "name": "hpsi:core-runtime-dependencies",
+          "value": "none (stdlib only)"
+        },
+        {
+          "name": "hpsi:sbom-kind",
+          "value": "declared dependencies from pyproject.toml; not a resolved lockfile, no hashes"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "cryptography",
+      "scope": "optional",
+      "purl": "pkg:pypi/cryptography",
+      "properties": [
+        {
+          "name": "hpsi:declared-requirement",
+          "value": "cryptography>=51,<52"
+        },
+        {
+          "name": "hpsi:resolved-version",
+          "value": "not pinned (no lockfile)"
+        },
+        {
+          "name": "hpsi:extras",
+          "value": "provenance"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "numpy",
+      "scope": "optional",
+      "purl": "pkg:pypi/numpy",
+      "properties": [
+        {
+          "name": "hpsi:declared-requirement",
+          "value": "numpy>=1.26,<3"
+        },
+        {
+          "name": "hpsi:resolved-version",
+          "value": "not pinned (no lockfile)"
+        },
+        {
+          "name": "hpsi:extras",
+          "value": "bench,codec"
+        }
+      ]
+    }
+  ]
+}
