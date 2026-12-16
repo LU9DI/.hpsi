@@ -817,3 +817,25 @@ SHA-256: `hpsi/experimental_pipeline.py`
 Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
 (not redefined), `OD-01 ratification pending`, `G9 not executed`,
 `no general GO`, CI not green (workflow push 403).
+
+## Snapshot update (round 44, 2026-12-16)
+
+Round 43 pushed as remote snapshot `c1f1784` over `0a5e713`
+(connector approval granted, no force/merge). Round 44
+(`2026-12-16-pregate-purpose-evidence-44.md`, local on top of
+`22eab38`): the both-embeddings check sat only on v2, so a v3
+manifest coding one embedding with the other raw loaded with
+embeddings payload counting only the coded one (16 vs 16+32
+stored), and a foreign embedding name dropped both raw
+embeddings (64 bytes) from the count. Spec schema now requires
+coded embeddings exactly both EMBED_NAMES under every kind. No
+format/codec change.
+Directed 148 tests OK, 6 skipped (ML-DSA absent here); wider run
+81 OK, 11 skipped.
+SHA-256: `hpsi/experimental_pipeline.py`
+`1784efe2215cb8076623e482fa2e1dfc6717c5b6f00581354ba49a75e4efe1d4`;
+`tests/test_identity_uniqueness.py`
+`75c9e8cca751a49e15ae70447bcc20205ff39bccf49cb0aea8623097a8c39cec`.
+Status unchanged: `R-2 not declared closed`, B3.6 mapping retired
+(not redefined), `OD-01 ratification pending`, `G9 not executed`,
+`no general GO`, CI not green (workflow push 403).

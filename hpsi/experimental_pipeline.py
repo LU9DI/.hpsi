@@ -606,6 +606,16 @@ def _check_manifest_specs(manifest) -> None:
     kind = manifest.get("kind")
     if kind == MANIFEST_KIND and manifest.get("embeddings"):
         bad("v1 manifest must not code embeddings")
+    # Round 44: the both-embeddings check sat only on v2, so a v3/v4
+    # manifest coding one embedding (or a name outside EMBED_NAMES)
+    # loaded with the other embedding raw yet uncounted:
+    # embeddings_payload_bytes sums embed_reps alone when any exist,
+    # silently undercounting the honest payload (32 raw bytes
+    # dropped in the repro). Coded embeddings are both-or-none
+    # under every kind (writer/quantize invariant).
+    if manifest.get("embeddings") and \
+            set(manifest["embeddings"]) != set(EMBED_NAMES):
+        bad("coded embeddings must be exactly both EMBED_NAMES")
     for name, spec in manifest["coded"].items():
         if type(spec) is not dict or not int_list(spec.get("shape")) \
                 or any(type(spec.get(k)) is not int

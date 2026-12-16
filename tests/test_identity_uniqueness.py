@@ -512,6 +512,59 @@ class TestMalformedManifestSchema(unittest.TestCase):
             model = build(tmp, {**BASE, "coded": {"a": spec}}, plain)
             self.assertIsNone(model.stored_linears_payload_bytes)
 
+    def test_partial_or_foreign_embeddings_refused(self):
+        # Round 44: both-embeddings was checked only on v2; a v3
+        # manifest coding one embedding (other raw) loaded with
+        # embeddings_payload_bytes counting only the coded one
+        # (16 vs 16+32 stored), and a foreign embedding name
+        # dropped both raw embeddings (64 bytes) from the count.
+        import numpy as np
+        from hpsi.experimental_pipeline import EMBED_NAMES, load_encoded
+        spec = {"kind": "int", "shape": [4, 4], "bits": 4, "group": 4}
+        def build(tmp, manifest, tensors):
+            raw = json.dumps(manifest).encode()
+            path = pathlib.Path(tmp) / "m.hpsi"
+            write_container(path, [TensorInput(
+                "hpsi.experimental.manifest", (len(raw),), "u8", raw),
+                *tensors], allow_reserved_names=True)
+            return load_encoded(path)
+        def coded(name):
+            return [TensorInput(f"{name}.packed", (4, 2), "u8",
+                                bytes(8)),
+                    TensorInput(f"{name}.scales", (4, 1), "f16",
+                                np.ones((4, 1), np.float16).tobytes())]
+        def raw_embed(name):
+            return TensorInput(name, (4, 4), "f16",
+                               np.ones((4, 4), np.float16).tobytes())
+        cases = [
+            # v3/v4, one coded + other raw
+            *({**BASE, "kind": f"experimental-pipeline-v{v}",
+               "embeddings": {EMBED_NAMES[0]: spec},
+               "raw": {EMBED_NAMES[1]: [4, 4]}}
+              for v in (3, 4)),
+            # v3, foreign embedding name, both embeds raw
+            {**BASE, "kind": "experimental-pipeline-v3",
+             "embeddings": {"a": spec},
+             "raw": {n: [4, 4] for n in EMBED_NAMES}},
+            # v2, one coded (pre-existing rule, same refusal)
+            {**BASE, "kind": "experimental-pipeline-v2",
+             "embeddings": {EMBED_NAMES[1]: spec},
+             "raw": {EMBED_NAMES[0]: [4, 4]}}]
+        for manifest in cases:
+            tensors = [t for n in manifest["embeddings"]
+                       for t in coded(n)] + \
+                      [raw_embed(n) for n in manifest["raw"]]
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(ValueError, "EMBED_NAMES"):
+                    build(tmp, manifest, tensors)
+        # Control: both coded under v3 loads, payload counts both.
+        manifest = {**BASE, "kind": "experimental-pipeline-v3",
+                    "embeddings": {n: spec for n in EMBED_NAMES}}
+        with tempfile.TemporaryDirectory() as tmp:
+            model = build(tmp, manifest,
+                          [t for n in EMBED_NAMES for t in coded(n)])
+            self.assertEqual(model.embeddings_payload_bytes, 32)
+
 
 if __name__ == "__main__":
     unittest.main()
