@@ -54,7 +54,9 @@ stdlib-only and importable without NumPy.
 
 from __future__ import annotations
 
+import os
 import tracemalloc
+import weakref
 from dataclasses import dataclass, field
 
 try:
@@ -3731,9 +3733,100 @@ def scaled_additive_kernel(
     rep._validate()
     m, n = rep.shape
     _check_input(x, n)
+    if x.shape[0] == 1 and os.environ.get("HPSI_NATIVE_KERNEL") == "1":
+        native = scaled_additive_native_kernel(x, rep, stats,
+                                               limits=limits)
+        if native is not None:
+            return native
     if x.shape[0] > 1 and m <= 512 < n:
         return scaled_additive_slab_kernel(x, rep, stats, limits=limits)
     return scaled_additive_lookup_kernel(x, rep, stats, limits=limits)
+
+
+# -- opt-in native batch-1 kernel (Feature 036 wiring) -------------------
+# native/scaled_additive.c measured 1.24-10.86x vs the NumPy lookup at
+# batch 1 (benchmarks/results/feature036.md) but was never wired into
+# the production dispatch, leaving whole-model decode latency at the
+# NumPy rate (G9 restriction: 1.6612x). Opt-in only via
+# HPSI_NATIVE_KERNEL=1: compiles the in-repo C source with the system
+# cc on first use and caches per-representation contiguous codes +
+# fp32 codebooks/scales (one extra codes copy resident per rep while
+# enabled -- the RSS trade-off of the opt-in). Any failure (no cc, no
+# source, compile/load error) returns None and the caller falls back
+# to the NumPy kernel; batch > 1 never uses it (036: native loses).
+# Same codes/codebooks/scales and summation semantics up to fp32
+# reassociation; no format, rate or quality change.
+_NATIVE_LIB = None
+_NATIVE_FAILED = False
+_NATIVE_REP_CACHE: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
+
+
+def _native_lib():
+    global _NATIVE_LIB, _NATIVE_FAILED
+    if _NATIVE_LIB is not None or _NATIVE_FAILED:
+        return _NATIVE_LIB
+    try:
+        import ctypes
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        src = (Path(__file__).resolve().parent.parent
+               / "native" / "scaled_additive.c")
+        if not src.is_file():
+            raise OSError("native source missing")
+        out = Path(tempfile.mkdtemp(prefix="hpsi-native-")) / "sa.so"
+        cc = os.environ.get("CC", "cc")
+        subprocess.run(
+            [cc, "-O3", "-shared", "-fPIC", str(src), "-o", str(out)],
+            check=True, capture_output=True, timeout=120)
+        lib = ctypes.CDLL(str(out))
+        lib.sa_kernel.argtypes = [ctypes.c_void_p] * 6 + [ctypes.c_int] * 7
+        lib.sa_kernel.restype = None
+        _NATIVE_LIB = lib
+    except Exception:
+        _NATIVE_FAILED = True
+    return _NATIVE_LIB
+
+
+def scaled_additive_native_kernel(
+        x: np.ndarray, rep: ScaledAdditiveRepresentation,
+        stats: KernelStats | None = None,
+        *, limits: KernelLimits | None = None) -> np.ndarray | None:
+    """Native C batch-1 scaled-additive kernel, or None to fall back.
+
+    Validation, limits and stats accounting match the NumPy lookup
+    kernel; ``max_lookup_table_bytes`` records the native table.
+    """
+    rep._validate()
+    m, n = rep.shape
+    _check_input(x, n)
+    if x.shape[0] != 1:
+        return None
+    _check_kernel_limits(limits, m, n, 1, stages=rep.stages)
+    lib = _native_lib()
+    if lib is None:
+        return None
+    _peak_baseline = _start_peak(stats)
+    cached = _NATIVE_REP_CACHE.get(rep)
+    if cached is None:
+        cached = (np.ascontiguousarray(rep.codes),
+                  np.ascontiguousarray(rep.codebooks, dtype=np.float32),
+                  np.ascontiguousarray(rep.scales, dtype=np.float32))
+        _NATIVE_REP_CACHE[rep] = cached
+    codes, cb, scales = cached
+    x_c = np.ascontiguousarray(x, dtype=np.float32)
+    y = np.empty((1, m), dtype=np.float32)
+    groups, k = n // rep.dim, int(rep.codebooks.shape[1])
+    table = np.empty(rep.stages * groups * k, dtype=np.float32)
+    lib.sa_kernel(x_c.ctypes.data, codes.ctypes.data, cb.ctypes.data,
+                  scales.ctypes.data, y.ctypes.data, table.ctypes.data,
+                  1, m, n, rep.dim, rep.group, rep.stages, k)
+    if stats is not None:
+        stats.max_lookup_table_bytes = max(
+            stats.max_lookup_table_bytes, table.nbytes)
+        stats.groups_processed += groups
+    _finish_peak(stats, _peak_baseline)
+    return y
 
 
 def decode_scaled_additive_reference(
