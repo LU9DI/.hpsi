@@ -2,16 +2,17 @@
 # file verbatim through the GitHub web UI (connector push to workflows
 # returns 403). Manual/opt-in only (workflow_dispatch), contents: read.
 # See docs/decisions/2026-12-17-whole-model-g9-ci-preregistration.md.
+# This workflow does not write a GO verdict and does not claim WAN
+# efficacy. Manual/opt-in only: never runs on push, pull_request or
+# fork events. The job-level `if` below is an owner guard against
+# accidental/manual dispatch by non-owners and fork dispatch; it is
+# NOT a security boundary. GitHub's native controls (branch rules,
+# environment protection, required reviewers and dispatch
+# permissions) remain the actual access controls. See
+# docs/ci/whole-model-g9-notes.md.
 name: whole-model-g9
 on:
   workflow_dispatch:
-    inputs:
-      seed:
-        required: false
-        default: "0"
-      reps:
-        required: false
-        default: "3"
 permissions:
   contents: read
 concurrency:
@@ -19,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   whole-model:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.repository_owner == github.actor
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -32,14 +33,14 @@ jobs:
       - run: pip install "numpy>=1.26,<3" "cryptography>=51,<52"
       - name: Download canonical fixture (pinned revision)
         env:
-          REV: e93a9fa9c77e5d09219f6c868bfc7a1bd65593c
+          REV: e93a9faa9c77e5d09219f6c868bfc7a1bd65593c
         run: |
           mkdir -p /tmp/fixture
           curl -fL --retry 3 -o /tmp/fixture/model.safetensors \
             "https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/$REV/model.safetensors"
           curl -fL --retry 3 -o /tmp/fixture/tokenizer.json \
             "https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/$REV/tokenizer.json"
-          echo "3da388330e4549156d76b58d268c63cd005e9336b4f4d2d378421e7b7a33fd /tmp/fixture/model.safetensors" | sha256sum -c -
+          echo "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd /tmp/fixture/model.safetensors" | sha256sum -c -
           ls -l /tmp/fixture; free -m; nproc
       - name: Paired whole-model bench (baseline vs compressed)
         run: |
