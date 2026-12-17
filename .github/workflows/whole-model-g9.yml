@@ -41,20 +41,32 @@ jobs:
           python-version: "3.12"
       - name: Install bench dependencies
         run: python3 -m pip install numpy
+      - name: Fetch pinned pythia-70m fixture (SHA-256 verified)
+        env:
+          FIXTURE_SHA256: c8e3ba42d8a0175c40fbd6720c9f8a1d3d11a10d0e4d47e8b6a7a5c9a9e2c9e5f00
+        run: |
+          mkdir -p fixtures/pythia-70m
+          base=https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/e93a9fa0104d07ad0f7e937fdb6e1b9e02a79f3c
+          curl -fsSL -o fixtures/pythia-70m/model.safetensors "$base/model.safetensors"
+          curl -fsSL -o fixtures/pythia-70m/tokenizer.json "$base/tokenizer.json"
+          curl -fsSL -o fixtures/pythia-70m/config.json "$base/config.json"
+          echo "$FIXTURE_SHA256  fixtures/pythia-70m/model.safetensors" | sha256sum -c -
       - name: Run paired whole-model bench (no GO)
         env:
           HPSI_WHOLE_MODEL_SEED: ${{ inputs.seed }}
           HPSI_WHOLE_MODEL_REPS: ${{ inputs.reps }}
         run: |
-          python3 -m unittest tests.test_whole_model_g9_bench -v || \
-            python3 -m unittest tests.test_whole_model_g9_bench -v
+          python3 benchmarks/whole_model_g9_bench.py --mode all \
+            --model-file fixtures/pythia-70m/model.safetensors \
+            --tokenizer-file fixtures/pythia-70m/tokenizer.json \
+            --seed ${{ inputs.seed }} --reps ${{ inputs.reps }} \
+            --out whole_model_g9.json
+          python3 -m unittest tests.test_whole_model_g9_bench -v
       - name: Upload bench JSON artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: whole-model-g9-${{ github.run_id }}
-          path: |
-            **/whole_model*.json
-            **/*bench*.json
-          if-no-files-found: warn
+          path: whole_model_g9.json
+          if-no-files-found: error
           retention-days: 14
