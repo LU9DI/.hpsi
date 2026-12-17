@@ -9,8 +9,18 @@ class TestReadiness(unittest.TestCase):
         s=fr.project(self.events)
         self.assertEqual(s["G0"],"PASS"); self.assertEqual(s["CI"],"PASS")
         self.assertEqual(s["FIXTURE_REPRODUCTION"],"PASS_WITH_RESTRICTIONS")
+        self.assertEqual(s["G9"],"PASS_WITH_RESTRICTIONS")
         self.assertEqual(s["FINAL_GO"],"BLOCKED")
-    def test_verify(self): self.assertEqual(fr.verify()["G9"],"NOT_APPROVED")
+    def test_verify(self):
+        s=fr.verify()
+        self.assertEqual(s["G9"],"PASS_WITH_RESTRICTIONS")
+        self.assertEqual(s["FINAL_GO"],"BLOCKED")
+    def test_g9_approval_event_is_scoped_and_not_final_go(self):
+        e=self.events[-1]
+        self.assertEqual(e["type"],"GATE_APPROVED")
+        self.assertEqual(e["payload"]["gate"],"G9")
+        self.assertIs(e["payload"]["final_go"],False)
+        self.assertIn("no trillion-parameter",e["payload"]["scope"])
     def test_mutation_tamper(self):
         e=copy.deepcopy(self.events); e[0]["payload"]["state"]="FAIL"
         with self.assertRaises(fr.ReadinessError): fr.verify_chain(e)
