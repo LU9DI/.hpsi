@@ -281,12 +281,68 @@ def decode_plane_conditional(stream, freq, prev):
     return out
 
 
+# --- Spatial (left-neighbor) conditional rANS ---------------------------
+# Mode 2: symbol conditioned on the already-decoded left neighbor in
+# the same row (context = left >> 3, row start uses context 0). Unlike
+# cross-stage conditioning this also applies to stage 0, which was
+# previously always independent. Lossless; selector-counted tables.
+
+def encode_plane_spatial(codes):
+    """rANS-encode a 2-D plane conditioned on its left neighbor.
+    Returns (stream, freq (32,256) uint16)."""
+    plane = np.asarray(codes, dtype=np.uint8)
+    if plane.ndim != 2 or plane.size == 0:
+        raise ValueError("codes must be a non-empty 2-D plane")
+    shifted = np.zeros_like(plane)
+    shifted[:, 1:] = plane[:, :-1]
+    return encode_plane_conditional(plane, shifted)
+
+
+def decode_plane_spatial(stream, freq, shape):
+    """Inverse of encode_plane_spatial; shape is (m, n)."""
+    m, n = (int(v) for v in shape)
+    freq = np.asarray(freq)
+    if len(stream) < 4 or m <= 0 or n <= 0:
+        raise ValueError("stream too short / bad shape")
+    if freq.shape != (N_CONTEXTS, 256) or \
+            (freq.sum(axis=1) != FREQ_TOTAL).any():
+        raise ValueError("freq must be (32,256), rows summing to total")
+    tables = []
+    for k in range(N_CONTEXTS):
+        f = [int(v) for v in freq[k]]
+        c = [int(v) for v in _cum(freq[k])]
+        lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
+        for s in range(256):
+            if f[s]:
+                lut[c[s]:c[s + 1]] = s
+        tables.append((f, c, [int(v) for v in lut]))
+    x = int.from_bytes(stream[:4], "little")
+    pos = 4
+    out = np.empty(m * n, dtype=np.uint8)
+    for i in range(m * n):
+        ctx = (int(out[i - 1]) >> 3) if i % n else 0
+        f, c, lut = tables[ctx]
+        slot = x & (FREQ_TOTAL - 1)
+        s = lut[slot]
+        out[i] = s
+        x = f[s] * (x >> FREQ_BITS) + slot - c[s]
+        while x < _STATE_LOW:
+            if pos >= len(stream):
+                raise ValueError("truncated spatial rANS stream")
+            x = (x << 8) | stream[pos]
+            pos += 1
+    if pos != len(stream):
+        raise ValueError("trailing bytes in spatial rANS stream")
+    return out.reshape(m, n)
+
+
 def encode_codes_conditional(codes):
-    """Encode (stages,m,n) codes; per plane picks independent vs
-    conditional-on-previous by total bytes incl. tables + 1 mode byte.
+    """Encode (stages,m,n) codes; per plane picks the smallest of
+    independent (0), conditional-on-previous-stage (1, stages > 0)
+    and spatial left-neighbor (2) by total bytes incl. tables.
     Returns (stream, planes) where planes is a list of dicts
-    {mode: 0|1, length, freq}. Payload never exceeds independent
-    coding + 1 byte/plane."""
+    {mode: 0|1|2, length, freq}. Payload never exceeds independent
+    coding + 1 mode byte/plane."""
     codes = np.asarray(codes, dtype=np.uint8)
     if codes.ndim != 3 or codes.size == 0:
         raise ValueError("codes must be non-empty (stages, m, n)")
@@ -300,6 +356,10 @@ def encode_codes_conditional(codes):
             cand = (len(cstream) + cfreq.nbytes, 1, cstream, cfreq)
             if cand[0] < best[0]:
                 best = cand
+        sstream, sfreq = encode_plane_spatial(codes[s])
+        cand = (len(sstream) + sfreq.nbytes, 2, sstream, sfreq)
+        if cand[0] < best[0]:
+            best = cand
         streams.append(best[2])
         planes.append({"mode": best[1], "length": len(best[2]),
                        "freq": best[3]})
@@ -320,6 +380,10 @@ def decode_codes_conditional(stream, planes, shape):
             plane = decode_plane(chunk, p["freq"], m * n)
         elif p["mode"] == 1 and s > 0:
             plane = decode_plane_conditional(chunk, p["freq"], out[-1])
+        elif p["mode"] == 2:
+            plane = decode_plane_spatial(chunk, p["freq"], (m, n))
+            out.append(plane)
+            continue
         else:
             raise ValueError("bad plane mode")
         out.append(plane.reshape(m, n))
