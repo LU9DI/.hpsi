@@ -30,8 +30,14 @@ class TestKlOod(unittest.TestCase):
 
     def test_preregistered_ood_gate(self):
         r = self.result
-        if not r["gate_pass"]:
-            print("::error title=KL OOD gate::" + json.dumps(r))
+        for name, sh in r["shifts"].items():
+            if not sh["gate_pass"]:
+                print(f"::error title=KL OOD shift {name}::"
+                      + json.dumps(sh))
+        if r["pooled_kl_after"] > r["pooled_kl_before"] + 0.01:
+            print("::error title=KL OOD pooled::" + json.dumps(
+                {k: r[k] for k in ("pooled_kl_before",
+                                   "pooled_kl_after")}))
         self.assertEqual(r["bytes_before"], r["bytes_after"])
         self.assertTrue(r["codes_unchanged"])
         self.assertEqual(
@@ -76,7 +82,12 @@ class TestRealRssHarness(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             result = measure(self._container(d))
         if not result["gate_pass"]:
-            print("::error title=RSS harness::" + json.dumps(result, default=str))
+            print("::error title=RSS harness gate::"
+                  + json.dumps(result, default=str))
+        for i, p in enumerate(result["passes"]):
+            if p["bytes_read"] != result["payload_bytes"]:
+                print(f"::error title=RSS pass {i} bytes::"
+                      + json.dumps(p))
         self.assertTrue(result["hash_identical"])
         self.assertTrue(result["gate_pass"])
         self.assertEqual(result["dense_reconstructed_bytes"], 0)
