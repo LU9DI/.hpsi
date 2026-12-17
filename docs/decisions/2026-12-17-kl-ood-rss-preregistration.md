@@ -1,0 +1,61 @@
+# KL OOD + real-container RSS — pre-registration (2026-12-17)
+
+No GO declared; G9 not approved; FINAL_GO BLOCKED. This slice does
+not move any gate criterion and does not wire the cache anywhere new
+(that wiring landed in PR #140; KL/PV-tuning in PR #139, main
+990a46c, verified live 2026-12-17; open PRs #137/#121 only).
+
+## Why this slice
+
+Two deduped gaps remain from the GPT/Gemini priority list:
+
+1. KL/PV-tuning (#139) was measured on calibration and on held-out
+   inputs from the *same* distribution (held-out KL 0.2260 -> 0.1913
+   synthetic). Whether tuning centers on calibration inputs degrades
+   quality under distribution shift is unmeasured. A tuning step that
+   only helps in-distribution is a liability for a loader meant to
+   run arbitrary local workloads.
+2. Lazy-loader RSS (#138/#140) was measured on a synthetic 8 MiB
+   container. The pinned model fixture and real containers stay
+   outside Git, so CI cannot produce a real-container RSS number;
+   what CI can do is pin the measurement harness so the number, when
+   run against a real container, is produced by tested code with no
+   invented values.
+
+## Mechanism
+
+- `benchmarks/kl_ood_bench.py`: same synthetic build/tuning as #139
+  (identical seed, steps, lr, anchor). Five deterministic OOD
+  transforms of the held-out inputs, fixed here before measurement:
+  mean shift (+0.75 per-coordinate calibration std, alternating sign
+  blocks), variance-profile reversal (per-coordinate scale ratio
+  clipped to [0.25, 4]), coordinate permutation (seed 20261217),
+  per-element lognormal heavy tail (sigma 0.5, seed 20261218), and
+  global 2x scale. Teacher logits are recomputed on the shifted
+  inputs; KL and argmax agreement are paired before/after tuning.
+- `benchmarks/lazy_loader_real_rss_bench.py`: streams a container
+  file given on the command line through `LazyLoader` with budget =
+  payload/16 by default, two passes, hash-compared against the
+  uncached reader, reporting peak resident cache bytes, payload
+  bytes read per pass, evictions/bypasses, dense bytes, and
+  `ru_maxrss` before/after. A missing file exits 2 with no numbers.
+
+## Gate (fixed before measurement)
+
+OOD (synthetic, never G0/model evidence): bytes and codes identical
+before/after tuning; on every shift, tuned KL <= untuned KL +
+max(0.02, 10% of untuned KL) and argmax agreement drops by at most
+0.03; pooled KL across shifts does not regress by more than 0.01.
+Improvement is reported, not required: the claim under test is
+non-degradation under shift, not OOD gain.
+
+RSS harness (tested in CI on a synthetic container file; the real
+number requires running it where a real container exists): streamed
+hash identical to the uncached reader, peak resident <= budget,
+dense reconstructed bytes = 0. RSS is reported, not gated
+(allocator noise); the deterministic resident bound is the gate.
+
+## Result
+
+Recorded after the run in the PR body and bench JSON output; this
+file's gate was not edited to fit the outcome.
