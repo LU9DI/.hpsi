@@ -44,10 +44,14 @@ class CiWorkflowPinTests(unittest.TestCase):
         self.assertIn('requires-python = ">=3.10"', self.pyproject)
         declared = set(re.findall(r'"(numpy[^"]*)"', self.pyproject))
         self.assertEqual(declared, {"numpy>=1.26,<3"})
-        self.assertIn('pip install "numpy>=1.26,<3"', self.yml)
-        # No other installs: core is stdlib-only, extras stay opt-in.
+        self.assertIn(
+            'pip install "numpy>=1.26,<3" "cryptography>=51,<52"',
+            self.yml)
+        # No other installs: core is stdlib-only, extras stay opt-in;
+        # cryptography is the pinned ML-DSA backend for CI only, so
+        # the provenance tests run instead of skipping.
         self.assertEqual(self.yml.count("pip install"), 1)
-        self.assertNotIn("cryptography", self.yml)
+        self.assertEqual(self.yml.count("cryptography"), 1)
 
     def test_test_command_is_full_discover(self):
         self.assertIn("run: python -m unittest discover -s tests\n",

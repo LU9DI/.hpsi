@@ -10,7 +10,7 @@ import hashlib, json, sys
 from pathlib import Path
 
 PKG = "docs/gates/evidence-package-20261216.json"
-WORKFLOW_SHA = "74310b0badcaf29877cab9843f2768e56eabe5415376a673a4f3ecfdd3f524ee"
+WORKFLOW_SHA = "6d184c5645ebd5c9c2c0e0ffab58c3a308ab6096892ffa7e89f60c404abdc2ee"
 FIXTURE_SHA = "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
 STACK_PRS = [120, 123, 124, 125, 126]
 
@@ -42,7 +42,7 @@ def verify(root="."):
             or ci.get("check_runs") != 2 \
             or ci.get("workflow_installed_path") != ".github/workflows/tests.yml":
         raise ValueError("ci state drift: installed READY-LOCAL, 2 checks on PR120, claim NO-GO")
-    if ci.get("workflow_sha256") != WORKFLOW_SHA or ci.get("workflow_size_bytes") != 328:
+    if ci.get("workflow_sha256") != WORKFLOW_SHA or ci.get("workflow_size_bytes") != 351:
         raise ValueError("workflow pin drift")
     if "403" not in str(ci.get("install_attempt", {}).get("result", "")):
         raise ValueError("install attempt evidence missing")
@@ -72,7 +72,7 @@ def verify(root="."):
     if wf.is_symlink() or not wf.is_file():
         raise ValueError("workflow source missing/symlinked")
     data = wf.read_bytes()
-    if len(data) != 328 or hashlib.sha256(data).hexdigest() != WORKFLOW_SHA:
+    if len(data) != 351 or hashlib.sha256(data).hexdigest() != WORKFLOW_SHA:
         raise ValueError("workflow source bytes drift")
     inst = root / ".github/workflows/tests.yml"
     if inst.is_symlink() or not inst.is_file() or inst.read_bytes() != data:

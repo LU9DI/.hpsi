@@ -8,7 +8,7 @@ WF = (b'name: tests\non: [push, pull_request]\njobs:\n  unittest:\n'
       b'      - uses: actions/checkout@v4\n'
       b'      - uses: actions/setup-python@v5\n        with:\n'
       b'          python-version: "3.12"\n'
-      b'      - run: pip install "numpy>=1.26,<3"\n'
+      b'      - run: pip install "numpy>=1.26,<3" "cryptography>=51,<52"\n'
       b'      - run: python -m unittest discover -s tests\n')
 PKG = json.loads((Path(__file__).resolve().parents[1]
                   / "docs/gates/evidence-package-20261216.json").read_text())
@@ -38,7 +38,7 @@ def make_root(pkg=None, mutate=None):
 
 class EvidencePackage(unittest.TestCase):
     def test_workflow_fixture_matches_pin(self):
-        self.assertEqual(len(WF), 328)
+        self.assertEqual(len(WF), 351)
         self.assertEqual(hashlib.sha256(WF).hexdigest(), ep.WORKFLOW_SHA)
     def test_consistent_no_go_package(self):
         r = ep.verify(make_root())
