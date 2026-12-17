@@ -1,0 +1,50 @@
+name: whole-model-g9
+# Paired whole-model objective test (G9 evidence, no GO). Downloads the
+# canonical public Pythia-70m-deduped fixture at the pinned revision
+# (docs/gates/g9-go-status.json), SHA-256 verified in the bench, runs
+# baseline vs compressed in isolated subprocesses and uploads the
+# metrics JSON + hashes as an artifact. No secrets, no cost beyond
+# standard public-repo Actions minutes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "benchmarks/whole_model_g9_bench.py"
+      - "tests/test_whole_model_g9_bench.py"
+      - ".github/workflows/whole-model-g9.yml"
+      - "docs/decisions/2026-12-17-whole-model-g9-ci-preregistration.md"
+jobs:
+  whole-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "numpy>=1.26,<3" "cryptography>=51,<52"
+      - name: Download canonical fixture (pinned revision)
+        env:
+          REV: e93a9faa9c77e5d09219f6c868bfc7a1bd65593c
+        run: |
+          mkdir -p /tmp/fixture
+          curl -fL --retry 3 -o /tmp/fixture/model.safetensors \
+            "https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/$REV/model.safetensors"
+          curl -fL --retry 3 -o /tmp/fixture/tokenizer.json \
+            "https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/$REV/tokenizer.json"
+          echo "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd  /tmp/fixture/model.safetensors" | sha256sum -c -
+          ls -l /tmp/fixture; free -m; nproc
+      - name: Paired whole-model bench (baseline vs compressed)
+        run: |
+          python benchmarks/whole_model_g9_bench.py --mode all \
+            --model-file /tmp/fixture/model.safetensors \
+            --tokenizer-file /tmp/fixture/tokenizer.json \
+            --workdir /tmp/hpsi-whole-model-g9 \
+            --out whole_model_g9.json --threads 4
+      - name: Upload metrics JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: whole-model-g9-metrics
+          path: whole_model_g9.json
+          if-no-files-found: warn

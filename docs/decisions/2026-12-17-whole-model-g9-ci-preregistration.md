@@ -57,3 +57,17 @@ recorded as ready for Lucas's G9 decision. Any gate fails ->
 `FALHOU`, evidence still uploaded. Either way G9 remains
 NOT_APPROVED and FINAL_GO BLOCKED until Lucas decides. This 70M
 whole-model test does not evidence trillion-parameter local execution.
+
+## Workflow installation blocker (2026-12-17)
+
+Pushing `.github/workflows/whole-model-g9.yml` via the GitHub App
+returned 403 (Workflows permission missing, same blocker recorded in
+`docs/gates/g9-go-status.json`). The workflow source is therefore
+committed at `docs/ci/whole-model-g9.yml` (same pattern as
+`docs/ci/tests.yml`) ready to install at
+`.github/workflows/whole-model-g9.yml` once the permission is granted
+or Lucas commits it; until then the paired run has not executed in CI
+and no whole-model CI evidence is claimed. The bench itself is
+runnable anywhere with the fixture:
+`python benchmarks/whole_model_g9_bench.py --mode all --model-file
+<model.safetensors> --tokenizer-file <tokenizer.json>`.

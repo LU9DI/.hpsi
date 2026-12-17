@@ -1,7 +1,8 @@
 """Unit tests for the whole-model G9 bench gates (no fixture needed).
 
-The real paired measurement runs in CI (.github/workflows/
-whole-model-g9.yml); here only the pre-registered verdict arithmetic
+The real paired measurement runs via docs/ci/whole-model-g9.yml
+(install at .github/workflows/whole-model-g9.yml; Workflows
+permission pending, see preregistration doc); here only the pre-registered verdict arithmetic
 and the no-GO contract are pinned.
 """
 import importlib.util
