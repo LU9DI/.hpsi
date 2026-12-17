@@ -103,7 +103,8 @@ class FixtureReadiness(unittest.TestCase):
                  "synthetic_evidence_true": {"synthetic_is_evidence": True}}
         for name, over in cases.items():
             with self.subTest(mutation=name):
-                self.write_records("NOT-PRESENT", **over)
+                over = dict(over)
+                self.write_records(over.pop("state", "NOT-PRESENT"), **over)
                 with self.assertRaises(fr.FixtureError): fr.verify(self.root)
         self.write_records("NOT-PRESENT")
         doc = json.loads((self.root / fr.RECORD).read_text())
