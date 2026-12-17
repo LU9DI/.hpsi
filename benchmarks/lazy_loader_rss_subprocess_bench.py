@@ -48,15 +48,19 @@ def _child(mode: str, path: str, budget: int) -> dict:
     if mode == "eager":
         with HpsiReader.open(path) as reader:
             names = [t.name for t in reader.tensors]
-            held = [block for name in names
-                    for block in reader.iter_tensor_blocks(name)]
-            for block in held:
-                digest.update(block)
+            # Single dense allocation, every page touched, so peak
+            # RSS unambiguously includes the whole payload.
+            held = bytearray()
+            for name in names:
+                for block in reader.iter_tensor_blocks(name):
+                    held += block
+            digest.update(held)
+            _touch = sum(held[::4096])
             result = {
                 "mode": mode,
                 "sha256": digest.hexdigest(),
-                "payload_bytes": sum(len(b) for b in held),
-                "peak_resident_bytes": sum(len(b) for b in held),
+                "payload_bytes": len(held),
+                "peak_resident_bytes": len(held),
                 "dense_reconstructed_bytes": 0,
                 "rss_peak_bytes": _rss_bytes(),  # `held` still alive
             }

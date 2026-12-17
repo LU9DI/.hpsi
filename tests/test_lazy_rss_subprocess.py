@@ -48,6 +48,8 @@ class TestLazyRssSubprocess(unittest.TestCase):
                   result["eager"]["rss_peak_bytes"],
                   result["lazy"]["rss_peak_bytes"],
                   result["lazy"]["peak_resident_bytes"]))
+        print("::warning title=RSS subprocess numbers::"
+              + json.dumps(result, default=str))
         if not result["gate_pass"]:
             print("::error title=RSS subprocess gate::"
                   + json.dumps(result, default=str))
