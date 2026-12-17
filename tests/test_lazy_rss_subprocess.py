@@ -4,7 +4,9 @@ Pre-registered in benchmarks/lazy_loader_rss_subprocess_bench.py:
 identical streamed hash, lazy peak resident <= payload/16 budget,
 dense reconstructed = 0, and lazy peak RSS at least payload/4 below
 eager peak RSS, each mode in a fresh child process. Synthetic
-32 MiB container only; no G9/GO claim.
+32 MiB container only; no G9/GO claim. (CI rerun probe 2026-12-17:
+first two runs failed with multiple annotations; checking whether
+the failure is this gate or a flaky neighbouring gate.)
 """
 import json
 import sys
