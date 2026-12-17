@@ -15,7 +15,8 @@ nothing makes local presence a drift-proof recorded state. This does:
   (F16 512x2048, offsets inside the file) -- checked before any use;
 - a candidate inside the repo tree is refused unless .gitignore
   covers it (the model must never become committable by accident);
-- g9-go-status.json, fixture-readiness.json and the filesystem must
+- record schema versions are pinned exactly (missing/invalid version
+  refused); g9-go-status.json, fixture-readiness.json and filesystem must
   agree: verified file vs records saying not-present (or vice versa)
   is refused drift, so they only move together in one reviewed change;
 - only states NOT-PRESENT / PRESENT-LOCAL. PRESENT-LOCAL is local
@@ -60,6 +61,9 @@ def _pin():
 
 def _check_records(root):
     status, record = _json(root, STATUS), _json(root, RECORD)
+    if status.get("schema") != "hpsi-g9-go-status/1" \
+            or record.get("schema") != "hpsi-fixture-readiness/1":
+        raise FixtureError("record schema version missing/invalid (fail-closed)")
     cf = status.get("canonical_fixture") or {}
     for k, v in _pin().items():
         if cf.get(k) != v or record.get(k) != v:
