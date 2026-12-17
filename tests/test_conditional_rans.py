@@ -54,6 +54,21 @@ class ConditionalRansTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             entropy.decode_plane_conditional(stream + b"\x00", freq, prev)
 
+    def test_spatial_mode_roundtrip_and_bad_stream(self):
+        rng = np.random.default_rng(11)
+        plane = np.repeat(rng.integers(0, 256, (64, 1), dtype=np.uint8),
+                          64, axis=1)
+        stream, freq = entropy.encode_plane_spatial(plane)
+        back = entropy.decode_plane_spatial(stream, freq, plane.shape)
+        self.assertTrue(np.array_equal(back, plane))
+        with self.assertRaises(ValueError):
+            entropy.decode_plane_spatial(stream[:-1], freq, plane.shape)
+        with self.assertRaises(ValueError):
+            entropy.decode_plane_spatial(stream + b"\x00", freq,
+                                         plane.shape)
+        with self.assertRaises(ValueError):
+            entropy.encode_plane_spatial(np.zeros(8, np.uint8))
+
     def test_preregistered_gate_bench(self):
         proc = subprocess.run(
             [sys.executable, "benchmarks/conditional_rans_bench.py"],
@@ -69,6 +84,11 @@ class ConditionalRansTests(unittest.TestCase):
         self.assertLessEqual(indep["conditional_selector_bytes"],
                              indep["independent_bytes"]
                              + len(indep["modes"]))
+        spat = result["spatial"]
+        self.assertTrue(spat["exact_roundtrip"])
+        self.assertIn(2, spat["modes"])
+        self.assertLessEqual(spat["conditional_selector_bytes"],
+                             0.85 * spat["independent_bytes"])
 
 
 if __name__ == "__main__":
