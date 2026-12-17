@@ -37,8 +37,15 @@ REPEATS = 3
 # Stage timing (Gemini request 2026-12-17): where does compressed time
 # go -- rANS decode (load) vs kernel lookup/matmul (forward) vs other?
 # Wrappers only accumulate perf_counter deltas; numerics untouched.
+# Sub-timers inside other (2026-12-17, other was 1331 ms vs kernel
+# 979 ms): gelu/ln/rotary/embed/cast accumulated by the pipeline's
+# optional profile dict; other_unattributed is the residual of other
+# after those (attention softmax/matmul, residual fp16 matmuls,
+# biases, head matmul).
 _STAGE = dict(rans_decode_s=0.0, kernel_s=0.0,
               rans_decode_calls=0, kernel_calls=0)
+SUB_BUCKETS = ("gelu", "ln", "rotary", "embed", "cast")
+_PROFILE = {}
 
 
 def _timed(bucket, fn):
@@ -66,15 +73,27 @@ def install_stage_timers():
     _pipe.codec.int_kernel = _timed("kernel", _pipe.codec.int_kernel)
 
 
-def stage_summary(latency_s_runs, kernel_s_runs):
+def stage_summary(latency_s_runs, kernel_s_runs, sub_s_runs=None):
     """Pure: median forward split kernel vs other (ms). Other is the
     residual (attention, norms, residual fp16 matmuls, head/embed
-    passthrough), clamped >= 0 against timer noise."""
+    passthrough), clamped >= 0 against timer noise. With
+    ``sub_s_runs`` (bucket -> per-run seconds), other is further
+    split into gelu/ln/rotary/embed/cast medians plus
+    other_unattributed (residual of other, clamped >= 0)."""
     lat = float(statistics.median(latency_s_runs)) * 1e3
     kern = float(statistics.median(kernel_s_runs)) * 1e3
-    return dict(kernel_lookup_matmul_ms_median=kern,
-                other_ms_median=max(0.0, lat - kern),
-                forward_ms_median=lat)
+    out = dict(kernel_lookup_matmul_ms_median=kern,
+               other_ms_median=max(0.0, lat - kern),
+               forward_ms_median=lat)
+    if sub_s_runs is not None:
+        sub_total = 0.0
+        for bucket in SUB_BUCKETS:
+            ms = float(statistics.median(sub_s_runs[bucket])) * 1e3
+            out[bucket + "_ms_median"] = ms
+            sub_total += ms
+        out["other_unattributed_ms_median"] = max(
+            0.0, out["other_ms_median"] - sub_total)
+    return out
 
 
 def _sha256_file(path):
@@ -108,18 +127,26 @@ def _nll_per_token(logits, ids):
     return -lp[np.arange(len(ids) - 1), ids[1:]]
 
 
-def _measure(forward, ids, work, tag):
-    """Median latency/CPU over REPEATS forwards; save diff artifacts."""
+def _measure(forward, ids, work, tag, profile=None):
+    """Median latency/CPU over REPEATS forwards; save diff artifacts.
+    ``profile`` (compressed only) is the pipeline sub-timer dict;
+    per-run deltas feed the stage_ms sub-medians."""
     np.random.seed(SEED)
     lat, cpu, kern = [], [], []
+    sub = {bucket: [] for bucket in SUB_BUCKETS} if profile is not None else None
     logits = None
     for _ in range(REPEATS):
         c0, t0 = _cpu(), time.perf_counter()
         k0 = _STAGE["kernel_s"]
+        s0 = ({b: profile.get(b + "_s", 0.0) for b in SUB_BUCKETS}
+              if profile is not None else None)
         logits = forward(ids)
         lat.append(time.perf_counter() - t0)
         cpu.append(_cpu() - c0)
         kern.append(_STAGE["kernel_s"] - k0)
+        if profile is not None:
+            for bucket in SUB_BUCKETS:
+                sub[bucket].append(profile.get(bucket + "_s", 0.0) - s0[bucket])
     if not np.isfinite(logits).all():
         raise ValueError("non-finite logits")
     nll_tok = _nll_per_token(logits, ids)
@@ -132,7 +159,7 @@ def _measure(forward, ids, work, tag):
     return dict(ppl=float(np.exp(nll)), nll=nll,
                 latency_s_median=float(statistics.median(lat)),
                 latency_s_runs=lat, cpu_s_median=float(statistics.median(cpu)),
-                stage_ms=stage_summary(lat, kern),
+                stage_ms=stage_summary(lat, kern, sub),
                 peak_rss_bytes=peak, vmrss_bytes=vm,
                 sample_logits_sha256=hashlib.sha256(sample.tobytes()).hexdigest(),
                 top1_sha256=hashlib.sha256(
@@ -183,11 +210,14 @@ def mode_compressed(a):
     install_stage_timers()
     t = time.perf_counter(); model = load_encoded(work / "container.hpsi")
     load_s = time.perf_counter() - t
-    out = _measure(model.forward, ids, work, "compressed")
+    out = _measure(lambda i: model.forward(i, profile=_PROFILE),
+                   ids, work, "compressed", profile=_PROFILE)
     out["stage_ms"].update(
         rans_decode_ms=_STAGE["rans_decode_s"] * 1e3,
         rans_decode_calls=_STAGE["rans_decode_calls"],
         kernel_calls=_STAGE["kernel_calls"],
+        **{bucket + "_calls": _PROFILE.get(bucket + "_calls", 0)
+           for bucket in SUB_BUCKETS},
         load_ms=load_s * 1e3,
         load_other_ms=max(0.0, load_s - _STAGE["rans_decode_s"]) * 1e3)
     out.update(load_s=load_s,

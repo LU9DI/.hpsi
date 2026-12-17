@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -187,11 +188,43 @@ def _ln(x, w, b):
     return (x - mu) / np.sqrt(var + 1e-5) * w + b
 
 
-_erf = np.vectorize(math.erf)
-
-
 def _gelu(x):
-    return 0.5 * x * (1 + _erf(x / math.sqrt(2)))
+    """Exact-form GELU with a vectorized erf (no per-element Python).
+
+    erf via Abramowitz & Stegun 7.1.26 (max |erf error| 1.5e-7),
+    evaluated with NumPy ufuncs only; replaces
+    ``np.vectorize(math.erf)``, which called Python per element and
+    dominated whole-model ``other`` time (~182 ms per 512x2048 layer
+    locally vs ~16 ms here, 2026-12-17). Measured max |GELU diff|
+    vs ``math.erf`` over [-12, 12]: 4.6e-7 (float32), 2.2e-7
+    (float64); pinned by tests.test_experimental_pipeline. Input
+    dtype is preserved (the old vectorize upcast float32 to
+    float64)."""
+    z = np.abs(x) * (1.0 / math.sqrt(2.0))
+    t = 1.0 / (1.0 + 0.3275911 * z)
+    poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t
+             - 0.284496736) * t + 0.254829592) * t
+    erf = np.sign(x) * (1.0 - poly * np.exp(-z * z))
+    return 0.5 * x * (1.0 + erf)
+
+
+# Optional forward sub-profiling (whole-model bench stage_ms): when a
+# dict is passed as ``profile``, _forward accumulates
+# "<bucket>_s"/"<bucket>_calls" for gelu/ln/rotary/embed/cast.
+# Default None = no timers, numerics identical either way.
+PROFILE_BUCKETS = ("gelu", "ln", "rotary", "embed", "cast")
+
+
+def _profiled(profile, bucket, fn, *args):
+    if profile is None:
+        return fn(*args)
+    t = time.perf_counter()
+    try:
+        return fn(*args)
+    finally:
+        profile[bucket + "_s"] = (profile.get(bucket + "_s", 0.0)
+                                  + time.perf_counter() - t)
+        profile[bucket + "_calls"] = profile.get(bucket + "_calls", 0) + 1
 
 
 def _rotary(x, cos, sin):
@@ -219,9 +252,13 @@ def _validate_ids(ids, vocab=None, min_len=1):
     return arr
 
 
-def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
+def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None,
+             profile=None):
     """GPT-NeoX forward. ``linear(name, x) -> x @ W.T`` abstracts dense
-    (encode/calibration) vs kernel (inference) execution."""
+    (encode/calibration) vs kernel (inference) execution. ``profile``
+    optionally accumulates sub-timers (see PROFILE_BUCKETS); embed =
+    embedding row gather / coded lookup, cast = fp16->fp32 widening
+    of embed rows and of the head matrix."""
     vocab = (embed.shape[0] if embed is not None
              else raw["gpt_neox.embed_in.weight"].shape[0])
     ids = _validate_ids(ids, vocab=vocab)
@@ -229,8 +266,14 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
     hidden = (embed.shape[1] if embed is not None
               else raw["gpt_neox.embed_in.weight"].shape[1])
     heads = hidden // HEAD_DIM
-    h = (embed.lookup(ids) if embed is not None else
-         raw["gpt_neox.embed_in.weight"][ids].astype(np.float32).copy())
+    if embed is not None:
+        h = _profiled(profile, "embed", embed.lookup, ids)
+    else:
+        rows = _profiled(profile, "embed",
+                         lambda: raw["gpt_neox.embed_in.weight"][ids])
+        # astype already copies; the old trailing .copy() was a
+        # second, redundant copy of the same rows.
+        h = _profiled(profile, "cast", rows.astype, np.float32)
     pos = np.arange(seq)
     inv_freq = 1.0 / (10000 ** (np.arange(0, ROTARY_DIM, 2) / ROTARY_DIM))
     ang = np.outer(pos, inv_freq)
@@ -239,16 +282,19 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
     mask = np.triu(np.ones((seq, seq), bool), 1)
     for layer in range(layers):
         p = f"gpt_neox.layers.{layer}."
-        a = _ln(h, raw[p + "input_layernorm.weight"],
-                raw[p + "input_layernorm.bias"])
+        a = _profiled(profile, "ln", _ln, h,
+                      raw[p + "input_layernorm.weight"],
+                      raw[p + "input_layernorm.bias"])
         if capture is not None:
             capture[p + "attention.query_key_value.weight"] = a
         qkv = linear(p + "attention.query_key_value.weight", a)
         qkv = qkv + raw[p + "attention.query_key_value.bias"]
         qkv = qkv.reshape(seq, heads, 3 * HEAD_DIM)
-        q = _rotary(qkv[:, :, :HEAD_DIM].transpose(1, 0, 2), cos, sin)
-        k = _rotary(qkv[:, :, HEAD_DIM:2 * HEAD_DIM].transpose(1, 0, 2),
-                    cos, sin)
+        q = _profiled(profile, "rotary", _rotary,
+                      qkv[:, :, :HEAD_DIM].transpose(1, 0, 2), cos, sin)
+        k = _profiled(profile, "rotary", _rotary,
+                      qkv[:, :, HEAD_DIM:2 * HEAD_DIM].transpose(1, 0, 2),
+                      cos, sin)
         v = qkv[:, :, 2 * HEAD_DIM:].transpose(1, 0, 2)
         att = q @ k.transpose(0, 2, 1) / math.sqrt(HEAD_DIM)
         att = np.where(mask, -1e30, att)
@@ -260,19 +306,22 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
             capture[p + "attention.dense.weight"] = ao
         ao = linear(p + "attention.dense.weight", ao)
         ao = ao + raw[p + "attention.dense.bias"]
-        m = _ln(h, raw[p + "post_attention_layernorm.weight"],
-                raw[p + "post_attention_layernorm.bias"])
+        m = _profiled(profile, "ln", _ln, h,
+                      raw[p + "post_attention_layernorm.weight"],
+                      raw[p + "post_attention_layernorm.bias"])
         if capture is not None:
             capture[p + "mlp.dense_h_to_4h.weight"] = m
-        g = _gelu(linear(p + "mlp.dense_h_to_4h.weight", m)
-                  + raw[p + "mlp.dense_h_to_4h.bias"])
+        g = _profiled(profile, "gelu", _gelu,
+                      linear(p + "mlp.dense_h_to_4h.weight", m)
+                      + raw[p + "mlp.dense_h_to_4h.bias"])
         if capture is not None:
             capture[p + "mlp.dense_4h_to_h.weight"] = g
         m = linear(p + "mlp.dense_4h_to_h.weight", g) \
             + raw[p + "mlp.dense_4h_to_h.bias"]
         h = h + ao + m
-    h = _ln(h, raw["gpt_neox.final_layer_norm.weight"],
-            raw["gpt_neox.final_layer_norm.bias"])
+    h = _profiled(profile, "ln", _ln, h,
+                  raw["gpt_neox.final_layer_norm.weight"],
+                  raw["gpt_neox.final_layer_norm.bias"])
     if capture is not None:
         capture["embed_out.weight"] = h
     if head is not None:
@@ -281,7 +330,9 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
         if isinstance(rep, codec.IntRepresentation):
             return codec.int_kernel(x, rep)
         return codec.scaled_additive_kernel(x, rep, stats)
-    return h @ raw["embed_out.weight"].astype(np.float32).T
+    head_w = _profiled(profile, "cast",
+                       raw["embed_out.weight"].astype, np.float32)
+    return h @ head_w.T
 
 
 def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
@@ -735,12 +786,13 @@ class ExperimentalModel:
                 np.ascontiguousarray(x, np.float32), rep, self.stats)
         return x @ self.raw[name].T
 
-    def forward(self, ids):
+    def forward(self, ids, profile=None):
         embed = self.embed_reps.get(EMBED_NAMES[0])
         head = self.embed_reps.get(EMBED_NAMES[1])
         return _forward(self.linear, self.raw, self.layers, ids,
                         embed=_EmbedLookup(embed) if embed else None,
-                        head=(head, self.stats) if head else None)
+                        head=(head, self.stats) if head else None,
+                        profile=profile)
 
     def perplexity(self, ids):
         ids = _validate_ids(ids, min_len=2)
