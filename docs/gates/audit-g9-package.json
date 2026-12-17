@@ -1,0 +1,69 @@
+{
+  "campaign": {
+    "blocker": "local execution of cloned repo code blocked by execution-risk check; explicit owner go-ahead required. Records flip to PRESENT-LOCAL must land in the same reviewed change as g9_gate/g9_evidence verifier updates (they currently refuse presence_verified=true as mutation).",
+    "command": "python3 tools/fixture_readiness.py --model-file $MODEL && python3 benchmarks/alloc84_86.py --cycle 86 --model-file $MODEL --tokenizer-file $TOKENIZER && python3 benchmarks/g0_gate.py --model-file $MODEL --container $CONTAINER --t17-passed && python3 tools/hpsi_final_readiness.py",
+    "criteria_doc": "docs/decisions/2026-12-16-reproduction-campaign.md",
+    "executed": false
+  },
+  "ci_base_pr130": {
+    "check_runs": 3,
+    "conclusion": "success",
+    "runs": [
+      49883968339,
+      49883896395,
+      49883896393
+    ]
+  },
+  "containment": {
+    "execution_risk_check": "cloned content failed execution-risk check; repo code NOT executed locally in this round",
+    "hooks": "core.hooksPath=/dev/null",
+    "ignore_scripts": true,
+    "isolated_clone": "/tmp/hpsi-g9-run"
+  },
+  "fixture": {
+    "files": [
+      {
+        "checksum_match": true,
+        "file": "model.safetensors",
+        "pinned": true,
+        "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd",
+        "size_bytes": 166029852
+      },
+      {
+        "checksum_match": null,
+        "file": "tokenizer.json",
+        "pinned": false,
+        "sha256": "c24618a1b3e6a38167beff1c72cffd126c3a66254347304b50547d12c5f25624",
+        "size_bytes": 2113710
+      }
+    ],
+    "in_git": false,
+    "license": "Apache-2.0",
+    "local_path": "~/workspace/.hpsi-fixture/ (outside Git)",
+    "model": "EleutherAI/pythia-70m-deduped",
+    "origin": "https://huggingface.co/EleutherAI/pythia-70m-deduped/resolve/e93a9faa9c77e5d09219f6c868bfc7a1bd65593c/",
+    "revision": "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c",
+    "verified_before_campaign": true
+  },
+  "only_lucas_decides": [
+    "explicit go-ahead to execute repo code locally for the campaign",
+    "ML-DSA backend vs skip acceptance (17 skips)",
+    "G9 approval",
+    "final GO"
+  ],
+  "recorded_at": "2026-12-16",
+  "schema": "hpsi-audit-g9-package/1",
+  "stack": {
+    "base_branch": "reproduction-campaign-20261216",
+    "base_pr": 130,
+    "base_sha": "c8e27fa4dd0ee1053cd9b10edf34fe5cc9518607"
+  },
+  "states": {
+    "final_go": false,
+    "fixture_bytes": "PRESENT-LOCAL-VERIFIED (checksum exact)",
+    "fixture_records": "NOT-PRESENT (unchanged in this package)",
+    "g0_historical": "PASS (stated scope)",
+    "g9": "NOT_APPROVED",
+    "reproduction": "NOT_VERIFIED"
+  }
+}
