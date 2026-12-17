@@ -1,0 +1,49 @@
+name: Read-only Gemini CLI review
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: gemini-cli-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out PR head (read-only review)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Require Gemini API key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "GEMINI_API_KEY secret is not configured"
+            exit 1
+          fi
+
+      - name: Run read-only Gemini CLI review
+        uses: google-github-actions/run-gemini-cli@96d36851a1f2b2644b3b8bda4f0e8f77cae5b15 # v0.1.15
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          gemini_cli_version: 'latest'
+          prompt: >-
+            You are a read-only code reviewer for this pull request. Review only
+            the pull request diff. Do not modify files, do not run commands that
+            change state, and do not post secrets. Summarize risks, bugs, and
+            suggested follow-ups in a comment.
+          upload-artifacts: false
+          create-summary: false
