@@ -9,7 +9,7 @@ import hashlib, json, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LOG = ROOT / "docs/gates/event-log.jsonl"
 RESTRICTIONS = ROOT / "docs/gates/restrictions.json"
-WORKFLOW_SHA = "74310b0badcaf29877cab9843f2768e56eabe5415376a673a4f3ecfdd3f524ee"
+WORKFLOW_SHA = "6d184c5645ebd5c9c2c0e0ffab58c3a308ab6096892ffa7e89f60c404abdc2ee"
 
 class ReadinessError(ValueError): pass
 

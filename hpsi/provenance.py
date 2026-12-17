@@ -739,7 +739,11 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
     # container the writer itself refuses to write.
     actuals = []
     for t in tensors:
-        if t.name in identity.RESERVED_NAMES:
+        # The experimental manifest is a legitimate internal tensor
+        # of an unsigned pipeline container and must be bound by the
+        # signed provenance manifest. The provenance envelope itself
+        # was refused above; duplicates were refused earlier.
+        if t.name in identity.RESERVED_NAMES[1:]:
             raise ProvenanceError(identity.reserved_name_message(t.name))
         if not is_valid_tensor_name(t.name):
             raise ProvenanceError(f"invalid tensor name {t.name!r}")

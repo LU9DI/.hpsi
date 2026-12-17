@@ -13,7 +13,7 @@ Destino exato: `.github/workflows/tests.yml`
 
 ## O que a CI roda
 
-- `pip install "numpy>=1.26,<3"` (Python 3.12, ubuntu-latest)
+- `pip install "numpy>=1.26,<3" "cryptography>=51,<52"` (Python 3.12, ubuntu-latest; cryptography é o backend ML-DSA pinado para os testes de proveniência rodarem sem skip)
 - Comando exato: `python -m unittest discover -s tests`
 
 ## Conferir depois

@@ -9,7 +9,7 @@ cannot be pushed; the reviewed workflow source lives at
 and drift-proof, without declaring anything green:
 
 - the workflow source must match its pinned size/SHA-256 and its
-  exact reviewed lines (pinned actions, Python 3.12, numpy pin, the
+  exact reviewed lines (pinned actions, Python 3.12, numpy+cryptography pins, the
   single exact test command); extra steps, secrets, write
   permissions, `pull_request_target`, unpinned actions, or
   `continue-on-error` are refused;
@@ -44,9 +44,9 @@ INSTALLED = ".github/workflows/tests.yml"
 STATUS = "docs/gates/g9-go-status.json"
 RECORD = "docs/gates/ci-readiness.json"
 # Pin from docs/gates/g9-evidence-manifest.json (ci-workflow-source).
-SOURCE_SIZE = 328
+SOURCE_SIZE = 351
 SOURCE_SHA256 = (
-    "74310b0badcaf29877cab9843f2768e56eabe5415376a673a4f3ecfdd3f524ee")
+    "6d184c5645ebd5c9c2c0e0ffab58c3a308ab6096892ffa7e89f60c404abdc2ee")
 REQUIRED_LINES = (
     "name: tests",
     "on: [push, pull_request]",
@@ -59,7 +59,7 @@ REQUIRED_LINES = (
     "      - uses: actions/setup-python@v5",
     "        with:",
     '          python-version: "3.12"',
-    '      - run: pip install "numpy>=1.26,<3"',
+    '      - run: pip install "numpy>=1.26,<3" "cryptography>=51,<52"',
     "      - run: python -m unittest discover -s tests",
 )
 FORBIDDEN = (
