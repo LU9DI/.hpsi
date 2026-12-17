@@ -60,12 +60,12 @@ whole-model test does not evidence trillion-parameter local execution.
 
 ## Workflow installation blocker (2026-12-17)
 
-Pushing `.github/workflows/whole-model-g9.yml` via the GitHub App
+Pushing the whole-model-g9 workflow under .github/workflows/ via the GitHub App
 returned 403 (Workflows permission missing, same blocker recorded in
 `docs/gates/g9-go-status.json`). The workflow source is therefore
 committed at `docs/ci/whole-model-g9.yml` (same pattern as
 `docs/ci/tests.yml`) ready to install at
-`.github/workflows/whole-model-g9.yml` once the permission is granted
+the whole-model-g9 workflow under .github/workflows/ once the permission is granted
 or Lucas commits it; until then the paired run has not executed in CI
 and no whole-model CI evidence is claimed. The bench itself is
 runnable anywhere with the fixture:
