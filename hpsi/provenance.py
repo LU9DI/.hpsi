@@ -54,7 +54,15 @@ from . import identity
 from .reader import HpsiReader
 from .writer import TensorInput, write_container
 
-PROVENANCE_TENSOR_NAME = identity.RESERVED_NAMES[1]
+PROVENANCE_TENSOR_NAME = identity.PROVENANCE_ENVELOPE_NAME
+# Reserved names refused as signable input tensors: every reserved
+# name except the experimental manifest, which is a legitimate
+# internal tensor of an unsigned pipeline container and must be
+# bound by the signed manifest. Explicit set difference (issue
+# #134): reordering RESERVED_NAMES cannot change this set.
+_SIGNING_REFUSED_RESERVED_NAMES = (
+    frozenset(identity.RESERVED_NAMES)
+    - {identity.EXPERIMENTAL_MANIFEST_NAME})
 ENVELOPE_KIND = "hpsi-provenance-envelope"
 MANIFEST_KIND = "hpsi-container-provenance-v1"
 _DOMAIN = b"HPSI-PROVENANCE-V1\x00"
@@ -743,7 +751,7 @@ def sign_container_tensors(tensors, private_keys, claims=None) -> list:
         # of an unsigned pipeline container and must be bound by the
         # signed provenance manifest. The provenance envelope itself
         # was refused above; duplicates were refused earlier.
-        if t.name in identity.RESERVED_NAMES[1:]:
+        if t.name in _SIGNING_REFUSED_RESERVED_NAMES:
             raise ProvenanceError(identity.reserved_name_message(t.name))
         if not is_valid_tensor_name(t.name):
             raise ProvenanceError(f"invalid tensor name {t.name!r}")
