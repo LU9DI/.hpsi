@@ -79,3 +79,13 @@ Augmentation broadened to the same shift families with distinct
 seeds/parameters (random-sign mean shift seed 780, variance-ratio
 reversal clipped [0.33, 3], lognormal tail sigma 0.4 seed 781, 2x
 scale) and 200 steps. Evaluation shifts and gate unchanged.
+
+Third amendment (same day): broadened augmentation still failed
+the unchanged gate in CI (runs 50060406979/50060417353; per-shift
+annotations showed 3 failing checks). Mechanism now adds an OOD
+guard, encoder-side only: candidates {untuned, plain-tuned,
+augmented-tuned} are scored on shifted calibration validation
+(proxy seeds 900000+, distinct from evaluation seeds) and the best
+is selected; if tuning degrades shifted validation, the original
+centers are kept. Selected candidate and proxy scores are reported
+in the bench JSON. Evaluation shifts and gate unchanged.

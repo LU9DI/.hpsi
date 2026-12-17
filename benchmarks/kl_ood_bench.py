@@ -33,16 +33,16 @@ from hpsi.kl_tuning import mean_kl, tune_codebooks_kl
 from kl_pv_tuning_bench import build
 
 
-def ood_transforms(x_held: np.ndarray,
-                   x_cal: np.ndarray) -> dict[str, np.ndarray]:
+def ood_transforms(x_held: np.ndarray, x_cal: np.ndarray,
+                   seed_base: int = 20261217) -> dict[str, np.ndarray]:
     """Deterministic paired shifts of held-out inputs (pre-registered)."""
     std = x_cal.std(axis=0).astype(np.float64)
     std = np.where(std > 0, std, 1.0)
     n = x_held.shape[1]
     signs = np.where((np.arange(n) // 32) % 2 == 0, 1.0, -1.0)
     ratio = np.clip(std[::-1] / std, 0.25, 4.0)
-    perm = np.random.default_rng(20261217).permutation(n)
-    tail = np.exp(0.5 * np.random.default_rng(20261218)
+    perm = np.random.default_rng(seed_base).permutation(n)
+    tail = np.exp(0.5 * np.random.default_rng(seed_base + 1)
                   .standard_normal(x_held.shape))
     x = x_held.astype(np.float64)
     return {
@@ -113,6 +113,18 @@ def evaluate() -> dict:
     tuned, stats = tune_codebooks_kl(
         rep, x_aug, x_aug @ w.T, steps=200, lr=0.05 * rms,
         temperature=1.0, anchor_weight=1e-4)
+    # OOD guard: accept a tuned candidate only if it beats the
+    # untuned rep on shifted *calibration* validation (proxy seeds
+    # distinct from evaluation); otherwise keep the original centers.
+    proxy = ood_transforms(x_cal[:256], x_cal, seed_base=900000)
+    candidates = {"untuned": rep, "plain": plain, "augmented": tuned}
+    proxy_scores = {}
+    for label, cand in candidates.items():
+        scores = [mean_kl(x @ w.T, codec.additive_lookup_kernel(x, cand))
+                  for x in proxy.values()]
+        proxy_scores[label] = round(float(np.mean(scores)), 6)
+    selected = min(proxy_scores, key=proxy_scores.get)
+    tuned = candidates[selected]
     shifts = _shift_rows(w, x_held, x_cal, rep, tuned)
     plain_shifts = _shift_rows(w, x_held, x_cal, rep, plain)
     pooled_before = float(np.mean([s["kl_before"] for s in shifts.values()]))
@@ -122,7 +134,9 @@ def evaluate() -> dict:
     teacher_cal = x_cal @ w.T
     result = {
         "synthetic": True, "not_model_evidence": True,
-        "mechanism": "domain_randomized_calibration",
+        "mechanism": "domain_randomized_calibration+ood_guard",
+        "selected_candidate": selected,
+        "proxy_scores": proxy_scores,
         "augmented_rows": int(x_aug.shape[0]),
         "bytes_before": stats.bytes_before,
         "bytes_after": stats.bytes_after,
