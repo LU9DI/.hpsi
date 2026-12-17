@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np, feature027 as F
+from hpsi import experimental_pipeline as _pipe
 from hpsi.experimental_pipeline import (
     encode_model, linear_names, load_encoded, write_encoded)
 
@@ -32,6 +33,47 @@ MAX_PPL_DEGRADATION, MIN_COMPRESSION = 0.05, 1.9
 MAX_PEAK_RSS_BYTES = 2 * 1024**3
 SAMPLE_ROWS = (0, 127, 255, 383, 511)
 REPEATS = 3
+
+# Stage timing (Gemini request 2026-12-17): where does compressed time
+# go -- rANS decode (load) vs kernel lookup/matmul (forward) vs other?
+# Wrappers only accumulate perf_counter deltas; numerics untouched.
+_STAGE = dict(rans_decode_s=0.0, kernel_s=0.0, rans_calls=0, kernel_calls=0)
+
+
+def _timed(bucket, fn):
+    def wrap(*args, **kwargs):
+        t = time.perf_counter()
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _STAGE[bucket + "_s"] += time.perf_counter() - t
+            _STAGE[bucket + "_calls"] += 1
+    return wrap
+
+
+def install_stage_timers():
+    """Wrap rANS decode + kernel entry points (idempotent)."""
+    if getattr(install_stage_timers, "_done", False):
+        return
+    install_stage_timers._done = True
+    _pipe.entropy.decode_codes = _timed(
+        "rans_decode", _pipe.entropy.decode_codes)
+    _pipe.entropy.decode_fp16_split = _timed(
+        "rans_decode", _pipe.entropy.decode_fp16_split)
+    _pipe.codec.scaled_additive_kernel = _timed(
+        "kernel", _pipe.codec.scaled_additive_kernel)
+    _pipe.codec.int_kernel = _timed("kernel", _pipe.codec.int_kernel)
+
+
+def stage_summary(latency_s_runs, kernel_s_runs):
+    """Pure: median forward split kernel vs other (ms). Other is the
+    residual (attention, norms, residual fp16 matmuls, head/embed
+    passthrough), clamped >= 0 against timer noise."""
+    lat = float(statistics.median(latency_s_runs)) * 1e3
+    kern = float(statistics.median(kernel_s_runs)) * 1e3
+    return dict(kernel_lookup_matmul_ms_median=kern,
+                other_ms_median=max(0.0, lat - kern),
+                forward_ms_median=lat)
 
 
 def _sha256_file(path):
@@ -68,13 +110,15 @@ def _nll_per_token(logits, ids):
 def _measure(forward, ids, work, tag):
     """Median latency/CPU over REPEATS forwards; save diff artifacts."""
     np.random.seed(SEED)
-    lat, cpu = [], []
+    lat, cpu, kern = [], [], []
     logits = None
     for _ in range(REPEATS):
         c0, t0 = _cpu(), time.perf_counter()
+        k0 = _STAGE["kernel_s"]
         logits = forward(ids)
         lat.append(time.perf_counter() - t0)
         cpu.append(_cpu() - c0)
+        kern.append(_STAGE["kernel_s"] - k0)
     if not np.isfinite(logits).all():
         raise ValueError("non-finite logits")
     nll_tok = _nll_per_token(logits, ids)
@@ -87,6 +131,7 @@ def _measure(forward, ids, work, tag):
     return dict(ppl=float(np.exp(nll)), nll=nll,
                 latency_s_median=float(statistics.median(lat)),
                 latency_s_runs=lat, cpu_s_median=float(statistics.median(cpu)),
+                stage_ms=stage_summary(lat, kern),
                 peak_rss_bytes=peak, vmrss_bytes=vm,
                 sample_logits_sha256=hashlib.sha256(sample.tobytes()).hexdigest(),
                 top1_sha256=hashlib.sha256(
@@ -134,9 +179,16 @@ def mode_baseline(a):
 
 def mode_compressed(a):
     work = Path(a.workdir); ids = _ids(work)
+    install_stage_timers()
     t = time.perf_counter(); model = load_encoded(work / "container.hpsi")
     load_s = time.perf_counter() - t
     out = _measure(model.forward, ids, work, "compressed")
+    out["stage_ms"].update(
+        rans_decode_ms=_STAGE["rans_decode_s"] * 1e3,
+        rans_decode_calls=_STAGE["rans_decode_calls"],
+        kernel_calls=_STAGE["kernel_calls"],
+        load_ms=load_s * 1e3,
+        load_other_ms=max(0.0, load_s - _STAGE["rans_decode_s"]) * 1e3)
     out.update(load_s=load_s,
                linears_payload_bytes=int(model.linears_payload_bytes),
                container_bytes=int(model.container_bytes),
