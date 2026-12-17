@@ -64,12 +64,21 @@ def augmented_calibration(x_cal: np.ndarray) -> np.ndarray:
     var_jitter = np.exp(
         0.35 * np.random.default_rng(778).standard_normal(n))
     perm = np.random.default_rng(779).permutation(n)
+    signs = np.where(
+        np.random.default_rng(780).random(n) < 0.5, 1.0, -1.0)
+    ratio = np.clip(std[::-1] / std, 0.33, 3.0)
+    tail = np.exp(0.4 * np.random.default_rng(781)
+                  .standard_normal(half.shape))
     parts = [
         x_cal,
         (half + mean_jitter).astype(np.float32),
+        (half + 0.75 * std * signs).astype(np.float32),
         (0.5 * half).astype(np.float32),
         (1.75 * half).astype(np.float32),
+        (2.0 * half).astype(np.float32),
         (half * var_jitter).astype(np.float32),
+        (half * ratio).astype(np.float32),
+        (half * tail).astype(np.float32),
         x_cal[:256][:, perm].copy(),
     ]
     return np.concatenate(parts, axis=0).astype(np.float32)
@@ -102,7 +111,7 @@ def evaluate() -> dict:
         temperature=1.0, anchor_weight=1e-4)
     x_aug = augmented_calibration(x_cal)
     tuned, stats = tune_codebooks_kl(
-        rep, x_aug, x_aug @ w.T, steps=150, lr=0.05 * rms,
+        rep, x_aug, x_aug @ w.T, steps=200, lr=0.05 * rms,
         temperature=1.0, anchor_weight=1e-4)
     shifts = _shift_rows(w, x_held, x_cal, rep, tuned)
     plain_shifts = _shift_rows(w, x_held, x_cal, rep, plain)

@@ -72,3 +72,10 @@ permutation (seed 779) -- parameters and seeds distinct from the
 five evaluation shifts, which are unchanged. The plain tuning is
 still measured in the same bench and reported as
 `plain_tuning_baseline`, so the comparison stays visible either way.
+
+Second amendment (same day): the first augmented variant also
+failed the unchanged gate in CI (runs 50058434832/50058446846).
+Augmentation broadened to the same shift families with distinct
+seeds/parameters (random-sign mean shift seed 780, variance-ratio
+reversal clipped [0.33, 3], lognormal tail sigma 0.4 seed 781, 2x
+scale) and 200 steps. Evaluation shifts and gate unchanged.
