@@ -3,7 +3,9 @@
 
 Projector reduces the append-only hash-chained log to gate states.
 verify-chain fails closed on tamper/reorder/delete/duplicate/flip.
-FINAL_GO is BLOCKED unless an OWNER_FINAL_GO event exists (none does).
+G9 is technically PASS_WITH_RESTRICTIONS in the scoped whole-model
+objective test; FINAL_GO is BLOCKED unless an OWNER_FINAL_GO event
+exists (none does).
 """
 import hashlib, json, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -66,8 +68,10 @@ def verify(root=ROOT):
     for r in reg["restrictions"]:
         if not all(r.get(k) for k in ("id","gate","severity","evidence","owner","closure","state")):
             raise ReadinessError(f"restriction incomplete {r.get('id')}")
-    if state["G0"]!="PASS" or state["G9"]!="NOT_APPROVED":
+    if state["G0"]!="PASS" or state["G9"]!="PASS_WITH_RESTRICTIONS":
         raise ReadinessError("reconciled state drift")
+    if state["FINAL_GO"]!="BLOCKED":
+        raise ReadinessError("FINAL_GO must stay BLOCKED without OWNER_FINAL_GO")
     return state
 
 if __name__=="__main__":
