@@ -345,6 +345,62 @@ def decode_plane_spatial(stream, freq, shape):
     return out.reshape(m, n)
 
 
+# --- Spatial (above-neighbor) conditional rANS --------------------------
+# Mode 3: symbol conditioned on the already-decoded above neighbor
+# (context = above >> 3, first row context 0). Vertical counterpart
+# of mode 2; joint prev-x-left failed its gate in #147 and was not
+# merged. Lossless; selector-counted tables. See
+# docs/decisions/2026-12-17-spatial-above-rans-preregistration.md.
+
+def encode_plane_spatial_above(codes, freq=None):
+    """rANS-encode a 2-D plane conditioned on its above neighbor.
+    Returns (stream, freq (32,256) uint16)."""
+    plane = np.asarray(codes, dtype=np.uint8)
+    if plane.ndim != 2 or plane.size == 0:
+        raise ValueError("codes must be a non-empty 2-D plane")
+    shifted = np.zeros_like(plane)
+    shifted[1:, :] = plane[:-1, :]
+    return encode_plane_conditional(plane, shifted, freq=freq)
+
+
+def decode_plane_spatial_above(stream, freq, shape):
+    """Inverse of encode_plane_spatial_above; shape is (m, n)."""
+    m, n = (int(v) for v in shape)
+    freq = np.asarray(freq)
+    if len(stream) < 4 or m <= 0 or n <= 0:
+        raise ValueError("stream too short / bad shape")
+    if freq.shape != (N_CONTEXTS, 256) or \
+            (freq.sum(axis=1) != FREQ_TOTAL).any():
+        raise ValueError("freq must be (32,256), rows summing to total")
+    tables = []
+    for k in range(N_CONTEXTS):
+        f = [int(v) for v in freq[k]]
+        c = [int(v) for v in _cum(freq[k])]
+        lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
+        for s in range(256):
+            if f[s]:
+                lut[c[s]:c[s + 1]] = s
+        tables.append((f, c, [int(v) for v in lut]))
+    x = int.from_bytes(stream[:4], "little")
+    pos = 4
+    out = np.empty(m * n, dtype=np.uint8)
+    for i in range(m * n):
+        ctx = (int(out[i - n]) >> 3) if i >= n else 0
+        f, c, lut = tables[ctx]
+        slot = x & (FREQ_TOTAL - 1)
+        s = lut[slot]
+        out[i] = s
+        x = f[s] * (x >> FREQ_BITS) + slot - c[s]
+        while x < _STATE_LOW:
+            if pos >= len(stream):
+                raise ValueError("truncated spatial-above rANS stream")
+            x = (x << 8) | stream[pos]
+            pos += 1
+    if pos != len(stream):
+        raise ValueError("trailing bytes in spatial-above rANS stream")
+    return out.reshape(m, n)
+
+
 
 # --- Compact (log-quantized) freq tables --------------------------------
 # 1 byte per freq entry instead of uint16: 0 = absent, else
@@ -399,8 +455,9 @@ def decode_freq_table(data: bytes, shape) -> np.ndarray:
 
 def encode_codes_conditional(codes, compact_tables=True):
     """Encode (stages,m,n) codes; per plane picks the smallest of
-    independent (0), conditional-on-previous-stage (1, stages > 0)
-    and spatial left-neighbor (2) by total bytes incl. tables.
+    independent (0), conditional-on-previous-stage (1, stages > 0),
+    spatial left-neighbor (2) and spatial above-neighbor (3)
+    by total bytes incl. tables.
     With compact_tables (default) tables are stored log-quantized
     at 1 byte/entry and streams re-encoded with the decoded table;
     planes carry {mode, length, freq, freq_bytes} (freq_bytes None
@@ -440,6 +497,13 @@ def encode_codes_conditional(codes, compact_tables=True):
             lambda f, s=s: encode_plane_spatial(codes[s], freq=f)[0])
         if cand[0] < best[0]:
             best = cand
+        astream, afreq = encode_plane_spatial_above(codes[s])
+        cand = candidate(
+            3, astream, afreq,
+            lambda f, s=s: encode_plane_spatial_above(
+                codes[s], freq=f)[0])
+        if cand[0] < best[0]:
+            best = cand
         streams.append(best[2])
         planes.append({"mode": best[1], "length": len(best[2]),
                        "freq": best[3], "freq_bytes": best[4]})
@@ -467,6 +531,10 @@ def decode_codes_conditional(stream, planes, shape):
             plane = decode_plane_conditional(chunk, freq, out[-1])
         elif p["mode"] == 2:
             plane = decode_plane_spatial(chunk, freq, (m, n))
+            out.append(plane)
+            continue
+        elif p["mode"] == 3:
+            plane = decode_plane_spatial_above(chunk, freq, (m, n))
             out.append(plane)
             continue
         else:

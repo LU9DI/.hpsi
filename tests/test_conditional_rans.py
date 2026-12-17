@@ -69,6 +69,23 @@ class ConditionalRansTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             entropy.encode_plane_spatial(np.zeros(8, np.uint8))
 
+    def test_spatial_above_mode_roundtrip_and_bad_stream(self):
+        rng = np.random.default_rng(13)
+        plane = np.repeat(rng.integers(0, 256, (1, 64), dtype=np.uint8),
+                          64, axis=0)
+        stream, freq = entropy.encode_plane_spatial_above(plane)
+        back = entropy.decode_plane_spatial_above(
+            stream, freq, plane.shape)
+        self.assertTrue(np.array_equal(back, plane))
+        with self.assertRaises(ValueError):
+            entropy.decode_plane_spatial_above(
+                stream[:-1], freq, plane.shape)
+        with self.assertRaises(ValueError):
+            entropy.decode_plane_spatial_above(
+                stream + b"\x00", freq, plane.shape)
+        with self.assertRaises(ValueError):
+            entropy.encode_plane_spatial_above(np.zeros(8, np.uint8))
+
     def test_compact_freq_table_roundtrip(self):
         rng = np.random.default_rng(17)
         for shape in [(256,), (32, 256)]:
@@ -119,6 +136,11 @@ class ConditionalRansTests(unittest.TestCase):
             self.assertTrue(m["exact_roundtrip"])
             self.assertLessEqual(m["conditional_selector_bytes"],
                                  0.99 * m["noncompact_selector_bytes"])
+        vert = result["vertical"]
+        self.assertTrue(vert["exact_roundtrip"])
+        self.assertIn(3, vert["modes"])
+        self.assertLessEqual(vert["conditional_selector_bytes"],
+                             0.85 * vert["independent_bytes"])
         spat = result["spatial"]
         self.assertTrue(spat["exact_roundtrip"])
         self.assertIn(2, spat["modes"])
