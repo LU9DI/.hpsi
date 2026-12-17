@@ -1,0 +1,103 @@
+{
+  "entries": [
+    {
+      "also_binary": false,
+      "category": "fixture",
+      "license": "repo license state below; no per-file license recorded",
+      "origin": "in-tree (tracked or present in working tree)",
+      "path": "tests/fixtures/identity_uniqueness_cases.json",
+      "sha256": "d7c44f5c16207cb323d0d25d62ab5b17f188ce32431fc3784a6ea45b62f28a57",
+      "size_bytes": 3777
+    }
+  ],
+  "external_references": [
+    {
+      "license": "not-recorded",
+      "model": "not-recorded",
+      "origin": "benchmarks/results reference",
+      "referenced_by_count": 1,
+      "referenced_by_sample": [
+        "benchmarks/results/feature033.json"
+      ],
+      "revision": "not-recorded",
+      "sha256": "06c54ad02d856ee021030c5c46d8a66deb5fc1db5b5717e78bcb09f3e6cff9b2"
+    },
+    {
+      "license": "not-recorded",
+      "model": "not-recorded",
+      "origin": "benchmarks/results reference",
+      "referenced_by_count": 1,
+      "referenced_by_sample": [
+        "benchmarks/results/feature031.json"
+      ],
+      "revision": "not-recorded",
+      "sha256": "19f03c7b141305f4617336d2c6082df7dc5919d47adb07a7950f21fd8daf8272"
+    },
+    {
+      "license": "not-recorded",
+      "model": "not-recorded",
+      "origin": "benchmarks/results reference",
+      "referenced_by_count": 4,
+      "referenced_by_sample": [
+        "benchmarks/results/lazy_loader_rss_subprocess_real_2026-12-17.json"
+      ],
+      "revision": "not-recorded",
+      "sha256": "1c40621a5d260007d7b730efac02681f973d106cfb31178b0d686166e0305e5d"
+    },
+    {
+      "license": "not-recorded",
+      "model": "not-recorded",
+      "origin": "benchmarks/results reference",
+      "referenced_by_count": 1,
+      "referenced_by_sample": [
+        "benchmarks/results/feature031.json"
+      ],
+      "revision": "not-recorded",
+      "sha256": "2028d298292889346e9bf81a1bc9797d061045eb6edac97615c9d8f1ea028871"
+    },
+    {
+      "license": "apache-2.0",
+      "model": "EleutherAI/pythia-70m-deduped@e93a9faa9c77e5d09219f6c868bfc7a1bd65593c/model.safetensors (outside Git)",
+      "origin": "local file /tmp/hpsi024/g0/model.safetensors",
+      "referenced_by_count": 77,
+      "referenced_by_sample": [
+        "benchmarks/results/feature024.json",
+        "benchmarks/results/feature039.json",
+        "benchmarks/results/g0_gate.json"
+      ],
+      "revision": "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c",
+      "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+    },
+    {
+      "license": "not-recorded",
+      "model": "not-recorded",
+      "origin": "benchmarks/results reference",
+      "referenced_by_count": 1,
+      "referenced_by_sample": [
+        "benchmarks/results/block_access_alloc86.json"
+      ],
+      "revision": "not-recorded",
+      "sha256": "6a658c771e798503192712cd3b8fb38e36dd84ab4f8288a4791cfea7b5e38dc5"
+    },
+    {
+      "license": "not-recorded",
+      "model": "not-recorded",
+      "origin": "benchmarks/results reference",
+      "referenced_by_count": 1,
+      "referenced_by_sample": [
+        "benchmarks/results/lazy_loader_rss_subprocess_real_2026-12-17.json"
+      ],
+      "revision": "not-recorded",
+      "sha256": "c4f11a1e2fbf490a43e8f06fcc5bb7a065b28ff398cb4b43015b8fb18111d67f"
+    }
+  ],
+  "final_go": false,
+  "fixtures_in_tree": 1,
+  "g9_approved": false,
+  "kind": "binary-fixture-manifest",
+  "note": "Observation only: nothing deleted/moved/renamed; license/release/vocab decisions remain the owner's.",
+  "repo_license_files": [],
+  "repo_license_status": "no LICENSE file at repo root (owner gate)",
+  "schema_version": 1,
+  "tracked_binaries_in_tree": 0
+}
