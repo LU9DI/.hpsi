@@ -6,6 +6,7 @@ permission pending, see preregistration doc); here only the pre-registered verdi
 and the no-GO contract are pinned.
 """
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -66,6 +67,50 @@ class TestWorkflowSourceRunsRealBench(unittest.TestCase):
             "if-no-files-found: error",
         ):
             self.assertIn(needle, yml)
+
+
+class TestStageMs(unittest.TestCase):
+    """stage_ms breakdown: kernel lookup/matmul vs other (residual)."""
+
+    def test_stage_summary_medians_and_residual(self):
+        out = bench.stage_summary([3.0, 3.2, 3.1], [2.0, 2.2, 2.1])
+        self.assertAlmostEqual(out["forward_ms_median"], 3100.0)
+        self.assertAlmostEqual(out["kernel_lookup_matmul_ms_median"], 2100.0)
+        self.assertAlmostEqual(out["other_ms_median"], 1000.0)
+
+    def test_stage_summary_other_clamped_at_zero(self):
+        out = bench.stage_summary([1.0], [1.5])
+        self.assertEqual(out["other_ms_median"], 0.0)
+
+    def test_bench_emits_stage_ms(self):
+        src = (ROOT / "benchmarks/whole_model_g9_bench.py").read_text()
+        for needle in ("stage_ms", "rans_decode_ms",
+                       "kernel_lookup_matmul_ms_median", "other_ms_median",
+                       "install_stage_timers"):
+            self.assertIn(needle, src)
+
+
+class TestCanonicalResultJson(unittest.TestCase):
+    """benchmarks/results/whole_model_g9.json: auditable record of CI
+    run 50149225030 (#156); unobtained artifact fields stay null."""
+
+    def test_canonical_json_contract(self):
+        row = json.loads((ROOT / "benchmarks/results/"
+                          "whole_model_g9.json").read_text())
+        self.assertEqual(row["g9"], "PASS_WITH_RESTRICTIONS")
+        self.assertEqual(row["final_go"], "BLOCKED")
+        self.assertEqual(row["verdict"], "PASSOU")
+        self.assertEqual(row["compressed"]["dense_bytes_materialized"], 0)
+        self.assertLess(row["container_bytes"], row["fixture_bytes"])
+        self.assertLessEqual(row["ppl_degradation"], 0.05)
+        self.assertGreaterEqual(row["linears_compression"], 1.9)
+        self.assertEqual(
+            row["fixture_sha256"],
+            "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd")
+        self.assertTrue(all(row["checks"].values()))
+        # honesty: not measured/obtained in that run, never invented
+        self.assertIsNone(row["compressed"]["stage_ms"])
+        self.assertIsNone(row["container_sha256"])
 
 
 if __name__ == "__main__":
