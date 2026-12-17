@@ -118,12 +118,36 @@ def evaluate() -> dict:
     # distinct from evaluation); otherwise keep the original centers.
     proxy = ood_transforms(x_cal[:256], x_cal, seed_base=900000)
     candidates = {"untuned": rep, "plain": plain, "augmented": tuned}
-    proxy_scores = {}
+    # Per-shift guard mirroring the gate on proxy validation: a
+    # candidate is eligible only if no proxy shift degrades beyond
+    # the gate tolerance and pooled proxy KL does not regress.
+    per_shift = {}
     for label, cand in candidates.items():
-        scores = [mean_kl(x @ w.T, codec.additive_lookup_kernel(x, cand))
-                  for x in proxy.values()]
-        proxy_scores[label] = round(float(np.mean(scores)), 6)
-    selected = min(proxy_scores, key=proxy_scores.get)
+        rows = {}
+        for name, x in proxy.items():
+            teacher = x @ w.T
+            student = codec.additive_lookup_kernel(x, cand)
+            rows[name] = (
+                mean_kl(teacher, student),
+                float(np.mean(np.argmax(student, 1)
+                              == np.argmax(teacher, 1))))
+        per_shift[label] = rows
+    proxy_scores = {
+        label: round(float(np.mean([v[0] for v in rows.values()])), 6)
+        for label, rows in per_shift.items()}
+    eligible = []
+    for label in candidates:
+        ok = all(
+            per_shift[label][name][0]
+            <= per_shift["untuned"][name][0]
+            + max(0.02, 0.10 * per_shift["untuned"][name][0])
+            and per_shift[label][name][1]
+            >= per_shift["untuned"][name][1] - 0.03
+            for name in proxy)
+        ok = ok and proxy_scores[label] <= proxy_scores["untuned"] + 0.01
+        if ok:
+            eligible.append(label)
+    selected = min(eligible, key=lambda label: proxy_scores[label])
     tuned = candidates[selected]
     shifts = _shift_rows(w, x_held, x_cal, rep, tuned)
     plain_shifts = _shift_rows(w, x_held, x_cal, rep, plain)

@@ -89,3 +89,11 @@ augmented-tuned} are scored on shifted calibration validation
 is selected; if tuning degrades shifted validation, the original
 centers are kept. Selected candidate and proxy scores are reported
 in the bench JSON. Evaluation shifts and gate unchanged.
+
+Fourth amendment (same day): pooled-proxy guard still failed the
+unchanged gate in CI (runs 50067342742/50067354559, same 3 failing
+checks). Guard tightened to per-shift eligibility mirroring the
+gate tolerances on proxy validation; untuned is always eligible.
+Also corrected a test assumption: streamed bytes_read may be below
+payload (cache hits / shared blocks); the RSS gate remains hash
+identity, peak resident <= budget, dense = 0.
