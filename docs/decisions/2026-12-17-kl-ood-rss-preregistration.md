@@ -59,3 +59,16 @@ dense reconstructed bytes = 0. RSS is reported, not gated
 
 Recorded after the run in the PR body and bench JSON output; this
 file's gate was not edited to fit the outcome.
+
+## Amendment (2026-12-17, after first CI run)
+
+The plain #139 tuning failed this gate in CI (unittest runs
+50057170328 and 50057224105, both failure; relay success). The gate
+above is unchanged and was not relaxed. The mechanism under test
+changed to domain-randomized calibration: tuning inputs are the
+calibration set augmented with mean jitter (seed 777), 0.5x/1.75x
+scale, per-coordinate variance jitter (seed 778) and a coordinate
+permutation (seed 779) -- parameters and seeds distinct from the
+five evaluation shifts, which are unchanged. The plain tuning is
+still measured in the same bench and reported as
+`plain_tuning_baseline`, so the comparison stays visible either way.
