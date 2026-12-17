@@ -1,0 +1,85 @@
+{
+  "experiment": "alloc89 stronger head Hessian refit same bytes, selected by CAL_B, fresh EVAL_Z5/Z4, not G0, no GO",
+  "g0_approved": false,
+  "cycle": 89,
+  "selected": "refine_reassign_s1.5_d3.0",
+  "variants": {
+    "alloc88_selected": {
+      "cal_b_ppl": 3.8674213886260986,
+      "cal_b_nll": 1.3525879383087158
+    },
+    "refine_s0.75_d3.0": {
+      "cal_b_ppl": 3.8601295948028564,
+      "cal_b_nll": 1.3507007360458374
+    },
+    "refine_s1.0_d1.5": {
+      "cal_b_ppl": 3.861097812652588,
+      "cal_b_nll": 1.3509515523910522
+    },
+    "refine_passes2_s1.5_d3.0": {
+      "cal_b_ppl": 3.8660712242126465,
+      "cal_b_nll": 1.3522388935089111
+    },
+    "refine_reassign_s1.5_d3.0": {
+      "cal_b_ppl": 3.8339602947235107,
+      "cal_b_nll": 1.3438982963562012
+    }
+  },
+  "thresholds": {
+    "min_whole_compression": 4.0,
+    "max_each_slice_degradation": 0.05,
+    "max_pooled_degradation": 0.05,
+    "max_spread_pp": 0.03
+  },
+  "inputs": {
+    "eval_z5_glacier": {
+      "text_sha256": "bdcfb22ce2495f41389ab74efbdacd2a66422df4ffdf48207e8077d78835b064",
+      "token_ids_sha256": "a9ed2f8fbf9c0c953fac3acd7e9e31de545717d8166e78504070ed7fd6819556",
+      "tokens": 512
+    },
+    "eval_z6_orchard": {
+      "text_sha256": "68f5ce4eeb4ab71462b9645de304e8a23328b71c7ed4089f0c445e9d05f465bb",
+      "token_ids_sha256": "d8371ee0607abf2385ba5035a0706a2a53dac7213a0ac232499d0681d6b4417f",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "slices": {
+    "eval_z5_glacier": {
+      "tokens": 512,
+      "fp16_ppl": 2.2624654981933796,
+      "fp16_nll": 0.8164551470583797,
+      "ppl": 2.427685022354126,
+      "nll": 0.8869381546974182,
+      "degradation": 0.07302631765773993
+    },
+    "eval_z6_orchard": {
+      "tokens": 512,
+      "fp16_ppl": 1.9894681442021118,
+      "fp16_nll": 0.6878673387949101,
+      "ppl": 2.027073621749878,
+      "nll": 0.7065932750701904,
+      "degradation": 0.01890227680064105
+    }
+  },
+  "pooled_degradation": 0.045614208367315445,
+  "spread": 0.054124040857098876,
+  "container_bytes": 40692982,
+  "whole_model_compression": 4.08006107785367,
+  "linears_payload_bytes": 10770109,
+  "embeddings_payload_bytes": 29800448,
+  "dense_bytes_materialized": 0,
+  "manifest_kind": "experimental-pipeline-v4",
+  "checks": {
+    "whole_compression_ok": true,
+    "each_slice_ppl_ok": false,
+    "pooled_ppl_ok": true,
+    "spread_ok": false,
+    "no_dense_ok": true,
+    "exact_roundtrip_ok": true
+  },
+  "verdict": "FALHOU"
+}
