@@ -1,0 +1,28 @@
+{
+  "kind": "rans-decode-latency-synthetic",
+  "g9_approved": false,
+  "final_go": false,
+  "planes": [
+    {
+      "symbols": 4096,
+      "stream_bytes": 3075,
+      "cold_ns_per_symbol": 471.2,
+      "warm_ns_per_symbol": 306.1,
+      "exact_roundtrip": true
+    },
+    {
+      "symbols": 65536,
+      "stream_bytes": 49476,
+      "cold_ns_per_symbol": 322.4,
+      "warm_ns_per_symbol": 308.8,
+      "exact_roundtrip": true
+    },
+    {
+      "symbols": 1048576,
+      "stream_bytes": 794306,
+      "cold_ns_per_symbol": 335.1,
+      "warm_ns_per_symbol": 336.8,
+      "exact_roundtrip": true
+    }
+  ]
+}

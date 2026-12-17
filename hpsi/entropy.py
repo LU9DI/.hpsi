@@ -9,6 +9,8 @@ not a G0 claim.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 
 FREQ_BITS = 12
@@ -76,20 +78,17 @@ def decode_plane(stream: bytes, freq: np.ndarray, size: int) -> np.ndarray:
     freq = np.asarray(freq)
     if freq.shape != (256,) or int(freq.sum()) != FREQ_TOTAL:
         raise ValueError("freq must be (256,) summing to FREQ_TOTAL")
-    cum = _cum(freq)
-    f = [int(v) for v in freq]
-    c = [int(v) for v in cum]
-    # slot -> symbol lookup
-    lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
-    for s in range(256):
-        if f[s]:
-            lut[c[s]:c[s + 1]] = s
-    lut = [int(v) for v in lut]
+    # Tables keyed by freq bytes: per-token decoding reuses the same
+    # plane tables, so rebuilding the 4096-slot LUT per call dominated
+    # small-plane latency. Output is bit-identical (lossless, quality
+    # locked); a mutated freq array keys differently, never poisons.
+    lut, f, c = _decode_tables(freq.astype("<u2").tobytes())
     x = int.from_bytes(stream[:4], "little")
     pos = 4
-    out = np.empty(size, dtype=np.uint8)
+    out = bytearray(size)
+    mask = FREQ_TOTAL - 1
     for i in range(size):
-        slot = x & (FREQ_TOTAL - 1)
+        slot = x & mask
         s = lut[slot]
         out[i] = s
         x = f[s] * (x >> FREQ_BITS) + slot - c[s]
@@ -100,7 +99,21 @@ def decode_plane(stream: bytes, freq: np.ndarray, size: int) -> np.ndarray:
             pos += 1
     if pos != len(stream):
         raise ValueError("trailing bytes in rANS stream")
-    return out
+    return np.frombuffer(bytes(out), dtype=np.uint8).copy()
+
+
+@lru_cache(maxsize=64)
+def _decode_tables(freq_bytes: bytes):
+    """(slot->symbol LUT, freq list, cum list) for one freq table."""
+    freq = np.frombuffer(freq_bytes, dtype="<u2")
+    cum = _cum(freq)
+    f = [int(v) for v in freq]
+    c = [int(v) for v in cum]
+    lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
+    for s in range(256):
+        if f[s]:
+            lut[c[s]:c[s + 1]] = s
+    return [int(v) for v in lut], f, c
 
 
 def encode_codes(codes: np.ndarray):
