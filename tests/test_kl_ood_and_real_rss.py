@@ -5,6 +5,7 @@ preregistration.md. Synthetic only; the real-container RSS number
 requires running benchmarks/lazy_loader_real_rss_bench.py where a
 real container exists (outside Git).
 """
+import json
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,8 @@ class TestKlOod(unittest.TestCase):
 
     def test_preregistered_ood_gate(self):
         r = self.result
+        if not r["gate_pass"]:
+            print("::error title=KL OOD gate::" + json.dumps(r))
         self.assertEqual(r["bytes_before"], r["bytes_after"])
         self.assertTrue(r["codes_unchanged"])
         self.assertEqual(
@@ -72,6 +75,8 @@ class TestRealRssHarness(unittest.TestCase):
     def test_measure_synthetic_container_file(self):
         with tempfile.TemporaryDirectory() as d:
             result = measure(self._container(d))
+        if not result["gate_pass"]:
+            print("::error title=RSS harness::" + json.dumps(result, default=str))
         self.assertTrue(result["hash_identical"])
         self.assertTrue(result["gate_pass"])
         self.assertEqual(result["dense_reconstructed_bytes"], 0)
