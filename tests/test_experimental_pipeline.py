@@ -4,7 +4,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hpsi import codec
 from hpsi.experimental_pipeline import (
-    PROFILE_BUCKETS, STAGES, GROUP, _gelu, encode_model, load_encoded,
+    PROFILE_BUCKETS, STAGES, GROUP, _attention, _gelu, encode_model,
+    load_encoded,
     residual_names, write_encoded)
 
 
@@ -107,12 +108,33 @@ class TestExperimentalPipeline(unittest.TestCase):
         got = self.model.forward(ids, profile=profile)
         np.testing.assert_array_equal(got, self.model.forward(ids))
         # 1 layer: ln 2*1+1, rotary 2, gelu 1, embed 1, cast 2
-        # (embed rows + head matrix widening).
-        expected = dict(gelu=1, ln=3, rotary=2, embed=1, cast=2)
+        # (embed rows + head matrix widening), attn 1, raw_matmul 1
+        # (residual QKV only; coded linears go through the kernel).
+        expected = dict(gelu=1, ln=3, rotary=2, embed=1, cast=2,
+                        attn=1, raw_matmul=1)
         self.assertEqual(set(PROFILE_BUCKETS), set(expected))
         for bucket, calls in expected.items():
             self.assertEqual(profile[bucket + "_calls"], calls, bucket)
             self.assertGreaterEqual(profile[bucket + "_s"], 0.0, bucket)
+
+    def test_attention_inplace_matches_allocating_reference(self):
+        # Regression: _attention scales/exps in place on the scores
+        # array (fewer temporaries); must stay bit-identical to the
+        # allocating reference and keep causal masking exact.
+        rng = np.random.default_rng(3)
+        q, k, v = (rng.standard_normal((2, 9, 64)).astype(np.float32)
+                   for _ in range(3))
+        mask = np.triu(np.ones((9, 9), bool), 1)
+        att = q @ k.transpose(0, 2, 1) / math.sqrt(64)
+        att = np.where(mask, -1e30, att)
+        att -= att.max(-1, keepdims=True)
+        att = np.exp(att)
+        att /= att.sum(-1, keepdims=True)
+        np.testing.assert_array_equal(_attention(q, k, v, mask),
+                                      att @ v)
+        # First position attends only to itself.
+        np.testing.assert_allclose(_attention(q, k, v, mask)[:, 0],
+                                   v[:, 0], rtol=1e-6, atol=1e-6)
 
     def test_inference_end_to_end(self):
         ids = np.arange(16) % 64

@@ -210,9 +210,15 @@ def _gelu(x):
 
 # Optional forward sub-profiling (whole-model bench stage_ms): when a
 # dict is passed as ``profile``, _forward accumulates
-# "<bucket>_s"/"<bucket>_calls" for gelu/ln/rotary/embed/cast.
-# Default None = no timers, numerics identical either way.
-PROFILE_BUCKETS = ("gelu", "ln", "rotary", "embed", "cast")
+# "<bucket>_s"/"<bucket>_calls" for gelu/ln/rotary/embed/cast/attn;
+# ExperimentalModel.linear adds raw_matmul for residual (uncoded,
+# e.g. fp16 QKV) dense matmuls, which the bench kernel timer does
+# not see. Default None = no timers, numerics identical either way.
+# Post-GELU rerun (2026-12-17): other 546 ms, of which 463 ms was
+# unattributed -- attn + raw_matmul are the two candidate costs
+# (attention core vs residual QKV matmul) this split separates.
+PROFILE_BUCKETS = ("gelu", "ln", "rotary", "embed", "cast",
+                   "attn", "raw_matmul")
 
 
 def _profiled(profile, bucket, fn, *args):
@@ -225,6 +231,21 @@ def _profiled(profile, bucket, fn, *args):
         profile[bucket + "_s"] = (profile.get(bucket + "_s", 0.0)
                                   + time.perf_counter() - t)
         profile[bucket + "_calls"] = profile.get(bucket + "_calls", 0) + 1
+
+
+def _attention(q, k, v, mask):
+    """Causal scaled dot-product attention core (heads, seq, dim).
+
+    In-place scale/exp on the fresh scores array: two fewer
+    (heads, seq, seq) temporaries per layer than the allocating
+    form, bit-identical results (same ops, same order)."""
+    att = q @ k.transpose(0, 2, 1)
+    att /= math.sqrt(HEAD_DIM)
+    att = np.where(mask, -1e30, att)
+    att -= att.max(-1, keepdims=True)
+    np.exp(att, out=att)
+    att /= att.sum(-1, keepdims=True)
+    return att @ v
 
 
 def _rotary(x, cos, sin):
@@ -296,12 +317,8 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None,
                       qkv[:, :, HEAD_DIM:2 * HEAD_DIM].transpose(1, 0, 2),
                       cos, sin)
         v = qkv[:, :, 2 * HEAD_DIM:].transpose(1, 0, 2)
-        att = q @ k.transpose(0, 2, 1) / math.sqrt(HEAD_DIM)
-        att = np.where(mask, -1e30, att)
-        att -= att.max(-1, keepdims=True)
-        att = np.exp(att)
-        att /= att.sum(-1, keepdims=True)
-        ao = (att @ v).transpose(1, 0, 2).reshape(seq, hidden)
+        ao = _profiled(profile, "attn", _attention, q, k, v, mask)
+        ao = ao.transpose(1, 0, 2).reshape(seq, hidden)
         if capture is not None:
             capture[p + "attention.dense.weight"] = ao
         ao = linear(p + "attention.dense.weight", ao)
@@ -759,6 +776,7 @@ class ExperimentalModel:
     stored_linears_payload_bytes: int | None = None  # entropy containers
     provenance_manifest: dict | None = None  # set only when verified
     provenance_overhead_bytes: int = 0  # envelope+directory delta
+    _profile: object = field(default=None, repr=False, compare=False)
 
     @property
     def linears_payload_bytes(self) -> int:
@@ -784,15 +802,20 @@ class ExperimentalModel:
         if rep is not None:
             return codec.scaled_additive_kernel(
                 np.ascontiguousarray(x, np.float32), rep, self.stats)
-        return x @ self.raw[name].T
+        return _profiled(self._profile, "raw_matmul",
+                         lambda: x @ self.raw[name].T)
 
     def forward(self, ids, profile=None):
         embed = self.embed_reps.get(EMBED_NAMES[0])
         head = self.embed_reps.get(EMBED_NAMES[1])
-        return _forward(self.linear, self.raw, self.layers, ids,
-                        embed=_EmbedLookup(embed) if embed else None,
-                        head=(head, self.stats) if head else None,
-                        profile=profile)
+        prev, self._profile = self._profile, profile
+        try:
+            return _forward(self.linear, self.raw, self.layers, ids,
+                            embed=_EmbedLookup(embed) if embed else None,
+                            head=(head, self.stats) if head else None,
+                            profile=profile)
+        finally:
+            self._profile = prev
 
     def perplexity(self, ids):
         ids = _validate_ids(ids, min_len=2)

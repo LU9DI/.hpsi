@@ -40,11 +40,14 @@ REPEATS = 3
 # Sub-timers inside other (2026-12-17, other was 1331 ms vs kernel
 # 979 ms): gelu/ln/rotary/embed/cast accumulated by the pipeline's
 # optional profile dict; other_unattributed is the residual of other
-# after those (attention softmax/matmul, residual fp16 matmuls,
-# biases, head matmul).
+# after those. attn (attention core) + raw_matmul (residual fp16
+# QKV dense matmul, invisible to the kernel timer) added
+# 2026-12-17 after the post-GELU rerun left 463 of 546 ms of other
+# unattributed; residual after them is biases/residual adds/setup.
 _STAGE = dict(rans_decode_s=0.0, kernel_s=0.0,
               rans_decode_calls=0, kernel_calls=0)
-SUB_BUCKETS = ("gelu", "ln", "rotary", "embed", "cast")
+SUB_BUCKETS = ("gelu", "ln", "rotary", "embed", "cast",
+               "attn", "raw_matmul")
 _PROFILE = {}
 
 
