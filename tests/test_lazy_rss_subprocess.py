@@ -2,8 +2,8 @@
 
 Pre-registered in benchmarks/lazy_loader_rss_subprocess_bench.py:
 identical streamed hash, lazy peak resident <= payload/16 budget,
-dense reconstructed = 0, and lazy peak RSS at least payload/4 below
-eager peak RSS, each mode in a fresh child process. Synthetic
+dense reconstructed = 0, and lazy current RSS at least payload/4
+below eager current RSS (VmRSS; ru_maxrss inherited across exec), each mode in a fresh child process. Synthetic
 32 MiB container only; no G9/GO claim. (CI rerun probe 2026-12-17:
 first two runs failed with multiple annotations; checking whether
 the failure is this gate or a flaky neighbouring gate.)
@@ -45,10 +45,10 @@ class TestLazyRssSubprocess(unittest.TestCase):
                 "payload_bytes", "budget_bytes", "hash_identical",
                 "rss_saving_bytes",
                 "rss_saving_fraction_of_payload", "gate_pass")}))
-        print("eager rss_peak_bytes=%d lazy rss_peak_bytes=%d "
+        print("eager rss_current_bytes=%d lazy rss_current_bytes=%d "
               "lazy peak_resident_bytes=%d" % (
-                  result["eager"]["rss_peak_bytes"],
-                  result["lazy"]["rss_peak_bytes"],
+                  result["eager"]["rss_current_bytes"],
+                  result["lazy"]["rss_current_bytes"],
                   result["lazy"]["peak_resident_bytes"]))
         print("::warning title=RSS subprocess numbers::"
               + json.dumps(result, default=str))

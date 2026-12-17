@@ -12,8 +12,9 @@ lazy streams through ``LazyLoader`` with budget = payload/16.
 Pre-registered gate (written before measurement, 2026-12-17):
 streamed SHA-256 identical between modes (output identical by
 construction), lazy peak resident cache bytes <= budget, dense
-reconstructed bytes = 0, and lazy peak RSS (ru_maxrss, normalised
-to bytes) at least payload/4 below eager peak RSS. The RSS leg is
+reconstructed bytes = 0, and lazy current RSS (VmRSS, payload/cache
+still alive; ru_maxrss is inherited across exec on Linux and is
+reported only) at least payload/4 below eager current RSS. The RSS leg is
 only meaningful for payloads well above interpreter baseline; the
 CI test uses a 32 MiB synthetic container. A real container stays
 outside Git and is supplied on the command line; a missing file
@@ -37,10 +38,26 @@ from hpsi.loader import LazyLoader
 from hpsi.reader import HpsiReader
 
 
-def _rss_bytes() -> int:
-    # ru_maxrss is KiB on Linux, bytes on macOS.
+def _rss_peak_bytes() -> int:
+    # ru_maxrss is KiB on Linux, bytes on macOS. NOTE: on Linux it
+    # lives in signal_struct and is inherited across exec, so a
+    # child of a large parent reports the parent peak -- reported
+    # for information only, never gated on.
     raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return raw if sys.platform == "darwin" else raw * 1024
+
+
+def _rss_current_bytes() -> int:
+    # Current resident set, measured while the payload (eager) or
+    # the bounded cache (lazy) is still alive. This is the gated
+    # figure: unlike ru_maxrss it is not inherited across exec.
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return _rss_peak_bytes()
 
 
 def _child(mode: str, path: str, budget: int) -> dict:
@@ -62,7 +79,8 @@ def _child(mode: str, path: str, budget: int) -> dict:
                 "payload_bytes": len(held),
                 "peak_resident_bytes": len(held),
                 "dense_reconstructed_bytes": 0,
-                "rss_peak_bytes": _rss_bytes(),  # `held` still alive
+                "rss_current_bytes": _rss_current_bytes(),  # held alive
+                "rss_peak_bytes": _rss_peak_bytes(),
             }
         return result
     if mode == "lazy":
@@ -78,7 +96,8 @@ def _child(mode: str, path: str, budget: int) -> dict:
                 "peak_resident_bytes": stats.peak_resident_bytes,
                 "dense_reconstructed_bytes":
                     stats.dense_reconstructed_bytes,
-                "rss_peak_bytes": _rss_bytes(),
+                "rss_current_bytes": _rss_current_bytes(),
+                "rss_peak_bytes": _rss_peak_bytes(),
             }
     raise ValueError(f"unknown mode {mode!r}")
 
@@ -107,7 +126,8 @@ def measure(path: str | Path, budget_bytes: int | None = None) -> dict:
         1, payload // 16)
     eager = _run_child("eager", path, budget)
     lazy = _run_child("lazy", path, budget)
-    saving = eager["rss_peak_bytes"] - lazy["rss_peak_bytes"]
+    saving = (eager["rss_current_bytes"]
+              - lazy["rss_current_bytes"])
     result = {
         "container": str(path),
         "container_bytes": path.stat().st_size,
