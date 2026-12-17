@@ -17,13 +17,15 @@ def make_root(pkg=None, mutate=None):
     d = Path(tempfile.mkdtemp())
     (d / "docs/gates").mkdir(parents=True); (d / "docs/ci").mkdir(parents=True)
     (d / "docs/ci/tests.yml").write_bytes(WF)
+    (d / ".github/workflows").mkdir(parents=True)
+    (d / ".github/workflows/tests.yml").write_bytes(WF)
     files = {
         "docs/gates/evidence-package-20261216.json": pkg or copy.deepcopy(PKG),
         "docs/gates/g9-go-status.json": {"final_go": False,
             "ci": {"status": "not_green"},
             "canonical_fixture": {"sha256": ep.FIXTURE_SHA,
                                   "presence_verified": False}},
-        "docs/gates/ci-readiness.json": {"state": "NOT-INSTALLED",
+        "docs/gates/ci-readiness.json": {"state": "READY-LOCAL",
             "ci_green": False, "workflow_sha256": ep.WORKFLOW_SHA},
         "docs/gates/fixture-readiness.json": {"state": "NOT-PRESENT",
             "sha256": ep.FIXTURE_SHA, "g0_approved": False,
@@ -60,10 +62,9 @@ class EvidencePackage(unittest.TestCase):
     def test_record_drift_refused(self):
         def m(files, d): files["docs/gates/ci-readiness.json"]["ci_green"] = True
         with self.assertRaises(ValueError): ep.verify(make_root(mutate=m))
-    def test_installed_workflow_without_record_update_refused(self):
+    def test_installed_workflow_drift_refused(self):
         def m(files, d):
-            (d / ".github/workflows").mkdir(parents=True)
-            (d / ".github/workflows/tests.yml").write_bytes(WF)
+            (d / ".github/workflows/tests.yml").write_bytes(WF + b"#x\n")
         with self.assertRaises(ValueError): ep.verify(make_root(mutate=m))
     def test_workflow_bytes_drift_refused(self):
         def m(files, d): (d / "docs/ci/tests.yml").write_bytes(WF + b"#x\n")
