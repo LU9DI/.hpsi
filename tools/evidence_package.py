@@ -38,9 +38,10 @@ def verify(root="."):
            or s["local_directed_tests_ok"] <= 0 for s in pkg["stack"]):
         raise ValueError("test counts must be positive ints")
     ci, fx = pkg.get("ci", {}), pkg.get("canonical_fixture", {})
-    if ci.get("state") != "NOT-INSTALLED" or ci.get("ci_green") is not False \
-            or ci.get("check_runs") != 0 or ci.get("workflow_installed_path") is not None:
-        raise ValueError("ci state drift: not installed, not green, 0 checks")
+    if ci.get("state") != "READY-LOCAL" or ci.get("ci_green") is not False \
+            or ci.get("check_runs") != 2 \
+            or ci.get("workflow_installed_path") != ".github/workflows/tests.yml":
+        raise ValueError("ci state drift: installed READY-LOCAL, 2 checks on PR120, claim NO-GO")
     if ci.get("workflow_sha256") != WORKFLOW_SHA or ci.get("workflow_size_bytes") != 351:
         raise ValueError("workflow pin drift")
     if "403" not in str(ci.get("install_attempt", {}).get("result", "")):
@@ -59,27 +60,27 @@ def verify(root="."):
             or status.get("canonical_fixture", {}).get("presence_verified") is not False:
         raise ValueError("g9-go-status drift vs package")
     cir = load(root, "docs/gates/ci-readiness.json")
-    if cir.get("state") != "NOT-INSTALLED" or cir.get("ci_green") is not False \
+    if cir.get("state") != "READY-LOCAL" or cir.get("ci_green") is not False \
             or cir.get("workflow_sha256") != WORKFLOW_SHA:
         raise ValueError("ci-readiness drift vs package")
     fxr = load(root, "docs/gates/fixture-readiness.json")
     if fxr.get("state") != "NOT-PRESENT" or fxr.get("sha256") != FIXTURE_SHA \
             or fxr.get("g0_approved") is not False or fxr.get("final_go") is not False:
         raise ValueError("fixture-readiness drift vs package")
-    # Workflow source bytes must match the pin; installed copy must not
-    # exist while records say NOT-INSTALLED.
+    # Workflow source and installed copy must both match the pin.
     wf = root / "docs/ci/tests.yml"
     if wf.is_symlink() or not wf.is_file():
         raise ValueError("workflow source missing/symlinked")
     data = wf.read_bytes()
     if len(data) != 351 or hashlib.sha256(data).hexdigest() != WORKFLOW_SHA:
         raise ValueError("workflow source bytes drift")
-    if (root / ".github/workflows/tests.yml").exists():
-        raise ValueError("installed workflow vs NOT-INSTALLED records: update records together")
+    inst = root / ".github/workflows/tests.yml"
+    if inst.is_symlink() or not inst.is_file() or inst.read_bytes() != data:
+        raise ValueError("installed workflow missing/drift vs READY-LOCAL records")
     return {"claims": claims, "stack_prs": STACK_PRS,
             "local_directed_tests_total_recorded": sum(
                 s["local_directed_tests_ok"] for s in pkg["stack"]),
-            "ci": "NOT-INSTALLED (0 checks, 403 on install attempt)",
+            "ci": "READY-LOCAL (installed; 2 unittest success on PR120 f1984f6; claim NO-GO)",
             "fixture": "NOT-PRESENT"}
 
 if __name__ == "__main__":
