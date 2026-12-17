@@ -103,7 +103,8 @@ class TestStageMs(unittest.TestCase):
 
     def test_stage_summary_subtimers_split_other(self):
         sub = dict(gelu=[0.6, 0.62, 0.58], ln=[0.05] * 3,
-                   rotary=[0.02] * 3, embed=[0.01] * 3, cast=[0.02] * 3)
+                   rotary=[0.02] * 3, embed=[0.01] * 3, cast=[0.02] * 3,
+                   attn=[0.15] * 3, raw_matmul=[0.1] * 3)
         out = bench.stage_summary([3.1, 3.1, 3.1], [2.1, 2.1, 2.1], sub)
         self.assertAlmostEqual(out["other_ms_median"], 1000.0)
         self.assertAlmostEqual(out["gelu_ms_median"], 600.0)
@@ -111,7 +112,9 @@ class TestStageMs(unittest.TestCase):
         self.assertAlmostEqual(out["rotary_ms_median"], 20.0)
         self.assertAlmostEqual(out["embed_ms_median"], 10.0)
         self.assertAlmostEqual(out["cast_ms_median"], 20.0)
-        self.assertAlmostEqual(out["other_unattributed_ms_median"], 300.0)
+        self.assertAlmostEqual(out["attn_ms_median"], 150.0)
+        self.assertAlmostEqual(out["raw_matmul_ms_median"], 100.0)
+        self.assertAlmostEqual(out["other_unattributed_ms_median"], 50.0)
         # Sub-medians exceeding other (timer noise) clamp, never < 0.
         over = bench.stage_summary(
             [1.0], [0.9], {b: [0.5] for b in bench.SUB_BUCKETS})
@@ -122,7 +125,8 @@ class TestStageMs(unittest.TestCase):
         for needle in ("stage_ms", "rans_decode_ms",
                        "kernel_lookup_matmul_ms_median", "other_ms_median",
                        "install_stage_timers", "gelu", "rotary",
-                       "other_unattributed_ms_median", "profile=_PROFILE"):
+                       "other_unattributed_ms_median", "profile=_PROFILE",
+                       "attn", "raw_matmul"):
             self.assertIn(needle, src)
 
 
