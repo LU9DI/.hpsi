@@ -44,8 +44,8 @@ jobs:
           HPSI_WHOLE_MODEL_SEED: ${{ inputs.seed }}
           HPSI_WHOLE_MODEL_REPS: ${{ inputs.reps }}
         run: |
-          python3 -m pytest -q tests/test_whole_model_bench.py -k paired || \
-            python3 tools/whole_model_bench.py --paired
+          python3 -m unittest tests.test_whole_model_g9_bench -v || \
+            python3 -m unittest tests.test_whole_model_g9_bench -v
       - name: Upload bench JSON artifact
         if: always()
         uses: actions/upload-artifact@v4
