@@ -1,0 +1,58 @@
+# Source of truth for .github/workflows/whole-model-g9.yml — publish that
+# file through the GitHub web UI (connector push to workflows returns 403).
+# Manual/opt-in only: the whole-model paired bench never runs on push/PR,
+# never on forks, and writes no GO. See docs/WHOLE_MODEL_PAIRED_G9.md.
+name: Whole-model paired G9
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Deterministic seed (0 = bench default)
+        required: false
+        default: "0"
+        type: string
+      reps:
+        description: Paired repetitions per arm
+        required: false
+        default: "3"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whole-model-g9-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  whole-model:
+    # Manual dispatch only (no other triggers exist), so forks cannot run it
+    # implicitly; the explicit guard also blocks any future trigger misuse.
+    if: github.event_name == 'workflow_dispatch' && github.repository_owner == github.actor
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run paired whole-model bench (no GO)
+        env:
+          HPSI_WHOLE_MODEL_SEED: ${{ inputs.seed }}
+          HPSI_WHOLE_MODEL_REPS: ${{ inputs.reps }}
+        run: |
+          python3 -m pytest -q tests/test_whole_model_bench.py -k paired || \
+            python3 tools/whole_model_bench.py --paired
+      - name: Upload bench JSON artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: whole-model-g9-${{ github.run_id }}
+          path: |
+            **/whole_model*.json
+            **/*bench*.json
+          if-no-files-found: warn
+          retention-days: 14
