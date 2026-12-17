@@ -69,6 +69,36 @@ class ConditionalRansTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             entropy.encode_plane_spatial(np.zeros(8, np.uint8))
 
+    def test_compact_freq_table_roundtrip(self):
+        rng = np.random.default_rng(17)
+        for shape in [(256,), (32, 256)]:
+            counts = rng.integers(0, 5000, shape)
+            counts[rng.random(shape) < 0.3] = 0
+            counts[..., 0] += 10
+            if len(shape) == 1:
+                freq = entropy.quantize_freq(counts)
+            else:
+                freq = np.stack([entropy.quantize_freq(c)
+                                 for c in counts])
+            table = entropy.encode_freq_table(freq)
+            self.assertEqual(len(table), int(np.prod(shape)))
+            back = entropy.decode_freq_table(table, shape)
+            self.assertTrue((back.sum(axis=-1)
+                             == entropy.FREQ_TOTAL).all())
+            self.assertTrue(((back > 0) == (freq > 0)).all())
+        with self.assertRaises(ValueError):
+            entropy.decode_freq_table(b"\x00" * 256, (256,))
+        with self.assertRaises(ValueError):
+            entropy.decode_freq_table(b"\x01" * 10, (256,))
+        # legacy planes without freq_bytes still decode
+        codes = rng.integers(0, 256, (2, 32, 32), dtype=np.uint8)
+        stream, planes = entropy.encode_codes_conditional(
+            codes, compact_tables=False)
+        self.assertTrue(all(p["freq_bytes"] is None for p in planes))
+        back = entropy.decode_codes_conditional(
+            stream, planes, codes.shape)
+        self.assertTrue(np.array_equal(back, codes))
+
     def test_preregistered_gate_bench(self):
         proc = subprocess.run(
             [sys.executable, "benchmarks/conditional_rans_bench.py"],
@@ -84,6 +114,11 @@ class ConditionalRansTests(unittest.TestCase):
         self.assertLessEqual(indep["conditional_selector_bytes"],
                              indep["independent_bytes"]
                              + len(indep["modes"]))
+        for key in ("correlated", "spatial", "both"):
+            m = result[key]
+            self.assertTrue(m["exact_roundtrip"])
+            self.assertLessEqual(m["conditional_selector_bytes"],
+                                 0.99 * m["noncompact_selector_bytes"])
         spat = result["spatial"]
         self.assertTrue(spat["exact_roundtrip"])
         self.assertIn(2, spat["modes"])

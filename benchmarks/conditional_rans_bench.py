@@ -1,10 +1,12 @@
 """Conditional vs independent rANS payload (synthetic, no GO).
 
 Gates pre-registered in docs/decisions/2026-12-17-conditional-
-rans-preregistration.md and 2026-12-17-spatial-rans-preregistration.md:
-cross-stage-correlated and spatial-correlated payloads each
-<= 0.85x independent; independent control <= independent + 1
-byte/plane; exact roundtrip (quality identical).
+rans-preregistration.md, 2026-12-17-spatial-rans-preregistration.md
+and 2026-12-17-compact-freq-tables-preregistration.md:
+cross-stage/spatial payloads <= 0.85x independent; compact-table
+selector <= 0.99x non-compact on correlated/spatial/both;
+independent control <= independent + 1 byte/plane; exact
+roundtrip (quality identical).
 Prints JSON; exits 1 if the gate fails.
 """
 import json
@@ -45,6 +47,18 @@ def spatial(rng, stages=4, shape=(512, 512)):
     return np.stack(planes)
 
 
+def both(rng, stages=4, shape=(512, 512)):
+    """Both correlations: stage 0 spatial copy-left p=0.75; stages
+    > 0 copy prev stage p=0.6 else a fresh spatial plane."""
+    planes = [spatial(rng, stages=1, shape=shape)[0]]
+    for _ in range(stages - 1):
+        fresh = spatial(rng, stages=1, shape=shape)[0]
+        keep = rng.random(shape) < 0.6
+        planes.append(np.where(keep, planes[-1],
+                               fresh).astype(np.uint8))
+    return np.stack(planes)
+
+
 def independent(rng, stages=4, shape=(512, 512)):
     return np.stack([_skewed(rng, shape) for _ in range(stages)])
 
@@ -56,6 +70,9 @@ def measure(codes):
         "independent_bytes": entropy.codes_payload_bytes(codes),
         "conditional_selector_bytes":
             entropy.conditional_payload_bytes(codes),
+        "noncompact_selector_bytes":
+            entropy.conditional_payload_bytes(
+                codes, compact_tables=False),
         "modes": [p["mode"] for p in planes],
         "exact_roundtrip": bool(np.array_equal(back, codes)),
     }
@@ -66,6 +83,7 @@ def main():
     corr = measure(correlated(rng))
     spat = measure(spatial(rng))
     indep = measure(independent(rng))
+    both_m = measure(both(rng))
     gate = (
         corr["exact_roundtrip"] and spat["exact_roundtrip"]
         and indep["exact_roundtrip"]
@@ -75,9 +93,14 @@ def main():
         <= 0.85 * spat["independent_bytes"]
         and 2 in spat["modes"]
         and indep["conditional_selector_bytes"]
-        <= indep["independent_bytes"] + len(indep["modes"]))
+        <= indep["independent_bytes"] + len(indep["modes"])
+        and both_m["exact_roundtrip"]
+        and all(m["conditional_selector_bytes"]
+                <= 0.99 * m["noncompact_selector_bytes"]
+                for m in (corr, spat, both_m)))
     print(json.dumps({"correlated": corr, "spatial": spat,
-                      "independent": indep, "gate_pass": gate},
+                      "independent": indep, "both": both_m,
+                      "gate_pass": gate},
                      indent=2))
     return 0 if gate else 1
 
