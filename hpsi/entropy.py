@@ -219,6 +219,28 @@ def decode_fp16_split(stream, lengths, freq_lo, freq_hi, shape):
 # docs/decisions/2026-12-17-conditional-rans-preregistration.md.
 N_CONTEXTS = 32
 
+@lru_cache(maxsize=8)
+def _conditional_tables(freq_bytes: bytes):
+    """Per-context (freq, cum, slot->symbol LUT) for a (32,256) table.
+
+    Conditional/spatial decoders rebuilt 32x4096-slot LUTs on every
+    call, dominating small-plane latency (~5us/symbol vs ~0.3 for the
+    cached independent decoder). Keyed by freq bytes, so a mutated
+    table keys differently and never poisons; output bit-identical.
+    """
+    freq = np.frombuffer(freq_bytes, dtype="<u2").reshape(N_CONTEXTS, 256)
+    tables = []
+    for k in range(N_CONTEXTS):
+        f = [int(v) for v in freq[k]]
+        c = [int(v) for v in _cum(freq[k])]
+        lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
+        for sym in range(256):
+            if f[sym]:
+                lut[c[sym]:c[sym + 1]] = sym
+        tables.append((f, c, [int(v) for v in lut]))
+    return tuple(tables)
+
+
 
 def _ctx_of(prev_flat: np.ndarray) -> np.ndarray:
     return (prev_flat >> 3).astype(np.int64)
@@ -274,16 +296,8 @@ def decode_plane_conditional(stream, freq, prev):
     if freq.shape != (N_CONTEXTS, 256) or \
             (freq.sum(axis=1) != FREQ_TOTAL).any():
         raise ValueError("freq must be (32,256), rows summing to total")
-    ctx = _ctx_of(prev_flat)
-    tables = []
-    for k in range(N_CONTEXTS):
-        f = [int(v) for v in freq[k]]
-        c = [int(v) for v in _cum(freq[k])]
-        lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
-        for s in range(256):
-            if f[s]:
-                lut[c[s]:c[s + 1]] = s
-        tables.append((f, c, [int(v) for v in lut]))
+    ctx = _ctx_of(prev_flat).tolist()
+    tables = _conditional_tables(freq.astype("<u2").tobytes())
     x = int.from_bytes(stream[:4], "little")
     pos = 4
     out = np.empty(prev_flat.size, dtype=np.uint8)
@@ -329,18 +343,10 @@ def decode_plane_spatial(stream, freq, shape):
     if freq.shape != (N_CONTEXTS, 256) or \
             (freq.sum(axis=1) != FREQ_TOTAL).any():
         raise ValueError("freq must be (32,256), rows summing to total")
-    tables = []
-    for k in range(N_CONTEXTS):
-        f = [int(v) for v in freq[k]]
-        c = [int(v) for v in _cum(freq[k])]
-        lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
-        for s in range(256):
-            if f[s]:
-                lut[c[s]:c[s + 1]] = s
-        tables.append((f, c, [int(v) for v in lut]))
+    tables = _conditional_tables(freq.astype("<u2").tobytes())
     x = int.from_bytes(stream[:4], "little")
     pos = 4
-    out = np.empty(m * n, dtype=np.uint8)
+    out = bytearray(m * n)
     for i in range(m * n):
         ctx = (int(out[i - 1]) >> 3) if i % n else 0
         f, c, lut = tables[ctx]
@@ -355,7 +361,7 @@ def decode_plane_spatial(stream, freq, shape):
             pos += 1
     if pos != len(stream):
         raise ValueError("trailing bytes in spatial rANS stream")
-    return out.reshape(m, n)
+    return np.frombuffer(bytes(out), dtype=np.uint8).reshape(m, n).copy()
 
 
 # --- Spatial (above-neighbor) conditional rANS --------------------------
@@ -385,18 +391,10 @@ def decode_plane_spatial_above(stream, freq, shape):
     if freq.shape != (N_CONTEXTS, 256) or \
             (freq.sum(axis=1) != FREQ_TOTAL).any():
         raise ValueError("freq must be (32,256), rows summing to total")
-    tables = []
-    for k in range(N_CONTEXTS):
-        f = [int(v) for v in freq[k]]
-        c = [int(v) for v in _cum(freq[k])]
-        lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
-        for s in range(256):
-            if f[s]:
-                lut[c[s]:c[s + 1]] = s
-        tables.append((f, c, [int(v) for v in lut]))
+    tables = _conditional_tables(freq.astype("<u2").tobytes())
     x = int.from_bytes(stream[:4], "little")
     pos = 4
-    out = np.empty(m * n, dtype=np.uint8)
+    out = bytearray(m * n)
     for i in range(m * n):
         ctx = (int(out[i - n]) >> 3) if i >= n else 0
         f, c, lut = tables[ctx]
@@ -411,7 +409,7 @@ def decode_plane_spatial_above(stream, freq, shape):
             pos += 1
     if pos != len(stream):
         raise ValueError("trailing bytes in spatial-above rANS stream")
-    return out.reshape(m, n)
+    return np.frombuffer(bytes(out), dtype=np.uint8).reshape(m, n).copy()
 
 
 
