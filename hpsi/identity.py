@@ -32,8 +32,10 @@ def duplicate_name_message(name: str) -> str:
             "one name belongs to one parameter")
 
 
-RESERVED_NAMES = ("hpsi.experimental.manifest",
-                  "hpsi.provenance.envelope")
+EXPERIMENTAL_MANIFEST_NAME = "hpsi.experimental.manifest"
+PROVENANCE_ENVELOPE_NAME = "hpsi.provenance.envelope"
+RESERVED_NAMES = (EXPERIMENTAL_MANIFEST_NAME,
+                  PROVENANCE_ENVELOPE_NAME)
 
 
 def reserved_name_message(name: str) -> str:

@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from hpsi import provenance
+from hpsi import identity, provenance
 from hpsi.provenance import (
     ProvenanceError,
     ProvenancePolicy,
@@ -166,6 +166,16 @@ class ProvenanceTests(unittest.TestCase):
                 dst, self.trusted, self.policy)
             self.assertEqual(signed["tensor_count"], 3)
 
+    def test_sign_refuses_provenance_envelope_name(self):
+        # Issue #134: pin each reserved name's signing behavior.
+        # The experimental manifest binds (test above); the
+        # provenance envelope name is refused, never re-signed.
+        tensors = _tensors() + [TensorInput(
+            identity.PROVENANCE_ENVELOPE_NAME, (4,), "u8",
+            b"\x01\x02\x03\x04")]
+        with self.assertRaises(ProvenanceError):
+            provenance.sign_container_tensors(tensors, self.keys)
+
     def test_sign_container_file_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = Path(tmp) / "a.hpsi", Path(tmp) / "b.hpsi"
@@ -196,6 +206,24 @@ class ProvenanceFailClosedTests(unittest.TestCase):
                     {"kind": provenance.ENVELOPE_KIND, "version": 1,
                      "algorithm": "ed25519+mldsa65", "manifest": {},
                      "signatures": [{}, {}]}, ())
+
+    def test_reserved_name_constants_pinned(self):
+        # Issue #134: explicit names, order-independent refusal set.
+        self.assertEqual(identity.EXPERIMENTAL_MANIFEST_NAME,
+                         "hpsi.experimental.manifest")
+        self.assertEqual(identity.PROVENANCE_ENVELOPE_NAME,
+                         "hpsi.provenance.envelope")
+        self.assertEqual(
+            set(identity.RESERVED_NAMES),
+            {identity.EXPERIMENTAL_MANIFEST_NAME,
+             identity.PROVENANCE_ENVELOPE_NAME})
+        self.assertEqual(provenance.PROVENANCE_TENSOR_NAME,
+                         identity.PROVENANCE_ENVELOPE_NAME)
+        self.assertEqual(
+            provenance._SIGNING_REFUSED_RESERVED_NAMES,
+            frozenset({identity.PROVENANCE_ENVELOPE_NAME}))
+        self.assertNotIn(identity.EXPERIMENTAL_MANIFEST_NAME,
+                         provenance._SIGNING_REFUSED_RESERVED_NAMES)
 
     def test_hybrid_policy_rejects_single_algorithm_config(self):
         with self.assertRaises(ValueError):
