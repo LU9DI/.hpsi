@@ -1,0 +1,104 @@
+{
+  "baseline_eager_rss_current_bytes": [
+    135618560,
+    135790592
+  ],
+  "bench": "benchmarks/lazy_loader_rss_subprocess_bench.py (PR #143)",
+  "budget_bytes": 7158896,
+  "caveat": "Real container, loader mechanism only: evidences bounded-RAM in-place block access with identical streamed output. Not whole-model quality, not G0/G9/GO evidence by itself.",
+  "container": {
+    "blocks": 545,
+    "bytes": 114584508,
+    "location": "outside Git (local checkpoint)",
+    "name": "hpsi-predictive-alloc34.hpsi",
+    "payload_bytes": 114542348,
+    "sha256": "c4f11a1e2fbf490a43e8f06fcc5bb7a065b28ff398cb4b43015b8fb18111d67f",
+    "tensors": 131
+  },
+  "date": "2026-12-17",
+  "dense_reconstructed_bytes": 0,
+  "final_go": "BLOCKED",
+  "g9": "NOT_APPROVED",
+  "gate": "PASS both runs (pre-registered #143: hash identical, peak<=budget=payload/16, dense=0, saving>=payload/4)",
+  "hash_identical_eager_vs_lazy": true,
+  "lazy_peak_resident_bytes": 7158848,
+  "lazy_rss_current_bytes": [
+    28766208,
+    28766208
+  ],
+  "main_verified": "10dbbb7a82441e25c978c66370928d5f78a650b1 (#144 merge; #140/#141/#143/#144 merged)",
+  "output_sha256": "1c40621a5d260007d7b730efac02681f973d106cfb31178b0d686166e0305e5d",
+  "rss_diff_saving_bytes": [
+    106852352,
+    107024384
+  ],
+  "rss_saving_fraction_of_payload": [
+    0.9328632934956074,
+    0.9343652008949563
+  ],
+  "runs": [
+    {
+      "blocks": 545,
+      "budget_bytes": 7158896,
+      "container": "hpsi-predictive-alloc34.hpsi (outside Git)",
+      "container_bytes": 114584508,
+      "eager": {
+        "dense_reconstructed_bytes": 0,
+        "mode": "eager",
+        "payload_bytes": 114542348,
+        "peak_resident_bytes": 114542348,
+        "rss_current_bytes": 135618560,
+        "rss_peak_bytes": 135761920,
+        "sha256": "1c40621a5d260007d7b730efac02681f973d106cfb31178b0d686166e0305e5d"
+      },
+      "gate_pass": true,
+      "hash_identical": true,
+      "lazy": {
+        "dense_reconstructed_bytes": 0,
+        "mode": "lazy",
+        "payload_bytes": 114542348,
+        "peak_resident_bytes": 7158848,
+        "rss_current_bytes": 28766208,
+        "rss_peak_bytes": 28540928,
+        "sha256": "1c40621a5d260007d7b730efac02681f973d106cfb31178b0d686166e0305e5d"
+      },
+      "payload_bytes": 114542348,
+      "platform": "linux",
+      "rss_saving_bytes": 106852352,
+      "rss_saving_fraction_of_payload": 0.9328632934956074,
+      "tensors": 131
+    },
+    {
+      "blocks": 545,
+      "budget_bytes": 7158896,
+      "container": "hpsi-predictive-alloc34.hpsi (outside Git)",
+      "container_bytes": 114584508,
+      "eager": {
+        "dense_reconstructed_bytes": 0,
+        "mode": "eager",
+        "payload_bytes": 114542348,
+        "peak_resident_bytes": 114542348,
+        "rss_current_bytes": 135790592,
+        "rss_peak_bytes": 136024064,
+        "sha256": "1c40621a5d260007d7b730efac02681f973d106cfb31178b0d686166e0305e5d"
+      },
+      "gate_pass": true,
+      "hash_identical": true,
+      "lazy": {
+        "dense_reconstructed_bytes": 0,
+        "mode": "lazy",
+        "payload_bytes": 114542348,
+        "peak_resident_bytes": 7158848,
+        "rss_current_bytes": 28766208,
+        "rss_peak_bytes": 28585984,
+        "sha256": "1c40621a5d260007d7b730efac02681f973d106cfb31178b0d686166e0305e5d"
+      },
+      "payload_bytes": 114542348,
+      "platform": "linux",
+      "rss_saving_bytes": 107024384,
+      "rss_saving_fraction_of_payload": 0.9343652008949563,
+      "tensors": 131
+    }
+  ],
+  "schema": "hpsi.lazy_loader_rss_subprocess.v1"
+}
