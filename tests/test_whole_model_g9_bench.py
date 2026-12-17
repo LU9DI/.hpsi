@@ -49,5 +49,24 @@ class TestWholeModelG9Verdict(unittest.TestCase):
         self.assertEqual(bench.SEED, 20261217)
 
 
+class TestWorkflowSourceRunsRealBench(unittest.TestCase):
+    """Regression guard (2026-12-17): the published workflow once only
+    ran these unit tests, so no whole-model JSON was ever generated.
+    The docs/ci source of truth must keep the fixture download (pinned
+    revision + SHA-256) and the bench invocation that emits the JSON."""
+
+    def test_docs_ci_workflow_measures_whole_model(self):
+        yml = (ROOT / "docs" / "ci" / "whole-model-g9.yml").read_text()
+        for needle in (
+            "workflow_dispatch",
+            "e93a9faa9c77e5d09219f6c868bfc7a1bd65593c",
+            "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd",
+            "benchmarks/whole_model_g9_bench.py --mode all",
+            "--out whole_model_g9.json",
+            "if-no-files-found: error",
+        ):
+            self.assertIn(needle, yml)
+
+
 if __name__ == "__main__":
     unittest.main()

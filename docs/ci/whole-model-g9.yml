@@ -1,3 +1,8 @@
+# Source of truth for .github/workflows/whole-model-g9.yml — publish this
+# file verbatim through the GitHub web UI (connector push to workflows
+# returns 403). A workflow that only runs the unit tests does NOT
+# generate the whole-model JSON: the fixture download + bench steps
+# below are the measurement. Manual/opt-in only, no GO.
 name: whole-model-g9
 # Paired whole-model objective test (G9 evidence, no GO). Downloads the
 # canonical public Pythia-70m-deduped fixture at the pinned revision
@@ -7,18 +12,20 @@ name: whole-model-g9
 # standard public-repo Actions minutes.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "benchmarks/whole_model_g9_bench.py"
-      - "tests/test_whole_model_g9_bench.py"
-      - ".github/workflows/whole-model-g9.yml"
-      - "docs/decisions/2026-12-17-whole-model-g9-ci-preregistration.md"
+permissions:
+  contents: read
+concurrency:
+  group: whole-model-g9-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   whole-model:
+    if: github.event_name == 'workflow_dispatch' && github.repository_owner == github.actor
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -41,10 +48,13 @@ jobs:
             --tokenizer-file /tmp/fixture/tokenizer.json \
             --workdir /tmp/hpsi-whole-model-g9 \
             --out whole_model_g9.json --threads 4
+      - name: Show metrics JSON in log
+        if: always()
+        run: cat whole_model_g9.json
       - name: Upload metrics JSON
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: whole-model-g9-metrics
           path: whole_model_g9.json
-          if-no-files-found: warn
+          if-no-files-found: error
