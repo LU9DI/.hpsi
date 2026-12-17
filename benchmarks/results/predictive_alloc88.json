@@ -1,0 +1,82 @@
+{
+  "experiment": "alloc88 head Hessian refit same bytes, selected by CAL_B, fresh EVAL_Z3/Z4, not G0, no GO",
+  "g0_approved": false,
+  "cycle": 88,
+  "selected": "refine_cal_s1.5_d3.0",
+  "variants": {
+    "base": {
+      "cal_b_ppl": 3.897355079650879,
+      "cal_b_nll": 1.3602981567382812
+    },
+    "refine_cal_s1.5_d3.0": {
+      "cal_b_ppl": 3.8674213886260986,
+      "cal_b_nll": 1.3525879383087158
+    },
+    "refine_cal8_s1.5_d3.0": {
+      "cal_b_ppl": 3.8674607276916504,
+      "cal_b_nll": 1.3525981903076172
+    },
+    "refine_cal8_s2.5_d2.5": {
+      "cal_b_ppl": 3.8899848461151123,
+      "cal_b_nll": 1.3584052324295044
+    }
+  },
+  "thresholds": {
+    "min_whole_compression": 4.0,
+    "max_each_slice_degradation": 0.05,
+    "max_pooled_degradation": 0.05,
+    "max_spread_pp": 0.03
+  },
+  "inputs": {
+    "eval_z3_harbour": {
+      "text_sha256": "ba2a64a0f314aedbf4c7484d4939836a05b976b188ef0d24e76a594558a456f3",
+      "token_ids_sha256": "1e8baef2588c499e2e7f367fc5d8291c7125af88b7bec2c78fddebd84ae1991f",
+      "tokens": 512
+    },
+    "eval_z4_desert": {
+      "text_sha256": "e67f8bb165d9de9529653f9b335dc1d68620a3c54f5b56de65399ca3bbaf96bd",
+      "token_ids_sha256": "acee382491fc2b3b427ae0227f096d349f53760f3056075dc22ed4b076cb1b2a",
+      "tokens": 512
+    }
+  },
+  "fixture": {
+    "size": 166029852,
+    "sha256": "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd"
+  },
+  "slices": {
+    "eval_z3_harbour": {
+      "tokens": 512,
+      "fp16_ppl": 2.1544542431458154,
+      "fp16_nll": 0.767537440041693,
+      "ppl": 2.133527994155884,
+      "nll": 0.7577769756317139,
+      "degradation": -0.009713016211184922
+    },
+    "eval_z4_desert": {
+      "tokens": 512,
+      "fp16_ppl": 2.000665986574877,
+      "fp16_nll": 0.693480118417424,
+      "ppl": 2.056670904159546,
+      "nll": 0.7210886478424072,
+      "degradation": 0.027993137265530654
+    }
+  },
+  "pooled_degradation": 0.008963970399546328,
+  "spread": 0.037706153476715576,
+  "container_bytes": 40692982,
+  "whole_model_compression": 4.08006107785367,
+  "linears_payload_bytes": 10770109,
+  "embeddings_payload_bytes": 29800448,
+  "dense_bytes_materialized": 0,
+  "manifest_kind": "experimental-pipeline-v4",
+  "checks": {
+    "whole_compression_ok": true,
+    "each_slice_ppl_ok": true,
+    "pooled_ppl_ok": true,
+    "spread_ok": false,
+    "no_dense_ok": true,
+    "exact_roundtrip_ok": true
+  },
+  "verdict": "FALHOU",
+  "note": "first run aborted on slice-length assert before any Z3/Z4 measurement; container written by that run measured here with corrected repeat count, selection unchanged"
+}

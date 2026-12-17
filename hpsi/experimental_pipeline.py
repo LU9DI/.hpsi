@@ -36,6 +36,8 @@ MANIFEST_KIND = "experimental-pipeline-v1"
 MANIFEST_KIND_V2 = "experimental-pipeline-v2"
 MANIFEST_KIND_V3 = "experimental-pipeline-v3"  # + rANS entropy-coded codes
 MANIFEST_KIND_V4 = "experimental-pipeline-v4"  # + byte-split rANS scales/codebooks
+MANIFEST_KIND_V5 = "experimental-pipeline-v5"  # + low-rank head correction
+HEAD_CORRECTION_NAMES = ("hpsi.head_correction.a", "hpsi.head_correction.b")
 # The manifest is JSON metadata, not payload: cap it like the CLI
 # inspect --json output (16 MiB, far above any current artifact --
 # the measured Pythia-70m manifest is kilobytes) and refuse by
@@ -94,6 +96,7 @@ class EncodedModel:
     residual: tuple | None = None  # fp16 QKV names; None = all QKV
     entropy_codes: bool = False  # rANS-code code planes in container
     entropy_aux: bool = False  # + byte-split rANS scales/codebooks (v4)
+    head_correction: tuple | None = None  # (A vocab x r, B r x hidden) fp16
     _entropy_cache: dict = field(default_factory=dict, repr=False)
     provenance_overhead_bytes: int = 0  # set by signed write_encoded
 
@@ -178,7 +181,10 @@ class EncodedModel:
 
     @property
     def embeddings_payload_bytes(self) -> int:
-        return int(sum(_embed_payload(r) for r in self.embed_reps.values()))
+        total = sum(_embed_payload(r) for r in self.embed_reps.values())
+        if self.head_correction is not None:
+            total += sum(a.nbytes for a in self.head_correction)
+        return int(total)
 
 
 def _ln(x, w, b):
@@ -276,11 +282,15 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None):
     if capture is not None:
         capture["embed_out.weight"] = h
     if head is not None:
-        rep, stats = head
+        rep, stats = head[:2]
         x = np.ascontiguousarray(h, np.float32)
-        if isinstance(rep, codec.IntRepresentation):
-            return codec.int_kernel(x, rep)
-        return codec.scaled_additive_kernel(x, rep, stats)
+        logits = (codec.int_kernel(x, rep)
+                  if isinstance(rep, codec.IntRepresentation)
+                  else codec.scaled_additive_kernel(x, rep, stats))
+        if len(head) > 2 and head[2] is not None:
+            A, B = head[2]
+            logits = logits + (x @ B.T) @ A.T
+        return logits
     return h @ raw["embed_out.weight"].astype(np.float32).T
 
 
@@ -343,9 +353,17 @@ def quantize_model_embeddings(model, head_moments, *, bits=EMBED_BITS,
     """Upgrade a loaded v1 model to v2 EncodedModel: INT-quantize the
     fp16 embeddings (head weighted by CAL ``head_moments``), keep the
     already-coded linears and remaining raw tensors untouched."""
-    encoded = EncodedModel(reps=dict(model.reps), layers=model.layers,
-                           stages=model.manifest["stages"], group=group,
-                           residual=tuple(model.manifest["residual"]))
+    kind = model.manifest.get("kind")
+    encoded = EncodedModel(
+        reps=dict(model.reps), layers=model.layers,
+        stages=model.manifest["stages"], group=group,
+        residual=tuple(model.manifest["residual"]),
+        entropy_codes=kind in (MANIFEST_KIND_V3, MANIFEST_KIND_V4) or (
+            kind == MANIFEST_KIND_V5
+            and model.manifest.get("entropy", {}).get("codes", False)),
+        entropy_aux=kind == MANIFEST_KIND_V4 or (
+            kind == MANIFEST_KIND_V5
+            and model.manifest.get("entropy", {}).get("aux", False)))
     encoded.embed_reps[EMBED_NAMES[0]] = codec.quantize_int(
         model.raw[EMBED_NAMES[0]], bits, group=group)
     encoded.embed_reps[EMBED_NAMES[1]] = codec.train_scaled_additive(
@@ -358,6 +376,35 @@ def quantize_model_embeddings(model, head_moments, *, bits=EMBED_BITS,
     return encoded
 
 
+def head_lowrank_correction(weights, rep, moments, rank):
+    """Weighted low-rank residual correction for the coded head.
+
+    Encode-side only (starts from dense weights): residual
+    R = W - decode(rep); minimise ||(R - A B) diag(w)||_F with
+    w = sqrt(moments/mean(moments)) via SVD of R diag(w).
+    Returns (A, B) fp16; inference computes logits += (h B^T) A^T
+    without materialising the dense head or residual.
+    """
+    if type(rank) is not int or rank < 1:
+        raise ValueError("head correction rank must be a positive int")
+    W = np.asarray(weights, np.float32)
+    if W.ndim != 2 or tuple(W.shape) != tuple(rep.shape):
+        raise ValueError("head weights shape must match head rep shape")
+    if rank > min(W.shape):
+        raise ValueError("head correction rank exceeds head shape")
+    m = np.asarray(moments, np.float64)
+    if m.shape != (W.shape[1],) or not np.isfinite(m).all() or (m <= 0).any():
+        raise ValueError("head moments must be positive finite per hidden unit")
+    residual = W - codec.decode_scaled_additive_reference(rep)
+    w = np.sqrt(m / m.mean())
+    u, sv, vt = np.linalg.svd(residual * w[None, :], full_matrices=False)
+    A = (u[:, :rank] * sv[:rank][None, :]).astype(np.float16)
+    B = (vt[:rank] / w[None, :]).astype(np.float16)
+    if not (np.isfinite(A).all() and np.isfinite(B).all()):
+        raise ValueError("head correction factors are non-finite in fp16")
+    return A, B
+
+
 def _embed_spec(rep) -> dict:
     if isinstance(rep, codec.IntRepresentation):
         return {"kind": "int", "shape": list(rep.shape),
@@ -368,9 +415,11 @@ def _embed_spec(rep) -> dict:
 
 def _manifest(encoded: EncodedModel) -> dict:
     return {
-        "kind": (MANIFEST_KIND_V4 if encoded.entropy_aux else
-                 MANIFEST_KIND_V3 if encoded.entropy_codes else
-                 MANIFEST_KIND_V2 if encoded.embed_reps else MANIFEST_KIND),
+        "kind": (MANIFEST_KIND_V5 if encoded.head_correction is not None
+                 else MANIFEST_KIND_V4 if encoded.entropy_aux
+                 else MANIFEST_KIND_V3 if encoded.entropy_codes
+                 else MANIFEST_KIND_V2 if encoded.embed_reps
+                 else MANIFEST_KIND),
         "layers": encoded.layers,
         "stages": encoded.stages, "group": encoded.group,
         "residual": list(encoded.effective_residual),
@@ -392,6 +441,13 @@ def _manifest(encoded: EncodedModel) -> dict:
                        for name, rep in sorted(encoded.embed_reps.items())},
         "raw": {name: list(arr.shape)
                 for name, arr in sorted(encoded.raw.items())},
+        **({"entropy": {"codes": encoded.entropy_codes,
+                         "aux": encoded.entropy_aux},
+            "head_correction": {
+            "rank": int(encoded.head_correction[0].shape[1]),
+            "shape": [int(encoded.head_correction[0].shape[0]),
+                      int(encoded.head_correction[1].shape[1])]}}
+           if encoded.head_correction is not None else {}),
     }
 
 
@@ -399,19 +455,40 @@ _DERIVED_SUFFIXES = ("codes", "codes_rans", "codes_freq", "codebooks",
                      "codebooks_rans", "scales", "scales_rans", "packed")
 
 
-def _identity_claims(coded, embeddings, raw):
+def _identity_claims(coded, embeddings, raw, head_correction=False):
     """R-2 claims: reserved names + one logical name per identity
     section + derived tensor names claimed by exactly one identity."""
     claims = [(MANIFEST_NAME, "reserved:manifest"),
               (_provenance.PROVENANCE_TENSOR_NAME, "reserved:provenance")]
-    for section, names in (("coded", coded), ("embeddings", embeddings),
-                           ("raw", raw)):
+    sections = [("coded", coded), ("embeddings", embeddings),
+                ("raw", raw)]
+    if head_correction:
+        sections.append(("head_correction", HEAD_CORRECTION_NAMES))
+    for section, names in sections:
         for name in names:
             claims.append((name, f"{section}:{name}"))
             if section != "raw":
                 for suffix in _DERIVED_SUFFIXES:
                     claims.append((f"{name}.{suffix}", f"{section}:{name}"))
     return claims
+
+
+def _validate_head_correction(correction, embed_reps) -> None:
+    if correction is None:
+        return
+    if not isinstance(correction, tuple) or len(correction) != 2:
+        raise ValueError("malformed experimental manifest: "
+                         "head_correction must be an (A, B) tuple")
+    A, B = correction
+    head = embed_reps.get(EMBED_NAMES[1]) if isinstance(embed_reps, dict) else None
+    if head is None or not all(
+            isinstance(a, np.ndarray) and a.dtype == np.dtype(np.float16)
+            and a.ndim == 2 and np.isfinite(a).all() for a in (A, B)) \
+            or A.shape[0] != head.shape[0] or B.shape[1] != head.shape[1] \
+            or A.shape[1] != B.shape[0] or not 1 <= A.shape[1] <= B.shape[1]:
+        raise ValueError("malformed experimental manifest: "
+                         "head_correction factors must be finite fp16 "
+                         "(vocab x r, r x hidden) matching the coded head")
 
 
 def _validate_encoded_identity(encoded: EncodedModel) -> None:
@@ -442,7 +519,9 @@ def _validate_encoded_identity(encoded: EncodedModel) -> None:
     if encoded.residual is not None:
         identity.check_unique_names(encoded.residual)
     identity.check_identity_claims(_identity_claims(
-        encoded.reps, encoded.embed_reps, encoded.raw))
+        encoded.reps, encoded.embed_reps, encoded.raw,
+        encoded.head_correction is not None))
+    _validate_head_correction(encoded.head_correction, encoded.embed_reps)
     # Round 46: coded embeddings are both-or-none on load (round 44)
     # but write_encoded accepted one/foreign embedding and produced
     # a container load_encoded then refused. Mirror load here,
@@ -594,6 +673,7 @@ def write_encoded(path, encoded: EncodedModel, *,
                   else encoded.residual),
         entropy_codes=encoded.entropy_codes,
         entropy_aux=encoded.entropy_aux,
+        head_correction=encoded.head_correction,
         _entropy_cache=encoded._entropy_cache,
         provenance_overhead_bytes=encoded.provenance_overhead_bytes)
     _validate_encoded_identity(encoded)
@@ -654,6 +734,11 @@ def write_encoded(path, encoded: EncodedModel, *,
                 np.ascontiguousarray(rep.codebooks).tobytes()))
         tensors.append(TensorInput(f"{name}.scales", rep.scales.shape, "f16",
                                    np.ascontiguousarray(rep.scales).tobytes()))
+    if encoded.head_correction is not None:
+        for name, arr in zip(HEAD_CORRECTION_NAMES,
+                             encoded.head_correction):
+            tensors.append(TensorInput(name, arr.shape, "f16",
+                                       np.ascontiguousarray(arr).tobytes()))
     for name, arr in sorted(encoded.raw.items()):
         tensors.append(TensorInput(name, arr.shape, "f16",
                                    np.ascontiguousarray(arr).tobytes()))
@@ -708,6 +793,7 @@ class ExperimentalModel:
     stored_linears_payload_bytes: int | None = None  # entropy containers
     provenance_manifest: dict | None = None  # set only when verified
     provenance_overhead_bytes: int = 0  # envelope+directory delta
+    head_correction: tuple | None = None  # (A, B) float32, v5
 
     @property
     def linears_payload_bytes(self) -> int:
@@ -724,8 +810,11 @@ class ExperimentalModel:
     @property
     def embeddings_payload_bytes(self) -> int:
         if self.embed_reps:
-            return int(sum(_embed_payload(r)
-                           for r in self.embed_reps.values()))
+            total = sum(_embed_payload(r)
+                        for r in self.embed_reps.values())
+            if self.head_correction is not None:
+                total += sum(a.size * 2 for a in self.head_correction)
+            return int(total)
         return int(sum(self.raw[n].size * 2 for n in EMBED_NAMES))
 
     def linear(self, name, x):
@@ -740,7 +829,7 @@ class ExperimentalModel:
         head = self.embed_reps.get(EMBED_NAMES[1])
         return _forward(self.linear, self.raw, self.layers, ids,
                         embed=_EmbedLookup(embed) if embed else None,
-                        head=(head, self.stats) if head else None)
+                        head=(head, self.stats, self.head_correction) if head else None)
 
     def perplexity(self, ids):
         ids = _validate_ids(ids, min_len=2)
@@ -809,6 +898,31 @@ def _check_manifest_specs(manifest) -> None:
     # silently undercounts the honest payload. Fail closed on any
     # mismatch (writer invariant, not a new criterion).
     kind = manifest.get("kind")
+    correction = manifest.get("head_correction")
+    if (correction is not None) != (kind == MANIFEST_KIND_V5):
+        bad("head_correction present iff manifest kind is v5")
+    entropy_flags = manifest.get("entropy")
+    if (entropy_flags is not None) != (kind == MANIFEST_KIND_V5):
+        bad("entropy flags present iff manifest kind is v5")
+    if entropy_flags is not None and (
+            type(entropy_flags) is not dict
+            or set(entropy_flags) != {"codes", "aux"}
+            or type(entropy_flags.get("codes")) is not bool
+            or type(entropy_flags.get("aux")) is not bool
+            or (entropy_flags["aux"] and not entropy_flags["codes"])):
+        bad("entropy flags spec")
+    if correction is not None:
+        if type(correction) is not dict or set(correction) != {"rank", "shape"} \
+                or type(correction.get("rank")) is not int \
+                or not int_list(correction.get("shape")) \
+                or len(correction["shape"]) != 2 \
+                or correction["shape"][0] < 1 or correction["shape"][1] < 1 \
+                or not 1 <= correction["rank"] <= correction["shape"][1]:
+            bad("head_correction spec")
+        head_spec = manifest.get("embeddings", {}).get(EMBED_NAMES[1])
+        if not isinstance(head_spec, dict) or \
+                head_spec.get("shape") != correction["shape"]:
+            bad("head_correction shape must match coded head shape")
     if kind == MANIFEST_KIND and manifest.get("embeddings"):
         bad("v1 manifest must not code embeddings")
     # Round 44: the both-embeddings check sat only on v2, so a v3/v4
@@ -826,9 +940,12 @@ def _check_manifest_specs(manifest) -> None:
                 or any(type(spec.get(k)) is not int
                        for k in ("dim", "group", "stages")):
             bad(f"coded spec for {name!r}")
-        if ("entropy_lengths" in spec) != (kind in (
-                MANIFEST_KIND_V3, MANIFEST_KIND_V4)) or (
-                "aux_lengths" in spec) != (kind == MANIFEST_KIND_V4):
+        want_codes = kind in (MANIFEST_KIND_V3, MANIFEST_KIND_V4) or (
+            kind == MANIFEST_KIND_V5 and entropy_flags["codes"])
+        want_aux = kind == MANIFEST_KIND_V4 or (
+            kind == MANIFEST_KIND_V5 and entropy_flags["aux"])
+        if ("entropy_lengths" in spec) != want_codes or (
+                "aux_lengths" in spec) != want_aux:
             bad(f"coded spec entropy/aux vs manifest kind for {name!r}")
         for key in ("entropy_lengths", "codes_shape",
                     "scales_shape", "codebooks_shape"):
@@ -950,14 +1067,16 @@ def load_encoded(path, *, provenance_policy=None,
             reader.read_tensor(MANIFEST_NAME))
         _check_manifest_schema(manifest, len(reader.tensors))
         if manifest.get("kind") not in (MANIFEST_KIND, MANIFEST_KIND_V2,
-                                        MANIFEST_KIND_V3, MANIFEST_KIND_V4):
+                                        MANIFEST_KIND_V3, MANIFEST_KIND_V4,
+                                        MANIFEST_KIND_V5):
             raise ValueError(f"unknown manifest kind {manifest.get('kind')!r}")
         # R-2 (D-15AC G2): one logical name, one identity section;
         # derived tensor names claimed by exactly one identity;
         # reserved names never a logical identity. Order-invariant.
         identity.check_identity_claims(_identity_claims(
             manifest.get("coded", {}), manifest.get("embeddings", {}),
-            manifest.get("raw", {})))
+            manifest.get("raw", {}),
+            manifest.get("head_correction") is not None))
         # R-2b closure: duplicate residual entries rejected, not
         # masked by set(); exact duplicate-name whole message.
         identity.check_unique_names(manifest.get("residual", []))
@@ -968,7 +1087,9 @@ def load_encoded(path, *, provenance_policy=None,
         reps = {}
         stored_payload = 0
         aux_freqs = None
-        if manifest["kind"] == MANIFEST_KIND_V4:
+        if manifest["kind"] == MANIFEST_KIND_V4 or (
+                manifest["kind"] == MANIFEST_KIND_V5
+                and manifest["entropy"]["aux"]):
             aux_freqs = []
             for freq_name in AUX_FREQ_NAMES:
                 expected.add(freq_name)
@@ -1069,6 +1190,25 @@ def load_encoded(path, *, provenance_policy=None,
             raw[name] = np.frombuffer(
                 reader.read_tensor(name), dtype=np.float16
             ).reshape(desc.shape).copy().astype(np.float32)
+        head_correction = None
+        if manifest.get("head_correction") is not None:
+            spec = manifest["head_correction"]
+            vocab, hidden = spec["shape"]
+            factors = []
+            for name, shape in zip(HEAD_CORRECTION_NAMES,
+                                   ((vocab, spec["rank"]),
+                                    (spec["rank"], hidden))):
+                expected.add(name)
+                desc = _manifest_tensor(reader, name)
+                if list(desc.shape) != list(shape) or desc.dtype != "f16":
+                    raise ValueError(
+                        f"{name}: shape/dtype mismatch with manifest")
+                factors.append(np.frombuffer(
+                    reader.read_tensor(name), dtype=np.float16
+                ).reshape(desc.shape).copy().astype(np.float32))
+            if not all(np.isfinite(a).all() for a in factors):
+                raise ValueError("head_correction factors are non-finite")
+            head_correction = tuple(factors)
         if names != expected:
             raise ValueError(
                 f"container tensors != manifest: {sorted(names ^ expected)}")
@@ -1082,7 +1222,11 @@ def load_encoded(path, *, provenance_policy=None,
                 residual | (qkv & set(reps)) != qkv or \
                 not residual <= set(raw):
             raise ValueError("manifest residual/coded QKV partition invalid")
-        if manifest["kind"] in (MANIFEST_KIND_V3, MANIFEST_KIND_V4):
+        entropy_stored = manifest["kind"] in (MANIFEST_KIND_V3,
+                                              MANIFEST_KIND_V4) or (
+            manifest["kind"] == MANIFEST_KIND_V5
+            and manifest["entropy"]["codes"])
+        if entropy_stored:
             stored_payload += sum(raw[n].size * 2 for n in residual)
         return ExperimentalModel(
             reps=reps, raw=raw, embed_reps=embed_reps,
@@ -1090,9 +1234,8 @@ def load_encoded(path, *, provenance_policy=None,
             container_bytes=path.stat().st_size,
             residual=tuple(sorted(residual)),
             stored_linears_payload_bytes=(stored_payload
-                                          if manifest["kind"] in
-                                          (MANIFEST_KIND_V3, MANIFEST_KIND_V4)
-                                          else None),
+                                          if entropy_stored else None),
+            head_correction=head_correction,
             provenance_manifest=provenance_manifest,
             provenance_overhead_bytes=provenance_overhead)
 
