@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "lossless_exact": true,
+  "rows": [
+    {
+      "mode": "conditional",
+      "symbols": 4096,
+      "cold_ns_per_symbol": 5294.2,
+      "warm_ns_per_symbol": 458.8
+    },
+    {
+      "mode": "spatial_left",
+      "symbols": 4096,
+      "cold_ns_per_symbol": 4525.3,
+      "warm_ns_per_symbol": 533.6
+    },
+    {
+      "mode": "spatial_above",
+      "symbols": 4096,
+      "cold_ns_per_symbol": 4491.3,
+      "warm_ns_per_symbol": 522.5
+    }
+  ],
+  "note": "not G9 evidence; G9 NOT_APPROVED, FINAL_GO BLOCKED"
+}
