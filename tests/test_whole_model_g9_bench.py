@@ -82,6 +82,25 @@ class TestStageMs(unittest.TestCase):
         out = bench.stage_summary([1.0], [1.5])
         self.assertEqual(out["other_ms_median"], 0.0)
 
+    def test_timed_buckets_count_calls_without_keyerror(self):
+        # Regression: _STAGE once initialized "rans_calls" while the
+        # bucket is "rans_decode", so _timed raised
+        # KeyError: 'rans_decode_calls' on the first decode in CI.
+        saved = dict(bench._STAGE)
+        try:
+            for bucket in ("rans_decode", "kernel"):
+                # Do not create the counter here: a missing
+                # "<bucket>_calls" key is exactly the bug.
+                calls_before = bench._STAGE.get(bucket + "_calls", 0)
+                self.assertEqual(
+                    bench._timed(bucket, lambda: 42)(), 42)
+                self.assertEqual(bench._STAGE[bucket + "_calls"],
+                                 calls_before + 1)
+                self.assertGreaterEqual(bench._STAGE[bucket + "_s"], 0.0)
+        finally:
+            bench._STAGE.clear()
+            bench._STAGE.update(saved)
+
     def test_bench_emits_stage_ms(self):
         src = (ROOT / "benchmarks/whole_model_g9_bench.py").read_text()
         for needle in ("stage_ms", "rans_decode_ms",

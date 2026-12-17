@@ -37,7 +37,8 @@ REPEATS = 3
 # Stage timing (Gemini request 2026-12-17): where does compressed time
 # go -- rANS decode (load) vs kernel lookup/matmul (forward) vs other?
 # Wrappers only accumulate perf_counter deltas; numerics untouched.
-_STAGE = dict(rans_decode_s=0.0, kernel_s=0.0, rans_calls=0, kernel_calls=0)
+_STAGE = dict(rans_decode_s=0.0, kernel_s=0.0,
+              rans_decode_calls=0, kernel_calls=0)
 
 
 def _timed(bucket, fn):
