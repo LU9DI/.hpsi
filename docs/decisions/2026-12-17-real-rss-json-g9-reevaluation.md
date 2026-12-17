@@ -45,3 +45,22 @@ evidences the loader mechanism, not whole-model quality, not
 trillion-parameter local execution, and not the formal G9/GO
 decision package (owner decision). G9: NOT_APPROVED.
 FINAL_GO: BLOCKED.
+
+## Formal verdict record (post-429 reinforcement)
+
+Published after a GitHub 429 interrupted the follow-up; verified
+live 2026-12-17 that PR #146 (this JSON + doc + arithmetic test)
+and PR #147 (compact freq tables) are merged on main, open PRs
+only stale stacked #137/#121. The reinforcement pins the exact
+published values in CI (`test_exact_published_values_and_verdict`):
+eager RSS 135,618,560 / 135,790,592 bytes, lazy RSS 28,766,208 /
+28,766,208 bytes, saving 106,852,352 / 107,024,384 bytes
+(~107 MB, 0.9329 / 0.9344 of payload), lazy peak resident
+7,158,848 <= budget 7,158,896, dense_reconstructed = 0, streamed
+output SHA-256 identical eager vs lazy (`1c40621a...5e5d`).
+
+Formal verdict, unchanged: **G9: NOT_APPROVED. FINAL_GO:
+BLOCKED.** This evidence closes only the synthetic-only RSS
+objection; it is not whole-model quality evidence and does not
+approve G9 or GO. Only Lucas (owner) can approve GO. No vocab
+pruning, license, or release decision is made here.
