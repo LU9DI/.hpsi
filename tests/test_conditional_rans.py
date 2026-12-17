@@ -1,0 +1,75 @@
+"""Conditional cross-stage rANS: pre-registered gate 2026-12-17.
+
+Lossless (quality identical by construction), selector never worse
+than independent + 1 byte/plane, correlated payload <= 0.85x.
+Synthetic only, no G0/GO claim.
+"""
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+try:
+    import numpy as np
+    from hpsi import entropy
+except ImportError:
+    np = None
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@unittest.skipIf(np is None, "numpy not installed")
+class ConditionalRansTests(unittest.TestCase):
+    def test_roundtrip_edge_cases(self):
+        rng = np.random.default_rng(3)
+        cases = [
+            np.zeros((3, 17, 19), np.uint8),
+            rng.integers(0, 256, (4, 64, 64), dtype=np.uint8),
+            np.full((2, 1, 1), 7, np.uint8),
+            np.tile(np.arange(256, dtype=np.uint8), (3, 4, 1)),
+        ]
+        for codes in cases:
+            stream, planes = entropy.encode_codes_conditional(codes)
+            back = entropy.decode_codes_conditional(
+                stream, planes, codes.shape)
+            self.assertTrue(np.array_equal(back, codes))
+
+    def test_tiny_plane_selector_avoids_table_overhead(self):
+        rng = np.random.default_rng(5)
+        codes = rng.integers(0, 8, (3, 8, 8), dtype=np.uint8)
+        _, planes = entropy.encode_codes_conditional(codes)
+        self.assertEqual([p["mode"] for p in planes], [0, 0, 0])
+        self.assertLessEqual(
+            entropy.conditional_payload_bytes(codes),
+            entropy.codes_payload_bytes(codes) + 3)
+
+    def test_bad_conditional_stream_rejected(self):
+        rng = np.random.default_rng(9)
+        prev = rng.integers(0, 256, (32, 32), dtype=np.uint8)
+        codes = prev.copy()
+        stream, freq = entropy.encode_plane_conditional(codes, prev)
+        with self.assertRaises(ValueError):
+            entropy.decode_plane_conditional(stream[:-1], freq, prev)
+        with self.assertRaises(ValueError):
+            entropy.decode_plane_conditional(stream + b"\x00", freq, prev)
+
+    def test_preregistered_gate_bench(self):
+        proc = subprocess.run(
+            [sys.executable, "benchmarks/conditional_rans_bench.py"],
+            cwd=ROOT, capture_output=True, text=True, timeout=600)
+        print(proc.stdout)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        result = json.loads(proc.stdout)
+        self.assertTrue(result["gate_pass"])
+        corr, indep = result["correlated"], result["independent"]
+        self.assertTrue(corr["exact_roundtrip"])
+        self.assertLessEqual(corr["conditional_selector_bytes"],
+                             0.85 * corr["independent_bytes"])
+        self.assertLessEqual(indep["conditional_selector_bytes"],
+                             indep["independent_bytes"]
+                             + len(indep["modes"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

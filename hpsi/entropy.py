@@ -197,3 +197,137 @@ def decode_fp16_split(stream, lengths, freq_lo, freq_hi, shape):
     b = np.empty(2 * size, dtype=np.uint8)
     b[0::2], b[1::2] = lo, hi
     return np.frombuffer(b.tobytes(), dtype=np.float16).reshape(shape).copy()
+
+
+# --- Conditional (cross-stage) rANS -------------------------------------
+# Stage s coded conditioned on stage s-1's code at the same position
+# (context = prev >> 3, 32 contexts). Lossless: quality identical by
+# construction. Opt-in; not wired into the container writer. See
+# docs/decisions/2026-12-17-conditional-rans-preregistration.md.
+N_CONTEXTS = 32
+
+
+def _ctx_of(prev_flat: np.ndarray) -> np.ndarray:
+    return (prev_flat >> 3).astype(np.int64)
+
+
+def encode_plane_conditional(codes, prev):
+    """rANS-encode ``codes`` conditioned on ``prev`` (same shape).
+    Returns (stream, freq (32,256) uint16)."""
+    flat = np.asarray(codes, dtype=np.uint8).ravel()
+    prev_flat = np.asarray(prev, dtype=np.uint8).ravel()
+    if flat.size == 0 or flat.shape != prev_flat.shape:
+        raise ValueError("codes/prev must be non-empty, same shape")
+    ctx = _ctx_of(prev_flat)
+    freq = np.zeros((N_CONTEXTS, 256), dtype=np.uint16)
+    for k in range(N_CONTEXTS):
+        sel = flat[ctx == k]
+        if sel.size:
+            freq[k] = quantize_freq(np.bincount(sel, minlength=256))
+        else:  # unused context: valid table, never referenced
+            freq[k, 0] = FREQ_TOTAL
+    tables = [([int(v) for v in freq[k]],
+               [int(v) for v in _cum(freq[k])])
+              for k in range(N_CONTEXTS)]
+    out = bytearray()
+    x = _STATE_LOW
+    for i in range(flat.size - 1, -1, -1):
+        f, c = tables[ctx[i]]
+        s = int(flat[i])
+        fs = f[s]
+        x_max = ((_STATE_LOW >> FREQ_BITS) << 8) * fs
+        while x >= x_max:
+            out.append(x & 0xFF)
+            x >>= 8
+        x = ((x // fs) << FREQ_BITS) + (x % fs) + c[s]
+    return x.to_bytes(4, "little") + bytes(out[::-1]), freq
+
+
+def decode_plane_conditional(stream, freq, prev):
+    """Inverse of encode_plane_conditional; size from ``prev``."""
+    prev_flat = np.asarray(prev, dtype=np.uint8).ravel()
+    freq = np.asarray(freq)
+    if len(stream) < 4 or prev_flat.size == 0:
+        raise ValueError("stream too short / empty prev")
+    if freq.shape != (N_CONTEXTS, 256) or \
+            (freq.sum(axis=1) != FREQ_TOTAL).any():
+        raise ValueError("freq must be (32,256), rows summing to total")
+    ctx = _ctx_of(prev_flat)
+    tables = []
+    for k in range(N_CONTEXTS):
+        f = [int(v) for v in freq[k]]
+        c = [int(v) for v in _cum(freq[k])]
+        lut = np.zeros(FREQ_TOTAL, dtype=np.uint8)
+        for s in range(256):
+            if f[s]:
+                lut[c[s]:c[s + 1]] = s
+        tables.append((f, c, [int(v) for v in lut]))
+    x = int.from_bytes(stream[:4], "little")
+    pos = 4
+    out = np.empty(prev_flat.size, dtype=np.uint8)
+    for i in range(prev_flat.size):
+        f, c, lut = tables[ctx[i]]
+        slot = x & (FREQ_TOTAL - 1)
+        s = lut[slot]
+        out[i] = s
+        x = f[s] * (x >> FREQ_BITS) + slot - c[s]
+        while x < _STATE_LOW:
+            if pos >= len(stream):
+                raise ValueError("truncated conditional rANS stream")
+            x = (x << 8) | stream[pos]
+            pos += 1
+    if pos != len(stream):
+        raise ValueError("trailing bytes in conditional rANS stream")
+    return out
+
+
+def encode_codes_conditional(codes):
+    """Encode (stages,m,n) codes; per plane picks independent vs
+    conditional-on-previous by total bytes incl. tables + 1 mode byte.
+    Returns (stream, planes) where planes is a list of dicts
+    {mode: 0|1, length, freq}. Payload never exceeds independent
+    coding + 1 byte/plane."""
+    codes = np.asarray(codes, dtype=np.uint8)
+    if codes.ndim != 3 or codes.size == 0:
+        raise ValueError("codes must be non-empty (stages, m, n)")
+    streams, planes = [], []
+    for s in range(codes.shape[0]):
+        stream, freq = encode_plane(codes[s])
+        best = (len(stream) + freq.nbytes, 0, stream, freq)
+        if s > 0:
+            cstream, cfreq = encode_plane_conditional(codes[s],
+                                                      codes[s - 1])
+            cand = (len(cstream) + cfreq.nbytes, 1, cstream, cfreq)
+            if cand[0] < best[0]:
+                best = cand
+        streams.append(best[2])
+        planes.append({"mode": best[1], "length": len(best[2]),
+                       "freq": best[3]})
+    return b"".join(streams), planes
+
+
+def decode_codes_conditional(stream, planes, shape):
+    """Inverse of encode_codes_conditional."""
+    stages, m, n = (int(v) for v in shape)
+    if len(planes) != stages or \
+            sum(p["length"] for p in planes) != len(stream):
+        raise ValueError("planes/stream do not match codes shape")
+    out, pos = [], 0
+    for s, p in enumerate(planes):
+        chunk = stream[pos:pos + p["length"]]
+        pos += p["length"]
+        if p["mode"] == 0:
+            plane = decode_plane(chunk, p["freq"], m * n)
+        elif p["mode"] == 1 and s > 0:
+            plane = decode_plane_conditional(chunk, p["freq"], out[-1])
+        else:
+            raise ValueError("bad plane mode")
+        out.append(plane.reshape(m, n))
+    return np.stack(out)
+
+
+def conditional_payload_bytes(codes) -> int:
+    """Stored bytes: streams + freq tables + 4-byte length + 1 mode
+    byte/plane (same length accounting as codes_payload_bytes)."""
+    stream, planes = encode_codes_conditional(codes)
+    return len(stream) + sum(p["freq"].nbytes + 5 for p in planes)
