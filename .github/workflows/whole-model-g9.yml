@@ -39,6 +39,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install bench dependencies
+        run: python3 -m pip install numpy
       - name: Run paired whole-model bench (no GO)
         env:
           HPSI_WHOLE_MODEL_SEED: ${{ inputs.seed }}
