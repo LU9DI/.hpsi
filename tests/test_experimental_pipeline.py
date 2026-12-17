@@ -1,11 +1,11 @@
-import sys, tempfile, unittest
+import math, sys, tempfile, unittest
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from hpsi import codec
 from hpsi.experimental_pipeline import (
-    STAGES, GROUP, encode_model, load_encoded, residual_names,
-    write_encoded)
+    PROFILE_BUCKETS, STAGES, GROUP, _gelu, encode_model, load_encoded,
+    residual_names, write_encoded)
 
 
 def synthetic_weights(seed=7):
@@ -83,6 +83,36 @@ class TestExperimentalPipeline(unittest.TestCase):
             np.testing.assert_allclose(y, ref, rtol=1e-4, atol=1e-4)
         self.assertEqual(
             int(self.model.stats.dense_weight_bytes_materialized), 0)
+
+    def test_gelu_vectorized_matches_exact_erf(self):
+        # Regression (2026-12-17): _gelu used np.vectorize(math.erf)
+        # (Python per element, dominated whole-model other). The
+        # vectorized Abramowitz-Stegun erf must stay within 1e-6
+        # of exact erf GELU and preserve dtype.
+        for dtype in (np.float32, np.float64):
+            x = np.linspace(-12, 12, 24001).astype(dtype)
+            exact = 0.5 * x.astype(np.float64) * (
+                1 + np.vectorize(math.erf)(
+                    x.astype(np.float64) / math.sqrt(2)))
+            got = _gelu(x)
+            self.assertEqual(got.dtype, dtype)
+            self.assertLessEqual(
+                float(np.max(np.abs(got.astype(np.float64) - exact))),
+                1e-6, dtype)
+        self.assertEqual(float(_gelu(np.array([0.0], np.float32))[0]), 0.0)
+
+    def test_forward_profile_subtimers_numerics_unchanged(self):
+        ids = np.arange(16) % 64
+        profile = {}
+        got = self.model.forward(ids, profile=profile)
+        np.testing.assert_array_equal(got, self.model.forward(ids))
+        # 1 layer: ln 2*1+1, rotary 2, gelu 1, embed 1, cast 2
+        # (embed rows + head matrix widening).
+        expected = dict(gelu=1, ln=3, rotary=2, embed=1, cast=2)
+        self.assertEqual(set(PROFILE_BUCKETS), set(expected))
+        for bucket, calls in expected.items():
+            self.assertEqual(profile[bucket + "_calls"], calls, bucket)
+            self.assertGreaterEqual(profile[bucket + "_s"], 0.0, bucket)
 
     def test_inference_end_to_end(self):
         ids = np.arange(16) % 64
