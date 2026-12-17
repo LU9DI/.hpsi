@@ -132,7 +132,8 @@ class TestStageMs(unittest.TestCase):
 
 class TestCanonicalResultJson(unittest.TestCase):
     """benchmarks/results/whole_model_g9.json: auditable record of CI
-    run 50149225030 (#156); unobtained artifact fields stay null."""
+    run 50174323559 (post-GELU, main bf4cee0); unobtained artifact
+    fields stay null, never invented."""
 
     def test_canonical_json_contract(self):
         row = json.loads((ROOT / "benchmarks/results/"
@@ -148,9 +149,33 @@ class TestCanonicalResultJson(unittest.TestCase):
             row["fixture_sha256"],
             "3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd")
         self.assertTrue(all(row["checks"].values()))
-        # honesty: not measured/obtained in that run, never invented
-        self.assertIsNone(row["compressed"]["stage_ms"])
+        # post-GELU rerun pins (verbatim log values, run 50174323559)
+        self.assertIn("50174323559", row["provenance"]["ci_run"])
+        self.assertEqual(row["latency_ratio"], 0.7486797933343218)
+        self.assertLess(row["latency_ratio"], 1.0)
+        self.assertEqual(row["ppl_degradation"], 0.02395264874017955)
+        self.assertEqual(row["baseline"]["latency_s_median"],
+                         2.265277533999992)
+        self.assertEqual(row["compressed"]["latency_s_median"],
+                         1.695967515999996)
+        self.assertEqual(row["baseline"]["peak_rss_bytes"], 1034989568)
+        self.assertEqual(row["compressed"]["peak_rss_bytes"], 670879744)
+        self.assertEqual(row["numeric_diff"]["top1_agreement"],
+                         0.93359375)
+        self.assertEqual(
+            row["metrics_sha256"],
+            "e7033c2faafae6cfc54bce4173550ef5ad8c118f711e92866b"
+            "38359d5f44373c")
+        stage = row["compressed"]["stage_ms"]
+        self.assertEqual(stage["kernel_lookup_matmul_ms_median"],
+                         1149.6659749999908)
+        self.assertEqual(stage["other_ms_median"], 546.3015410000053)
+        self.assertEqual(stage["gelu_ms_median"], 49.02821099997823)
+        self.assertEqual(stage["other_unattributed_ms_median"],
+                         463.1370830000491)
+        # honesty: artifact-only fields not obtained, never invented
         self.assertIsNone(row["container_sha256"])
+        self.assertIsNone(row["eval_ids_sha256"])
 
 
 if __name__ == "__main__":
