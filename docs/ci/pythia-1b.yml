@@ -14,6 +14,10 @@ on:
         type: choice
         options: [smoke, all]
         default: smoke
+      native_kernel:
+        description: "HPSI_NATIVE_KERNEL=1 opt-in native dispatch (041 prefill) for the compressed arm"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -34,9 +38,12 @@ jobs:
       - run: pip install "numpy>=1.26,<3" "cryptography>=51,<52"
       - name: Smoke (synthetic 1B geometry, no download)
         if: inputs.mode == 'smoke'
+        env:
+          HPSI_NATIVE_KERNEL: ${{ inputs.native_kernel && '1' || '' }}
         run: |
           python benchmarks/pythia_1b_bench.py --mode smoke \
             --workdir /tmp/hpsi-pythia-1b --out pythia_1b.json
+          python benchmarks/native_prefill_latency.py --quick
       - name: Download Apache-2.0 fixture to runner temp only
         if: inputs.mode == 'all'
         run: |
@@ -48,6 +55,8 @@ jobs:
           ls -l /tmp/fixture-1b; sha256sum /tmp/fixture-1b/*; free -m; nproc
       - name: Paired whole-model bench (baseline vs compressed)
         if: inputs.mode == 'all'
+        env:
+          HPSI_NATIVE_KERNEL: ${{ inputs.native_kernel && '1' || '' }}
         run: |
           python benchmarks/pythia_1b_bench.py --mode all \
             --model-file /tmp/fixture-1b/model.safetensors \

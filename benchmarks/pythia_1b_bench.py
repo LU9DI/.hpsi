@@ -23,7 +23,7 @@ G9 stays PASS_WITH_RESTRICTIONS, FINAL_GO BLOCKED, no release claim,
 no trillion-parameter claim.
 """
 from __future__ import annotations
-import argparse, hashlib, json, resource, struct, subprocess, sys, time
+import argparse, hashlib, json, os, resource, struct, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -126,15 +126,17 @@ def mode_encode(a):
 def mode_baseline(a):
     weights = load_safetensors(a.model_file)
     ids, _ = _ids(a.tokenizer_file)
+    profile = {}
     t = time.perf_counter()
     logits = P._forward(
         lambda name, x: x @ weights[name].T, weights,
-        GEOMETRY["num_hidden_layers"], ids,
+        GEOMETRY["num_hidden_layers"], ids, profile=profile,
         head_dim=GEOMETRY["head_dim"], rotary_dim=GEOMETRY["rotary_dim"])
     latency = time.perf_counter() - t
     ppl, nll = _ppl_from_logits(logits, ids)
     np.save(a.logits_out, logits[::127].astype(np.float32))
     result = dict(ppl=ppl, nll=nll, latency_s=latency,
+                  profile_s={k: profile[k] for k in sorted(profile)},
                   top1_sha256=hashlib.sha256(
                       logits.argmax(-1).astype(np.int64).tobytes()
                   ).hexdigest(),
@@ -151,12 +153,21 @@ def mode_compressed(a):
         raise ValueError(f"container geometry {model.head_dim}/"
                          f"{model.rotary_dim} != 256/64")
     ids, _ = _ids(a.tokenizer_file)
+    profile = {}
     t = time.perf_counter()
-    logits = model.forward(ids)
+    logits = model.forward(ids, profile=profile)
     latency = time.perf_counter() - t
     ppl, nll = _ppl_from_logits(logits, ids)
     np.save(a.logits_out, logits[::127].astype(np.float32))
     result = dict(ppl=ppl, nll=nll, latency_s=latency,
+                  # A/B arm label: native dispatch is opt-in via env
+                  # (batch>=8 prefill since the 041 wiring); the
+                  # sub-profile splits gelu/ln/attn/raw_matmul etc.
+                  # from coded-kernel time (latency - profile sum
+                  # is coded linears + head + overhead).
+                  native_kernel_env=os.environ.get(
+                      "HPSI_NATIVE_KERNEL", ""),
+                  profile_s={k: profile[k] for k in sorted(profile)},
                   linears_payload_bytes=int(model.linears_payload_bytes),
                   dense_bytes_materialized=int(
                       model.stats.dense_weight_bytes_materialized),

@@ -3733,7 +3733,7 @@ def scaled_additive_kernel(
     rep._validate()
     m, n = rep.shape
     _check_input(x, n)
-    if x.shape[0] == 1 and os.environ.get("HPSI_NATIVE_KERNEL") == "1":
+    if os.environ.get("HPSI_NATIVE_KERNEL") == "1":
         native = scaled_additive_native_kernel(x, rep, stats,
                                                limits=limits)
         if native is not None:
@@ -3743,19 +3743,33 @@ def scaled_additive_kernel(
     return scaled_additive_lookup_kernel(x, rep, stats, limits=limits)
 
 
-# -- opt-in native batch-1 kernel (Feature 036 wiring) -------------------
+# -- opt-in native kernel (036 decode + 041 prefill wiring) -------------
 # native/scaled_additive.c measured 1.24-10.86x vs the NumPy lookup at
 # batch 1 (benchmarks/results/feature036.md) but was never wired into
 # the production dispatch, leaving whole-model decode latency at the
-# NumPy rate (G9 restriction: 1.6612x). Opt-in only via
-# HPSI_NATIVE_KERNEL=1: compiles the in-repo C source with the system
-# cc on first use and caches per-representation contiguous codes +
-# fp32 codebooks/scales (one extra codes copy resident per rep while
-# enabled -- the RSS trade-off of the opt-in). Any failure (no cc, no
-# source, compile/load error) returns None and the caller falls back
-# to the NumPy kernel; batch > 1 never uses it (036: native loses).
-# Same codes/codebooks/scales and summation semantics up to fp32
-# reassociation; no format, rate or quality change.
+# NumPy rate (G9 restriction: 1.6612x). The chunked-dense prefill
+# variant (sa_dense_chunk, Feature 041) measured 1.19-14.94x vs the
+# NumPy lookup at batch 64 on every Pythia-410m shape, yet dispatch
+# still excluded batch > 1 -- so a 512-token prefill (Pythia-1B bench)
+# never reached native code at all. Opt-in only via
+# HPSI_NATIVE_KERNEL=1: batch 1 uses sa_kernel, batch >= 8 uses
+# sa_dense_chunk (transient row-chunk decode, <= 4 MiB, never the
+# whole dense weight; recorded as max_decoded_slab_bytes, dense
+# bytes stay 0), batch 2..7 stays NumPy (036/040: native loses or is
+# unmeasured there). Compiles the in-repo C source with the system cc
+# on first use -- with -fopenmp/-ffast-math/-march=native when the
+# compiler accepts them (the C OpenMP pragmas were previously inert
+# under plain -O3; -ffast-math reassociation measured rel err ~1e-7
+# in 041), falling back flag-set by flag-set to plain -O3 -- and
+# caches per-representation contiguous codes + fp32 codebooks/scales
+# (one extra codes copy resident per rep while enabled -- the RSS
+# trade-off of the opt-in). Any failure (no cc, no source,
+# compile/load error, missing symbol) returns None and the caller
+# falls back to the NumPy kernel. Same codes/codebooks/scales; no
+# format, rate or quality change.
+# Transient decoded row-chunk cap for native prefill (041 measured
+# chunk=256 rows / 1-4 MB); the chunk is also capped below m rows.
+NATIVE_DENSE_MAX_WBUF_BYTES = 4 * 1024**2
 _NATIVE_LIB = None
 _NATIVE_FAILED = False
 _NATIVE_REP_CACHE: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
@@ -3776,12 +3790,28 @@ def _native_lib():
             raise OSError("native source missing")
         out = Path(tempfile.mkdtemp(prefix="hpsi-native-")) / "sa.so"
         cc = os.environ.get("CC", "cc")
-        subprocess.run(
-            [cc, "-O3", "-shared", "-fPIC", str(src), "-o", str(out)],
-            check=True, capture_output=True, timeout=120)
+        # Best flags first; a compiler/arch without OpenMP or
+        # -march=native must degrade, not disable the kernel.
+        for flags in (["-O3", "-march=native", "-ffast-math", "-fopenmp"],
+                      ["-O3", "-ffast-math", "-fopenmp"],
+                      ["-O3"]):
+            try:
+                subprocess.run(
+                    [cc, *flags, "-shared", "-fPIC", str(src),
+                     "-o", str(out)],
+                    check=True, capture_output=True, timeout=120)
+                break
+            except Exception:
+                continue
+        else:
+            raise OSError("native compile failed")
         lib = ctypes.CDLL(str(out))
         lib.sa_kernel.argtypes = [ctypes.c_void_p] * 6 + [ctypes.c_int] * 7
         lib.sa_kernel.restype = None
+        if hasattr(lib, "sa_dense_chunk"):
+            lib.sa_dense_chunk.argtypes = ([ctypes.c_void_p] * 6
+                                           + [ctypes.c_int] * 8)
+            lib.sa_dense_chunk.restype = None
         _NATIVE_LIB = lib
     except Exception:
         _NATIVE_FAILED = True
@@ -3792,20 +3822,35 @@ def scaled_additive_native_kernel(
         x: np.ndarray, rep: ScaledAdditiveRepresentation,
         stats: KernelStats | None = None,
         *, limits: KernelLimits | None = None) -> np.ndarray | None:
-    """Native C batch-1 scaled-additive kernel, or None to fall back.
+    """Native C scaled-additive kernel, or None to fall back.
 
-    Validation, limits and stats accounting match the NumPy lookup
-    kernel; ``max_lookup_table_bytes`` records the native table.
+    Batch 1: lookup-table kernel (036). Batch >= 8: chunked-dense
+    prefill (041) decoding at most ``NATIVE_DENSE_MAX_WBUF_BYTES``
+    of transient row chunk at a time (and always < m rows, so the
+    full dense weight never exists; the chunk is recorded in
+    ``stats.max_decoded_slab_bytes`` like the slab kernel, and
+    ``dense_weight_bytes_materialized`` stays 0). Batch 2..7 and
+    any native failure return None for the NumPy path. Validation,
+    limits and stats accounting match the NumPy kernels.
     """
     rep._validate()
     m, n = rep.shape
     _check_input(x, n)
-    if x.shape[0] != 1:
+    batch = int(x.shape[0])
+    if batch != 1 and batch < 8:
         return None
-    _check_kernel_limits(limits, m, n, 1, stages=rep.stages)
+    _check_kernel_limits(limits, m, n, batch, stages=rep.stages)
     lib = _native_lib()
     if lib is None:
         return None
+    chunk = 0
+    if batch >= 8:
+        if not hasattr(lib, "sa_dense_chunk"):
+            return None
+        chunk = max(1, min(256, NATIVE_DENSE_MAX_WBUF_BYTES // (4 * n),
+                           m // 2))
+        if chunk >= m:
+            return None
     _peak_baseline = _start_peak(stats)
     cached = _NATIVE_REP_CACHE.get(rep)
     if cached is None:
@@ -3815,15 +3860,27 @@ def scaled_additive_native_kernel(
         _NATIVE_REP_CACHE[rep] = cached
     codes, cb, scales = cached
     x_c = np.ascontiguousarray(x, dtype=np.float32)
-    y = np.empty((1, m), dtype=np.float32)
+    y = np.empty((batch, m), dtype=np.float32)
     groups, k = n // rep.dim, int(rep.codebooks.shape[1])
-    table = np.empty(rep.stages * groups * k, dtype=np.float32)
-    lib.sa_kernel(x_c.ctypes.data, codes.ctypes.data, cb.ctypes.data,
-                  scales.ctypes.data, y.ctypes.data, table.ctypes.data,
-                  1, m, n, rep.dim, rep.group, rep.stages, k)
+    if batch == 1:
+        table = np.empty(rep.stages * groups * k, dtype=np.float32)
+        lib.sa_kernel(x_c.ctypes.data, codes.ctypes.data, cb.ctypes.data,
+                      scales.ctypes.data, y.ctypes.data, table.ctypes.data,
+                      1, m, n, rep.dim, rep.group, rep.stages, k)
+        if stats is not None:
+            stats.max_lookup_table_bytes = max(
+                stats.max_lookup_table_bytes, table.nbytes)
+    else:
+        wbuf = np.empty(chunk * n, dtype=np.float32)
+        lib.sa_dense_chunk(x_c.ctypes.data, codes.ctypes.data,
+                           cb.ctypes.data, scales.ctypes.data,
+                           y.ctypes.data, wbuf.ctypes.data,
+                           batch, m, n, rep.dim, rep.group,
+                           rep.stages, k, chunk)
+        if stats is not None:
+            stats.max_decoded_slab_bytes = max(
+                stats.max_decoded_slab_bytes, wbuf.nbytes)
     if stats is not None:
-        stats.max_lookup_table_bytes = max(
-            stats.max_lookup_table_bytes, table.nbytes)
         stats.groups_processed += groups
     _finish_peak(stats, _peak_baseline)
     return y
