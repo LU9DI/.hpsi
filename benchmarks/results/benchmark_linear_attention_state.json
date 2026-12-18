@@ -1,0 +1,39 @@
+{
+  "criteria": {
+    "C1_exactness_max_diff": {
+      "0.95": 4.440892098500626e-16,
+      "1.0": 2.220446049250313e-16
+    },
+    "C1_pass": true,
+    "C2": {
+      "breakeven_tokens": 33,
+      "dim": 64,
+      "kv_cache_bytes_fp16": 1048576,
+      "ratio": 0.0079498291015625,
+      "state_bytes_fp16": 8336,
+      "tokens": 4096
+    },
+    "C2_pass": true,
+    "C3_negative_confirmed": true,
+    "C3_softmax_rel_l2_error": 0.6356015934222992,
+    "C4": {
+      "dim": 64,
+      "kv_cache_bytes_fp16": 4096,
+      "ratio": 2.03515625,
+      "state_bytes_fp16": 8336,
+      "tokens": 16
+    },
+    "C4_negative_confirmed": true,
+    "C5": {
+      "bound_ok": true,
+      "state_norms": {
+        "0.9": 44.83798827264587,
+        "1.0": 443.78864969168086
+      }
+    },
+    "C5_pass": true,
+    "C6_fp16_state_rel_error_final_token": 0.002640919755168755
+  },
+  "downloaded_bytes": 0,
+  "synthetic": true
+}

@@ -1,0 +1,36 @@
+{
+  "label": "synthetic, seed 88, no model, no quality/PPL/latency claim",
+  "downloaded_bytes": 0,
+  "criteria": {
+    "C1_exactness_200_random_trees": true,
+    "C2_bitpacked_mask_lt_dense_over_4": true,
+    "C3_crossover_both_directions": true,
+    "C4_monte_carlo_within_0.08_of_analytic": true
+  },
+  "budget_121_b3": {
+    "tree_depth": 4,
+    "tree_nodes": 121,
+    "chain_depth": 120,
+    "mask_bytes_bitpacked": 1936,
+    "mask_bytes_dense_bool": 14641,
+    "chain_explicit_mask_bytes": 0
+  },
+  "low_top1_0.5_coverage_0.8": {
+    "tree_expected_emitted": 3.3616,
+    "chain_expected_emitted": 2.0,
+    "winner": "tree",
+    "monte_carlo_mean_emitted_4000": 3.3632
+  },
+  "high_top1_0.95_coverage_0.99": {
+    "tree_expected_emitted": 4.901,
+    "chain_expected_emitted": 19.9597,
+    "winner": "chain"
+  },
+  "negatives": [
+    "chain needs 0 explicit mask bytes; tree mask is pure overhead vs chain",
+    "equal node budget => tree is much shallower (depth 4 vs 120); high top-1 draft accuracy makes chain win by a wide margin",
+    "draft-tree generation cost, target forward cost per node and KV compaction cost are not modelled; no latency claim",
+    "greedy only; no sampling-distribution preservation claim",
+    "analytic model assumes independent per-level match probability"
+  ]
+}

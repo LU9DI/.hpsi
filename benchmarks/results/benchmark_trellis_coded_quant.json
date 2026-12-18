@@ -1,0 +1,42 @@
+{
+  "kind": "synthetic_benchmark_trellis_coded_quant",
+  "seed": 85,
+  "step": 0.0625,
+  "downloaded_bytes": 0,
+  "results": {
+    "gaussian_truncated": {
+      "n": 4096,
+      "tcq_mse": 0.0011980839872256551,
+      "baseline_equal_rate_mse": 0.001305743995683109,
+      "ratio_tcq_over_baseline": 0.917548915550532,
+      "unconstrained_fine_mse_7bit": 0.0003282003521319443,
+      "roundtrip_mse": 0.001198083987225656,
+      "bits_per_weight": 6
+    },
+    "laplace_truncated": {
+      "n": 4096,
+      "tcq_mse": 0.0012144098301581164,
+      "baseline_equal_rate_mse": 0.0013054141114523783,
+      "ratio_tcq_over_baseline": 0.9302870403377114,
+      "unconstrained_fine_mse_7bit": 0.0003251566263344179,
+      "roundtrip_mse": 0.0012144098301581174,
+      "bits_per_weight": 6
+    }
+  },
+  "brute_force_small": {
+    "n": 8,
+    "tcq_mse": 0.0019682008215408386,
+    "brute_force_mse": 0.0019682008215408386
+  },
+  "baseline_grid_negative": {
+    "baseline_mse": 0.0,
+    "tcq_mse": 0.001953125
+  },
+  "criteria": {
+    "C1_gaussian_ratio_le_0.95": true,
+    "C2_roundtrip_and_brute_force_exact": true,
+    "C3_honest_negatives": true
+  },
+  "verdict": "PASS",
+  "claims": "synthetic MSE only; no quality/PPL/latency/real-weight claim"
+}

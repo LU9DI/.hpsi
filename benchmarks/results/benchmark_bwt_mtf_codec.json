@@ -1,0 +1,43 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "note": "BWT+MTF+RLE preprocessing only; zlib shown as reference, not beaten on iid/random (honest negative)",
+  "results": [
+    {
+      "case": "structured_runs",
+      "raw_bytes": 16384,
+      "payload_bytes": 1801,
+      "ratio_vs_raw": 0.1099,
+      "zlib9_bytes_reference": 716,
+      "mtf_zero_fraction": 0.9459,
+      "exact_roundtrip": true
+    },
+    {
+      "case": "repeated_motif",
+      "raw_bytes": 16384,
+      "payload_bytes": 50,
+      "ratio_vs_raw": 0.0031,
+      "zlib9_bytes_reference": 54,
+      "mtf_zero_fraction": 0.9995,
+      "exact_roundtrip": true
+    },
+    {
+      "case": "iid_geometric_codes",
+      "raw_bytes": 16384,
+      "payload_bytes": 17394,
+      "ratio_vs_raw": 1.0616,
+      "zlib9_bytes_reference": 9659,
+      "mtf_zero_fraction": 0.0835,
+      "exact_roundtrip": true
+    },
+    {
+      "case": "uniform_random",
+      "raw_bytes": 16384,
+      "payload_bytes": 24542,
+      "ratio_vs_raw": 1.4979,
+      "zlib9_bytes_reference": 16395,
+      "mtf_zero_fraction": 0.0035,
+      "exact_roundtrip": true
+    }
+  ]
+}

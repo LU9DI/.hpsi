@@ -1,0 +1,55 @@
+{
+  "label": "synthetic only; no real weights; no quality/PPL/latency claim",
+  "downloaded_bytes": 0,
+  "rows": 64,
+  "cols": 256,
+  "bits": 4,
+  "group": 32,
+  "stored_bytes": 9232,
+  "bits_per_weight": 4.5078125,
+  "baseline": "symmetric int4 -7..7, group=32, fp16 scale (equal bytes)",
+  "op_counts_gaussian": {
+    "shift_adds": 16129,
+    "scale_multiplies": 512,
+    "dense_multiplies_baseline": 16384
+  },
+  "regimes": [
+    {
+      "regime": "laplace",
+      "pot_rel_mse": 0.02829056775388638,
+      "baseline_int4_rel_mse": 0.014625017643741401,
+      "ratio_pot_over_int4": 1.934395461464143,
+      "matvec_max_abs_diff": 1.2434497875801753e-14,
+      "certificate_max_abs_diff": 2.220446049250313e-15,
+      "nonzero_codes": 15872,
+      "total_codes": 16384
+    },
+    {
+      "regime": "uniform",
+      "pot_rel_mse": 0.03281757566259891,
+      "baseline_int4_rel_mse": 0.004750135559809083,
+      "ratio_pot_over_int4": 6.908766128753999,
+      "matvec_max_abs_diff": 7.105427357601002e-15,
+      "certificate_max_abs_diff": 1.1102230246251565e-15,
+      "nonzero_codes": 16254,
+      "total_codes": 16384
+    },
+    {
+      "regime": "gaussian",
+      "pot_rel_mse": 0.03264035378014784,
+      "baseline_int4_rel_mse": 0.00956311265696557,
+      "ratio_pot_over_int4": 3.4131516537529536,
+      "matvec_max_abs_diff": 1.0658141036401503e-14,
+      "certificate_max_abs_diff": 1.3322676295501878e-15,
+      "nonzero_codes": 16129,
+      "total_codes": 16384
+    }
+  ],
+  "criteria": {
+    "C1_laplace_pot_beats_int4": false,
+    "C2_uniform_expected_negative": true,
+    "C3_gaussian_expected_negative": true,
+    "C4_matvec_exact_and_multiplies": true,
+    "C5_certificate_exact": true
+  }
+}

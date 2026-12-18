@@ -1,0 +1,46 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "rows": 64,
+  "cols": 256,
+  "block": 16,
+  "keep": 4,
+  "criteria": {
+    "C1_smooth_ratio_lt_0.5": false,
+    "C2_iid_expected_negative_ratio_gt_1": true,
+    "C3_matvec_exact_lt_1e-9": true,
+    "C4_parseval_exact_lt_1e-9": true
+  },
+  "results": [
+    {
+      "regime": "smooth_ar1_rho0.95",
+      "dct_rel_mse": 0.04360844029676298,
+      "baseline_2bit_rel_mse": 0.03593136205029522,
+      "ratio_dct_over_baseline": 1.2136595388652873,
+      "stored_bytes": 6160,
+      "bits_per_weight": 3.0078125,
+      "matvec_vs_reconstructed_max_diff": 7.105427357601002e-15,
+      "parseval_certificate_max_diff": 2.6645352591003757e-15
+    },
+    {
+      "regime": "iid_gaussian",
+      "dct_rel_mse": 0.7493242978276843,
+      "baseline_2bit_rel_mse": 0.11567924055041612,
+      "ratio_dct_over_baseline": 6.477603883482523,
+      "stored_bytes": 6160,
+      "bits_per_weight": 3.0078125,
+      "matvec_vs_reconstructed_max_diff": 3.552713678800501e-15,
+      "parseval_certificate_max_diff": 5.329070518200751e-15
+    },
+    {
+      "regime": "high_frequency_alternating",
+      "dct_rel_mse": 0.9654709460611073,
+      "baseline_2bit_rel_mse": 0.016933833712836858,
+      "ratio_dct_over_baseline": 57.0143159802746,
+      "stored_bytes": 6160,
+      "bits_per_weight": 3.0078125,
+      "matvec_vs_reconstructed_max_diff": 2.6645352591003757e-15,
+      "parseval_certificate_max_diff": 2.842170943040401e-14
+    }
+  ]
+}
