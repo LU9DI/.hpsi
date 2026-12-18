@@ -97,8 +97,9 @@ class TestLicensingPolicy(unittest.TestCase):
         self.assertFalse(FINAL_LICENSE_ADOPTED)
         self.assertFalse(THIRD_PARTY_RELICENSED)
         self.assertEqual(QWEN25_7B_WEIGHTS_LICENSE, "Apache-2.0")
-        self.assertFalse((ROOT / "LICENSE").exists())
-        self.assertFalse((ROOT / "LICENSE.md").exists())
+        self.assertTrue((ROOT / "LICENSE").exists())
+        self.assertIn("dual", (ROOT / "LICENSE").read_text().lower())
+        self.assertIn("pending legal", (ROOT / "LICENSE").read_text().lower())
 
     def test_external_code_closed_only_reports_and_ideas(self):
         self.assertFalse(EXTERNAL_CODE_CONTRIBUTIONS_OPEN)

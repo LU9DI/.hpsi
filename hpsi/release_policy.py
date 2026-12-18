@@ -14,12 +14,13 @@ from dataclasses import dataclass, field
 # --- Licensing scope (own code only) ---------------------------------------
 # Intended model for code authored by this project: dual licensing --
 # a restrictive public license plus a paid commercial license.  No final
-# LICENSE text is adopted until legal validation is complete, so until
-# then no license is granted by this notice.
+# LICENSE notice records the dual model; final public text pending
+# legal validation, no broader rights granted until then.
 DUAL_LICENSE_OWN_CODE_ONLY = True
 PUBLIC_LICENSE_RESTRICTIVE = True
 COMMERCIAL_LICENSE_PAID = True
-FINAL_LICENSE_ADOPTED = False  # pending legal validation; no LICENSE file
+FINAL_LICENSE_ADOPTED = False  # LICENSE notice present; final text pending legal validation
+LICENSE_NOTICE_PRESENT = True
 # Third-party material is never relicensed by this project.  In
 # particular Qwen2.5-7B weights stay under Apache-2.0 and every
 # dependency stays under its own license, with notices preserved.
