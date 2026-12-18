@@ -80,8 +80,8 @@ BLOCKED until a separate decision.
 
 ## Workflow (isolated, manual only)
 
-Source: `docs/ci/pythia-1b.yml`, published verbatim to
-`.github/workflows/pythia-1b.yml` through the web UI (connector push
+Source: `docs/ci/pythia-1b.yml`, published verbatim as the
+pythia-1b workflow under .github/workflows/ through the web UI (connector push
 to workflows returns 403, same blocker as whole-model-g9).
 `workflow_dispatch` only, owner-only guard, `permissions:
 contents: read`, no secrets, concurrency group, timeout 120 min.
