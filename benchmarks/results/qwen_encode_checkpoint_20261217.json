@@ -1,0 +1,1 @@
+{"downloaded_bytes": 0, "gate": "resume encodes only remaining, skipped digest-verified, manifest byte-identical", "interrupt_after": 100, "manifest_identical_to_uninterrupted": true, "reencoded_already_done": 0, "resume_encoded": 96, "resume_skipped_verified": 100, "synthetic_only": true, "tensors": 196, "verdict": "PASSOU"}
