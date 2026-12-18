@@ -1,0 +1,51 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "hidden": 64,
+  "tokens": 512,
+  "rho": 0.82,
+  "seed": 20261218,
+  "plan_0.99": {
+    "dim": 23,
+    "dim_fraction": 0.359375,
+    "retained_energy": 0.9902914687827284,
+    "rel_frobenius_error": 0.09853187919283167,
+    "max_token_rms_rel_deviation": 0.029101393140858363
+  },
+  "plan_0.999": {
+    "dim": 35,
+    "dim_fraction": 0.546875,
+    "retained_energy": 0.9991143898212164,
+    "rel_frobenius_error": 0.029759203261923533,
+    "max_token_rms_rel_deviation": 0.002843605754924783
+  },
+  "isotropic_negative_0.99": {
+    "dim": 63,
+    "dim_fraction": 0.984375
+  },
+  "shift_negative": {
+    "retained_energy": 0.0014431963653945752,
+    "guard_refused": true
+  },
+  "storage_synthetic_geometry": {
+    "geo_hidden": 1024,
+    "geo_dim": 368,
+    "linear_params_per_dim": 421888,
+    "fixed_params": 50000000,
+    "before_bytes": 964026624,
+    "after_bytes": 411263232,
+    "basis_bytes": 753664,
+    "ratio": 0.4266098277385335,
+    "residual_touching_only_ratio": 0.3602472694174757
+  },
+  "checks": {
+    "C1_dim_fraction": true,
+    "C2_retained": true,
+    "C3_frobenius_identity": true,
+    "C4_isotropic_negative": true,
+    "C5_shift_negative": true,
+    "C6_storage_ratio": true,
+    "C7_max_dim_refusal": true
+  },
+  "all_checks_pass": true
+}

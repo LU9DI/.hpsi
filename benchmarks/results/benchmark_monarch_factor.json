@@ -1,0 +1,178 @@
+{
+  "evidence": "synthetic, labelled; planted Monarch + Gaussian, seed 20261218, fp16 accounting",
+  "downloaded_bytes": 0,
+  "criteria_predeclared": {
+    "C1_planted64_rel_error<=": 1e-12,
+    "C2_planted64_geometry": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "C3_planted64_storage_ratio<=": 0.26,
+    "C4_noise_sigma0.01_error_at_target0.02<=": 0.02,
+    "C5_noise_sigma0.05_refused_at_target": 0.02,
+    "C6_gaussian64_refused_at_targets": [
+      0.0,
+      0.1
+    ],
+    "C7_gaussian64_accepted_at_target": 0.8,
+    "C8_matvec_max_diff<=": 1e-09
+  },
+  "checks": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "C5": true,
+    "C6": true,
+    "C7": true,
+    "C8": true
+  },
+  "all_criteria_pass": true,
+  "results": {
+    "planted_monarch_64x64": {
+      "target": 0.0,
+      "accepted": true,
+      "geometry_pqst": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "rel_error_exact": 2.7910984939450044e-16,
+      "stored_values": 1024,
+      "storage_bytes": 2064,
+      "dense_bytes": 8192,
+      "storage_ratio": 0.251953125
+    },
+    "matvec_max_diff_vs_planted_dense": 7.105427357601002e-15,
+    "certificate_diff": 0.0,
+    "planted_monarch_32x64": {
+      "target": 0.0,
+      "accepted": true,
+      "geometry_pqst": [
+        4,
+        8,
+        8,
+        8
+      ],
+      "rel_error_exact": 2.3160690911022056e-16,
+      "stored_values": 768,
+      "storage_bytes": 1552,
+      "dense_bytes": 4096,
+      "storage_ratio": 0.37890625
+    },
+    "planted64_plus_noise_sigma_0.01": [
+      {
+        "target": 0.0,
+        "accepted": false,
+        "refusal": "no Monarch geometry meets target 0 with storage < dense; best candidate geometry (p,q,s,t)=(2, 32, 32, 2) exact rel_error=0.00500015"
+      },
+      {
+        "target": 0.02,
+        "accepted": true,
+        "geometry_pqst": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "rel_error_exact": 0.008772240980836905,
+        "stored_values": 1024,
+        "storage_bytes": 2064,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.251953125
+      },
+      {
+        "target": 0.1,
+        "accepted": true,
+        "geometry_pqst": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "rel_error_exact": 0.008772240980836905,
+        "stored_values": 1024,
+        "storage_bytes": 2064,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.251953125
+      }
+    ],
+    "planted64_plus_noise_sigma_0.05": [
+      {
+        "target": 0.0,
+        "accepted": false,
+        "refusal": "no Monarch geometry meets target 0 with storage < dense; best candidate geometry (p,q,s,t)=(2, 32, 32, 2) exact rel_error=0.0256954"
+      },
+      {
+        "target": 0.02,
+        "accepted": false,
+        "refusal": "no Monarch geometry meets target 0.02 with storage < dense; best candidate geometry (p,q,s,t)=(2, 32, 32, 2) exact rel_error=0.0256954"
+      },
+      {
+        "target": 0.1,
+        "accepted": true,
+        "geometry_pqst": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "rel_error_exact": 0.04539800906661445,
+        "stored_values": 1024,
+        "storage_bytes": 2064,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.251953125
+      }
+    ],
+    "gaussian_64x64_negative": [
+      {
+        "target": 0.0,
+        "accepted": false,
+        "refusal": "no Monarch geometry meets target 0 with storage < dense; best candidate geometry (p,q,s,t)=(2, 32, 32, 2) exact rel_error=0.33177"
+      },
+      {
+        "target": 0.1,
+        "accepted": false,
+        "refusal": "no Monarch geometry meets target 0.1 with storage < dense; best candidate geometry (p,q,s,t)=(2, 32, 32, 2) exact rel_error=0.33177"
+      },
+      {
+        "target": 0.5,
+        "accepted": true,
+        "geometry_pqst": [
+          2,
+          32,
+          16,
+          4
+        ],
+        "rel_error_exact": 0.45873047061467026,
+        "stored_values": 3072,
+        "storage_bytes": 6160,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.751953125
+      },
+      {
+        "target": 0.8,
+        "accepted": true,
+        "geometry_pqst": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "rel_error_exact": 0.7825409500752263,
+        "stored_values": 1024,
+        "storage_bytes": 2064,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.251953125
+      }
+    ],
+    "declared_geometry_arithmetic_4096": {
+      "dense_bytes_fp16": 33554432,
+      "monarch_bytes_fp16_incl_header": 1048592,
+      "ratio": 0.0312504768371582
+    }
+  }
+}

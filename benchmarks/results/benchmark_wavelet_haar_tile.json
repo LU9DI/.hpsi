@@ -1,0 +1,110 @@
+{
+  "evidence": "synthetic_labeled",
+  "seed": 20261218,
+  "tile_codes": 65536,
+  "row_len": 256,
+  "levels": 6,
+  "downloaded_bytes": 0,
+  "results": {
+    "constant": {
+      "mode": "sparse_gap",
+      "encoded_bytes": 1051,
+      "ratio": 0.016,
+      "zero_detail_fraction": 1.0,
+      "sizes": {
+        "raw": 65562,
+        "varint": 65562,
+        "sparse": 9114,
+        "sparse_gap": 1051
+      },
+      "exact": true
+    },
+    "piecewise32": {
+      "mode": "sparse_gap",
+      "encoded_bytes": 3910,
+      "ratio": 0.0597,
+      "zero_detail_fraction": 0.9841,
+      "sizes": {
+        "raw": 65562,
+        "varint": 67002,
+        "sparse": 10694,
+        "sparse_gap": 3910
+      },
+      "exact": true
+    },
+    "random_walk": {
+      "mode": "sparse",
+      "encoded_bytes": 46381,
+      "ratio": 0.7077,
+      "zero_detail_fraction": 0.4223,
+      "sizes": {
+        "raw": 65562,
+        "varint": 66560,
+        "sparse": 46381,
+        "sparse_gap": 75587
+      },
+      "exact": true
+    },
+    "ramp": {
+      "mode": "raw",
+      "encoded_bytes": 65562,
+      "ratio": 1.0004,
+      "zero_detail_fraction": 0.0,
+      "sizes": {
+        "raw": 65562,
+        "varint": 66330,
+        "sparse": 73626,
+        "sparse_gap": 130077
+      },
+      "exact": true
+    },
+    "iid_4bit": {
+      "mode": "raw",
+      "encoded_bytes": 65562,
+      "ratio": 1.0004,
+      "zero_detail_fraction": 0.0904,
+      "sizes": {
+        "raw": 65562,
+        "varint": 65562,
+        "sparse": 67792,
+        "sparse_gap": 118409
+      },
+      "exact": true
+    },
+    "iid_uniform": {
+      "mode": "raw",
+      "encoded_bytes": 65562,
+      "ratio": 1.0004,
+      "zero_detail_fraction": 0.0056,
+      "sizes": {
+        "raw": 65562,
+        "varint": 93851,
+        "sparse": 100530,
+        "sparse_gap": 156620
+      },
+      "exact": true
+    },
+    "alternating": {
+      "mode": "raw",
+      "encoded_bytes": 65562,
+      "ratio": 1.0004,
+      "zero_detail_fraction": 0.4921,
+      "sizes": {
+        "raw": 65562,
+        "varint": 99354,
+        "sparse": 74650,
+        "sparse_gap": 99357
+      },
+      "exact": true
+    }
+  },
+  "criteria_predeclared": {
+    "constant ratio < 0.05": true,
+    "piecewise32 ratio < 0.35": true,
+    "random_walk ratio < 0.85": true,
+    "iid_uniform ratio >= 0.99 (negative: no gain)": true,
+    "alternating ratio >= 0.99 (negative: no gain)": true,
+    "all reconstructions byte-exact": true
+  },
+  "all_criteria_pass": true
+}

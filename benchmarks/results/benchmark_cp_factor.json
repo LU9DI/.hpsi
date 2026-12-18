@@ -1,0 +1,131 @@
+{
+  "synthetic_only": true,
+  "downloaded_bytes": 0,
+  "seed": 20261218,
+  "shape": [
+    12,
+    12,
+    6
+  ],
+  "planted_rank": 4,
+  "criteria_predeclared": {
+    "C1_planted_exact_rank_le_planted_err_lt_1e-9": true,
+    "C2_noise001_target0_refused": true,
+    "C3_noise001_target002_accepted_err_le_target": true,
+    "C4_gaussian_target010_refused": true,
+    "C5_gaussian_target090_accepted_certificate_exact": true,
+    "C6_slice_matvec_vs_dense_max_diff_lt_1e-8": true,
+    "C7_certificate_recompute_diff_lt_1e-12": true,
+    "C8_planted_storage_ratio_lt_0.25": true
+  },
+  "criteria_pass": {
+    "C1_planted_exact_rank_le_planted_err_lt_1e-9": true,
+    "C2_noise001_target0_refused": true,
+    "C3_noise001_target002_accepted_err_le_target": true,
+    "C4_gaussian_target010_refused": true,
+    "C5_gaussian_target090_accepted_certificate_exact": true,
+    "C6_slice_matvec_vs_dense_max_diff_lt_1e-8": true,
+    "C7_certificate_recompute_diff_lt_1e-12": true,
+    "C8_planted_storage_ratio_lt_0.25": true
+  },
+  "all_criteria_pass": true,
+  "scenarios": [
+    {
+      "scenario": "planted_rank4",
+      "target": 0.0,
+      "result": "accepted",
+      "rank": 4,
+      "rel_error_exact": 3.867333099502232e-13,
+      "stored_bytes": 256,
+      "dense_bytes": 1728,
+      "storage_ratio": 0.14814814814814814,
+      "als_sweeps": 30
+    },
+    {
+      "scenario": "planted+noise0.01",
+      "target": 0.0,
+      "result": "refused",
+      "detail": "no CP rank meets target 0 with storage < dense (1728 B); best exact rel_error 0.00368962 at rank 24"
+    },
+    {
+      "scenario": "planted+noise0.01",
+      "target": 0.02,
+      "result": "accepted",
+      "rank": 4,
+      "rel_error_exact": 0.015060217336149656,
+      "stored_bytes": 256,
+      "dense_bytes": 1728,
+      "storage_ratio": 0.14814814814814814,
+      "als_sweeps": 4
+    },
+    {
+      "scenario": "planted+noise0.01",
+      "target": 0.1,
+      "result": "accepted",
+      "rank": 4,
+      "rel_error_exact": 0.015060217336149656,
+      "stored_bytes": 256,
+      "dense_bytes": 1728,
+      "storage_ratio": 0.14814814814814814,
+      "als_sweeps": 4
+    },
+    {
+      "scenario": "planted+noise0.05",
+      "target": 0.02,
+      "result": "accepted",
+      "rank": 20,
+      "rel_error_exact": 0.019970843684657676,
+      "stored_bytes": 1216,
+      "dense_bytes": 1728,
+      "storage_ratio": 0.7037037037037037,
+      "als_sweeps": 28
+    },
+    {
+      "scenario": "planted+noise0.05",
+      "target": 0.1,
+      "result": "accepted",
+      "rank": 4,
+      "rel_error_exact": 0.03449231031665761,
+      "stored_bytes": 256,
+      "dense_bytes": 1728,
+      "storage_ratio": 0.14814814814814814,
+      "als_sweeps": 4
+    },
+    {
+      "scenario": "gaussian_negative",
+      "target": 0.1,
+      "result": "refused",
+      "detail": "no CP rank meets target 0.1 with storage < dense (1728 B); best exact rel_error 0.229771 at rank 24"
+    },
+    {
+      "scenario": "gaussian_negative",
+      "target": 0.5,
+      "result": "accepted",
+      "rank": 15,
+      "rel_error_exact": 0.4999821299834514,
+      "stored_bytes": 916,
+      "dense_bytes": 1728,
+      "storage_ratio": 0.5300925925925926,
+      "als_sweeps": 32
+    },
+    {
+      "scenario": "gaussian_negative",
+      "target": 0.9,
+      "result": "accepted",
+      "rank": 4,
+      "rel_error_exact": 0.8822170715812581,
+      "stored_bytes": 256,
+      "dense_bytes": 1728,
+      "storage_ratio": 0.14814814814814814,
+      "als_sweeps": 2
+    }
+  ],
+  "slice_matvec_max_diff_vs_dense": 3.0655478155949822e-12,
+  "certificate_recompute_diff": 0.0,
+  "geometry_hypothesis_not_measured": {
+    "stack": "8 x 4096x4096 fp16, hypothetical CP rank 512",
+    "stored_bytes": 8396816,
+    "dense_bytes": 268435456,
+    "ratio": 0.031280577182769775
+  }
+}

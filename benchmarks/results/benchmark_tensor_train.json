@@ -1,0 +1,177 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "seed": 20261218,
+  "shape": "64x64",
+  "row_factors": [
+    4,
+    4,
+    4
+  ],
+  "col_factors": [
+    4,
+    4,
+    4
+  ],
+  "bytes_per_value": 2,
+  "scenarios": {
+    "planted_rank2": {
+      "target": 0.0,
+      "refused": false,
+      "ranks": [
+        2,
+        2
+      ],
+      "rel_error": 2.4863526421533554e-15,
+      "storage_bytes": 296,
+      "dense_bytes": 8192,
+      "storage_ratio": 0.0361328125
+    },
+    "planted_rank3": {
+      "target": 0.0,
+      "refused": false,
+      "ranks": [
+        3,
+        3
+      ],
+      "rel_error": 2.4910532946540284e-15,
+      "storage_bytes": 520,
+      "dense_bytes": 8192,
+      "storage_ratio": 0.0634765625
+    },
+    "identity": {
+      "target": 0.0,
+      "refused": false,
+      "ranks": [
+        1,
+        1
+      ],
+      "rel_error": 2.1499376424746292e-16,
+      "storage_bytes": 136,
+      "dense_bytes": 8192,
+      "storage_ratio": 0.0166015625
+    },
+    "rank2_plus_noise_0.01": [
+      {
+        "target": 0.0,
+        "refused": true,
+        "reason": "refused: bond cap 15 storage 8200B >= dense 8192B and storage only grows with cap; target 0.0 not reachable cheaper than dense"
+      },
+      {
+        "target": 0.01,
+        "refused": false,
+        "ranks": [
+          2,
+          2
+        ],
+        "rel_error": 0.005272860548261486,
+        "storage_bytes": 296,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.0361328125
+      },
+      {
+        "target": 0.05,
+        "refused": false,
+        "ranks": [
+          2,
+          2
+        ],
+        "rel_error": 0.005272860548261486,
+        "storage_bytes": 296,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.0361328125
+      }
+    ],
+    "rank2_plus_noise_0.05": [
+      {
+        "target": 0.01,
+        "refused": true,
+        "reason": "refused: bond cap 15 storage 8200B >= dense 8192B and storage only grows with cap; target 0.01 not reachable cheaper than dense"
+      },
+      {
+        "target": 0.05,
+        "refused": false,
+        "ranks": [
+          2,
+          2
+        ],
+        "rel_error": 0.026355345945898338,
+        "storage_bytes": 296,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.0361328125
+      },
+      {
+        "target": 0.1,
+        "refused": false,
+        "ranks": [
+          2,
+          2
+        ],
+        "rel_error": 0.026355345945898338,
+        "storage_bytes": 296,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.0361328125
+      }
+    ],
+    "gaussian_random_negative": [
+      {
+        "target": 0.0,
+        "refused": true,
+        "reason": "refused: bond cap 15 storage 8200B >= dense 8192B and storage only grows with cap; target 0.0 not reachable cheaper than dense"
+      },
+      {
+        "target": 0.01,
+        "refused": true,
+        "reason": "refused: bond cap 15 storage 8200B >= dense 8192B and storage only grows with cap; target 0.01 not reachable cheaper than dense"
+      },
+      {
+        "target": 0.1,
+        "refused": true,
+        "reason": "refused: bond cap 15 storage 8200B >= dense 8192B and storage only grows with cap; target 0.1 not reachable cheaper than dense"
+      },
+      {
+        "target": 0.5,
+        "refused": false,
+        "ranks": [
+          13,
+          13
+        ],
+        "rel_error": 0.4796770887982299,
+        "storage_bytes": 6280,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.7666015625
+      },
+      {
+        "target": 0.9,
+        "refused": false,
+        "ranks": [
+          8,
+          4
+        ],
+        "rel_error": 0.8773519848929664,
+        "storage_bytes": 1448,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.1767578125
+      }
+    ]
+  },
+  "matvec_max_diff": 9.947598300641403e-14,
+  "certificate_match": 0.0,
+  "geometry_arithmetic_only": {
+    "dense_bytes_4096x4096_fp16": 33554432,
+    "tt_bytes_if_ranks_4_4": 12328,
+    "ratio": 0.0003674030303955078,
+    "note": "hypothesis arithmetic, not tested on any real weight"
+  },
+  "criteria": {
+    "C1_planted_r2_exact": true,
+    "C2_planted_r2_ratio": true,
+    "C3_identity_rank1": true,
+    "C4_noise001_target005_met": true,
+    "C5_noise_zero_refused": true,
+    "C6_random_refused": true,
+    "C7_matvec": true,
+    "C8_certificate": true
+  },
+  "all_criteria_green": true
+}

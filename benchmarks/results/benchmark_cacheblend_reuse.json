@@ -1,0 +1,104 @@
+{
+  "kind": "cacheblend_reuse_synthetic_benchmark",
+  "downloaded_bytes": 0,
+  "quality_claim": false,
+  "note": "residual deviation proxy only; no model/KV/quality/latency",
+  "scenarios": [
+    {
+      "scenario": "skewed_exp",
+      "rows": [
+        {
+          "recompute_fraction": 0.05,
+          "recompute_tokens": 103,
+          "reuse_ratio": 0.9497,
+          "global_mean_reused_deviation": 0.041349,
+          "uniform_mean_reused_deviation": 0.041443,
+          "max_reused_deviation": 0.148261,
+          "reused_kv_bytes": 3983360
+        },
+        {
+          "recompute_fraction": 0.15,
+          "recompute_tokens": 308,
+          "reuse_ratio": 0.8496,
+          "global_mean_reused_deviation": 0.032611,
+          "uniform_mean_reused_deviation": 0.032714,
+          "max_reused_deviation": 0.093039,
+          "reused_kv_bytes": 3563520
+        },
+        {
+          "recompute_fraction": 0.3,
+          "recompute_tokens": 615,
+          "reuse_ratio": 0.6997,
+          "global_mean_reused_deviation": 0.023723,
+          "uniform_mean_reused_deviation": 0.023814,
+          "max_reused_deviation": 0.058297,
+          "reused_kv_bytes": 2934784
+        }
+      ]
+    },
+    {
+      "scenario": "one_hot_chunk",
+      "rows": [
+        {
+          "recompute_fraction": 0.05,
+          "recompute_tokens": 103,
+          "reuse_ratio": 0.9497,
+          "global_mean_reused_deviation": 0.03467,
+          "uniform_mean_reused_deviation": 0.068912,
+          "max_reused_deviation": 0.474047,
+          "reused_kv_bytes": 3983360
+        },
+        {
+          "recompute_fraction": 0.15,
+          "recompute_tokens": 308,
+          "reuse_ratio": 0.8496,
+          "global_mean_reused_deviation": 0.017021,
+          "uniform_mean_reused_deviation": 0.054372,
+          "max_reused_deviation": 0.062518,
+          "reused_kv_bytes": 3563520
+        },
+        {
+          "recompute_fraction": 0.3,
+          "recompute_tokens": 615,
+          "reuse_ratio": 0.6997,
+          "global_mean_reused_deviation": 0.011693,
+          "uniform_mean_reused_deviation": 0.04061,
+          "max_reused_deviation": 0.030007,
+          "reused_kv_bytes": 2934784
+        }
+      ]
+    },
+    {
+      "scenario": "flat_uniform_negative",
+      "rows": [
+        {
+          "recompute_fraction": 0.05,
+          "recompute_tokens": 103,
+          "reuse_ratio": 0.9497,
+          "global_mean_reused_deviation": 0.05,
+          "uniform_mean_reused_deviation": 0.05,
+          "max_reused_deviation": 0.05,
+          "reused_kv_bytes": 3983360
+        },
+        {
+          "recompute_fraction": 0.15,
+          "recompute_tokens": 308,
+          "reuse_ratio": 0.8496,
+          "global_mean_reused_deviation": 0.05,
+          "uniform_mean_reused_deviation": 0.05,
+          "max_reused_deviation": 0.05,
+          "reused_kv_bytes": 3563520
+        },
+        {
+          "recompute_fraction": 0.3,
+          "recompute_tokens": 615,
+          "reuse_ratio": 0.6997,
+          "global_mean_reused_deviation": 0.05,
+          "uniform_mean_reused_deviation": 0.05,
+          "max_reused_deviation": 0.05,
+          "reused_kv_bytes": 2934784
+        }
+      ]
+    }
+  ]
+}

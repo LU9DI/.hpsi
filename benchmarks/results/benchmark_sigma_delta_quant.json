@@ -1,0 +1,71 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "rows": 64,
+  "width": 1024,
+  "bits": 4,
+  "criteria": {
+    "C1_dc_ratio_max": 0.02,
+    "C2_smooth_ratio_max": 0.1,
+    "C3_iid_ratio_min": 1.5,
+    "C4_alt_ratio_min": 2.0,
+    "C5_selector_smooth_eval_ratio_max": 0.1,
+    "C6_prefix_lsb_max": 0.5
+  },
+  "cases": {
+    "dc": {
+      "alpha_0.0": 24.884628793354885,
+      "alpha_0.5": 5.479142057225284,
+      "alpha_1.0": 0.025571261679584963,
+      "ratio_alpha1_vs_rtn": 0.0010275926513484274,
+      "ratio_alpha05_vs_rtn": 0.2201817878307438,
+      "selector_alpha": 1.0,
+      "selector_eval_ratio_vs_rtn": 0.0010275926513484274
+    },
+    "smooth": {
+      "alpha_0.0": 21.1982724397696,
+      "alpha_0.5": 7.55080952809015,
+      "alpha_1.0": 0.5473340151796003,
+      "ratio_alpha1_vs_rtn": 0.025819746242753225,
+      "ratio_alpha05_vs_rtn": 0.356199286972284,
+      "selector_alpha": 1.0,
+      "selector_eval_ratio_vs_rtn": 0.025819746242753225
+    },
+    "iid": {
+      "alpha_0.0": 20.44945899424603,
+      "alpha_0.5": 31.00777634423642,
+      "alpha_1.0": 44.568289114744594,
+      "ratio_alpha1_vs_rtn": 2.179436097907774,
+      "ratio_alpha05_vs_rtn": 1.5163127959992113,
+      "selector_alpha": 0.0,
+      "selector_eval_ratio_vs_rtn": 1.0
+    },
+    "alt": {
+      "alpha_0.0": 22.98647675671626,
+      "alpha_0.5": 67.05698666795298,
+      "alpha_1.0": 132.08349308801587,
+      "ratio_alpha1_vs_rtn": 5.746139109788685,
+      "ratio_alpha05_vs_rtn": 2.9172363984993943,
+      "selector_alpha": 0.0,
+      "selector_eval_ratio_vs_rtn": 1.0
+    }
+  },
+  "max_prefix_error_lsb_alpha1": 0.5,
+  "saturated_alpha1": 0,
+  "weight_mse_rtn": 0.02078731967791568,
+  "weight_mse_alpha1": 0.04754089965744449,
+  "weight_mse_ratio": 2.2870144104221213,
+  "int8_dc_ratio_alpha1_vs_rtn": 0.0010528985323805713,
+  "checks": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "C5_smooth": true,
+    "C5_iid": true,
+    "C5_alt": true,
+    "C6": true,
+    "C7": true
+  },
+  "all_criteria_pass": true
+}

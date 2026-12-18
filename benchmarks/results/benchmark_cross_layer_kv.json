@@ -1,0 +1,69 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "seed": 20261218,
+  "shape_per_layer_K_and_V": [
+    128,
+    128
+  ],
+  "criteria_declared_in_script": [
+    "C1",
+    "C2",
+    "C3",
+    "C4"
+  ],
+  "checks": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true
+  },
+  "all_checks_pass": true,
+  "results": [
+    {
+      "scenario": "correlated_pairs_noise5pct",
+      "layers": 28,
+      "budget": 0.1,
+      "shared_pairs": 14,
+      "stored_ratio": 0.5,
+      "max_certificate": 0.0356321106780099,
+      "original_bytes_fp16_assumed": 1835008,
+      "stored_bytes_fp16_assumed": 917504
+    },
+    {
+      "scenario": "uncorrelated_independent",
+      "layers": 28,
+      "budget": 0.1,
+      "shared_pairs": 0,
+      "stored_ratio": 1.0,
+      "max_certificate": 0.0,
+      "original_bytes_fp16_assumed": 1835008,
+      "stored_bytes_fp16_assumed": 1835008
+    },
+    {
+      "scenario": "mixed_half_correlated",
+      "layers": 28,
+      "budget": 0.1,
+      "shared_pairs": 7,
+      "stored_ratio": 0.75,
+      "max_certificate": 0.03541923057236841,
+      "original_bytes_fp16_assumed": 1835008,
+      "stored_bytes_fp16_assumed": 1376256
+    },
+    {
+      "scenario": "identical_budget0",
+      "layers": 28,
+      "budget": 0.0,
+      "shared_pairs": 14,
+      "stored_ratio": 0.5,
+      "max_certificate": 0.0,
+      "original_bytes_fp16_assumed": 1835008,
+      "stored_bytes_fp16_assumed": 917504
+    }
+  ],
+  "non_claims": [
+    "no quality/PPL/latency/real-model claim",
+    "certificate covers only the measured synthetic tensors",
+    "real adjacent-layer KV similarity is unmeasured (gate)"
+  ]
+}

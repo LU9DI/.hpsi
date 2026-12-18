@@ -1,0 +1,127 @@
+{
+  "seed": 20261218,
+  "downloaded_bytes": 0,
+  "synthetic": true,
+  "criteria": [
+    "planted b=8, target 0: block_size==8, rel_error<1e-12, storage ratio<=0.15",
+    "identity, target 0: block_size==64, rel_error<1e-12",
+    "planted b=8 + sigma=0.01: target 0 refused, target 0.02 accepted at b=8",
+    "gaussian random: targets 0/0.10/0.50 all refused",
+    "gaussian random, target 0.80: only b=2, rel_error~=sqrt(1/2) +-0.03",
+    "matvec vs dense reconstructed: max diff < 1e-9",
+    "certificate recomputed == reported (diff < 1e-12)",
+    "storage accounting exact: 16 + (m*n/b)*bytes_per_value < dense"
+  ],
+  "scenarios": {
+    "planted_b8": [
+      {
+        "target": 0.0,
+        "accepted": true,
+        "block_size": 8,
+        "rel_error": 1.1407597031838456e-16,
+        "storage_bytes": 1040,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.126953125
+      }
+    ],
+    "planted_b16": [
+      {
+        "target": 0.0,
+        "accepted": true,
+        "block_size": 16,
+        "rel_error": 2.1977789570194015e-16,
+        "storage_bytes": 528,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.064453125
+      }
+    ],
+    "identity": [
+      {
+        "target": 0.0,
+        "accepted": true,
+        "block_size": 64,
+        "rel_error": 0.0,
+        "storage_bytes": 144,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.017578125
+      }
+    ],
+    "planted_b8_noise_0.01": [
+      {
+        "target": 0.0,
+        "accepted": false,
+        "refusal": "no block-circulant candidate meets target 0.0: best was block_size=8 with exact rel_error=0.00915106 (candidates [64, 32, 16, 8, 4, 2]); refusing rather than degrading the target"
+      },
+      {
+        "target": 0.02,
+        "accepted": true,
+        "block_size": 8,
+        "rel_error": 0.009151057068307246,
+        "storage_bytes": 1040,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.126953125
+      }
+    ],
+    "planted_b8_noise_0.05": [
+      {
+        "target": 0.02,
+        "accepted": false,
+        "refusal": "no block-circulant candidate meets target 0.02: best was block_size=8 with exact rel_error=0.0462283 (candidates [64, 32, 16, 8, 4, 2]); refusing rather than degrading the target"
+      },
+      {
+        "target": 0.1,
+        "accepted": true,
+        "block_size": 8,
+        "rel_error": 0.046228259870673444,
+        "storage_bytes": 1040,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.126953125
+      }
+    ],
+    "gaussian_random_negative": [
+      {
+        "target": 0.0,
+        "accepted": false,
+        "refusal": "no block-circulant candidate meets target 0.0: best was block_size=2 with exact rel_error=0.720867 (candidates [64, 32, 16, 8, 4, 2]); refusing rather than degrading the target"
+      },
+      {
+        "target": 0.1,
+        "accepted": false,
+        "refusal": "no block-circulant candidate meets target 0.1: best was block_size=2 with exact rel_error=0.720867 (candidates [64, 32, 16, 8, 4, 2]); refusing rather than degrading the target"
+      },
+      {
+        "target": 0.5,
+        "accepted": false,
+        "refusal": "no block-circulant candidate meets target 0.5: best was block_size=2 with exact rel_error=0.720867 (candidates [64, 32, 16, 8, 4, 2]); refusing rather than degrading the target"
+      },
+      {
+        "target": 0.8,
+        "accepted": true,
+        "block_size": 2,
+        "rel_error": 0.7208671549979245,
+        "storage_bytes": 4112,
+        "dense_bytes": 8192,
+        "storage_ratio": 0.501953125
+      }
+    ]
+  },
+  "matvec_max_diff": 3.552713678800501e-15,
+  "certificate_diff": 0.0,
+  "checks": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "C5": true,
+    "C6": true,
+    "C7": true,
+    "C8": true
+  },
+  "all_criteria_pass": true,
+  "geometry_arithmetic_not_measured": {
+    "shape": "4096x4096",
+    "block_size": 16,
+    "dense_bytes_fp16": 33554432,
+    "factorized_bytes_fp16": 2097168
+  }
+}
