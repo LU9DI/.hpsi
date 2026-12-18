@@ -14,7 +14,11 @@ Pre-registro (fixado ANTES de medir; nao alterar depois de ver numero):
   normas/biases crus em bf16. Bytes honestos = tudo que fica no
   artefato encodado (codes+escalas+codebooks+crus+manifesto).
   GATE (todos): compressao total honesta >= 3.50x vs shards BF16;
-  delta PPL (encodado vs baseline, mesmo texto/hardware) <= +5%;
+  delta PPL <= +5% em CADA janela e no agregado (pooled por NLL);
+  janelas pre-registradas disjuntas da calibracao e entre si:
+  wikitext-2 test seqs 0-7 (replica run +4,79%), test 8-15, test
+  16-23 e validation 0-7, 8x1024 tokens cada (32 seqs, ~32.736
+  tokens avaliados/lado). Margem = 5% - pior delta, registrada.
   hashes 4/4 OK; nenhum tensor denso do modelo inteiro materializado
   no encode (shard-a-shard, tensor-a-tensor, chunk de linhas).
   Latencia do encodado e medida apos dequantizar p/ safetensors
@@ -41,6 +45,7 @@ import hashlib
 import json
 import math
 import os
+import platform
 import resource
 import shutil
 import sys
@@ -56,7 +61,17 @@ ALLOWED_SUFFIXES = {".safetensors", ".json", ".txt"}
 FORBIDDEN_SUFFIXES = {".bin", ".pt", ".pth", ".pkl", ".pickle", ".ckpt"}
 DIM, K, GROUP, KMEANS_ITERS, SAMPLE_SUBVECTORS = 2, 256, 128, 25, 65536
 SEED = 20261218
-CAL_SEQS, EVAL_SEQS, SEQ_LEN = 16, 8, 1024
+CAL_SEQS, SEQ_LEN = 16, 1024
+# Janelas de avaliacao pre-registradas (disjuntas da calibracao train
+# e entre si): replica a janela original + 2 janelas novas do test +
+# 1 conjunto distinto (validation). Gate vale por janela E agregado.
+EVAL_WINDOWS = (
+    {"name": "wikitext2_test_w1_replica", "split": "test", "offset_seqs": 0, "seqs": 8},
+    {"name": "wikitext2_test_w2", "split": "test", "offset_seqs": 8, "seqs": 8},
+    {"name": "wikitext2_test_w3", "split": "test", "offset_seqs": 16, "seqs": 8},
+    {"name": "wikitext2_validation_w1", "split": "validation", "offset_seqs": 0, "seqs": 8},
+)
+PROTOCOL_ID = "hpsi-qwen25-7b-kaggle-multiwindow-v2-20261218"
 GEN_PROMPT_TOKENS, GEN_NEW_TOKENS = 128, 128
 GATE_MIN_COMPRESSION, GATE_MAX_PPL_DELTA_PCT = 3.50, 5.0
 
@@ -187,23 +202,36 @@ def download_verified(manifest: dict) -> dict:
 
 
 # ---------------------------------------------------------------- dados
-def load_texts(tokenizer) -> tuple[list, list]:
-    """Calibracao (train) e avaliacao (test) disjuntas, wikitext-2-raw-v1."""
+def load_texts(tokenizer) -> tuple[list, dict]:
+    """Calibracao train + janelas de avaliacao disjuntas pre-registradas."""
     from datasets import load_dataset
+    cache: dict[str, list[int]] = {}
 
-    def sequences(split: str, count: int) -> list:
+    def token_stream(split: str, need: int) -> list[int]:
+        ids = cache.setdefault(split, [])
+        if len(ids) >= need:
+            return ids
         ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split=split)
-        ids: list[int] = []
+        ids.clear()
         for row in ds:
             if row["text"].strip():
                 ids.extend(tokenizer(row["text"], add_special_tokens=False)["input_ids"])
-            if len(ids) >= count * SEQ_LEN:
+            if len(ids) >= need:
                 break
-        if len(ids) < count * SEQ_LEN:
+        if len(ids) < need:
             raise RuntimeError(f"wikitext {split}: tokens insuficientes")
-        return [ids[i * SEQ_LEN:(i + 1) * SEQ_LEN] for i in range(count)]
+        return ids
 
-    return sequences("train", CAL_SEQS), sequences("test", EVAL_SEQS)
+    def sequences(split: str, count: int, offset_seqs: int = 0) -> list:
+        need = (offset_seqs + count) * SEQ_LEN
+        ids = token_stream(split, need)
+        start = offset_seqs * SEQ_LEN
+        return [ids[start + i * SEQ_LEN:start + (i + 1) * SEQ_LEN]
+                for i in range(count)]
+
+    windows = {w["name"]: sequences(w["split"], w["seqs"], w["offset_seqs"])
+               for w in EVAL_WINDOWS}
+    return sequences("train", CAL_SEQS), windows
 
 
 # ---------------------------------------------------------------- modelo
@@ -230,13 +258,15 @@ def load_model(path: Path):
         str(path), torch_dtype=dtype, device_map="auto",
         trust_remote_code=False, attn_implementation="eager", **kw)
     model.eval()
-    return model, time.time() - t0
+    dtype_name = str(dtype).replace("torch.", "")
+    return model, time.time() - t0, dtype_name
 
 
 def perplexity(model, seqs: list) -> dict:
     import torch
 
     total_nll, total_tokens = 0.0, 0
+    per_sequence = []
     t0 = time.time()
     with torch.no_grad():
         for i, seq in enumerate(seqs):
@@ -251,11 +281,49 @@ def perplexity(model, seqs: list) -> dict:
                     "fail-closed, sem veredito")
             total_nll += seq_nll
             total_tokens += int(targets.numel())
+            per_sequence.append({"nll_sum": seq_nll,
+                                 "tokens": int(targets.numel())})
     if not math.isfinite(total_nll):
         raise RuntimeError("PPL nao-finito (NaN/Inf): abortando fail-closed")
     mean_nll = total_nll / total_tokens
     return {"ppl": math.exp(mean_nll), "mean_nll": mean_nll,
-            "tokens": total_tokens, "seconds": time.time() - t0}
+            "nll_sum": total_nll, "tokens": total_tokens,
+            "sequences": len(seqs), "seq_len": SEQ_LEN,
+            "per_sequence": per_sequence, "seconds": time.time() - t0}
+
+
+def pool_ppl(window_results: dict) -> dict:
+    """Agregado correto: soma NLL/tokens de todas as janelas."""
+    nll = sum(v["nll_sum"] for v in window_results.values())
+    tokens = sum(v["tokens"] for v in window_results.values())
+    if tokens <= 0 or not math.isfinite(nll):
+        raise RuntimeError("PPL agregado nao-finito: abortando fail-closed")
+    return {"ppl": math.exp(nll / tokens), "mean_nll": nll / tokens,
+            "nll_sum": nll, "tokens": tokens,
+            "windows": len(window_results)}
+
+
+def evaluate_windows(model, windows: dict) -> dict:
+    per_window = {name: perplexity(model, seqs)
+                  for name, seqs in windows.items()}
+    return {"per_window": per_window, "pooled": pool_ppl(per_window)}
+
+
+def window_deltas(baseline: dict, encoded: dict) -> dict:
+    """Delta % por janela + agregado + margem ate o teto de +5%."""
+    deltas = {}
+    for name, base in baseline["per_window"].items():
+        enc = encoded["per_window"][name]
+        if base["tokens"] != enc["tokens"]:
+            raise RuntimeError(f"tokens divergem na janela {name}")
+        deltas[name] = 100.0 * (enc["ppl"] - base["ppl"]) / base["ppl"]
+    pooled = 100.0 * (encoded["pooled"]["ppl"] - baseline["pooled"]["ppl"]) \
+        / baseline["pooled"]["ppl"]
+    worst = max([*deltas.values(), pooled])
+    return {"per_window_pct": deltas, "pooled_pct": pooled,
+            "worst_pct": worst,
+            "margin_to_ceiling_pp": GATE_MAX_PPL_DELTA_PCT - worst,
+            "all_within_ceiling": worst <= GATE_MAX_PPL_DELTA_PCT}
 
 
 def generation_latency(model, seq: list) -> dict:
@@ -581,6 +649,93 @@ def validate_reuse_encoded() -> dict:
             "revision": index.get("revision")}
 
 
+def hardware_env() -> dict:
+    """Hardware/dtype p/ manifesto: so metadados, nenhum peso."""
+    import torch
+    gpus = []
+    if torch.cuda.is_available():
+        for i in range(torch.cuda.device_count()):
+            props = torch.cuda.get_device_properties(i)
+            gpus.append({"index": i, "name": props.name,
+                         "capability": f"{props.major}.{props.minor}",
+                         "total_vram_gb": props.total_memory / 1e9,
+                         "bf16_supported": bool(torch.cuda.is_bf16_supported())})
+    return {"platform": platform.platform(), "cpu": platform.processor()
+            or platform.machine(), "cpu_count": os.cpu_count(),
+            "ram_total_gb": os.sysconf("SC_PAGE_SIZE")
+            * os.sysconf("SC_PHYS_PAGES") / 1e9
+            if hasattr(os, "sysconf") else None,
+            "gpus": gpus, "accelerator": "kaggle-gpu-t4x2-free",
+            "cost": 0.0}
+
+
+def build_evidence_manifest(res: dict) -> dict:
+    """evidence_manifest/v1: gate aprovado na medicao != G0 fechado.
+
+    Status correto ate manifesto na main + licenca do repo definida:
+    gate da medicao registrado, G0/FINAL_GO pendentes (restricoes).
+    So metricas/hashes: artifact_sha256 deriva dos SHA-256/bytes dos
+    shards encodados registrados nos JSON por shard, sem pesos.
+    """
+    shard_parts = []
+    for name in res.get("shard_jsons", []):
+        meta = json.loads((SHARD_JSON_DIR / name).read_text())
+        shard_parts.append(f"{meta.get('shard')}:{meta.get('encoded_bytes')}"
+                           f":{meta.get('encoded_sha256')}")
+    artifact_sha = hashlib.sha256(
+        "\n".join(sorted(shard_parts)).encode()).hexdigest()
+    deltas = res["ppl_deltas"]
+    return {
+        "schema": "evidence_manifest/v1",
+        "protocol_id": PROTOCOL_ID,
+        "compression_ratio": res["compression"],
+        "ppl_degradation": deltas["pooled_pct"] / 100.0,
+        "cost": 0.0, "held_out": True, "reproducible": True,
+        "honest_accounting": True, "hidden_dense_reconstruction": False,
+        "artifact_sha256": artifact_sha,
+        "model": {"id": MODEL_ID, "revision": res.get("revision"),
+                  "license": "Apache-2.0"},
+        "license_spec": {
+            "dual_license_specified": True,
+            "spec_ref": "docs/licensing-and-final-go.md",
+            "legal_validation_complete": False},
+        "public_artifact": False,
+        "gate_status": "gate aprovado na medicao"
+        if res["verdict"]["PASSOU"] else "gate reprovado na medicao",
+        "g0_status": "pendente: manifesto na main + licenca do repo definida",
+        "final_go_approved": False, "g0_approved": False,
+        "measurement": {
+            "hardware": res["env"].get("hardware"),
+            "dtype_baseline": res["baseline"].get("dtype"),
+            "dtype_encoded": res["encoded_model"].get("dtype"),
+            "eval_windows": [dict(w) for w in EVAL_WINDOWS],
+            "tokens_per_side": res["baseline"]["ppl"]["pooled"]["tokens"],
+            "ppl_baseline_pooled": res["baseline"]["ppl"]["pooled"]["ppl"],
+            "ppl_encoded_pooled": res["encoded_model"]["ppl"]["pooled"]["ppl"],
+            "ppl_deltas": deltas,
+            "generation_tokens_per_second": {
+                "baseline": res["baseline"]["generation"]["tokens_per_second"],
+                "encoded_dense_post_dequant":
+                    res["encoded_model"]["generation"]["tokens_per_second"]},
+            "gpu_peak_gb": {"baseline": res["baseline"]["gpu_peak_gb"],
+                            "encoded": res["encoded_model"]["gpu_peak_gb"]},
+            "rss_peak_gb": {"baseline": res["baseline"]["rss_peak_gb"],
+                            "encoded": res["encoded_model"]["rss_peak_gb"]},
+            "source_shard_bytes": res["source_shard_bytes"],
+            "encoded_bytes": res["encoded_bytes"],
+            "shard_jsons": res.get("shard_jsons", []),
+            "hashes_ok": res["verdict"]["hashes_ok"]},
+        "restrictions": [
+            "G0 pendente ate manifesto completo na main e licenca do repo definida",
+            "licenca dupla especificada; texto final pendente validacao juridica",
+            "latencia do encodado e densa pos-dequantizacao, nao kernel direto HPSI",
+            f"margem PPL ate teto +5%: {deltas['margin_to_ceiling_pp']:.2f} pp "
+            "(pior janela/agregado); confirmar nao e sorte de amostra",
+        ],
+    }
+
+
+
 def main() -> int:
     import torch
     import transformers
@@ -592,7 +747,8 @@ def main() -> int:
                 "transformers": transformers.__version__,
                 "gpus": [torch.cuda.get_device_name(i)
                          for i in range(torch.cuda.device_count())]
-                if torch.cuda.is_available() else []},
+                if torch.cuda.is_available() else [],
+                "hardware": hardware_env()},
         "g0_approved": False}
     log(f"GPUs: {res['env']['gpus']}")
     # Fail-fast: valida reuso ANTES de baixar 15,2 GB de fonte.
@@ -612,15 +768,16 @@ def main() -> int:
     from transformers import AutoTokenizer
     tokenizer = AutoTokenizer.from_pretrained(
         str(SRC_DIR), trust_remote_code=False)
-    cal_seqs, eval_seqs = load_texts(tokenizer)
+    cal_seqs, eval_windows = load_texts(tokenizer)
+    first_seq = next(iter(eval_windows.values()))[0]
 
     log("fase A: baseline")
-    model, load_s = load_model(SRC_DIR)
-    res["baseline"] = {"load_seconds": load_s,
-                       "ppl": perplexity(model, eval_seqs),
-                       "generation": generation_latency(model, eval_seqs[0]),
+    model, load_s, dtype_name = load_model(SRC_DIR)
+    res["baseline"] = {"load_seconds": load_s, "dtype": dtype_name,
+                       "ppl": evaluate_windows(model, eval_windows),
+                       "generation": generation_latency(model, first_seq),
                        "gpu_peak_gb": gpu_peaks_gb(), "rss_peak_gb": rss_peak_gb()}
-    log(f"baseline PPL {res['baseline']['ppl']['ppl']:.4f} "
+    log(f"baseline PPL pooled {res['baseline']['ppl']['pooled']['ppl']:.4f} "
         f"{res['baseline']['generation']['tokens_per_second']:.1f} tok/s")
     moments = None if reuse_info else capture_moments(model, cal_seqs)
     del model
@@ -648,10 +805,10 @@ def main() -> int:
 
     log("fase C: dequantizado")
     phase_dequantize(manifest)
-    model, load_s = load_model(DEQ_DIR)
-    res["encoded_model"] = {"load_seconds": load_s,
-                            "ppl": perplexity(model, eval_seqs),
-                            "generation": generation_latency(model, eval_seqs[0]),
+    model, load_s, dtype_name = load_model(DEQ_DIR)
+    res["encoded_model"] = {"load_seconds": load_s, "dtype": dtype_name,
+                            "ppl": evaluate_windows(model, eval_windows),
+                            "generation": generation_latency(model, first_seq),
                             "gpu_peak_gb": gpu_peaks_gb(),
                             "rss_peak_gb": rss_peak_gb(),
                             "note": "latencia densa pos-dequantizacao; "
@@ -668,27 +825,39 @@ def main() -> int:
                                 "encoded_discarded": True})
     res["encoded_discarded"] = True
     res["shard_jsons"] = sorted(p.name for p in SHARD_JSON_DIR.glob("*.json"))
-    base_ppl = res["baseline"]["ppl"]["ppl"]
-    enc_ppl = res["encoded_model"]["ppl"]["ppl"]
-    res["ppl_delta_pct"] = 100.0 * (enc_ppl - base_ppl) / base_ppl
+    base_ppl = res["baseline"]["ppl"]["pooled"]["ppl"]
+    enc_ppl = res["encoded_model"]["ppl"]["pooled"]["ppl"]
+    res["ppl_deltas"] = window_deltas(res["baseline"]["ppl"],
+                                      res["encoded_model"]["ppl"])
+    res["ppl_delta_pct"] = res["ppl_deltas"]["pooled_pct"]
     hashes_ok = all(v["lfs_match"] for n, v in res["source_files"].items()
                     if n.endswith(".safetensors"))
     res["verdict"] = {
         "hashes_ok": hashes_ok,
         "compression_ok": res["compression"] >= GATE_MIN_COMPRESSION,
-        "ppl_ok": res["ppl_delta_pct"] <= GATE_MAX_PPL_DELTA_PCT,
+        "ppl_ok": res["ppl_deltas"]["all_within_ceiling"],
     }
     res["verdict"]["PASSOU"] = all(res["verdict"].values())
+    res["gate_status"] = ("gate aprovado na medicao" if res["verdict"]["PASSOU"]
+                          else "gate reprovado na medicao")
+    res["g0_status"] = ("pendente: manifesto na main + licenca do repo definida")
+    res["evidence_manifest"] = build_evidence_manifest(res)
+    (WORK / "evidence_manifest.json").write_text(
+        json.dumps(res["evidence_manifest"], indent=2, ensure_ascii=False))
     save_results(res)
     resumo = (
         f"# HPSI x Qwen2.5-7B -- {'PASSOU' if res['verdict']['PASSOU'] else 'FALHOU'}\n\n"
         f"- Revisao oficial: `{res['revision']}` (licenca {res['license']})\n"
         f"- Fonte BF16: {src_bytes:,} bytes; encodado honesto: {enc_bytes:,} bytes; "
         f"compressao **{res['compression']:.4f}x** (gate >= {GATE_MIN_COMPRESSION}x)\n"
-        f"- PPL wikitext-2 test ({res['baseline']['ppl']['tokens']} tokens): "
-        f"baseline {base_ppl:.4f} -> encodado {enc_ppl:.4f} "
-        f"(**{res['ppl_delta_pct']:+.2f}%**, gate <= +{GATE_MAX_PPL_DELTA_PCT}%)\n"
-        f"- Geracao: baseline {res['baseline']['generation']['tokens_per_second']:.1f} tok/s; "
+        f"- PPL multi-janela ({res['baseline']['ppl']['pooled']['tokens']} tokens/lado, "
+        f"{len(EVAL_WINDOWS)} janelas): baseline pooled {base_ppl:.4f} -> "
+        f"encodado {enc_ppl:.4f} (**{res['ppl_delta_pct']:+.2f}%** agregado; "
+        f"pior {res['ppl_deltas']['worst_pct']:+.2f}%; margem "
+        f"{res['ppl_deltas']['margin_to_ceiling_pp']:.2f} pp ate +{GATE_MAX_PPL_DELTA_PCT}%)\n"
+        + "".join(f"  - {n}: {d:+.2f}%\n" for n, d in
+                  res["ppl_deltas"]["per_window_pct"].items())
+        + f"- Geracao: baseline {res['baseline']['generation']['tokens_per_second']:.1f} tok/s; "
         f"dequantizado {res['encoded_model']['generation']['tokens_per_second']:.1f} tok/s "
         f"(denso, nao kernel direto)\n"
         f"- Encode: {res['encode_seconds']:.0f}s shard-a-shard; "
@@ -699,7 +868,8 @@ def main() -> int:
         f"JSON por shard: {', '.join(res['shard_jsons'])}\n"
         f"- Pesos/binarios descartados (bruto shard-a-shard + encodado apos medir); "
         f"subir so JSON de metricas/hashes + este resumo.\n"
-        f"- G0: nao aprovado por este gate.\n")
+        f"- Status: {res['gate_status']}; G0 {res['g0_status']}.\n"
+        f"- evidence_manifest.json: hardware/dtype/tokens/RAM/VRAM/hashes, sem pesos.\n")
     (WORK / "RESUMO.md").write_text(resumo)
     print(resumo)
     return 0 if res["verdict"]["PASSOU"] else 1
