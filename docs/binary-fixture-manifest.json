@@ -96,8 +96,10 @@
   "g9_approved": false,
   "kind": "binary-fixture-manifest",
   "note": "Observation only: nothing deleted/moved/renamed; license/release/vocab decisions remain the owner's.",
-  "repo_license_files": [],
-  "repo_license_status": "no LICENSE file at repo root (owner gate)",
+  "repo_license_files": [
+    "LICENSE"
+  ],
+  "repo_license_status": "present",
   "schema_version": 1,
   "tracked_binaries_in_tree": 0
 }
