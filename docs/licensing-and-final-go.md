@@ -67,3 +67,29 @@ work (stop, pivot, or restart under a new pre-registration):
    contaminating the dual-license pool.
 5. The result is not reproducible, uses dishonest byte accounting, or
    hides dense reconstruction on the primary path.
+
+## Evidence manifest (hard gate) and separated outcomes
+
+Adopted review rule: **no `evidence_manifest/v1`, no claim**. Before
+any result is cited, a manifest must record the held-out measurement
+(compression, PPL degradation, zero cost), the pre-registered
+`protocol_id`, the artifact SHA-256, reproducibility, honest byte
+accounting, absence of hidden dense reconstruction, the model and its
+Apache-2.0 license, and the license specification state.
+`hpsi/evidence_manifest.py` validates it fail-closed: missing,
+mistyped, or inconsistent fields are `BLOCKED`, never inferred.
+
+Outcomes are kept strictly separate and none of them is `FINAL_GO`:
+
+- `PASS` — thresholds met, no restrictions;
+- `PASS_WITH_RESTRICTIONS` — thresholds met, restrictions recorded
+  (for example, final `LICENSE` still pending legal validation);
+- `BLOCKED` — no/invalid measurement, missed threshold, or hard rule
+  violated. Without a measurement, `FINAL_GO` stays blocked.
+
+The dual license must be **specified** (recorded with a reference in
+the manifest) **before any public artifact**; a public artifact
+without a specified dual license is `BLOCKED`. Specifying is not
+granting: the final license text still waits for legal validation,
+and until then that pending state is carried as an explicit
+restriction.
