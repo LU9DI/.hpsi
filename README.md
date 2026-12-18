@@ -630,12 +630,11 @@ HPSI is developed anonymously. No author, owner, legal name, or
 company registration is stated publicly, and none should be added
 here. All rights are reserved to the anonymous rights holder.
 
-The intended model for this project's **own code only** is **dual
-licensing**: a restrictive public license plus a paid commercial
-license. No final license text is adopted yet — the exact public
-terms are **pending legal validation**, no `LICENSE` file is added,
-and no rights are granted by this notice until that validation is
-complete. Third-party material is never relicensed: Qwen2.5-7B
+The model for this project's **own code only** is **dual licensing**:
+a restrictive public license plus a paid commercial license, recorded
+in `LICENSE`. The final public license text remains **pending legal
+validation**; until that validation is complete, no broader rights
+than those expressly stated in `LICENSE` are granted. Third-party material is never relicensed: Qwen2.5-7B
 weights remain under Apache-2.0 and every dependency remains under
 its own license, with notices preserved.
 
