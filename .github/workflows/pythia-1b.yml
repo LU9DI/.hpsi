@@ -14,6 +14,11 @@ on:
         type: choice
         options: [smoke, all]
         default: smoke
+      native:
+        description: "1 = native kernel (HPSI_NATIVE_KERNEL), 0 = pure NumPy reference"
+        type: choice
+        options: ["1", "0"]
+        default: "1"
 permissions:
   contents: read
 concurrency:
@@ -24,6 +29,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.repository_owner == github.actor
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      HPSI_NATIVE_KERNEL: ${{ inputs.native }}
+      HPSI_NATIVE_THREADS: "4"
+      OMP_NUM_THREADS: "4"
     steps:
       - uses: actions/checkout@v4
         with:
