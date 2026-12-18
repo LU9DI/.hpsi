@@ -1,0 +1,31 @@
+{
+  "evidence": "synthetic",
+  "downloaded_bytes": 0,
+  "geometry": {
+    "q_heads": 28,
+    "kv_heads": 4,
+    "head_dim": 128,
+    "seq_measured": 512,
+    "q_block": 64,
+    "kv_block": 64
+  },
+  "max_abs_err_vs_dense_oracle": 7.152557373046875e-07,
+  "tiles_computed": 144,
+  "tiles_skipped_masked": 112,
+  "peak_score_tile_bytes": 114688,
+  "dense_scores_bytes_materialized": 0,
+  "dense_score_bytes_formula": {
+    "512": 29360128,
+    "8192": 7516192768,
+    "32768": 120259084288,
+    "131072": 1924145348608
+  },
+  "peak_tile_bytes_independent_of_seq": 114688,
+  "verdict": "PASSOU",
+  "non_claims": [
+    "no real-model quality claim",
+    "no wall-clock claim",
+    "Qwen2.5-7B NOT running",
+    "FINAL_GO BLOCKED"
+  ]
+}

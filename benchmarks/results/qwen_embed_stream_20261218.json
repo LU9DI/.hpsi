@@ -1,0 +1,26 @@
+{
+  "slice": "qwen-embed-stream",
+  "synthetic_only": true,
+  "downloaded_bytes": 0,
+  "seed": 20261218,
+  "vocab_size": 152064,
+  "hidden_size": 3584,
+  "seq": 8192,
+  "unique_ids": 1024,
+  "dense_embed_bytes_bf16": 1089994752,
+  "cache_bytes_budget": 16777216,
+  "rows_fetched_cold": 1024,
+  "rows_fetched_warm": 0,
+  "cache_hits_warm": 8192,
+  "provider_calls_cold": 20,
+  "peak_cache_bytes": 14680064,
+  "peak_extra_bytes": 14680064,
+  "dense_embed_bytes_materialized": 0,
+  "output_bytes": 117440512,
+  "exact_vs_row_oracle": true,
+  "elapsed_s_incl_synthetic_row_generation": 1.4064,
+  "gate": {
+    "verdict": "PASSOU"
+  },
+  "final_go": "BLOCKED"
+}

@@ -1,0 +1,51 @@
+{
+  "evidence": "synthetic",
+  "downloaded_bytes": 0,
+  "dense_scores_bytes_materialized": 0,
+  "geometry": {
+    "layers": 28,
+    "kv_heads": 4,
+    "head_dim": 128,
+    "dtype": "fp16",
+    "block_size": 16
+  },
+  "kv_bytes_per_token": 57344,
+  "tiny_pool_proof": {
+    "prefix_tokens": 64,
+    "forks": 4,
+    "used_blocks": 8,
+    "shared_blocks": 4,
+    "contiguous_block_equivalent": 20
+  },
+  "scenarios": [
+    {
+      "prompt_tokens": 8192,
+      "samples": 4,
+      "gen_tokens_each": 512,
+      "contiguous_bytes": 1996488704,
+      "paged_bytes_worst_case": 590872576,
+      "ratio_paged_over_contiguous": 0.296,
+      "saved_gib": 1.3091
+    },
+    {
+      "prompt_tokens": 32768,
+      "samples": 4,
+      "gen_tokens_each": 512,
+      "contiguous_bytes": 7633633280,
+      "paged_bytes_worst_case": 2000158720,
+      "ratio_paged_over_contiguous": 0.262,
+      "saved_gib": 5.2466
+    },
+    {
+      "prompt_tokens": 8192,
+      "samples": 1,
+      "gen_tokens_each": 512,
+      "contiguous_bytes": 499122176,
+      "paged_bytes_worst_case": 500039680,
+      "ratio_paged_over_contiguous": 1.0018,
+      "saved_gib": -0.0009
+    }
+  ],
+  "verdict": "PASSOU",
+  "claims": "none: no quality, latency, or 7B-run claim"
+}

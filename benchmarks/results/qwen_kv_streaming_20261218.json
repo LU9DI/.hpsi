@@ -1,0 +1,22 @@
+{
+  "label": "synthetic",
+  "downloaded_bytes": 0,
+  "dense_full_context_kv_materialized": 0,
+  "geometry": {
+    "kv_heads": 4,
+    "head_dim": 128,
+    "layers_formula_only": 28,
+    "sink": 4,
+    "window": 1020,
+    "total_streamed": 32768
+  },
+  "retained": 1024,
+  "evicted": 31744,
+  "retained_exact_vs_oracle": true,
+  "resident_bytes_per_layer": 4194304,
+  "unbounded_bytes_per_layer_at_total": 134217728,
+  "resident_bytes_28_layers_formula": 117440512,
+  "unbounded_bytes_28_layers_formula": 3758096384,
+  "verdict": "PASSOU",
+  "non_claims": "no quality, latency, throughput or 7B claim; eviction is lossy vs full-context attention"
+}

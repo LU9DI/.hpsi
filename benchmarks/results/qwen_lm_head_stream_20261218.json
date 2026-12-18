@@ -1,0 +1,23 @@
+{
+  "dense_head_bytes_bf16": 1089994752,
+  "dense_head_bytes_materialized": 0,
+  "dense_logits_bytes_fp32": 608256,
+  "downloaded_bytes": 0,
+  "elapsed_s_3_passes_synthetic_generation_included": 97.978,
+  "full_logits_bytes_materialized": 0,
+  "gate": "logits_reduction>=16.0x, dense=0, tile-size invariant",
+  "greedy_logit": 4.254111,
+  "greedy_token_id": 20722,
+  "hidden_size": 3584,
+  "logits_reduction_x": 148.5,
+  "peak_logits_bytes": 4096,
+  "peak_tile_bytes": 7340032,
+  "sampled_token_id": 103095,
+  "seed": 20261218,
+  "synthetic_only": true,
+  "tile_rows": 1024,
+  "tiles_read_greedy": 149,
+  "top32_consistent_across_tile_sizes": true,
+  "verdict": "PASSOU",
+  "vocab_size": 152064
+}

@@ -1,0 +1,36 @@
+{
+  "label": "synthetic; geometry arithmetic only; no quality/latency/7B claim; downloaded_bytes=0",
+  "block_size": 16,
+  "bytes_per_block_qwen25_7b_fp16": 917504,
+  "bytes_per_token_qwen25_7b_fp16": 57344,
+  "roomy_budget_512_blocks": {
+    "max_blocks": 512,
+    "budget_bytes": 469762048,
+    "requests": 100,
+    "prompt_tokens_each": 2304,
+    "prefill_tokens_without_cache": 230400,
+    "prefill_tokens_with_cache": 27648,
+    "prefill_tokens_avoided": 202752,
+    "avoided_fraction": 0.88,
+    "cached_blocks_end": 512,
+    "cached_bytes_end": 469762048,
+    "evictions": 1216,
+    "hits": 99,
+    "misses": 1
+  },
+  "tight_budget_64_blocks_below_system_prompt": {
+    "max_blocks": 64,
+    "budget_bytes": 58720256,
+    "requests": 100,
+    "prompt_tokens_each": 2304,
+    "prefill_tokens_without_cache": 230400,
+    "prefill_tokens_with_cache": 129024,
+    "prefill_tokens_avoided": 101376,
+    "avoided_fraction": 0.44,
+    "cached_blocks_end": 64,
+    "cached_bytes_end": 58720256,
+    "evictions": 0,
+    "hits": 99,
+    "misses": 1
+  }
+}

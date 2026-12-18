@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "vocab_size_synthetic": 151936,
+  "tile_size": 4096,
+  "history_len": 2048,
+  "unique_tokens": 1951,
+  "banned_tokens": 0,
+  "dense_float32_bytes_per_step": 607744,
+  "sparse_resident_bytes_estimate": 188072,
+  "touched_per_step": 1951,
+  "dense_scan_per_step": 151936,
+  "local_synthetic_seconds_for_steps": 0.5901,
+  "steps": 20,
+  "claims": "none: no quality/latency/7B claim; synthetic only"
+}
