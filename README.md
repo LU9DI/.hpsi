@@ -626,17 +626,25 @@ The first release succeeds when it proves one carefully scoped operation, from a
 
 ## 12. Authorship, ownership, and licensing
 
-HPSI is an open-source project authored and owned by **Lucas**. The
-full legal name and CNPJ of the owner are to be recorded here as
-provided by Lucas; they are intentionally not stated until he
-supplies them. All rights in the project are reserved to Lucas.
+HPSI is developed anonymously. No author, owner, legal name, or
+company registration is stated publicly, and none should be added
+here. All rights are reserved to the anonymous rights holder.
 
-A compatible open-source license is **pending Lucas's decision**,
-to be made at the end. **AGPL is the probable choice, but it is
-not applied yet**: no license is selected or granted by this
-notice, and no license file is added until Lucas decides. The
-license will be recorded here (and in a dedicated license file)
-once he does.
+The intended model for this project's **own code only** is **dual
+licensing**: a restrictive public license plus a paid commercial
+license. No final license text is adopted yet — the exact public
+terms are **pending legal validation**, no `LICENSE` file is added,
+and no rights are granted by this notice until that validation is
+complete. Third-party material is never relicensed: Qwen2.5-7B
+weights remain under Apache-2.0 and every dependency remains under
+its own license, with notices preserved.
+
+External code contributions are closed; only bug reports and ideas
+are accepted (see `CONTRIBUTING.md`). Full policy, the pre-registered
+FINAL_GO thresholds (compression >= 3.40x, PPL <= +5%, zero cost,
+fail-closed without measurement), and the kill criteria are in
+`docs/licensing-and-final-go.md` and enforced by
+`hpsi/release_policy.py`.
 
 ### Monetization direction (recorded, not implemented)
 
@@ -651,4 +659,4 @@ no billing built:
   open format and runtime.
 - **Brand:** trademark and certification marks (e.g. an official
   "HPSI certified" designation), keeping the code open while the
-  name and trust marks remain Lucas's.
+  name and trust marks remain with the anonymous rights holder.
