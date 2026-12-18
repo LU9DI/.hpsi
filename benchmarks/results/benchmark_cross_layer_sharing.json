@@ -1,0 +1,41 @@
+{
+  "seed": 82,
+  "layers": 48,
+  "dim": 16,
+  "layer_bytes": 10485760,
+  "adapter_bytes": 262144,
+  "budget_bytes": 201326592,
+  "no_share_bytes": 503316480,
+  "stored_bytes": 196608000,
+  "saved_bytes": 306708480,
+  "saved_pct": 60.94,
+  "group_count": 18,
+  "group_sizes": [
+    3,
+    3,
+    2,
+    1,
+    2,
+    2,
+    3,
+    3,
+    3,
+    2,
+    5,
+    2,
+    2,
+    2,
+    2,
+    4,
+    5,
+    2
+  ],
+  "distortion_proxy": 47.6151,
+  "uniform_baseline": {
+    "stored_bytes": 196608000,
+    "distortion": 52.8641,
+    "groups": 18
+  },
+  "frontier_points": 48,
+  "downloaded_bytes": 0
+}

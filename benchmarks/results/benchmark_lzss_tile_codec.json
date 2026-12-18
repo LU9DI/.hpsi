@@ -1,0 +1,76 @@
+{
+  "seed": 95,
+  "downloaded_bytes": 0,
+  "synthetic": true,
+  "scenarios": [
+    {
+      "name": "repetitive_code_tile",
+      "bytes": 8192,
+      "encoded": 2525,
+      "ratio": 0.3082,
+      "mode": 1,
+      "literals": 1175,
+      "matches": 561,
+      "matched_bytes": 7017,
+      "header": 11,
+      "roundtrip_exact": true
+    },
+    {
+      "name": "runs",
+      "bytes": 8192,
+      "encoded": 983,
+      "ratio": 0.12,
+      "mode": 1,
+      "literals": 2,
+      "matches": 456,
+      "matched_bytes": 8190,
+      "header": 11,
+      "roundtrip_exact": true
+    },
+    {
+      "name": "uniform_random",
+      "bytes": 8192,
+      "encoded": 8203,
+      "ratio": 1.0013,
+      "mode": 0,
+      "literals": 8192,
+      "matches": 0,
+      "matched_bytes": 0,
+      "header": 11,
+      "roundtrip_exact": true
+    },
+    {
+      "name": "skewed_iid_codes",
+      "bytes": 8192,
+      "encoded": 3627,
+      "ratio": 0.4427,
+      "mode": 1,
+      "literals": 571,
+      "matches": 1399,
+      "matched_bytes": 7621,
+      "header": 11,
+      "roundtrip_exact": true
+    },
+    {
+      "name": "repeated_phrase",
+      "bytes": 8190,
+      "encoded": 1023,
+      "ratio": 0.1249,
+      "mode": 1,
+      "literals": 40,
+      "matches": 455,
+      "matched_bytes": 8150,
+      "header": 11,
+      "roundtrip_exact": true
+    }
+  ],
+  "criteria": {
+    "C1_roundtrip_all": true,
+    "C2_repetitive<=0.35": true,
+    "C3_runs<=0.05": false,
+    "C4_random_stored_header_only": true,
+    "C5_skewed_iid<=0.90": true,
+    "C6_phrase<=0.50": true
+  },
+  "criteria_passed": "5/6"
+}

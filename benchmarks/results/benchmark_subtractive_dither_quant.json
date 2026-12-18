@@ -1,0 +1,28 @@
+{
+  "label": "synthetic_only_no_model",
+  "downloaded_bytes": 0,
+  "seed": 86,
+  "step": 0.0625,
+  "bits": 6,
+  "n": 4096,
+  "dead_zone_x_over_step": 0.3,
+  "baseline_mean_recon": 0.0,
+  "dithered_mean_recon": 0.018553828593255387,
+  "dithered_mean_error_over_step": -0.0031387425079138134,
+  "error_var_over_theory": 0.9892460695531475,
+  "max_abs_error_over_step": 0.49952941520321165,
+  "dead_zone_mse": 0.00032205868815348934,
+  "dead_zone_baseline_mse": 0.0003515625,
+  "grid_baseline_mse": 0.0,
+  "grid_dithered_mse": 0.00031939157100278724,
+  "tiny_mse_ratio_dithered_over_baseline": 8.16966889804883,
+  "wrong_seed_mae_over_step": 0.44720606454164924,
+  "wrong_seed_mse_ratio": 3.50516047824855,
+  "metadata_bytes_declared": 17,
+  "criteria": {
+    "C1_dead_zone": true,
+    "C2_error_theory": true,
+    "C3_negatives": true
+  },
+  "verdict": "PASS"
+}

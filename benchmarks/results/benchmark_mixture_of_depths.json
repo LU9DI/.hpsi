@@ -1,0 +1,22 @@
+{
+  "kind": "synthetic_benchmark",
+  "seed": 83,
+  "downloaded_bytes": 0,
+  "n_layers": 32,
+  "n_tokens": 256,
+  "budget": 4096,
+  "total_kept": 4096,
+  "compute_fraction": 0.5,
+  "retained_fraction": 0.949594,
+  "uniform_retained_fraction": 0.861204,
+  "keeps_min": 10,
+  "keeps_max": 256,
+  "flat_gain_over_uniform": 0.0,
+  "criteria": {
+    "C1_retained>=0.90_at_compute<=0.50": true,
+    "C2_dp>=uniform": true,
+    "C3_flat_no_gain": true
+  },
+  "verdict": "PASS",
+  "note": "synthetic router-score proxy only; no quality/PPL/latency/7B claim"
+}

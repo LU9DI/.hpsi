@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "seed": 87,
+  "downloaded_bytes": 0,
+  "n": 4096,
+  "geometric_p": 0.1,
+  "entropy_bits_per_value": 4.69,
+  "suggested_k": 3,
+  "rice_bits_per_value": 4.7561,
+  "oracle_best_k_bits_per_value": 4.7561,
+  "heuristic_gap_bits_per_value": 0.0,
+  "leb128_bits_per_value": 8.0,
+  "fixed16_bits_per_value": 16.0,
+  "uniform_rice_bits_per_value": 16.5425,
+  "outlier_rice_bits_k1": 532480,
+  "outlier_leb128_bits": 32784,
+  "zeros_bits_per_value_k0": 1.0,
+  "C1_exact_roundtrip": true,
+  "C2_geometric_efficiency": true,
+  "C3_honest_negatives": true
+}

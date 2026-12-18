@@ -1,0 +1,49 @@
+{
+  "evidence": "synthetic, seed 96, 8192-byte tiles, downloaded_bytes=0",
+  "scenarios": {
+    "markov_correlated_codes": {
+      "encoded_bytes": 1924,
+      "ratio": 0.2349,
+      "mode": "arithmetic",
+      "alphabet_size": 32,
+      "roundtrip_exact": true
+    },
+    "iid_skewed_codes": {
+      "encoded_bytes": 2214,
+      "ratio": 0.2703,
+      "mode": "arithmetic",
+      "alphabet_size": 16,
+      "roundtrip_exact": true
+    },
+    "uniform_random": {
+      "encoded_bytes": 8205,
+      "ratio": 1.0016,
+      "mode": "stored",
+      "alphabet_size": 256,
+      "roundtrip_exact": true
+    },
+    "alternating_two_codes": {
+      "encoded_bytes": 48,
+      "ratio": 0.0059,
+      "mode": "arithmetic",
+      "alphabet_size": 2,
+      "roundtrip_exact": true
+    },
+    "ramp_0_255_repeated": {
+      "encoded_bytes": 4559,
+      "ratio": 0.5565,
+      "mode": "arithmetic",
+      "alphabet_size": 256,
+      "roundtrip_exact": true
+    }
+  },
+  "criteria_predeclared": {
+    "C1_roundtrip_all": true,
+    "C2_markov_le_0.40": true,
+    "C3_iid_skewed_le_0.55": true,
+    "C4_random_stored_overhead_le_16B": true,
+    "C5_alternating_le_0.10": true,
+    "C6_ramp_le_0.70": true
+  },
+  "criteria_passed": "6/6"
+}

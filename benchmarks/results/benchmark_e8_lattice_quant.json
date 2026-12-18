@@ -1,0 +1,23 @@
+{
+  "seed": 84,
+  "downloaded_bytes": 0,
+  "synthetic": true,
+  "n_groups": 2048,
+  "scale": 0.5,
+  "max_coord": 8.0,
+  "mse_e8": 0.017874763188731605,
+  "mse_scalar_same_scale": 0.020882019129437875,
+  "mse_ratio_e8_over_scalar": 0.8559882585076809,
+  "max_abs_decoded_coord": 4.0,
+  "grid_negative": {
+    "mse_e8": 0.03125,
+    "mse_scalar": 0.0
+  },
+  "outlier_refused_fail_closed": true,
+  "criteria": {
+    "C1_ratio<=0.92": true,
+    "C2_exact_membership_roundtrip": true,
+    "C3_honest_negative": true
+  },
+  "verdict": "PASS"
+}

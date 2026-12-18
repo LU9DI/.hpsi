@@ -1,0 +1,116 @@
+{
+  "kind": "synthetic",
+  "downloaded_bytes": 0,
+  "block_size": 64,
+  "n_calibration": 32000,
+  "n_holdout": 32000,
+  "distributions": {
+    "gaussian": {
+      "bits3": {
+        "chosen_mu": 2.0,
+        "guard_accepted": true,
+        "holdout_uniform_mse": 0.04791021853013247,
+        "holdout_guarded_mse": 0.03847214645364416,
+        "holdout_ratio_guarded": 0.8030050296983646,
+        "holdout_ratio_raw_mu7_negative_check": 1.0378088304087576
+      },
+      "bits4": {
+        "chosen_mu": 2.0,
+        "guard_accepted": true,
+        "holdout_uniform_mse": 0.010373441974427617,
+        "holdout_guarded_mse": 0.008347035440508204,
+        "holdout_ratio_guarded": 0.8046543722985229,
+        "holdout_ratio_raw_mu7_negative_check": 1.0135330420682258
+      }
+    },
+    "laplace": {
+      "bits3": {
+        "chosen_mu": 3.0,
+        "guard_accepted": true,
+        "holdout_uniform_mse": 0.0874972075425047,
+        "holdout_guarded_mse": 0.048340491484293056,
+        "holdout_ratio_guarded": 0.5524803915691828,
+        "holdout_ratio_raw_mu7_negative_check": 0.5979418392220008
+      },
+      "bits4": {
+        "chosen_mu": 3.0,
+        "guard_accepted": true,
+        "holdout_uniform_mse": 0.01784064435854205,
+        "holdout_guarded_mse": 0.010448547340104983,
+        "holdout_ratio_guarded": 0.585659751414878,
+        "holdout_ratio_raw_mu7_negative_check": 0.6039197347975588
+      }
+    },
+    "outlier_mixture": {
+      "bits3": {
+        "chosen_mu": 7.0,
+        "guard_accepted": true,
+        "holdout_uniform_mse": 0.3015447368304383,
+        "holdout_guarded_mse": 0.08409577191021005,
+        "holdout_ratio_guarded": 0.2788832356821998,
+        "holdout_ratio_raw_mu7_negative_check": 0.2788832356821998
+      },
+      "bits4": {
+        "chosen_mu": 11.0,
+        "guard_accepted": true,
+        "holdout_uniform_mse": 0.05297267591115161,
+        "holdout_guarded_mse": 0.01803204114485319,
+        "holdout_ratio_guarded": 0.3404026856241399,
+        "holdout_ratio_raw_mu7_negative_check": 0.3373766998691203
+      }
+    },
+    "uniform": {
+      "bits3": {
+        "chosen_mu": 0.0,
+        "guard_accepted": false,
+        "holdout_uniform_mse": 0.01941261884269114,
+        "holdout_guarded_mse": 0.01941261884269114,
+        "holdout_ratio_guarded": 1.0,
+        "holdout_ratio_raw_mu7_negative_check": 2.119165838327848
+      },
+      "bits4": {
+        "chosen_mu": 0.0,
+        "guard_accepted": false,
+        "holdout_uniform_mse": 0.004239369022761548,
+        "holdout_guarded_mse": 0.004239369022761548,
+        "holdout_ratio_guarded": 1.0,
+        "holdout_ratio_raw_mu7_negative_check": 2.1424091918881167
+      }
+    },
+    "bimodal": {
+      "bits3": {
+        "chosen_mu": 0.0,
+        "guard_accepted": false,
+        "holdout_uniform_mse": 0.04751566173725613,
+        "holdout_guarded_mse": 0.04751566173725613,
+        "holdout_ratio_guarded": 1.0,
+        "holdout_ratio_raw_mu7_negative_check": 5.1961665730686954
+      },
+      "bits4": {
+        "chosen_mu": 0.0,
+        "guard_accepted": false,
+        "holdout_uniform_mse": 0.010690660601352242,
+        "holdout_guarded_mse": 0.010690660601352242,
+        "holdout_ratio_guarded": 1.0,
+        "holdout_ratio_raw_mu7_negative_check": 3.4981924862408844
+      }
+    }
+  },
+  "matvec": {
+    "chosen_mu": 2.0,
+    "max_abs_err_vs_dense_dequant": 1.4210854715202004e-14,
+    "dense_materialized": 0,
+    "lut_entries": 16,
+    "bits_per_weight_4bit_block64": 4.2509765625
+  },
+  "criteria": {
+    "C1_gaussian_4bit_ratio_le_0.90": true,
+    "C2_laplace_4bit_ratio_le_0.70": true,
+    "C3_outlier_4bit_ratio_le_0.50": true,
+    "C4_uniform_bimodal_ratio_le_1.02": true,
+    "C5_matvec_exact_dense0": true,
+    "C6_bits_per_weight_reported": true
+  },
+  "all_criteria_pass": true,
+  "claims": "none: no quality/PPL/latency/real-model claim"
+}

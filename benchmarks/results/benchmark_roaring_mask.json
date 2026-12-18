@@ -1,0 +1,101 @@
+{
+ "downloaded_bytes": 0,
+ "universe": 4194304,
+ "rows": [
+  {
+   "scenario": "clustered_blocks",
+   "nnz": 295163,
+   "density": 0.0704,
+   "stored_bytes": 1729,
+   "flat_bitmap_bytes": 524288,
+   "sorted_u32_bytes": 1180652,
+   "vs_flat": 0.0033,
+   "vs_sorted_u32": 0.0015,
+   "containers": {
+    "array": 0,
+    "bitmap": 0,
+    "run": 64,
+    "chunks": 64,
+    "cardinality": 295163,
+    "stored_bytes": 1729
+   }
+  },
+  {
+   "scenario": "scattered_sparse",
+   "nnz": 20000,
+   "density": 0.0048,
+   "stored_bytes": 40457,
+   "flat_bitmap_bytes": 524288,
+   "sorted_u32_bytes": 80000,
+   "vs_flat": 0.0772,
+   "vs_sorted_u32": 0.5057,
+   "containers": {
+    "array": 64,
+    "bitmap": 0,
+    "run": 0,
+    "chunks": 64,
+    "cardinality": 20000,
+    "stored_bytes": 40457
+   }
+  },
+  {
+   "scenario": "alternating_50pct",
+   "nnz": 2097152,
+   "density": 0.5,
+   "stored_bytes": 524745,
+   "flat_bitmap_bytes": 524288,
+   "sorted_u32_bytes": 8388608,
+   "vs_flat": 1.0009,
+   "vs_sorted_u32": 0.0626,
+   "containers": {
+    "array": 0,
+    "bitmap": 64,
+    "run": 0,
+    "chunks": 64,
+    "cardinality": 2097152,
+    "stored_bytes": 524745
+   }
+  },
+  {
+   "scenario": "tiny",
+   "nnz": 3,
+   "density": 0.0,
+   "stored_bytes": 22,
+   "flat_bitmap_bytes": 524288,
+   "sorted_u32_bytes": 12,
+   "vs_flat": 0.0,
+   "vs_sorted_u32": 1.8333,
+   "containers": {
+    "array": 1,
+    "bitmap": 0,
+    "run": 0,
+    "chunks": 1,
+    "cardinality": 3,
+    "stored_bytes": 22
+   }
+  },
+  {
+   "scenario": "random_25pct",
+   "nnz": 1048576,
+   "density": 0.25,
+   "stored_bytes": 524745,
+   "flat_bitmap_bytes": 524288,
+   "sorted_u32_bytes": 4194304,
+   "vs_flat": 1.0009,
+   "vs_sorted_u32": 0.1251,
+   "containers": {
+    "array": 0,
+    "bitmap": 64,
+    "run": 0,
+    "chunks": 64,
+    "cardinality": 1048576,
+    "stored_bytes": 524745
+   }
+  }
+ ],
+ "criteria": {
+  "C1_exact": true,
+  "C2_clustered_beats_flat_and_sorted": true,
+  "C3_scattered_beats_flat": true
+ }
+}
