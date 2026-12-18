@@ -222,7 +222,9 @@ def load_model(path: Path):
         dtype, kw = torch.bfloat16, {}
     else:
         dtype = torch.float32
-        kw = {"max_memory": {0: "13GiB", 1: "13GiB", "cpu": "24GiB"}}
+        kw = {"max_memory": {**{i: "13GiB" for i in
+                                 range(torch.cuda.device_count())},
+                             "cpu": "24GiB"}}
         log("BF16 nao suportado (T4): FP32 + offload CPU p/ PPL/momentos")
     model = AutoModelForCausalLM.from_pretrained(
         str(path), torch_dtype=dtype, device_map="auto",
@@ -237,12 +239,17 @@ def perplexity(model, seqs: list) -> dict:
     total_nll, total_tokens = 0.0, 0
     t0 = time.time()
     with torch.no_grad():
-        for seq in seqs:
+        for i, seq in enumerate(seqs):
             ids = torch.tensor([seq], device=model.device)
             logits = model(ids).logits[0, :-1].float()
             targets = ids[0, 1:]
-            total_nll += torch.nn.functional.cross_entropy(
+            seq_nll = torch.nn.functional.cross_entropy(
                 logits, targets, reduction="sum").item()
+            if not math.isfinite(seq_nll):
+                raise RuntimeError(
+                    f"PPL nao-finito (NaN/Inf) na seq {i}: abortando "
+                    "fail-closed, sem veredito")
+            total_nll += seq_nll
             total_tokens += int(targets.numel())
     if not math.isfinite(total_nll):
         raise RuntimeError("PPL nao-finito (NaN/Inf): abortando fail-closed")
@@ -531,6 +538,49 @@ def phase_dequantize(manifest: dict) -> None:
         log(f"dequantizado {shard}")
 
 
+def validate_reuse_encoded() -> dict:
+    """Rerun so PPL (HPSI_REUSE_ENCODED=1), fail-closed.
+
+    So reusa encodado integro e nao contaminado: index + 4 shards +
+    SHA-256 confere com o JSON de cada shard + rel_mse finito em todo
+    tensor encodado. O artefato da run NaN de 2026-12-18 (momentos NaN
+    em layer27/lm_head, encodado descartado) NAO passa aqui: rerun
+    dele exige re-encode completo (sem a variavel de ambiente).
+    """
+    index_path = ENC_DIR / "index.json"
+    if not index_path.exists():
+        raise RuntimeError("HPSI_REUSE_ENCODED=1 mas nao ha encodado em "
+                           f"{ENC_DIR}; rerun completo sem a variavel")
+    index = json.loads(index_path.read_text())
+    tensors = index.get("tensors") or {}
+    shards = sorted({info["shard"] for info in tensors.values()})
+    expected = [f"model-{i:05d}-of-00004.safetensors" for i in range(1, 5)]
+    if shards != expected:
+        raise RuntimeError(f"encodado reusavel fora do esperado: {shards}")
+    checked = 0
+    for shard in shards:
+        enc_path = ENC_DIR / shard.replace(".safetensors", ".hpsi.safetensors")
+        meta_path = SHARD_JSON_DIR / (Path(shard).stem + ".json")
+        if not enc_path.exists() or not meta_path.exists():
+            raise RuntimeError(f"reuso incompleto: falta {enc_path} ou {meta_path}")
+        meta = json.loads(meta_path.read_text())
+        if meta.get("encoded_sha256") != sha256_file(enc_path):
+            raise RuntimeError(f"SHA-256 do encodado diverge do JSON: {shard}")
+        for name, info in (meta.get("tensors") or {}).items():
+            if info.get("encoded"):
+                rel = info.get("rel_mse")
+                if rel is None or not math.isfinite(rel):
+                    raise RuntimeError(
+                        f"encodado contaminado (rel_mse={rel}) em {name}: "
+                        "reuso proibido, re-encode completo necessario")
+                checked += 1
+    if checked == 0:
+        raise RuntimeError("reuso sem nenhum tensor encodado conferido")
+    log(f"reuso validado: {checked} tensores, rel_mse finito, SHA-256 4/4")
+    return {"reused_encoded": True, "tensors_checked": checked,
+            "revision": index.get("revision")}
+
+
 def main() -> int:
     import torch
     import transformers
@@ -545,7 +595,12 @@ def main() -> int:
                 if torch.cuda.is_available() else []},
         "g0_approved": False}
     log(f"GPUs: {res['env']['gpus']}")
+    # Fail-fast: valida reuso ANTES de baixar 15,2 GB de fonte.
+    reuse_info = validate_reuse_encoded() \
+        if os.environ.get("HPSI_REUSE_ENCODED") == "1" else None
     manifest = fetch_official_manifest()
+    if reuse_info and reuse_info["revision"] != manifest["revision"]:
+        raise RuntimeError("revisao do encodado reusado != revisao oficial")
     res["revision"], res["license"] = manifest["revision"], manifest["license"]
     log(f"revisao oficial {manifest['revision']} licenca {manifest['license']}")
     res["source_files"] = download_verified(manifest)
@@ -567,7 +622,7 @@ def main() -> int:
                        "gpu_peak_gb": gpu_peaks_gb(), "rss_peak_gb": rss_peak_gb()}
     log(f"baseline PPL {res['baseline']['ppl']['ppl']:.4f} "
         f"{res['baseline']['generation']['tokens_per_second']:.1f} tok/s")
-    moments = capture_moments(model, cal_seqs)
+    moments = None if reuse_info else capture_moments(model, cal_seqs)
     del model
     gc.collect()
     if torch.cuda.is_available():
@@ -575,16 +630,16 @@ def main() -> int:
         torch.cuda.reset_peak_memory_stats()
     save_results(res)
 
-    if (ENC_DIR / "index.json").exists() and os.environ.get("HPSI_REUSE_ENCODED") == "1":
-        log("fase B pulada: reusando encodado existente (rerun so PPL)")
-        res["per_tensor"] = {"reused_encoded": True}
+    if reuse_info:
+        log("fase B pulada: encodado validado reusado (rerun so PPL)")
+        res["per_tensor"] = reuse_info
         res["encode_seconds"] = 0
     else:
         log("fase B: encode shard-a-shard")
         t0 = time.time()
         res["per_tensor"] = phase_encode(manifest, moments, res["source_files"])
         res["encode_seconds"] = time.time() - t0
-    del moments
+    del moments  # None no reuso
     enc_bytes = dir_bytes(ENC_DIR)
     res["encoded_bytes"] = enc_bytes
     res["compression"] = src_bytes / enc_bytes
