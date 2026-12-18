@@ -1,0 +1,112 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "seed": 20261218,
+  "geometry": "32x32, m1=n1=4, m2=n2=8, fp16 accounting",
+  "results": [
+    {
+      "scenario": "rank1-planted-32x32",
+      "target": 0.0,
+      "terms": 1,
+      "exact_rel_error": 0.0,
+      "dense_bytes": 2048,
+      "factorized_bytes": 172,
+      "storage_ratio": 0.083984375,
+      "refused": false
+    },
+    {
+      "scenario": "rank3-planted-32x32",
+      "target": 0.0,
+      "terms": 3,
+      "exact_rel_error": 0.0,
+      "dense_bytes": 2048,
+      "factorized_bytes": 492,
+      "storage_ratio": 0.240234375,
+      "refused": false
+    },
+    {
+      "scenario": "identity-32x32",
+      "target": 0.0,
+      "terms": 1,
+      "exact_rel_error": 0.0,
+      "dense_bytes": 2048,
+      "factorized_bytes": 172,
+      "storage_ratio": 0.083984375,
+      "refused": false
+    },
+    {
+      "scenario": "rank2+noise-sigma0.01",
+      "target": 0.0,
+      "refused": true,
+      "reason": "no benefit: 16 terms cost 2572 B >= dense 2048 B; refused"
+    },
+    {
+      "scenario": "rank2+noise-sigma0.01",
+      "target": 0.01,
+      "terms": 2,
+      "exact_rel_error": 0.0067678144822177445,
+      "dense_bytes": 2048,
+      "factorized_bytes": 332,
+      "storage_ratio": 0.162109375,
+      "refused": false
+    },
+    {
+      "scenario": "rank2+noise-sigma0.05",
+      "target": 0.01,
+      "refused": true,
+      "reason": "no benefit: 14 terms cost 2252 B >= dense 2048 B; refused"
+    },
+    {
+      "scenario": "rank2+noise-sigma0.05",
+      "target": 0.05,
+      "terms": 2,
+      "exact_rel_error": 0.03380105356778838,
+      "dense_bytes": 2048,
+      "factorized_bytes": 332,
+      "storage_ratio": 0.162109375,
+      "refused": false
+    },
+    {
+      "scenario": "random-gaussian-negative",
+      "target": 0.01,
+      "refused": true,
+      "reason": "no benefit: 16 terms cost 2572 B >= dense 2048 B; refused"
+    },
+    {
+      "scenario": "random-gaussian-negative",
+      "target": 0.1,
+      "refused": true,
+      "reason": "no benefit: 16 terms cost 2572 B >= dense 2048 B; refused"
+    },
+    {
+      "scenario": "random-gaussian-negative",
+      "target": 0.5,
+      "terms": 9,
+      "exact_rel_error": 0.4841058654264379,
+      "dense_bytes": 2048,
+      "factorized_bytes": 1452,
+      "storage_ratio": 0.708984375,
+      "refused": false
+    }
+  ],
+  "matvec_max_diff_vs_reconstructed": 1.7763568394002505e-15,
+  "certificate_recompute_diff": 1.0668549377257364e-16,
+  "declared_geometry_arithmetic_only": {
+    "shape": "4096x4096 fp16, factors 64x64+64x64, 4 terms (hypothetical)",
+    "dense_bytes": 33554432,
+    "factorized_bytes": 65548,
+    "storage_ratio": 0.0019534826278686523
+  },
+  "criteria": {
+    "C1_rank1_terms": true,
+    "C2_rank3_terms": true,
+    "C3_exact_err": true,
+    "C4_noise001_terms": true,
+    "C5_noise005_refused_1pct": true,
+    "C6_random_refused_10pct": true,
+    "C7_random_terms_50pct": true,
+    "C8_matvec_diff": true,
+    "C9_cert_recompute_diff": true
+  },
+  "all_criteria_pass": true
+}

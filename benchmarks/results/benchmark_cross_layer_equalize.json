@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "shape": {
+    "channels": 32,
+    "width": 48,
+    "out": 24,
+    "gain_spread": 100.0
+  },
+  "C1_max_probe_abs_diff": 7.993605777301127e-15,
+  "C2_imbalance_before": 10526.355621975674,
+  "C2_imbalance_after": 1.1458188135514327,
+  "C2_improvement_x": 9186.754046522883,
+  "C3_worst_per_channel_range_ratio_dev": 2.220446049250313e-16,
+  "C4_refusals": {
+    "gelu": "refused: activation 'gelu' is not positively homogeneous degree-1; supported: ('relu', 'leaky_relu', 'identity'). gelu/silu/swiglu/sigmoid/tanh are refused by design.",
+    "silu_swiglu": "refused: activation 'silu' is not positively homogeneous degree-1; supported: ('relu', 'leaky_relu', 'identity'). gelu/silu/swiglu/sigmoid/tanh are refused by design.",
+    "already_balanced": "refused: imbalance 1.53828 -> 1.19386 improves only 1.288x < declared 1.5x; pair is already balanced enough, refusing",
+    "extreme_scale": "refused: channel 0: scale 7.25287e-10 outside declared bounds [1e-06, 1e+06]"
+  },
+  "C5_parameter_count": 2336,
+  "C5_extra_storage_bytes_folded": 0,
+  "scale_min": 0.010853367421464212,
+  "scale_max": 102.59802932793434
+}

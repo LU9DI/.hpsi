@@ -1,0 +1,40 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "shape": [
+    64,
+    512
+  ],
+  "gaussian": {
+    "oracle_diff": 3.469446951953614e-17,
+    "bits_per_weight": 1.125,
+    "stored_bytes": 4608,
+    "rel_frobenius_error": 0.5984199328232429,
+    "output_rel_error": 0.01188466138516789
+  },
+  "laplace": {
+    "rel_frobenius_error": 0.7046183804851659
+  },
+  "negative_sparse_90pct_zero": {
+    "rel_frobenius_error": 0.964160798792588
+  },
+  "negative_heavy_tail": {
+    "rel_frobenius_error": 0.982885807137708
+  },
+  "negative_group16_bits_per_weight": 2.0,
+  "formula_3584x3584": {
+    "delta_bytes_group128": 1806336,
+    "fp16_delta_bytes": 25690112,
+    "note": "formula only; base must already be resident/shared"
+  },
+  "criteria": {
+    "C1_oracle_diff<=1e-12": true,
+    "C2_bpw<=1.2": true,
+    "C3_gaussian_rel<=0.65": true,
+    "C4_laplace_rel<=0.75": true,
+    "C5_output_rel<=0.02": true,
+    "N1_sparse_rel>0.9_as_expected": true,
+    "N2_heavy_tail_rel>0.8_as_expected": true
+  },
+  "verdict": "PASSOU"
+}

@@ -1,0 +1,225 @@
+{
+  "synthetic": true,
+  "seed": 20261218,
+  "downloaded_bytes": 0,
+  "criteria": {
+    "C1_noise05_target10_groups<=3_and_planted_partition": true,
+    "C2_noise02_target05_groups==3": true,
+    "C3_noise05_target05_groups<=6": true,
+    "C4_independent_no_merge_target20": true,
+    "C5_unreachable_max_groups_refused": true,
+    "C6_shift_guard": true,
+    "C7_storage_ratio<=0.251_metadata_charged": true,
+    "C8_certificate_recompute": true,
+    "C9_identical_merges_at_zero": true
+  },
+  "scenarios": {
+    "noise05_target10": {
+      "noise": 0.05,
+      "target": 0.1,
+      "groups": 3,
+      "kv_head_ratio": 0.25,
+      "rel_error_exact": 0.06523588276499075,
+      "max_abs_deviation": 0.08789802745495895,
+      "partition": [
+        [
+          0,
+          3,
+          6,
+          9
+        ],
+        [
+          1,
+          4,
+          7,
+          10
+        ],
+        [
+          2,
+          5,
+          8,
+          11
+        ]
+      ],
+      "partition_is_planted": true
+    },
+    "noise02_target05": {
+      "noise": 0.02,
+      "target": 0.05,
+      "groups": 3,
+      "kv_head_ratio": 0.25,
+      "rel_error_exact": 0.026085373748538056,
+      "max_abs_deviation": 0.034424816670781844,
+      "partition": [
+        [
+          0,
+          3,
+          6,
+          9
+        ],
+        [
+          1,
+          4,
+          7,
+          10
+        ],
+        [
+          2,
+          5,
+          8,
+          11
+        ]
+      ],
+      "partition_is_planted": true
+    },
+    "noise05_target05": {
+      "noise": 0.05,
+      "target": 0.05,
+      "groups": 6,
+      "kv_head_ratio": 0.5,
+      "rel_error_exact": 0.04952887833040743,
+      "max_abs_deviation": 0.05889350532789055,
+      "partition": [
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          7,
+          10
+        ],
+        [
+          2,
+          5,
+          11
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          4
+        ],
+        [
+          8
+        ]
+      ],
+      "partition_is_planted": false
+    },
+    "noise10_target10": {
+      "noise": 0.1,
+      "target": 0.1,
+      "groups": 6,
+      "kv_head_ratio": 0.5,
+      "rel_error_exact": 0.09861502015930737,
+      "max_abs_deviation": 0.11643066185382575,
+      "partition": [
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          7,
+          10
+        ],
+        [
+          2,
+          5,
+          11
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          4
+        ],
+        [
+          8
+        ]
+      ],
+      "partition_is_planted": false
+    },
+    "noise20_target10": {
+      "noise": 0.2,
+      "target": 0.1,
+      "groups": 11,
+      "kv_head_ratio": 0.9166666666666666,
+      "rel_error_exact": 0.06989046847103951,
+      "max_abs_deviation": 0.1260844476931373,
+      "partition": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          10
+        ],
+        [
+          11
+        ]
+      ],
+      "partition_is_planted": false
+    }
+  },
+  "independent_negative": {
+    "target": 0.2,
+    "groups": 12,
+    "rel_error_exact": 0.0
+  },
+  "max_groups_refusal": {
+    "max_groups": 3,
+    "target": 0.01,
+    "refused": true
+  },
+  "shift_guard": {
+    "ceiling": 0.1,
+    "same_distribution_rel_error": 0.06531001230280253,
+    "independent_eval_rel_error": 0.9378544498600346,
+    "independent_eval_refused": true
+  },
+  "storage_declared_geometry": {
+    "layers": 28,
+    "seq": 8192,
+    "heads": 32,
+    "groups": 8,
+    "head_dim": 128,
+    "bytes_per_elem": 2,
+    "full_bytes": 3758096384,
+    "grouped_bytes": 939524992,
+    "ratio": 0.2500002384185791,
+    "metadata_bytes": 896
+  },
+  "certificate_recompute_diff": 0.0,
+  "identical_zero_target": {
+    "groups": 1,
+    "rel_error_exact": 0.0
+  },
+  "all_criteria_pass": true
+}

@@ -1,0 +1,60 @@
+{
+  "all_criteria_pass": true,
+  "criteria": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "C5": true,
+    "C6": true,
+    "C7": true
+  },
+  "decay": 14.0,
+  "downloaded_bytes": 0,
+  "evidence": "synthetic planted structure, fixed seed; not a real model",
+  "hidden": 32,
+  "intermediate": 128,
+  "scenarios": {
+    "shift_negative": {
+      "aligned_pruned_neuron": 46,
+      "refused_at_ceiling_0.05": true,
+      "same_distribution_rel_error": 0.047360654261952156,
+      "shift_rel_error": 0.1092948110260123
+    },
+    "sliced_vs_kept_max_deviation": 0.0,
+    "storage_declared_geometry": {
+      "bytes_per_param": 2,
+      "dense_bytes": 603979776,
+      "hidden": 1024,
+      "index_bytes_total": 122880,
+      "intermediate": 4096,
+      "keep_count_per_layer": 1280,
+      "layers": 24,
+      "pruned_bytes": 188866560,
+      "ratio": 0.3127034505208333
+    },
+    "target_0.01": {
+      "exact_rel_frobenius_error": 0.009628833108290595,
+      "keep_count": 63,
+      "keep_fraction": 0.4921875,
+      "max_token_rel_error": 0.049403779241528424,
+      "recomputed_rel_error": 0.009628833108290595,
+      "target_max_rel_error": 0.01
+    },
+    "target_0.05": {
+      "exact_rel_frobenius_error": 0.047360654261952156,
+      "keep_count": 40,
+      "keep_fraction": 0.3125,
+      "max_token_rel_error": 0.24941828196485472,
+      "recomputed_rel_error": 0.047360654261952156,
+      "target_max_rel_error": 0.05
+    },
+    "uniform_negative_target_0.05": {
+      "exact_rel_frobenius_error": 0.0,
+      "keep_count": 128,
+      "keep_fraction": 1.0
+    }
+  },
+  "seed": 20261218,
+  "tokens": 256
+}

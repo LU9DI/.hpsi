@@ -1,0 +1,112 @@
+{
+  "seed": 80,
+  "downloaded_bytes": 0,
+  "heads": 128,
+  "cap": 1024,
+  "min_per_head": 16,
+  "rows": [
+    {
+      "scenario": "heterogeneous_tau_4_512",
+      "budget_fraction": 0.05,
+      "budget": 6553,
+      "retained_adaptive": 0.653185,
+      "retained_uniform": 0.617662,
+      "gain_vs_uniform": 0.035524,
+      "tokens_min": 16,
+      "tokens_max": 103
+    },
+    {
+      "scenario": "heterogeneous_tau_4_512",
+      "budget_fraction": 0.1,
+      "budget": 13107,
+      "retained_adaptive": 0.782877,
+      "retained_uniform": 0.733183,
+      "gain_vs_uniform": 0.049695,
+      "tokens_min": 20,
+      "tokens_max": 191
+    },
+    {
+      "scenario": "heterogeneous_tau_4_512",
+      "budget_fraction": 0.25,
+      "budget": 32768,
+      "retained_adaptive": 0.951013,
+      "retained_uniform": 0.869801,
+      "gain_vs_uniform": 0.081212,
+      "tokens_min": 25,
+      "tokens_max": 722
+    },
+    {
+      "scenario": "homogeneous_tau_64",
+      "budget_fraction": 0.05,
+      "budget": 6553,
+      "retained_adaptive": 0.55063,
+      "retained_uniform": 0.55063,
+      "gain_vs_uniform": 0.0,
+      "tokens_min": 51,
+      "tokens_max": 52
+    },
+    {
+      "scenario": "homogeneous_tau_64",
+      "budget_fraction": 0.1,
+      "budget": 13107,
+      "retained_adaptive": 0.798093,
+      "retained_uniform": 0.798093,
+      "gain_vs_uniform": 0.0,
+      "tokens_min": 102,
+      "tokens_max": 103
+    },
+    {
+      "scenario": "homogeneous_tau_64",
+      "budget_fraction": 0.25,
+      "budget": 32768,
+      "retained_adaptive": 0.981684,
+      "retained_uniform": 0.981684,
+      "gain_vs_uniform": 0.0,
+      "tokens_min": 256,
+      "tokens_max": 256
+    },
+    {
+      "scenario": "diffuse_flat_tau_100000",
+      "budget_fraction": 0.1,
+      "budget": 13107,
+      "retained_adaptive": 0.10046,
+      "retained_uniform": 0.10046,
+      "gain_vs_uniform": 0.0,
+      "tokens_min": 102,
+      "tokens_max": 103
+    },
+    {
+      "scenario": "concentrated_tau_4",
+      "budget_fraction": 0.05,
+      "budget": 6553,
+      "retained_adaptive": 0.999997,
+      "retained_uniform": 0.999997,
+      "gain_vs_uniform": 0.0,
+      "tokens_min": 51,
+      "tokens_max": 52
+    },
+    {
+      "scenario": "concentrated_tau_4",
+      "budget_fraction": 0.1,
+      "budget": 13107,
+      "retained_adaptive": 1.0,
+      "retained_uniform": 1.0,
+      "gain_vs_uniform": 0.0,
+      "tokens_min": 102,
+      "tokens_max": 103
+    }
+  ],
+  "criteria": {
+    "C1_adaptive_ge_uniform_everywhere": true,
+    "C2_heterogeneous_10pct_gain_ge_0.05": false,
+    "C3_homogeneous_gain_le_0.001": true,
+    "C4_flat_retained_within_0.02_of_fraction": true
+  },
+  "all_criteria_pass": false,
+  "negatives": [
+    "homogeneous heads: adaptive == uniform (gain ~0); the slice only helps when head concentration actually differs",
+    "near-flat diffuse heads: retained mass tracks the budget fraction; allocation cannot create attention mass",
+    "retained attention mass is a caller-supplied proxy, not measured output error/PPL; real per-head curves and quality validation need a model+corpus (gate, out of scope)",
+    "floor min_per_head spends budget on concentrated heads regardless of marginal gain (sink/recent safety cost)"
+  ]
+}

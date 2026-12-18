@@ -1,0 +1,86 @@
+{
+  "evidence": "synthetic labelled, seeded PRNG, no model",
+  "downloaded_bytes": 0,
+  "scenarios": [
+    {
+      "name": "planted_duplicates_and_near_duplicates",
+      "n_tiles": 512,
+      "tile_len": 256,
+      "n_unique": 64,
+      "residual_refs": 419,
+      "residual_entries": 1715,
+      "original_bytes": 131072,
+      "encoded_bytes": 20856,
+      "ratio": 0.159119,
+      "refused_by_only_if_saves": false,
+      "exact_roundtrip": true,
+      "deterministic": true
+    },
+    {
+      "name": "iid_random_no_duplicates",
+      "n_tiles": 256,
+      "tile_len": 256,
+      "n_unique": 256,
+      "residual_refs": 0,
+      "residual_entries": 0,
+      "original_bytes": 65536,
+      "encoded_bytes": 66194,
+      "ratio": 1.01004,
+      "refused_by_only_if_saves": true,
+      "exact_roundtrip": true,
+      "deterministic": true
+    },
+    {
+      "name": "zero_padding_mix",
+      "n_tiles": 256,
+      "tile_len": 256,
+      "n_unique": 129,
+      "residual_refs": 0,
+      "residual_entries": 0,
+      "original_bytes": 65536,
+      "encoded_bytes": 33555,
+      "ratio": 0.512009,
+      "refused_by_only_if_saves": false,
+      "exact_roundtrip": true,
+      "deterministic": true
+    },
+    {
+      "name": "low_entropy_no_duplicates",
+      "n_tiles": 256,
+      "tile_len": 256,
+      "n_unique": 256,
+      "residual_refs": 0,
+      "residual_entries": 0,
+      "original_bytes": 65536,
+      "encoded_bytes": 66194,
+      "ratio": 1.01004,
+      "refused_by_only_if_saves": true,
+      "exact_roundtrip": true,
+      "deterministic": true
+    },
+    {
+      "name": "exact_duplicates_only",
+      "n_tiles": 512,
+      "tile_len": 256,
+      "n_unique": 32,
+      "residual_refs": 0,
+      "residual_entries": 0,
+      "original_bytes": 131072,
+      "encoded_bytes": 9234,
+      "ratio": 0.07045,
+      "refused_by_only_if_saves": false,
+      "exact_roundtrip": true,
+      "deterministic": true
+    }
+  ],
+  "checks": {
+    "C1_exact_roundtrip_all": true,
+    "C2_planted_ratio_le_0.40": true,
+    "C3_random_refused": true,
+    "C4_random_forced_expansion_le_3pct": true,
+    "C5_zero_mix_ratio_le_0.60": true,
+    "C6_low_entropy_refused": true,
+    "C7_deterministic": true
+  },
+  "all_checks_pass": true
+}

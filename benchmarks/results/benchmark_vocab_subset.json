@@ -1,0 +1,56 @@
+{
+  "evidence": "SYNTHETIC ONLY (planted Zipf/support counts); no real corpus/model, no quality/PPL/latency/7B claim",
+  "downloaded_bytes": 0,
+  "geometry": {
+    "vocab": 32768,
+    "domain_support": 8192,
+    "zipf_s": 1.2,
+    "hidden_dim_accounting": 1024,
+    "bytes_per_elem_accounting": 2,
+    "matrices": 2
+  },
+  "domain_plan_0.99": {
+    "kept": 6188,
+    "kept_fraction": 0.1888427734375,
+    "calibration_coverage": 0.9900043249891876
+  },
+  "domain_plan_0.999": {
+    "kept": 7962,
+    "kept_fraction": 0.24298095703125,
+    "calibration_coverage": 0.9990034024914938,
+    "storage": {
+      "full_bytes": 134217728,
+      "subset_bytes_incl_mapping": 32644200,
+      "saved_bytes": 101573528,
+      "ratio": 0.24321824312210083,
+      "mapping_bytes": 31848
+    }
+  },
+  "NEGATIVE_full_support_zipf_0.999": {
+    "kept": 31518,
+    "kept_fraction": 0.96185302734375
+  },
+  "NEGATIVE_uniform_eval_coverage_of_domain_plan": 0.24298095703125,
+  "NEGATIVE_disjoint_support_eval_coverage": 0.0,
+  "oov_token_refused_fail_closed": true,
+  "exactness_max_abs_diff_kept_rows_and_logits": 0.0,
+  "criteria_predeclared": {
+    "C1_kept_frac_999_domain_lt": 0.3,
+    "C2_kept_frac_99_domain_lt": 0.2,
+    "C3_kept_frac_999_fullsupport_gt": 0.9,
+    "C4_uniform_eval_cov_lt": 0.3,
+    "C5_shifted_eval_cov_lt": 0.01,
+    "C6_exact_max_abs_diff_eq": 0.0,
+    "C7_storage_ratio_999_lt": 0.3
+  },
+  "checks": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "C5": true,
+    "C6": true,
+    "C7": true
+  },
+  "all_checks_pass": true
+}

@@ -1,0 +1,152 @@
+{
+  "seed": 20261218,
+  "downloaded_bytes": 0,
+  "synthetic": true,
+  "shape": [
+    16,
+    16,
+    8
+  ],
+  "planted_ranks": [
+    6,
+    6,
+    4
+  ],
+  "results": [
+    {
+      "scenario": "planted 16x16x8 ranks(6,6,4)",
+      "target": 0.0,
+      "refused": false,
+      "ranks": [
+        6,
+        6,
+        4
+      ],
+      "rel_error_exact": 1.0354314881422048e-15,
+      "stored_bytes": 752,
+      "dense_bytes": 4096,
+      "storage_ratio": 0.18359375
+    },
+    {
+      "scenario": "planted+noise sigma=0.01",
+      "target": 0.0,
+      "refused": true,
+      "reason": "no rank triple meets target 0.0 with storage < dense; best candidate ranks (13, 14, 8) has exact rel. error 0.015047 at 3920 B vs dense 4096 B"
+    },
+    {
+      "scenario": "planted+noise sigma=0.01",
+      "target": 0.02,
+      "refused": false,
+      "ranks": [
+        11,
+        13,
+        8
+      ],
+      "rel_error_exact": 0.01992813694645689,
+      "stored_bytes": 3200,
+      "dense_bytes": 4096,
+      "storage_ratio": 0.78125
+    },
+    {
+      "scenario": "planted+noise sigma=0.01",
+      "target": 0.1,
+      "refused": false,
+      "ranks": [
+        6,
+        6,
+        4
+      ],
+      "rel_error_exact": 0.033470153859623944,
+      "stored_bytes": 752,
+      "dense_bytes": 4096,
+      "storage_ratio": 0.18359375
+    },
+    {
+      "scenario": "planted+noise sigma=0.05",
+      "target": 0.02,
+      "refused": true,
+      "reason": "no rank triple meets target 0.02 with storage < dense; best candidate ranks (14, 13, 8) has exact rel. error 0.0770192 at 3920 B vs dense 4096 B"
+    },
+    {
+      "scenario": "planted+noise sigma=0.05",
+      "target": 0.1,
+      "refused": false,
+      "ranks": [
+        12,
+        12,
+        8
+      ],
+      "rel_error_exact": 0.09929892117091824,
+      "stored_bytes": 3216,
+      "dense_bytes": 4096,
+      "storage_ratio": 0.78515625
+    },
+    {
+      "scenario": "planted+noise sigma=0.05",
+      "target": 0.3,
+      "refused": false,
+      "ranks": [
+        5,
+        6,
+        4
+      ],
+      "rel_error_exact": 0.2831441039596008,
+      "stored_bytes": 672,
+      "dense_bytes": 4096,
+      "storage_ratio": 0.1640625
+    },
+    {
+      "scenario": "gaussian 16x16x8 (negative)",
+      "target": 0.0,
+      "refused": true,
+      "reason": "no rank triple meets target 0.0 with storage < dense; best candidate ranks (14, 13, 8) has exact rel. error 0.385121 at 3920 B vs dense 4096 B"
+    },
+    {
+      "scenario": "gaussian 16x16x8 (negative)",
+      "target": 0.1,
+      "refused": true,
+      "reason": "no rank triple meets target 0.1 with storage < dense; best candidate ranks (14, 13, 8) has exact rel. error 0.385121 at 3920 B vs dense 4096 B"
+    },
+    {
+      "scenario": "gaussian 16x16x8 (negative)",
+      "target": 0.5,
+      "refused": false,
+      "ranks": [
+        12,
+        12,
+        8
+      ],
+      "rel_error_exact": 0.49974260999144754,
+      "stored_bytes": 3216,
+      "dense_bytes": 4096,
+      "storage_ratio": 0.78515625
+    },
+    {
+      "scenario": "gaussian 16x16x8 (negative)",
+      "target": 0.9,
+      "refused": false,
+      "ranks": [
+        5,
+        5,
+        6
+      ],
+      "rel_error_exact": 0.8978034175654813,
+      "stored_bytes": 732,
+      "dense_bytes": 4096,
+      "storage_ratio": 0.1787109375
+    }
+  ],
+  "matvec_max_diff": 2.3314683517128287e-15,
+  "certificate_diff": 0.0,
+  "criteria": {
+    "C1_planted_exact": true,
+    "C2_planted_ratio": true,
+    "C3_noise001_accepted_at_0.1": true,
+    "C4_noise001_zero_refused": true,
+    "C5_gaussian_0.1_refused": true,
+    "C6_matvec_diff": true,
+    "C7_cert_diff": true,
+    "C8_stored_lt_dense": true
+  },
+  "all_criteria_pass": true
+}

@@ -1,0 +1,109 @@
+{
+  "evidence": "SYNTHETIC ONLY (seeded gauss weights/activations); no real model, no PPL/quality/latency claim",
+  "downloaded_bytes": 0,
+  "shape": "32x64, calib/eval n=600, activation sd=0.5",
+  "biased_activations_mu_0.8": {
+    "bits2": {
+      "mse_before": 2.462120286075737,
+      "mse_after": 0.6768564106041333,
+      "mse_reduction_pct": 72.50920621417143,
+      "mean_abs_mean_err_before": 1.1032795562200244,
+      "mean_abs_mean_err_after": 0.03069159267097497,
+      "max_abs_correction": 3.10819633542275
+    },
+    "bits3": {
+      "mse_before": 0.33390557993409525,
+      "mse_after": 0.07931415068651744,
+      "mse_reduction_pct": 76.2465333157439,
+      "mean_abs_mean_err_before": 0.41964708715639587,
+      "mean_abs_mean_err_after": 0.011806824051914024,
+      "max_abs_correction": 1.135200901853768
+    },
+    "bits4": {
+      "mse_before": 0.047488188552610694,
+      "mse_after": 0.015240659206079848,
+      "mse_reduction_pct": 67.90642121630898,
+      "mean_abs_mean_err_before": 0.12041647970671733,
+      "mean_abs_mean_err_after": 0.005521043750401301,
+      "max_abs_correction": 0.6867656359357903
+    },
+    "bits8": {
+      "mse_before": 0.00018663769082927665,
+      "mse_after": 4.810904732127567e-05,
+      "mse_reduction_pct": 74.22329481922141,
+      "mean_abs_mean_err_before": 0.008844038361855303,
+      "mean_abs_mean_err_after": 0.0002950784399315788,
+      "max_abs_correction": 0.03372864791925677
+    }
+  },
+  "zero_mean_mu_0_NEGATIVE_no_gain_expected": {
+    "bits2": {
+      "mse_before": 0.6768963136770393,
+      "mse_after": 0.6768564106041333,
+      "mse_reduction_pct": 0.0058950052023831745,
+      "mean_abs_mean_err_before": 0.02990222053175204,
+      "mean_abs_mean_err_after": 0.030691592670974963,
+      "max_abs_correction": 0.07162639602616439
+    },
+    "bits3": {
+      "mse_before": 0.07925141964041006,
+      "mse_after": 0.07931415068651747,
+      "mse_reduction_pct": -0.07915447621258398,
+      "mean_abs_mean_err_before": 0.009034956524773161,
+      "mean_abs_mean_err_after": 0.011806824051914029,
+      "max_abs_correction": 0.03050228646730123
+    },
+    "bits4": {
+      "mse_before": 0.015221981234525683,
+      "mse_after": 0.015240659206079848,
+      "mse_reduction_pct": -0.1227039454746004,
+      "mean_abs_mean_err_before": 0.0042869278649094456,
+      "mean_abs_mean_err_after": 0.005521043750401302,
+      "max_abs_correction": 0.013899793833462265
+    },
+    "bits8": {
+      "mse_before": 4.8038248428876046e-05,
+      "mse_after": 4.810904732127567e-05,
+      "mse_reduction_pct": -0.1473802536835711,
+      "mean_abs_mean_err_before": 0.00017761793544717358,
+      "mean_abs_mean_err_after": 0.0002950784399315785,
+      "max_abs_correction": 0.00047776795553522433
+    }
+  },
+  "drift_calib_0.8_eval_-0.8_NEGATIVE_correction_hurts": {
+    "bits2": {
+      "mse_before": 2.419141209396922,
+      "mse_after": 7.648841327895486,
+      "mse_reduction_pct": -216.1800269527176,
+      "mean_abs_mean_err_before": 1.096667347641215,
+      "mean_abs_mean_err_after": 2.1884396770560723,
+      "max_abs_correction": 3.10819633542275
+    },
+    "bits3": {
+      "mse_before": 0.33492457375620266,
+      "mse_after": 1.0932173329929902,
+      "mse_reduction_pct": -226.40702374641575,
+      "mean_abs_mean_err_before": 0.42413374401029713,
+      "mean_abs_mean_err_after": 0.8423994891977975,
+      "max_abs_correction": 1.135200901853768
+    },
+    "bits4": {
+      "mse_before": 0.04683040007338287,
+      "mse_after": 0.14174140307980865,
+      "mse_reduction_pct": -202.66963950276102,
+      "mean_abs_mean_err_before": 0.11945819000401191,
+      "mean_abs_mean_err_after": 0.23775834534782353,
+      "max_abs_correction": 0.6867656359357903
+    },
+    "bits8": {
+      "mse_before": 0.00018332029702416454,
+      "mse_after": 0.0005895228016761078,
+      "mse_reduction_pct": -221.58075851164435,
+      "mean_abs_mean_err_before": 0.008721971316892613,
+      "mean_abs_mean_err_after": 0.017455433772502433,
+      "max_abs_correction": 0.03372864791925677
+    }
+  },
+  "runtime_cost": "zero extra ops at inference: corrected bias replaces original bias; weights/codec untouched",
+  "storage_cost": "one float per output channel (the bias already exists)"
+}

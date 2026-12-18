@@ -1,0 +1,24 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "C1_ortho_max_dev": 1.6653345369377348e-15,
+  "C2_capture_rank4_r8": 0.9999999999999996,
+  "C2_backproj_rel_err": 1.2384703458791077e-15,
+  "C3_capture_lowrank_plus_noise": 0.9995975230858747,
+  "C4_adam_bytes_3584_r128": {
+    "full_bytes": 102760448,
+    "projected_bytes": 4587520,
+    "ratio": 22.4,
+    "downloaded_bytes": 0
+  },
+  "N1_capture_isotropic_r8_of_64": 0.3753819399124549,
+  "N2_capture_stale_rotated": 0.0,
+  "N3_adam_step_proj_vs_full_rel_diff": 0.8852166538362238,
+  "verdict": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true
+  },
+  "passed": true
+}
