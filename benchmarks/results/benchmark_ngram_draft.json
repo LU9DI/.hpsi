@@ -1,0 +1,71 @@
+{
+  "downloaded_bytes": 0,
+  "weights_loaded": 0,
+  "synthetic": true,
+  "copy_heavy_k4": {
+    "gen_tokens": 5907,
+    "target_forwards": 2097,
+    "tokens_per_forward": 2.817,
+    "forwards_vs_autoregressive": 0.355,
+    "nonempty_proposals": 1083,
+    "proposed_tokens": 4332,
+    "accepted_tokens": 3811,
+    "acceptance_rate": 0.88,
+    "index_entries": 9980,
+    "index_bytes_estimate": 1676640,
+    "matched_n_hist": {
+      "0": 1014,
+      "2": 285,
+      "5": 798
+    }
+  },
+  "copy_heavy_k8": {
+    "gen_tokens": 5907,
+    "target_forwards": 1703,
+    "tokens_per_forward": 3.469,
+    "forwards_vs_autoregressive": 0.288,
+    "nonempty_proposals": 689,
+    "proposed_tokens": 5512,
+    "accepted_tokens": 4205,
+    "acceptance_rate": 0.763,
+    "index_entries": 9980,
+    "index_bytes_estimate": 1676640,
+    "matched_n_hist": {
+      "0": 1014,
+      "2": 285,
+      "5": 404
+    }
+  },
+  "novel_control_k4": {
+    "gen_tokens": 4000,
+    "target_forwards": 4000,
+    "tokens_per_forward": 1.0,
+    "forwards_vs_autoregressive": 1.0,
+    "nonempty_proposals": 1,
+    "proposed_tokens": 4,
+    "accepted_tokens": 0,
+    "acceptance_rate": 0.0,
+    "index_entries": 23989,
+    "index_bytes_estimate": 4030152,
+    "matched_n_hist": {
+      "0": 3999,
+      "2": 1
+    }
+  },
+  "novel_control_k8": {
+    "gen_tokens": 4000,
+    "target_forwards": 4000,
+    "tokens_per_forward": 1.0,
+    "forwards_vs_autoregressive": 1.0,
+    "nonempty_proposals": 1,
+    "proposed_tokens": 8,
+    "accepted_tokens": 0,
+    "acceptance_rate": 0.0,
+    "index_entries": 23989,
+    "index_bytes_estimate": 4030152,
+    "matched_n_hist": {
+      "0": 3999,
+      "2": 1
+    }
+  }
+}

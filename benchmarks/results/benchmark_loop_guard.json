@@ -1,0 +1,41 @@
+{
+  "downloaded_bytes": 0,
+  "synthetic": true,
+  "cap_no_guard": 512,
+  "loop_period_1": {
+    "detected": true,
+    "period": 1,
+    "detected_at": 24,
+    "forwards_saved_vs_cap": 488
+  },
+  "loop_period_3": {
+    "detected": true,
+    "period": 3,
+    "detected_at": 32,
+    "forwards_saved_vs_cap": 480
+  },
+  "loop_period_8": {
+    "detected": true,
+    "period": 8,
+    "detected_at": 52,
+    "forwards_saved_vs_cap": 460
+  },
+  "loop_period_32": {
+    "detected": true,
+    "period": 32,
+    "detected_at": 148,
+    "forwards_saved_vs_cap": 364
+  },
+  "random_control_20k": {
+    "detected": false
+  },
+  "legit_repetitive_control": {
+    "detected": true,
+    "detected_at": 16,
+    "note": "false positive by design; caller decides"
+  },
+  "mutating_near_loop": {
+    "detected": false,
+    "note": "exact-cycle only; fuzzy loops out of scope"
+  }
+}

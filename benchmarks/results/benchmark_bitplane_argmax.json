@@ -1,0 +1,95 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "results": [
+    {
+      "case": "A_structured_leader",
+      "bits": 8,
+      "rows": 1024,
+      "dim": 128,
+      "trials": 30,
+      "mean_planes_read": 2.433333333333333,
+      "min_planes_read": 2,
+      "max_planes_read": 3,
+      "certified_early_trials": 30,
+      "exact_vs_quantized_oracle": "30/30",
+      "argmax_flips_vs_fp_oracle": 0,
+      "max_abs_error": 0.0001946375053202519,
+      "bit_identical": false,
+      "stored_bytes_model": 133152,
+      "dense_bytes_fp16_model": 262144
+    },
+    {
+      "case": "A_structured_leader",
+      "bits": 4,
+      "rows": 1024,
+      "dim": 128,
+      "trials": 30,
+      "mean_planes_read": 2.066666666666667,
+      "min_planes_read": 2,
+      "max_planes_read": 3,
+      "certified_early_trials": 30,
+      "exact_vs_quantized_oracle": "30/30",
+      "argmax_flips_vs_fp_oracle": 0,
+      "max_abs_error": 0.0035411807961382514,
+      "bit_identical": false,
+      "stored_bytes_model": 67616,
+      "dense_bytes_fp16_model": 262144
+    },
+    {
+      "case": "B_isotropic_negative",
+      "bits": 8,
+      "rows": 1024,
+      "dim": 128,
+      "trials": 30,
+      "mean_planes_read": 7.3,
+      "min_planes_read": 6,
+      "max_planes_read": 8,
+      "certified_early_trials": 16,
+      "exact_vs_quantized_oracle": "30/30",
+      "argmax_flips_vs_fp_oracle": 0,
+      "max_abs_error": 0.0009344040832257733,
+      "bit_identical": false,
+      "stored_bytes_model": 133152,
+      "dense_bytes_fp16_model": 262144
+    },
+    {
+      "case": "B_isotropic_negative",
+      "bits": 4,
+      "rows": 1024,
+      "dim": 128,
+      "trials": 30,
+      "mean_planes_read": 4.0,
+      "min_planes_read": 4,
+      "max_planes_read": 4,
+      "certified_early_trials": 0,
+      "exact_vs_quantized_oracle": "30/30",
+      "argmax_flips_vs_fp_oracle": 8,
+      "max_abs_error": 0.01707375016045691,
+      "bit_identical": false,
+      "stored_bytes_model": 67616,
+      "dense_bytes_fp16_model": 262144
+    }
+  ],
+  "formula_assumed_geometry_only": {
+    "note": "151936x3584 lm_head geometry assumed; no claim real margins certify early",
+    "bits4_read2planes": {
+      "plane_bytes": 68067328,
+      "stored_bytes_model": 272573216,
+      "bytes_read_model": 136438528,
+      "dense_bytes_fp16_model": 1089077248,
+      "dense_materialized": 0,
+      "downloaded_bytes": 0
+    },
+    "bits8_read3planes": {
+      "plane_bytes": 68067328,
+      "stored_bytes_model": 544842528,
+      "bytes_read_model": 204505856,
+      "dense_bytes_fp16_model": 1089077248,
+      "dense_materialized": 0,
+      "downloaded_bytes": 0
+    }
+  },
+  "verdict": "PASSOU"
+}

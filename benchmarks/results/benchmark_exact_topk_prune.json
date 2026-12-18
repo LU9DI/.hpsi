@@ -1,0 +1,35 @@
+{
+  "kind": "synthetic",
+  "downloaded_bytes": 0,
+  "geometry": {
+    "vocab": 8192,
+    "dim": 64,
+    "tile": 256,
+    "k": 5
+  },
+  "clustered": {
+    "fetched_tiles": 1,
+    "total_tiles": 32,
+    "fetch_fraction": 0.03125,
+    "exact_vs_oracle": true,
+    "dense_materialized": 0
+  },
+  "isotropic_negative": {
+    "fetched_tiles": 32,
+    "total_tiles": 32,
+    "fetch_fraction": 1.0,
+    "exact_vs_oracle": true,
+    "dense_materialized": 0
+  },
+  "formula_qwen_geometry_assumed": {
+    "vocab_size": 151936,
+    "dim": 3584,
+    "tile_rows": 1024,
+    "n_tiles": 149,
+    "dense_fetch_bytes_per_token": 1089077248,
+    "one_tile_fetch_bytes": 7340032,
+    "metadata_bytes_total": 1069224,
+    "dense_logits_materialized_bytes": 0
+  },
+  "verdict": "PASSOU"
+}

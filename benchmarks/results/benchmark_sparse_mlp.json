@@ -1,0 +1,53 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "geometry": {
+    "in_dim": 1024,
+    "out_dim": 512,
+    "block_size": 64
+  },
+  "results": [
+    {
+      "case": "clustered_exact_zeros",
+      "eps": 0.0,
+      "blocks_total": 16,
+      "blocks_fetched": 2,
+      "fetch_fraction": 0.125,
+      "certified_error_bound": 0.0,
+      "actual_max_error": 0.0,
+      "bound_holds": true,
+      "exact": true
+    },
+    {
+      "case": "scattered_90pct_zeros",
+      "eps": 0.0,
+      "blocks_total": 16,
+      "blocks_fetched": 16,
+      "fetch_fraction": 1.0,
+      "certified_error_bound": 0.0,
+      "actual_max_error": 0.0,
+      "bound_holds": true,
+      "exact": true
+    },
+    {
+      "case": "eps_0.01_small_noise",
+      "eps": 0.01,
+      "blocks_total": 16,
+      "blocks_fetched": 2,
+      "fetch_fraction": 0.125,
+      "certified_error_bound": 0.3687105499810721,
+      "actual_max_error": 0.015997819150096237,
+      "bound_holds": true,
+      "exact": false
+    }
+  ],
+  "memory_plan_qwen25_7b_shape_formula_only": {
+    "dense_fetch_bytes": 78905344,
+    "one_block_bytes": 1835008,
+    "metadata_bytes": 44032,
+    "activation_bytes": 58368,
+    "dense_materialized_bytes": 0
+  },
+  "verdict": "PASSOU"
+}
