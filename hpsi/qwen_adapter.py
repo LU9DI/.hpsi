@@ -250,9 +250,10 @@ class MmapStats:
 class SafetensorsMmapStore:
     """Read-only safetensors via mmap: stream tensors, never load all.
 
-    Only the header is parsed up front.  ``get`` returns a NumPy view
-    over the mapping for F32/F16 (zero-copy; pages fault in on use)
-    and a one-tensor float32 copy for BF16.  Callers streaming layer
+    Only the header is parsed up front.  ``get`` copies exactly one
+    tensor out of the mapping as float32 (pages fault in on use; the
+    copy lets the mapping close while callers hold the tensor).
+    Callers streaming layer
     by layer hold one tensor at a time, so resident weight bytes stay
     bounded by the largest tensor, not the ~15 GB model.
     """
@@ -306,7 +307,7 @@ class SafetensorsMmapStore:
         if dtype == "BF16":
             arr = (raw.astype(np.uint32) << 16).view(np.float32)
         else:
-            arr = raw.astype(np.float32, copy=False)
+            arr = np.array(raw, dtype=np.float32)
         self.stats.tensors_read += 1
         self.stats.bytes_touched += end - start
         self.stats.peak_view_bytes = max(self.stats.peak_view_bytes, end - start)
