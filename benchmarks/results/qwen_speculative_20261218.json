@@ -1,0 +1,70 @@
+{
+  "label": "synthetic arithmetic only; no latency/quality/7B claim",
+  "downloaded_bytes": 0,
+  "weights_loaded": 0,
+  "rows": [
+    {
+      "alpha_assumed": 0.5,
+      "k": 2,
+      "expected_tokens_per_target_forward": 1.75,
+      "target_forwards_per_1000_tokens": 571.4,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    },
+    {
+      "alpha_assumed": 0.5,
+      "k": 4,
+      "expected_tokens_per_target_forward": 1.9375,
+      "target_forwards_per_1000_tokens": 516.1,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    },
+    {
+      "alpha_assumed": 0.5,
+      "k": 8,
+      "expected_tokens_per_target_forward": 1.9961,
+      "target_forwards_per_1000_tokens": 501.0,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    },
+    {
+      "alpha_assumed": 0.7,
+      "k": 2,
+      "expected_tokens_per_target_forward": 2.19,
+      "target_forwards_per_1000_tokens": 456.6,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    },
+    {
+      "alpha_assumed": 0.7,
+      "k": 4,
+      "expected_tokens_per_target_forward": 2.7731,
+      "target_forwards_per_1000_tokens": 360.6,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    },
+    {
+      "alpha_assumed": 0.7,
+      "k": 8,
+      "expected_tokens_per_target_forward": 3.1988,
+      "target_forwards_per_1000_tokens": 312.6,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    },
+    {
+      "alpha_assumed": 0.9,
+      "k": 2,
+      "expected_tokens_per_target_forward": 2.71,
+      "target_forwards_per_1000_tokens": 369.0,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    },
+    {
+      "alpha_assumed": 0.9,
+      "k": 4,
+      "expected_tokens_per_target_forward": 4.0951,
+      "target_forwards_per_1000_tokens": 244.2,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    },
+    {
+      "alpha_assumed": 0.9,
+      "k": 8,
+      "expected_tokens_per_target_forward": 6.1258,
+      "target_forwards_per_1000_tokens": 163.2,
+      "autoregressive_forwards_per_1000_tokens": 1000
+    }
+  ]
+}

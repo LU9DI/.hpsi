@@ -1,0 +1,73 @@
+{
+  "verdict": "PASSOU",
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "weights_loaded": 0,
+  "layer_bytes_bf16_formula": 466092032,
+  "layers": 28,
+  "overlap_proof": {
+    "first_layer": 0,
+    "fetch1_started_while_layer0_held": true,
+    "order_exact": true,
+    "peak_resident_layers": 2,
+    "peak_resident_bytes": 932184064,
+    "overlapped_fetches": 27
+  },
+  "makespan_model_not_measured": [
+    {
+      "disk_MB_s": 500,
+      "compute_ms_per_layer": 20,
+      "fetch_ms_per_layer": 932.18,
+      "serial_ms_per_token": 26661.2,
+      "pipelined_ms_per_token": 26121.2,
+      "model_speedup": 1.021,
+      "bound": "io"
+    },
+    {
+      "disk_MB_s": 500,
+      "compute_ms_per_layer": 100,
+      "fetch_ms_per_layer": 932.18,
+      "serial_ms_per_token": 28901.2,
+      "pipelined_ms_per_token": 26201.2,
+      "model_speedup": 1.103,
+      "bound": "io"
+    },
+    {
+      "disk_MB_s": 2000,
+      "compute_ms_per_layer": 20,
+      "fetch_ms_per_layer": 233.05,
+      "serial_ms_per_token": 7085.3,
+      "pipelined_ms_per_token": 6545.3,
+      "model_speedup": 1.083,
+      "bound": "io"
+    },
+    {
+      "disk_MB_s": 2000,
+      "compute_ms_per_layer": 100,
+      "fetch_ms_per_layer": 233.05,
+      "serial_ms_per_token": 9325.3,
+      "pipelined_ms_per_token": 6625.3,
+      "model_speedup": 1.408,
+      "bound": "io"
+    },
+    {
+      "disk_MB_s": 100,
+      "compute_ms_per_layer": 20,
+      "fetch_ms_per_layer": 4660.92,
+      "serial_ms_per_token": 131065.8,
+      "pipelined_ms_per_token": 130525.8,
+      "model_speedup": 1.004,
+      "bound": "io"
+    },
+    {
+      "disk_MB_s": 7000,
+      "compute_ms_per_layer": 100,
+      "fetch_ms_per_layer": 66.58,
+      "serial_ms_per_token": 4664.4,
+      "pipelined_ms_per_token": 2866.6,
+      "model_speedup": 1.627,
+      "bound": "compute"
+    }
+  ],
+  "non_claims": "no measured latency/quality/7B claim; prefetch hides only min(fetch,compute) and stays IO-bound when fetch dominates"
+}

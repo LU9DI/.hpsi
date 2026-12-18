@@ -1,0 +1,18 @@
+{
+  "evidence": "synthetic only; invented byte pieces, no tokenizer/weights",
+  "downloaded_bytes": 0,
+  "tokens_offered": 200003,
+  "tokens_consumed": 200002,
+  "bytes_fed": 582461,
+  "chars_emitted": 482029,
+  "exact_vs_full_decode_oracle": true,
+  "replacement_chars_emitted": 0,
+  "stop_leaked": false,
+  "stopped": true,
+  "peak_holdback_chars": 4,
+  "max_holdback_chars_bound": 6,
+  "peak_pending_utf8_bytes": 3,
+  "naive_redecode_work_bytes_formula": 58218745251,
+  "incremental_decode_work_bytes_upper_bound": 1182467,
+  "verdict": "PASSOU"
+}

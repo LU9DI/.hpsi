@@ -1,0 +1,17 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "vocab_geometry": 151936,
+  "beam_width": 8,
+  "topk_per_beam": 32,
+  "steps": 128,
+  "candidates_consumed_total": 32544,
+  "dense_candidates_per_step": 1215488,
+  "dense_float32_bytes_per_step_avoided": 4861952,
+  "sparse_candidates_per_step_max": 256,
+  "planted_sequence_recovered_exactly": true,
+  "best_finished": true,
+  "best_cum_logprob": -0.128,
+  "verdict": "PASSOU",
+  "claims": "none: no quality/latency/7B claim; bookkeeping only"
+}

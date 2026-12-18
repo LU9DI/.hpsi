@@ -1,0 +1,33 @@
+{
+  "chunk_invariance": true,
+  "decode_steps": 23,
+  "dense_materialized_bytes": 0,
+  "downloaded_bytes": 0,
+  "embed_cache_hits": 9,
+  "embed_rows_fetched": 51,
+  "generated_tokens": 24,
+  "geometry": {
+    "heads": 8,
+    "hidden": 64,
+    "kv_heads": 2,
+    "layers": 3,
+    "vocab": 512
+  },
+  "kv_capacity_bytes": 23424,
+  "kv_used_bytes": 23040,
+  "lm_head_tiles_read": 192,
+  "non_claims": [
+    "synthetic weights only; Qwen2.5-7B is NOT running",
+    "no quality/latency claim; FINAL_GO remains BLOCKED",
+    "real run stays Kaggle shard-a-shard, gated on Lucas"
+  ],
+  "oracle_token_match": true,
+  "prefill_chunk": 8,
+  "prefill_chunks": 5,
+  "prompt_tokens": 37,
+  "schema": "hpsi.qwen_generate_evidence/v1",
+  "seed": 20261218,
+  "synthetic": true,
+  "token_ids_sha256": "a2213edbb5ac7bfaf5d249d4bf5190d32bde9be2fe7e322c93cf900862e388db",
+  "verdict": "PASSOU"
+}

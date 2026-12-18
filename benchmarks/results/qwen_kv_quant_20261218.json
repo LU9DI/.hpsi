@@ -1,0 +1,17 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "dense_kv_bytes_materialized": 0,
+  "geometry": "Qwen2.5-7B KV: 28 layers, 4 KV heads, head_dim 128",
+  "seq_measured": 4096,
+  "bytes_per_token_all_layers_int8": 29568,
+  "bytes_per_token_all_layers_float32": 114688,
+  "kv_bytes_ctx131072_float32": 15032385536,
+  "kv_bytes_ctx131072_int8": 3875536896,
+  "saving_x": 3.878787878787879,
+  "max_abs_err_k": 0.18020117282867432,
+  "error_bound_scale_half_holds": true,
+  "relative_l2_err_k": 0.01813672603162693,
+  "quality_claim": "none - lossy, real-model KV not measured",
+  "verdict": "PASSOU"
+}

@@ -1,0 +1,28 @@
+{
+  "apply_calls": 28672,
+  "bit_exact": true,
+  "blocks_computed": 2,
+  "blocks_evicted": 0,
+  "budget_bytes": 1048576,
+  "cache_hits": 28670,
+  "cache_misses": 2,
+  "cached_trig_rows_computed": 512,
+  "decode_steps": 512,
+  "dense_table_bytes_materialized": 0,
+  "downloaded_bytes": 0,
+  "head_dim": 128,
+  "layers": 28,
+  "max_abs_err_vs_apply_rope": 0.0,
+  "non_claims": [
+    "synthetic geometry/counts only; Qwen2.5-7B NOT running",
+    "no wall-clock latency claim",
+    "FINAL_GO BLOCKED; G9 PASS_WITH_RESTRICTIONS unchanged"
+  ],
+  "resident_bytes": 262144,
+  "slice": "qwen_rope_cache",
+  "synthetic": true,
+  "theta": 1000000.0,
+  "trig_row_reduction_x": 56.0,
+  "uncached_trig_rows": 28672,
+  "verdict": "PASSOU"
+}

@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "requests": 64,
+  "config": {
+    "max_batch_seqs": 8,
+    "max_kv_tokens": 4096,
+    "max_step_tokens": 512
+  },
+  "continuous": {
+    "makespan_steps": 617,
+    "mean_finish_step": 305.42,
+    "mean_first_token_step": 235.06,
+    "kv_peak": 1919,
+    "preemptions": 0,
+    "decode_tokens": 4567,
+    "prefill_tokens": 9275
+  },
+  "static": {
+    "makespan_steps": 946,
+    "mean_finish_step": 480.36,
+    "mean_first_token_step": 410.0,
+    "kv_peak": 1969,
+    "decode_tokens": 4567,
+    "prefill_tokens": 9275
+  }
+}
