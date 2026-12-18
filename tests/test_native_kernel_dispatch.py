@@ -1,9 +1,12 @@
 """Opt-in native batch-1 scaled-additive dispatch (Feature 036 wiring).
 
-HPSI_NATIVE_KERNEL=1 routes batch-1 scaled_additive_kernel through
-native/scaled_additive.c (compiled with the system cc on first use);
-default and batch>1 stay on the NumPy kernels, and any native failure
-falls back. Same representation/rate; fp32 reassociation only.
+HPSI_NATIVE_KERNEL=1 routes batch-1 (036 lookup) and batch>=8
+(041 dense-chunk prefill) scaled_additive_kernel through
+native/scaled_additive.c (compiled with the system cc on first use,
+OpenMP/SIMD when available); default and batch 2..7 stay on the
+NumPy kernels, and any native failure falls back. Same
+representation/rate; fp32 reassociation only; dense-chunk slab
+bounded at 1 MiB (32 rows only for n > 4096).
 """
 from __future__ import annotations
 
@@ -56,13 +59,32 @@ class NativeDispatchTest(unittest.TestCase):
             self.assertEqual(stats.dense_weight_bytes_materialized, 0)
 
     @unittest.skipIf(shutil.which("cc") is None, "no C compiler")
-    def test_batch_gt1_never_native(self):
+    def test_batch_2_to_7_never_native(self):
         rep, x = _rep(512, 512)
         x4 = np.repeat(x, 4, axis=0)
         with mock.patch.dict(os.environ, {"HPSI_NATIVE_KERNEL": "1"}):
             got = codec.scaled_additive_kernel(x4, rep)
         np.testing.assert_array_equal(
             got, codec.scaled_additive_lookup_kernel(x4, rep))
+
+    @unittest.skipIf(shutil.which("cc") is None, "no C compiler")
+    def test_prefill_batch_matches_numpy_and_slab_bounded(self):
+        # L1 gate: 1B prefill shapes at eval batch, rel err < 1e-5,
+        # slab <= 1 MiB, dense never materialised.
+        for m, n, batch in [(6144, 2048, 32), (2048, 8192, 32),
+                            (2048, 2048, 256), (512, 512, 8)]:
+            rep, x1 = _rep(m, n, stages=5, group=128)
+            rng = np.random.default_rng(11)
+            x = (rng.standard_normal((batch, n)) * 0.1).astype(np.float32)
+            stats = codec.KernelStats()
+            with mock.patch.dict(os.environ, {"HPSI_NATIVE_KERNEL": "1"}):
+                got = codec.scaled_additive_kernel(x, rep, stats)
+            ref = codec.scaled_additive_lookup_kernel(x, rep)
+            rel = np.linalg.norm(got - ref) / np.linalg.norm(ref)
+            self.assertLess(rel, 1e-5, (m, n, batch))
+            self.assertLessEqual(stats.max_decoded_slab_bytes,
+                                 1024 * 1024)
+            self.assertEqual(stats.dense_weight_bytes_materialized, 0)
 
     def test_native_failure_falls_back(self):
         rep, x = _rep(512, 512)
