@@ -59,7 +59,22 @@ HEAD_MOMENTS_POWER = 0.5
 # Approved configuration (PR #98). Changing these invalidates the
 # measured numbers; they are defaults, not tuned knobs.
 STAGES, GROUP, SAMPLE_SIZE, ITERATIONS = 5, 128, 32768, 10
-HEAD_DIM, ROTARY_DIM = 64, 16
+HEAD_DIM, ROTARY_DIM = 64, 16  # Pythia-70m defaults; other GPT-NeoX
+# geometries (e.g. Pythia-1B head 256 / rotary 64) pass explicitly and
+# are persisted in the manifest only when non-default, so existing
+# 70m container bytes are unchanged.
+
+
+def _validate_geometry(head_dim, rotary_dim, hidden=None):
+    if type(head_dim) is not int or type(rotary_dim) is not int or \
+            head_dim < 2 or rotary_dim < 2 or rotary_dim % 2 or \
+            rotary_dim > head_dim or \
+            (hidden is not None and (hidden < head_dim
+                                     or hidden % head_dim)):
+        raise ValueError(
+            f"invalid GPT-NeoX geometry head_dim={head_dim!r} "
+            f"rotary_dim={rotary_dim!r} hidden={hidden!r}")
+    return head_dim, rotary_dim
 
 
 def linear_names(layers: int) -> list[str]:
@@ -90,6 +105,8 @@ class EncodedModel:
     embed_reps: dict = field(default_factory=dict)  # name -> IntRepresentation
     raw: dict = field(default_factory=dict)    # name -> float16 ndarray
     layers: int = 0
+    head_dim: int = HEAD_DIM
+    rotary_dim: int = ROTARY_DIM
     stages: int = STAGES
     group: int = GROUP
     residual: tuple | None = None  # fp16 QKV names; None = all QKV
@@ -233,14 +250,14 @@ def _profiled(profile, bucket, fn, *args):
         profile[bucket + "_calls"] = profile.get(bucket + "_calls", 0) + 1
 
 
-def _attention(q, k, v, mask):
+def _attention(q, k, v, mask, head_dim=HEAD_DIM):
     """Causal scaled dot-product attention core (heads, seq, dim).
 
     In-place scale/exp on the fresh scores array: two fewer
     (heads, seq, seq) temporaries per layer than the allocating
     form, bit-identical results (same ops, same order)."""
     att = q @ k.transpose(0, 2, 1)
-    att /= math.sqrt(HEAD_DIM)
+    att /= math.sqrt(head_dim)
     att = np.where(mask, -1e30, att)
     att -= att.max(-1, keepdims=True)
     np.exp(att, out=att)
@@ -248,9 +265,9 @@ def _attention(q, k, v, mask):
     return att @ v
 
 
-def _rotary(x, cos, sin):
-    xr, xp = x[..., :ROTARY_DIM], x[..., ROTARY_DIM:]
-    half = ROTARY_DIM // 2
+def _rotary(x, cos, sin, rotary_dim=ROTARY_DIM):
+    xr, xp = x[..., :rotary_dim], x[..., rotary_dim:]
+    half = rotary_dim // 2
     rot = np.concatenate([-xr[..., half:], xr[..., :half]], axis=-1)
     return np.concatenate([xr * cos + rot * sin, xp], axis=-1)
 
@@ -274,7 +291,7 @@ def _validate_ids(ids, vocab=None, min_len=1):
 
 
 def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None,
-             profile=None):
+             profile=None, head_dim=HEAD_DIM, rotary_dim=ROTARY_DIM):
     """GPT-NeoX forward. ``linear(name, x) -> x @ W.T`` abstracts dense
     (encode/calibration) vs kernel (inference) execution. ``profile``
     optionally accumulates sub-timers (see PROFILE_BUCKETS); embed =
@@ -286,7 +303,8 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None,
     seq = len(ids)
     hidden = (embed.shape[1] if embed is not None
               else raw["gpt_neox.embed_in.weight"].shape[1])
-    heads = hidden // HEAD_DIM
+    _validate_geometry(head_dim, rotary_dim, hidden)
+    heads = hidden // head_dim
     if embed is not None:
         h = _profiled(profile, "embed", embed.lookup, ids)
     else:
@@ -296,7 +314,7 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None,
         # second, redundant copy of the same rows.
         h = _profiled(profile, "cast", rows.astype, np.float32)
     pos = np.arange(seq)
-    inv_freq = 1.0 / (10000 ** (np.arange(0, ROTARY_DIM, 2) / ROTARY_DIM))
+    inv_freq = 1.0 / (10000 ** (np.arange(0, rotary_dim, 2) / rotary_dim))
     ang = np.outer(pos, inv_freq)
     emb = np.concatenate([ang, ang], axis=-1)
     cos, sin = np.cos(emb)[None], np.sin(emb)[None]
@@ -310,14 +328,15 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None,
             capture[p + "attention.query_key_value.weight"] = a
         qkv = linear(p + "attention.query_key_value.weight", a)
         qkv = qkv + raw[p + "attention.query_key_value.bias"]
-        qkv = qkv.reshape(seq, heads, 3 * HEAD_DIM)
+        qkv = qkv.reshape(seq, heads, 3 * head_dim)
         q = _profiled(profile, "rotary", _rotary,
-                      qkv[:, :, :HEAD_DIM].transpose(1, 0, 2), cos, sin)
+                      qkv[:, :, :head_dim].transpose(1, 0, 2), cos, sin,
+                      rotary_dim)
         k = _profiled(profile, "rotary", _rotary,
-                      qkv[:, :, HEAD_DIM:2 * HEAD_DIM].transpose(1, 0, 2),
-                      cos, sin)
-        v = qkv[:, :, 2 * HEAD_DIM:].transpose(1, 0, 2)
-        ao = _profiled(profile, "attn", _attention, q, k, v, mask)
+                      qkv[:, :, head_dim:2 * head_dim].transpose(1, 0, 2),
+                      cos, sin, rotary_dim)
+        v = qkv[:, :, 2 * head_dim:].transpose(1, 0, 2)
+        ao = _profiled(profile, "attn", _attention, q, k, v, mask, head_dim)
         ao = ao.transpose(1, 0, 2).reshape(seq, hidden)
         if capture is not None:
             capture[p + "attention.dense.weight"] = ao
@@ -354,7 +373,8 @@ def _forward(linear, raw, layers, ids, capture=None, embed=None, head=None,
 
 def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
                  sample_size=SAMPLE_SIZE, iterations=ITERATIONS,
-                 embedding_bits=0, coded_qkv_layers=(), qkv_stages=6):
+                 embedding_bits=0, coded_qkv_layers=(), qkv_stages=6,
+                 head_dim=HEAD_DIM, rotary_dim=ROTARY_DIM):
     """Encode fp32/fp16 ``weights`` with the approved configuration.
 
     Calibration moments come from a dense forward over ``cal_ids``
@@ -364,16 +384,20 @@ def encode_model(weights, cal_ids, *, stages=STAGES, group=GROUP,
     stored fp16 raw (exact for an fp16 source model).
     """
     layers = _layers(weights)
+    hidden = int(np.asarray(weights["gpt_neox.embed_in.weight"]).shape[1])
+    _validate_geometry(head_dim, rotary_dim, hidden)
     raw = {name: np.asarray(w).astype(np.float16)
            for name, w in weights.items()}
     capture: dict = {}
     _forward(lambda name, x: x @ np.asarray(weights[name], np.float32).T,
              {n: a.astype(np.float32) for n, a in raw.items()},
-             layers, cal_ids, capture=capture)
+             layers, cal_ids, capture=capture, head_dim=head_dim,
+             rotary_dim=rotary_dim)
     moments = {k: codec.diagonal_moments(v) for k, v in capture.items()}
     coded_qkv = {residual_names(layers)[i] for i in coded_qkv_layers}
     residual = set(residual_names(layers)) - coded_qkv
     encoded = EncodedModel(layers=layers, stages=stages, group=group,
+                           head_dim=head_dim, rotary_dim=rotary_dim,
                            residual=tuple(sorted(residual)))
     for name in linear_names(layers):
         if name in residual:
@@ -412,6 +436,8 @@ def quantize_model_embeddings(model, head_moments, *, bits=EMBED_BITS,
     fp16 embeddings (head weighted by CAL ``head_moments``), keep the
     already-coded linears and remaining raw tensors untouched."""
     encoded = EncodedModel(reps=dict(model.reps), layers=model.layers,
+                           head_dim=model.head_dim,
+                           rotary_dim=model.rotary_dim,
                            stages=model.manifest["stages"], group=group,
                            residual=tuple(model.manifest["residual"]))
     encoded.embed_reps[EMBED_NAMES[0]] = codec.quantize_int(
@@ -440,6 +466,10 @@ def _manifest(encoded: EncodedModel) -> dict:
                  MANIFEST_KIND_V3 if encoded.entropy_codes else
                  MANIFEST_KIND_V2 if encoded.embed_reps else MANIFEST_KIND),
         "layers": encoded.layers,
+        **({} if (encoded.head_dim, encoded.rotary_dim)
+           == (HEAD_DIM, ROTARY_DIM) else
+           {"head_dim": encoded.head_dim,
+            "rotary_dim": encoded.rotary_dim}),
         "stages": encoded.stages, "group": encoded.group,
         "residual": list(encoded.effective_residual),
         "coded": {name: {"shape": list(rep.shape), "dim": rep.dim,
@@ -607,6 +637,7 @@ def _validate_encoded_identity(encoded: EncodedModel) -> None:
     # materialised residual_names(300_000) (~1.1 s) before the
     # partition check refused it. Pin exact int, as on load
     # (_check_manifest_schema already requires type is int).
+    _validate_geometry(encoded.head_dim, encoded.rotary_dim)
     if type(encoded.layers) is not int or encoded.layers < 0:
         raise ValueError("manifest residual/coded QKV partition invalid")
     # Round 47: load bounds layers by the container tensor count
@@ -656,6 +687,7 @@ def write_encoded(path, encoded: EncodedModel, *,
     encoded = EncodedModel(
         reps=dict(encoded.reps), embed_reps=dict(encoded.embed_reps),
         raw=dict(encoded.raw), layers=encoded.layers,
+        head_dim=encoded.head_dim, rotary_dim=encoded.rotary_dim,
         stages=encoded.stages, group=encoded.group,
         residual=(tuple(encoded.residual)
                   if isinstance(encoded.residual, (list, tuple))
@@ -769,6 +801,8 @@ class ExperimentalModel:
     raw: dict          # name -> float32 ndarray (fp16 source, widened)
     layers: int
     manifest: dict
+    head_dim: int = HEAD_DIM
+    rotary_dim: int = ROTARY_DIM
     container_bytes: int = 0
     stats: object = field(default_factory=codec.KernelStats)
     embed_reps: dict = field(default_factory=dict)
@@ -813,7 +847,8 @@ class ExperimentalModel:
             return _forward(self.linear, self.raw, self.layers, ids,
                             embed=_EmbedLookup(embed) if embed else None,
                             head=(head, self.stats) if head else None,
-                            profile=profile)
+                            profile=profile, head_dim=self.head_dim,
+                            rotary_dim=self.rotary_dim)
         finally:
             self._profile = prev
 
@@ -865,6 +900,18 @@ def _check_manifest_schema(manifest, tensor_count: int) -> None:
     # exact IdentityError message, so only absence is schema here.
     if "residual" not in manifest:
         bad("residual must be present")
+    # Optional non-default GPT-NeoX geometry (Pythia-1B head/rotary);
+    # absent means the 70m defaults. Both-or-none, exact ints, bounded.
+    if ("head_dim" in manifest) != ("rotary_dim" in manifest):
+        bad("head_dim/rotary_dim must be both present or both absent")
+    if "head_dim" in manifest:
+        try:
+            _validate_geometry(manifest["head_dim"],
+                               manifest["rotary_dim"])
+        except ValueError:
+            bad("head_dim/rotary_dim geometry invalid")
+        if manifest["head_dim"] > 8192:
+            bad("head_dim over bound")
 
 
 def _check_manifest_specs(manifest) -> None:
@@ -1162,6 +1209,8 @@ def load_encoded(path, *, provenance_policy=None,
         return ExperimentalModel(
             reps=reps, raw=raw, embed_reps=embed_reps,
             layers=manifest["layers"], manifest=manifest,
+            head_dim=manifest.get("head_dim", HEAD_DIM),
+            rotary_dim=manifest.get("rotary_dim", ROTARY_DIM),
             container_bytes=path.stat().st_size,
             residual=tuple(sorted(residual)),
             stored_linears_payload_bytes=(stored_payload
