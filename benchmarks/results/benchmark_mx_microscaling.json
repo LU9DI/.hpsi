@@ -1,0 +1,70 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "shape": [
+    64,
+    256
+  ],
+  "held_out_activations": 256,
+  "note": "invented weights; not quality/perplexity/latency evidence",
+  "scenarios": [
+    {
+      "scenario": "A_gaussian_sigma0.05",
+      "mxfp4_4.25bpw_relMSE": 0.01333892787378006,
+      "int4g32_4.5bpw_relMSE": 0.009226879352038628,
+      "int3g32_3.5bpw_relMSE": 0.05136643719987407,
+      "mxfp6_e3m2_6.25bpw_relMSE": 0.00276949956320452,
+      "bytes": {
+        "mxfp4": 8704,
+        "int4g32": 9216,
+        "int3g32": 7168,
+        "mxfp6": 12800
+      }
+    },
+    {
+      "scenario": "B_uniform_pm0.1",
+      "mxfp4_4.25bpw_relMSE": 0.011126473171261154,
+      "int4g32_4.5bpw_relMSE": 0.004632462857107251,
+      "int3g32_3.5bpw_relMSE": 0.024545350826043814,
+      "mxfp6_e3m2_6.25bpw_relMSE": 0.002708471611657917,
+      "bytes": {
+        "mxfp4": 8704,
+        "int4g32": 9216,
+        "int3g32": 7168,
+        "mxfp6": 12800
+      }
+    },
+    {
+      "scenario": "C_block_outlier_1in32_x50",
+      "mxfp4_4.25bpw_relMSE": 0.016808630419972475,
+      "int4g32_4.5bpw_relMSE": 0.007147097877128039,
+      "int3g32_3.5bpw_relMSE": 0.013983816308034906,
+      "mxfp6_e3m2_6.25bpw_relMSE": 0.0030844305719842737,
+      "bytes": {
+        "mxfp4": 8704,
+        "int4g32": 9216,
+        "int3g32": 7168,
+        "mxfp6": 12800
+      }
+    },
+    {
+      "scenario": "D_heavy_tail_laplace",
+      "mxfp4_4.25bpw_relMSE": 0.017634643525308486,
+      "int4g32_4.5bpw_relMSE": 0.014858294818945067,
+      "int3g32_3.5bpw_relMSE": 0.07415856591058846,
+      "mxfp6_e3m2_6.25bpw_relMSE": 0.00275422435850146,
+      "bytes": {
+        "mxfp4": 8704,
+        "int4g32": 9216,
+        "int3g32": 7168,
+        "mxfp6": 12800
+      }
+    }
+  ],
+  "geometry_3584x3584_formula_only": {
+    "mxfp4_bytes": 6823936,
+    "int4g32_fp16scale_bytes": 7225344,
+    "fp16_bytes": 25690112
+  },
+  "verdict": "PASS"
+}

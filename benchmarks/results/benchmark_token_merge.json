@@ -1,0 +1,81 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "dim": 64,
+  "n_tokens": 512,
+  "rows": [
+    {
+      "workload": "clustered_floor0.95",
+      "floor": 0.95,
+      "tokens_in": 512,
+      "tokens_out": 384,
+      "merges": 128,
+      "reduction_pct": 25.0,
+      "min_merged_cosine": 0.9998991911023494,
+      "recon_mse_per_element": 1.8766902184712363e-05,
+      "invariants_ok": true
+    },
+    {
+      "workload": "clustered_floor0.99",
+      "floor": 0.99,
+      "tokens_in": 512,
+      "tokens_out": 384,
+      "merges": 128,
+      "reduction_pct": 25.0,
+      "min_merged_cosine": 0.9998991911023494,
+      "recon_mse_per_element": 1.8766902184712363e-05,
+      "invariants_ok": true
+    },
+    {
+      "workload": "dissimilar_floor0.95",
+      "floor": 0.95,
+      "tokens_in": 512,
+      "tokens_out": 512,
+      "merges": 0,
+      "reduction_pct": 0.0,
+      "min_merged_cosine": null,
+      "recon_mse_per_element": 0.0,
+      "invariants_ok": true
+    },
+    {
+      "workload": "dissimilar_forced_floor-1",
+      "floor": -1.0,
+      "tokens_in": 512,
+      "tokens_out": 384,
+      "merges": 128,
+      "reduction_pct": 25.0,
+      "min_merged_cosine": 0.3181079952022413,
+      "recon_mse_per_element": 0.15835158971996316,
+      "invariants_ok": true
+    },
+    {
+      "workload": "clustered_two_rounds_r1",
+      "floor": 0.95,
+      "tokens_in": 512,
+      "tokens_out": 384,
+      "merges": 128,
+      "reduction_pct": 25.0,
+      "min_merged_cosine": 0.9998991911023494,
+      "recon_mse_per_element": 1.8766902184712363e-05,
+      "invariants_ok": true
+    }
+  ],
+  "two_rounds_clustered": {
+    "tokens_in": 512,
+    "tokens_out": 313,
+    "reduction_pct": 38.87,
+    "mass_preserved": true
+  },
+  "kv_arithmetic_illustration": {
+    "assumed_config": "28 layers, 4 KV heads, head_dim 128, fp16 K+V",
+    "kv_bytes_per_token": 57344,
+    "kv_bytes_saved_round1_clustered": 7340032
+  },
+  "criteria": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true
+  },
+  "all_criteria_pass": true
+}

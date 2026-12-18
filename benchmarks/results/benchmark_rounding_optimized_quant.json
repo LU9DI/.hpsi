@@ -1,0 +1,41 @@
+{
+  "C1": true,
+  "C1_max_matvec_err": 1.687538997430238e-14,
+  "C2": true,
+  "C3": true,
+  "C4": true,
+  "C5": true,
+  "all_pass": true,
+  "bits3": {
+    "bytes_equal": true,
+    "calibration_objective_ratio": 0.37824852897649214,
+    "flips": 2150,
+    "held_out_output_mse_ratio": 0.47535662141765733,
+    "objective_never_worse": true,
+    "passes_used": 6,
+    "total_bytes": 7177,
+    "weight_mse_ratio": 1.3198631358975832
+  },
+  "bits4": {
+    "bytes_equal": true,
+    "calibration_objective_ratio": 0.3622612195723274,
+    "flips": 2375,
+    "held_out_output_mse_ratio": 0.4684851818738857,
+    "objective_never_worse": true,
+    "passes_used": 6,
+    "total_bytes": 9225,
+    "weight_mse_ratio": 1.3001308421040656
+  },
+  "dense_materialized": 0,
+  "downloaded_bytes": 0,
+  "tiny_calibration_16_bits4": {
+    "bytes_equal": true,
+    "calibration_objective_ratio": 0.014021064522354059,
+    "flips": 2436,
+    "held_out_output_mse_ratio": 1.0310022773359369,
+    "objective_never_worse": true,
+    "passes_used": 6,
+    "total_bytes": 9225,
+    "weight_mse_ratio": 1.501197842356109
+  }
+}

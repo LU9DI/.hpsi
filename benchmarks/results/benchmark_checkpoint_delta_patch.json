@@ -1,0 +1,87 @@
+{
+  "evidence": "synthetic seeded code bytes; no model/quality/PPL/latency claim",
+  "base_bytes": 1048576,
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "cases": {
+    "identical": {
+      "patch_bytes": 1377,
+      "ratio_vs_target": 0.001313,
+      "changed_bytes": 0,
+      "tiles": {
+        "identical": 256,
+        "sparse": 0,
+        "dense": 0,
+        "raw": 0
+      },
+      "exact": true
+    },
+    "changed_1pct": {
+      "patch_bytes": 25864,
+      "ratio_vs_target": 0.024666,
+      "changed_bytes": 10313,
+      "tiles": {
+        "identical": 0,
+        "sparse": 256,
+        "dense": 0,
+        "raw": 0
+      },
+      "exact": true
+    },
+    "changed_5pct": {
+      "patch_bytes": 106646,
+      "ratio_vs_target": 0.101706,
+      "changed_bytes": 52089,
+      "tiles": {
+        "identical": 0,
+        "sparse": 256,
+        "dense": 0,
+        "raw": 0
+      },
+      "exact": true
+    },
+    "changed_20pct": {
+      "patch_bytes": 421513,
+      "ratio_vs_target": 0.401986,
+      "changed_bytes": 209556,
+      "tiles": {
+        "identical": 0,
+        "sparse": 256,
+        "dense": 0,
+        "raw": 0
+      },
+      "exact": true
+    },
+    "uncorrelated": {
+      "patch_bytes": 1049953,
+      "ratio_vs_target": 1.001313,
+      "changed_bytes": 983373,
+      "tiles": {
+        "identical": 0,
+        "sparse": 0,
+        "dense": 256,
+        "raw": 0
+      },
+      "exact": true
+    }
+  },
+  "criteria": {
+    "identical_ratio_lt_0.01": true,
+    "changed_1pct_ratio_lt_0.10": true,
+    "changed_5pct_ratio_lt_0.35": true,
+    "uncorrelated_ratio_gte_0.95_negative": true,
+    "all_exact": true
+  },
+  "plan_1pct_of_100MB": {
+    "estimated_patch_bytes": 3122172,
+    "estimated_ratio": 0.031222,
+    "recommended": true,
+    "note": "estimate only; encode and compare exact patch_bytes before shipping"
+  },
+  "plan_90pct_of_100MB": {
+    "estimated_patch_bytes": 100122172,
+    "estimated_ratio": 1.001222,
+    "recommended": false,
+    "note": "estimate only; encode and compare exact patch_bytes before shipping"
+  }
+}

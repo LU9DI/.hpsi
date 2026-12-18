@@ -1,0 +1,228 @@
+{
+  "label": "synthetic invented matrices; no real model/weights",
+  "downloaded_bytes": 0,
+  "verdict_exact_vs_dequant_oracle": "PASSOU",
+  "geometry_3584x3584_ops_int4_g8": {
+    "rows": 3584,
+    "cols": 3584,
+    "bits": 4,
+    "group_size": 8,
+    "groups": 448,
+    "direct_weight_multiplies": 12845056,
+    "lut_lookups": 6422528,
+    "lut_table_entries_per_token": 114688,
+    "lut_total_ops": 6537216,
+    "ops_ratio_vs_direct": 0.5089285714285714,
+    "weight_multiplies_in_lut_path": 0,
+    "dense_materialized": 0
+  },
+  "geometry_3584x3584_bytes_int4_g8": {
+    "mask_bytes": 6422528,
+    "scale_bytes_fp16": 401408,
+    "header_bytes": 16,
+    "total_bytes": 6823952,
+    "bits_per_weight": 4.2500099649234695,
+    "lut_runtime_bytes_fp32": 458752,
+    "downloaded_bytes": 0
+  },
+  "cases": [
+    {
+      "case": "A_int4_g8_large",
+      "rows": 512,
+      "cols": 1024,
+      "bits": 4,
+      "group_size": 8,
+      "max_abs_diff_vs_dequant_oracle": 1.1546319456101628e-14,
+      "max_abs_quantization_error_vs_exact": 0.4988384454157537,
+      "ops": {
+        "rows": 512,
+        "cols": 1024,
+        "bits": 4,
+        "group_size": 8,
+        "groups": 128,
+        "direct_weight_multiplies": 524288,
+        "lut_lookups": 262144,
+        "lut_table_entries_per_token": 32768,
+        "lut_total_ops": 294912,
+        "ops_ratio_vs_direct": 0.5625,
+        "weight_multiplies_in_lut_path": 0,
+        "dense_materialized": 0
+      },
+      "bytes": {
+        "mask_bytes": 262144,
+        "scale_bytes_fp16": 16384,
+        "header_bytes": 16,
+        "total_bytes": 278544,
+        "bits_per_weight": 4.250244140625,
+        "lut_runtime_bytes_fp32": 131072,
+        "downloaded_bytes": 0
+      },
+      "python_reference_seconds_not_a_latency_claim": 0.2165
+    },
+    {
+      "case": "B_int2_g8_large",
+      "rows": 512,
+      "cols": 1024,
+      "bits": 2,
+      "group_size": 8,
+      "max_abs_diff_vs_dequant_oracle": 1.4210854715202004e-14,
+      "max_abs_quantization_error_vs_exact": 2.7591523796153954,
+      "ops": {
+        "rows": 512,
+        "cols": 1024,
+        "bits": 2,
+        "group_size": 8,
+        "groups": 128,
+        "direct_weight_multiplies": 524288,
+        "lut_lookups": 131072,
+        "lut_table_entries_per_token": 32768,
+        "lut_total_ops": 163840,
+        "ops_ratio_vs_direct": 0.3125,
+        "weight_multiplies_in_lut_path": 0,
+        "dense_materialized": 0
+      },
+      "bytes": {
+        "mask_bytes": 131072,
+        "scale_bytes_fp16": 16384,
+        "header_bytes": 16,
+        "total_bytes": 147472,
+        "bits_per_weight": 2.250244140625,
+        "lut_runtime_bytes_fp32": 131072,
+        "downloaded_bytes": 0
+      },
+      "python_reference_seconds_not_a_latency_claim": 0.1072
+    },
+    {
+      "case": "C_negative_g16_table_explosion",
+      "rows": 512,
+      "cols": 1024,
+      "bits": 4,
+      "group_size": 16,
+      "max_abs_diff_vs_dequant_oracle": 8.104628079763643e-15,
+      "max_abs_quantization_error_vs_exact": 0.5863516278752718,
+      "ops": {
+        "rows": 512,
+        "cols": 1024,
+        "bits": 4,
+        "group_size": 16,
+        "groups": 64,
+        "direct_weight_multiplies": 524288,
+        "lut_lookups": 131072,
+        "lut_table_entries_per_token": 4194304,
+        "lut_total_ops": 4325376,
+        "ops_ratio_vs_direct": 8.25,
+        "weight_multiplies_in_lut_path": 0,
+        "dense_materialized": 0
+      },
+      "bytes": {
+        "mask_bytes": 262144,
+        "scale_bytes_fp16": 16384,
+        "header_bytes": 16,
+        "total_bytes": 278544,
+        "bits_per_weight": 4.250244140625,
+        "lut_runtime_bytes_fp32": 16777216,
+        "downloaded_bytes": 0
+      },
+      "python_reference_seconds_not_a_latency_claim": 0.8718
+    },
+    {
+      "case": "D_negative_tiny_matrix",
+      "rows": 4,
+      "cols": 64,
+      "bits": 4,
+      "group_size": 8,
+      "max_abs_diff_vs_dequant_oracle": 1.1102230246251565e-16,
+      "max_abs_quantization_error_vs_exact": 0.04954328369218203,
+      "ops": {
+        "rows": 4,
+        "cols": 64,
+        "bits": 4,
+        "group_size": 8,
+        "groups": 8,
+        "direct_weight_multiplies": 256,
+        "lut_lookups": 128,
+        "lut_table_entries_per_token": 2048,
+        "lut_total_ops": 2176,
+        "ops_ratio_vs_direct": 8.5,
+        "weight_multiplies_in_lut_path": 0,
+        "dense_materialized": 0
+      },
+      "bytes": {
+        "mask_bytes": 128,
+        "scale_bytes_fp16": 8,
+        "header_bytes": 16,
+        "total_bytes": 152,
+        "bits_per_weight": 4.75,
+        "lut_runtime_bytes_fp32": 8192,
+        "downloaded_bytes": 0
+      },
+      "python_reference_seconds_not_a_latency_claim": 0.0003
+    },
+    {
+      "case": "E_negative_bits_eq_group",
+      "rows": 256,
+      "cols": 256,
+      "bits": 8,
+      "group_size": 8,
+      "max_abs_diff_vs_dequant_oracle": 2.4424906541753444e-15,
+      "max_abs_quantization_error_vs_exact": 0.01702039231177649,
+      "ops": {
+        "rows": 256,
+        "cols": 256,
+        "bits": 8,
+        "group_size": 8,
+        "groups": 32,
+        "direct_weight_multiplies": 65536,
+        "lut_lookups": 65536,
+        "lut_table_entries_per_token": 8192,
+        "lut_total_ops": 73728,
+        "ops_ratio_vs_direct": 1.125,
+        "weight_multiplies_in_lut_path": 0,
+        "dense_materialized": 0
+      },
+      "bytes": {
+        "mask_bytes": 65536,
+        "scale_bytes_fp16": 2048,
+        "header_bytes": 16,
+        "total_bytes": 67600,
+        "bits_per_weight": 8.251953125,
+        "lut_runtime_bytes_fp32": 32768,
+        "downloaded_bytes": 0
+      },
+      "python_reference_seconds_not_a_latency_claim": 0.0201
+    },
+    {
+      "case": "F_negative_int2_quant_error",
+      "rows": 128,
+      "cols": 256,
+      "bits": 2,
+      "group_size": 8,
+      "max_abs_diff_vs_dequant_oracle": 2.6645352591003757e-15,
+      "max_abs_quantization_error_vs_exact": 1.0302943470956145,
+      "ops": {
+        "rows": 128,
+        "cols": 256,
+        "bits": 2,
+        "group_size": 8,
+        "groups": 32,
+        "direct_weight_multiplies": 32768,
+        "lut_lookups": 8192,
+        "lut_table_entries_per_token": 8192,
+        "lut_total_ops": 16384,
+        "ops_ratio_vs_direct": 0.5,
+        "weight_multiplies_in_lut_path": 0,
+        "dense_materialized": 0
+      },
+      "bytes": {
+        "mask_bytes": 8192,
+        "scale_bytes_fp16": 1024,
+        "header_bytes": 16,
+        "total_bytes": 9232,
+        "bits_per_weight": 2.25390625,
+        "lut_runtime_bytes_fp32": 32768,
+        "downloaded_bytes": 0
+      },
+      "python_reference_seconds_not_a_latency_claim": 0.006
+    }
+  ]
+}

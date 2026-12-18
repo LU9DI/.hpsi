@@ -1,0 +1,245 @@
+{
+  "benchmark": "adaptive sparse-tile encoding (synthetic)",
+  "seed": 20261218,
+  "downloaded_bytes": 0,
+  "criteria_predeclared": {
+    "C1_exact_everywhere": true,
+    "C2_scattered_p0.1": true,
+    "C3_clustered_p0.1": true,
+    "C4_never_worse_than_dense_plus_header": true
+  },
+  "verdict": "PASSOU",
+  "rows": [
+    {
+      "label": "scattered_p1.0",
+      "n": 4096,
+      "density_target": 1.0,
+      "nnz": 4096,
+      "density_actual": 1.0,
+      "chosen_format": "dense",
+      "adaptive_bytes": 4101,
+      "candidate_bytes": {
+        "dense": 4101,
+        "bitmap": 4613,
+        "delta": 8197,
+        "rle": 4104
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 12288,
+      "ratio_vs_dense_int8": 1.0012,
+      "bits_per_weight": 8.01,
+      "exact": true
+    },
+    {
+      "label": "scattered_p0.9",
+      "n": 4096,
+      "density_target": 0.9,
+      "nnz": 3697,
+      "density_actual": 0.9026,
+      "chosen_format": "dense",
+      "adaptive_bytes": 4101,
+      "candidate_bytes": {
+        "dense": 4101,
+        "bitmap": 4214,
+        "delta": 7399,
+        "rle": 4414
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 11091,
+      "ratio_vs_dense_int8": 1.0012,
+      "bits_per_weight": 8.01,
+      "exact": true
+    },
+    {
+      "label": "scattered_p0.5",
+      "n": 4096,
+      "density_target": 0.5,
+      "nnz": 2060,
+      "density_actual": 0.5029,
+      "chosen_format": "bitmap",
+      "adaptive_bytes": 2577,
+      "candidate_bytes": {
+        "dense": 4101,
+        "bitmap": 2577,
+        "delta": 4125,
+        "rle": 4153
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 6180,
+      "ratio_vs_dense_int8": 0.6292,
+      "bits_per_weight": 5.033,
+      "exact": true
+    },
+    {
+      "label": "scattered_p0.25",
+      "n": 4096,
+      "density_target": 0.25,
+      "nnz": 985,
+      "density_actual": 0.2405,
+      "chosen_format": "bitmap",
+      "adaptive_bytes": 1502,
+      "candidate_bytes": {
+        "dense": 4101,
+        "bitmap": 1502,
+        "delta": 1975,
+        "rle": 2468
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 2955,
+      "ratio_vs_dense_int8": 0.3667,
+      "bits_per_weight": 2.934,
+      "exact": true
+    },
+    {
+      "label": "scattered_p0.1",
+      "n": 4096,
+      "density_target": 0.1,
+      "nnz": 404,
+      "density_actual": 0.0986,
+      "chosen_format": "delta",
+      "adaptive_bytes": 813,
+      "candidate_bytes": {
+        "dense": 4101,
+        "bitmap": 921,
+        "delta": 813,
+        "rle": 1141
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 1212,
+      "ratio_vs_dense_int8": 0.1985,
+      "bits_per_weight": 1.588,
+      "exact": true
+    },
+    {
+      "label": "scattered_p0.05",
+      "n": 4096,
+      "density_target": 0.05,
+      "nnz": 203,
+      "density_actual": 0.0496,
+      "chosen_format": "delta",
+      "adaptive_bytes": 412,
+      "candidate_bytes": {
+        "dense": 4101,
+        "bitmap": 720,
+        "delta": 412,
+        "rle": 587
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 609,
+      "ratio_vs_dense_int8": 0.1006,
+      "bits_per_weight": 0.805,
+      "exact": true
+    },
+    {
+      "label": "scattered_p0.01",
+      "n": 4096,
+      "density_target": 0.01,
+      "nnz": 42,
+      "density_actual": 0.0103,
+      "chosen_format": "delta",
+      "adaptive_bytes": 100,
+      "candidate_bytes": {
+        "dense": 4100,
+        "bitmap": 558,
+        "delta": 100,
+        "rle": 138
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 126,
+      "ratio_vs_dense_int8": 0.0244,
+      "bits_per_weight": 0.195,
+      "exact": true
+    },
+    {
+      "label": "clustered32_p0.1",
+      "n": 4096,
+      "density_target": 0.1,
+      "nnz": 410,
+      "density_actual": 0.1001,
+      "chosen_format": "rle",
+      "adaptive_bytes": 448,
+      "candidate_bytes": {
+        "dense": 4101,
+        "bitmap": 927,
+        "delta": 834,
+        "rle": 448
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 1230,
+      "ratio_vs_dense_int8": 0.1094,
+      "bits_per_weight": 0.875,
+      "exact": true
+    },
+    {
+      "label": "clustered32_p0.25",
+      "n": 4096,
+      "density_target": 0.25,
+      "nnz": 1024,
+      "density_actual": 0.25,
+      "chosen_format": "rle",
+      "adaptive_bytes": 1095,
+      "candidate_bytes": {
+        "dense": 4101,
+        "bitmap": 1541,
+        "delta": 2065,
+        "rle": 1095
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 3072,
+      "ratio_vs_dense_int8": 0.2673,
+      "bits_per_weight": 2.139,
+      "exact": true
+    },
+    {
+      "label": "tiny_dense_n16",
+      "n": 16,
+      "density_target": 1.0,
+      "nnz": 16,
+      "density_actual": 1.0,
+      "chosen_format": "dense",
+      "adaptive_bytes": 19,
+      "candidate_bytes": {
+        "dense": 19,
+        "bitmap": 21,
+        "delta": 35,
+        "rle": 21
+      },
+      "dense_int8_bytes": 16,
+      "dense_int4_formula_bytes": 8,
+      "naive_value_u16index_bytes": 48,
+      "ratio_vs_dense_int8": 1.1875,
+      "bits_per_weight": 9.5,
+      "exact": true
+    },
+    {
+      "label": "all_zero",
+      "n": 4096,
+      "density_target": 0.0,
+      "nnz": 0,
+      "density_actual": 0.0,
+      "chosen_format": "delta",
+      "adaptive_bytes": 4,
+      "candidate_bytes": {
+        "dense": 4100,
+        "bitmap": 516,
+        "delta": 4,
+        "rle": 4
+      },
+      "dense_int8_bytes": 4096,
+      "dense_int4_formula_bytes": 2048,
+      "naive_value_u16index_bytes": 0,
+      "ratio_vs_dense_int8": 0.001,
+      "bits_per_weight": 0.008,
+      "exact": true
+    }
+  ]
+}

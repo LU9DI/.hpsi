@@ -1,0 +1,51 @@
+{
+  "label": "synthetic, stdlib reference store, downloaded_bytes=0",
+  "config": {
+    "block_bytes": 4096,
+    "n_blocks": 512,
+    "hot_bytes": 262144,
+    "cold_bytes": 4194304,
+    "ghost_entries": 64,
+    "accesses": 20000,
+    "seed": 20261218
+  },
+  "zipf": {
+    "accesses": 20000,
+    "exact": true,
+    "hot_hit_rate": 0.6443,
+    "bytes_promoted": 6483968,
+    "bytes_evicted": 6483968,
+    "baseline_fetch_bytes": 81920000,
+    "admission_bypasses": 5531,
+    "hot_bytes_end": 262144,
+    "cold_bytes_end": 1835008
+  },
+  "uniform_negative": {
+    "accesses": 20000,
+    "exact": true,
+    "hot_hit_rate": 0.1244,
+    "bytes_promoted": 10055680,
+    "bytes_evicted": 10055680,
+    "baseline_fetch_bytes": 81920000,
+    "admission_bypasses": 15057,
+    "hot_bytes_end": 262144,
+    "cold_bytes_end": 1835008
+  },
+  "cyclic_scan_negative": {
+    "accesses": 20000,
+    "exact": true,
+    "hot_hit_rate": 0.0,
+    "bytes_promoted": 0,
+    "bytes_evicted": 0,
+    "baseline_fetch_bytes": 81920000,
+    "admission_bypasses": 20000,
+    "hot_bytes_end": 262144,
+    "cold_bytes_end": 1835008
+  },
+  "criteria": {
+    "C1_exact_all_workloads": true,
+    "C2_zipf_hot_hit_rate>=0.50": true,
+    "C3_zipf_promoted<=25%_baseline": true,
+    "ALL_PASS": true
+  }
+}

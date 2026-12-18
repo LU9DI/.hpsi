@@ -1,0 +1,95 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "rows": 64,
+  "cols": 512,
+  "group": 128,
+  "criterion": "ternary-mse weight relMSE < int2 relMSE (gaussian) at fewer bpw",
+  "scenarios": {
+    "gaussian": {
+      "ternary_absmean": {
+        "bpw": 1.7251,
+        "stored_bytes": 7066,
+        "sparsity": 0.3083,
+        "weight_relmse": 0.261375228711263,
+        "output_relmse": 0.25303086824196147
+      },
+      "ternary_mse": {
+        "bpw": 1.7251,
+        "stored_bytes": 7066,
+        "sparsity": 0.4532,
+        "weight_relmse": 0.189281615467833,
+        "output_relmse": 0.1800723581984268
+      },
+      "int2_rtn": {
+        "bpw": 2.125,
+        "weight_relmse": 0.5973183048063357,
+        "output_relmse": 0.596683613911619
+      },
+      "int4_rtn": {
+        "bpw": 4.125,
+        "weight_relmse": 0.013969030123455298,
+        "output_relmse": 0.013184236953259834
+      }
+    },
+    "heavy_tail": {
+      "ternary_absmean": {
+        "bpw": 1.7251,
+        "stored_bytes": 7066,
+        "sparsity": 0.3322,
+        "weight_relmse": 0.5374459480102857,
+        "output_relmse": 0.537682411357905
+      },
+      "ternary_mse": {
+        "bpw": 1.7251,
+        "stored_bytes": 7066,
+        "sparsity": 0.5659,
+        "weight_relmse": 0.44377773260010617,
+        "output_relmse": 0.43958124320141306
+      },
+      "int2_rtn": {
+        "bpw": 2.125,
+        "weight_relmse": 0.4605480452301308,
+        "output_relmse": 0.44964461589177585
+      },
+      "int4_rtn": {
+        "bpw": 4.125,
+        "weight_relmse": 0.08118773025041016,
+        "output_relmse": 0.0807299833558021
+      }
+    },
+    "laplace": {
+      "ternary_absmean": {
+        "bpw": 1.7251,
+        "stored_bytes": 7066,
+        "sparsity": 0.3929,
+        "weight_relmse": 0.39101799551137273,
+        "output_relmse": 0.42123135101027953
+      },
+      "ternary_mse": {
+        "bpw": 1.7251,
+        "stored_bytes": 7066,
+        "sparsity": 0.6265,
+        "weight_relmse": 0.25827218624120873,
+        "output_relmse": 0.2673843562886257
+      },
+      "int2_rtn": {
+        "bpw": 2.125,
+        "weight_relmse": 0.6182548581992614,
+        "output_relmse": 0.6206745985438247
+      },
+      "int4_rtn": {
+        "bpw": 4.125,
+        "weight_relmse": 0.026129796769304135,
+        "output_relmse": 0.0260792112393905
+      }
+    }
+  },
+  "verdict": "PASS",
+  "qwen25_7b_formula_only": {
+    "params": 7610000000,
+    "fp16_bytes": 15220000000,
+    "ternary_bpw_group128": 1.725,
+    "ternary_bytes_approx": 1640906250
+  }
+}

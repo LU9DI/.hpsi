@@ -1,0 +1,60 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "seq": 1024,
+  "dim": 128,
+  "group": 32,
+  "residual": 32,
+  "queries": 64,
+  "metric": "attention-output relMSE vs exact fp attention",
+  "scenarios": {
+    "A_k_channel_outlier": {
+      "naive_int2_per_token": 1.0089649374989005,
+      "int8_sym_per_token_night9style": 0.00522306245417788,
+      "kivi2": 0.5359011012603963,
+      "kivi2_stored_bytes": 111616,
+      "kivi4": 0.017263073019450622,
+      "kivi4_stored_bytes": 175104
+    },
+    "B_iid_gaussian": {
+      "naive_int2_per_token": 0.36769836033089526,
+      "int8_sym_per_token_night9style": 8.984557741453974e-05,
+      "kivi2": 0.3488762288985949,
+      "kivi2_stored_bytes": 111616,
+      "kivi4": 0.011376784265349629,
+      "kivi4_stored_bytes": 175104
+    },
+    "C_k_token_outlier": {
+      "naive_int2_per_token": 0.7595501339986649,
+      "int8_sym_per_token_night9style": 0.0003013067705118732,
+      "kivi2": 0.1446857833333099,
+      "kivi2_stored_bytes": 111616,
+      "kivi4": 0.00577653407456871,
+      "kivi4_stored_bytes": 175104
+    },
+    "D_v_channel_outlier": {
+      "naive_int2_per_token": 0.4954219133350539,
+      "int8_sym_per_token_night9style": 0.000444256954538367,
+      "kivi2": 0.4525484093104889,
+      "kivi2_stored_bytes": 111616,
+      "kivi4": 0.02138794036991294,
+      "kivi4_stored_bytes": 175104
+    }
+  },
+  "bytes_single_head": {
+    "fp16": 524288,
+    "int8_sym_per_token": 270336,
+    "naive_int2_per_token": 98304,
+    "kivi2": 111616,
+    "kivi4": 175104
+  },
+  "qwen25_7b_geometry_formula_only": {
+    "ctx": 32768,
+    "fp16_bytes": 1879048192,
+    "kivi2_effective_bpw_at_seq1024": 3.40625,
+    "kivi2_bytes_formula": 400031744,
+    "note": "formula only; model not downloaded or run"
+  },
+  "criterion": "scenario A: kivi2 relMSE < naive int2 / 4",
+  "verdict": "FAIL"
+}

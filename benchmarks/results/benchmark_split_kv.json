@@ -1,0 +1,50 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "dense_scores_materialized": 0,
+  "seq": 4096,
+  "head_dim": 64,
+  "by_splits": {
+    "1": {
+      "max_abs_err": 1.1449174941446927e-16,
+      "all_partials_state_bytes_per_head": 528,
+      "merge_extra_adds_per_head": 64
+    },
+    "8": {
+      "max_abs_err": 5.204170427930421e-17,
+      "all_partials_state_bytes_per_head": 4224,
+      "merge_extra_adds_per_head": 512
+    },
+    "64": {
+      "max_abs_err": 2.7755575615628914e-17,
+      "all_partials_state_bytes_per_head": 33792,
+      "merge_extra_adds_per_head": 4096
+    },
+    "512": {
+      "max_abs_err": 3.469446951953614e-17,
+      "all_partials_state_bytes_per_head": 270336,
+      "merge_extra_adds_per_head": 32768
+    }
+  },
+  "streaming_fold_max_abs_err": 3.469446951953614e-17,
+  "decoder_stats": {
+    "shards": 64,
+    "tokens": 4096,
+    "dense_scores_materialized": 0,
+    "partial_state_bytes": 528
+  },
+  "resident_state_bytes_28h_d128": 29120,
+  "kv_bytes_fp16_seq32768": 67108864,
+  "state_over_kv_seq32768": 0.00043392181396484375,
+  "negative_short_seq": {
+    "seq": 64,
+    "splits": 64,
+    "all_partials_bytes_28q_heads": 1863680,
+    "kv_bytes_fp16": 131072,
+    "partial_to_kv_ratio": 14.21875
+  },
+  "criteria": {
+    "C1_err_le_1e-9_all_splits": true,
+    "C2_state_constant_in_seq": true
+  }
+}
