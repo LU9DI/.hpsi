@@ -1,0 +1,66 @@
+{
+  "label": "synthetic, invented patterns; no model/weights",
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "shape": {
+    "rows": 128,
+    "cols": 256,
+    "bits": 4,
+    "group_size": 64,
+    "held_out_samples": 100
+  },
+  "results": [
+    {
+      "pattern": "salient",
+      "chosen_alpha": 0.25,
+      "calibration_objective_ratio_vs_alpha0": 0.5610887505797311,
+      "held_out_mse_scaled": 0.017474582092548308,
+      "held_out_mse_alpha0": 0.030220037067411533,
+      "held_out_mse_ratio": 0.5782448927368267,
+      "salient_channels_calibration": 8,
+      "byte_plan": {
+        "code_bytes": 16384,
+        "group_scale_bytes": 1024,
+        "channel_scale_bytes": 512,
+        "header_bytes": 16,
+        "total_bytes": 17936,
+        "dense_materialized": 0
+      }
+    },
+    {
+      "pattern": "uniform",
+      "chosen_alpha": 0.0,
+      "calibration_objective_ratio_vs_alpha0": 1.0,
+      "held_out_mse_scaled": 0.0072648752928701965,
+      "held_out_mse_alpha0": 0.0072648752928701965,
+      "held_out_mse_ratio": 1.0,
+      "salient_channels_calibration": 0,
+      "byte_plan": {
+        "code_bytes": 16384,
+        "group_scale_bytes": 1024,
+        "channel_scale_bytes": 512,
+        "header_bytes": 16,
+        "total_bytes": 17936,
+        "dense_materialized": 0
+      }
+    },
+    {
+      "pattern": "shifted",
+      "chosen_alpha": 0.25,
+      "calibration_objective_ratio_vs_alpha0": 0.5610887505797311,
+      "held_out_mse_scaled": 0.034240089248004466,
+      "held_out_mse_alpha0": 0.028569349802134568,
+      "held_out_mse_ratio": 1.198490322150986,
+      "salient_channels_calibration": 8,
+      "byte_plan": {
+        "code_bytes": 16384,
+        "group_scale_bytes": 1024,
+        "channel_scale_bytes": 512,
+        "header_bytes": 16,
+        "total_bytes": 17936,
+        "dense_materialized": 0
+      }
+    }
+  ],
+  "verdict": "PASSOU"
+}

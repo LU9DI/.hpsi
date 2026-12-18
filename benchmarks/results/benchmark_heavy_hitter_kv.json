@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "T": 4096,
+  "capacity": 256,
+  "sink": 4,
+  "recent": 64,
+  "results": [
+    {
+      "pattern": "needle",
+      "retained": 256,
+      "evicted_count": 3840,
+      "evicted_mass_fraction_hh": 0.202867,
+      "needle_retained_hh": true,
+      "needle_retained_positional": false,
+      "score_entries": 256
+    },
+    {
+      "pattern": "uniform",
+      "retained": 256,
+      "evicted_count": 3840,
+      "evicted_mass_fraction_hh": 0.234619,
+      "needle_retained_hh": true,
+      "needle_retained_positional": false,
+      "score_entries": 256
+    },
+    {
+      "pattern": "zipf",
+      "retained": 256,
+      "evicted_count": 3840,
+      "evicted_mass_fraction_hh": 0.241513,
+      "needle_retained_hh": true,
+      "needle_retained_positional": false,
+      "score_entries": 256
+    }
+  ]
+}

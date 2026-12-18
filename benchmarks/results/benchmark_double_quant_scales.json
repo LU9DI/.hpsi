@@ -1,0 +1,48 @@
+{
+  "label": "synthetic, seeded Gaussian; no model, no download",
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "shape": [
+    256,
+    512
+  ],
+  "group_size": 64,
+  "bits": 4,
+  "mse_fp16_scales": 0.013751804362447302,
+  "mse_dq_scales": 0.01374603752464438,
+  "mse_ratio_dq_over_fp": 0.9995806486442848,
+  "cert_bound_extra_error": 0.036082774304966786,
+  "observed_worst_extra_error": 0.003129929144999266,
+  "cert_holds": true,
+  "scale_rel_error_bound": 0.0020785345844980263,
+  "adversarial_wide_range_scales": {
+    "rel_error_bound": 0.027195896372099293,
+    "observed_worst_rel_error": 0.026878567533183295,
+    "note": "honest negative: wild scale spread inside one superblock makes the bound useless; sort scales or shrink superblock before trusting DQ there"
+  },
+  "formula_7b_int4_group64": {
+    "n_params": 7000000000,
+    "n_groups": 109375000,
+    "weight_bytes": 3500000000,
+    "fp16_scale_bytes": 218750000,
+    "dq_scale_bytes": 112792976,
+    "total_fp16_scales": 3718750000,
+    "total_dq_scales": 3612792976,
+    "saved_bytes": 105957024,
+    "saved_frac_of_total": 0.028492645109243698,
+    "dense_materialized": 0
+  },
+  "formula_7b_int2_group64": {
+    "n_params": 7000000000,
+    "n_groups": 109375000,
+    "weight_bytes": 1750000000,
+    "fp16_scale_bytes": 218750000,
+    "dq_scale_bytes": 112792976,
+    "total_fp16_scales": 1968750000,
+    "total_dq_scales": 1862792976,
+    "saved_bytes": 105957024,
+    "saved_frac_of_total": 0.053819440761904765,
+    "dense_materialized": 0
+  },
+  "verdict": "PASSOU"
+}

@@ -1,0 +1,41 @@
+{
+  "label": "synthetic_assumed_cost_model_not_measured",
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "scenario": {
+    "layers": 28,
+    "tiles_per_layer": 64,
+    "tile_bytes": 262144,
+    "file_gap_bytes": 4096,
+    "order": "shuffled_within_layer_seeded"
+  },
+  "tiles": 1792,
+  "bytes_requested": 469762048,
+  "bytes_read": 476758016,
+  "gap_bytes_wasted": 6995968,
+  "naive_reads": 1792,
+  "planned_reads": 84,
+  "naive_seeks": 1792,
+  "planned_seeks": 84,
+  "max_buffer_used": 8249344,
+  "max_displacement": 63,
+  "first_tile_bytes_before": 0,
+  "exact_bytes_small_case": true,
+  "hdd_assumed_8ms_120MBs": {
+    "naive_s": 18.250683733333332,
+    "planned_s": 4.644983466666667,
+    "ratio": 3.929117049458604
+  },
+  "nvme_assumed_0.05ms_3000MBs": {
+    "naive_s": 0.2461873493333333,
+    "planned_s": 0.16311933866666667,
+    "ratio": 1.5092468578260705
+  },
+  "negative_huge_gaps_nvme": {
+    "gap_bytes_wasted": 65011712,
+    "naive_s": 0.008792405333333333,
+    "planned_s": 0.027362976,
+    "planned_worse": true
+  },
+  "verdict": "PASSOU"
+}

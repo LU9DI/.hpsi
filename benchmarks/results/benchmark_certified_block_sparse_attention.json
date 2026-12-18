@@ -1,0 +1,69 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "seq": 4096,
+  "dim": 64,
+  "block_len": 64,
+  "metadata_plan": {
+    "metadata_bytes": 132,
+    "kv_bytes": 16384,
+    "metadata_fraction_of_kv": 0.008056640625
+  },
+  "cases": [
+    {
+      "case": "clustered_eps_1e-3",
+      "epsilon": 0.001,
+      "blocks_total": 64,
+      "blocks_computed": 1,
+      "blocks_skipped": 63,
+      "tokens_computed": 64,
+      "tokens_total": 4096,
+      "omitted_mass_bound_fraction": 0.000530076466895796,
+      "output_error_true": 0.00025947168937179597,
+      "output_error_certificate": 0.006039227084687302,
+      "certificate_holds": true,
+      "kv_bytes_read_model": 24832,
+      "kv_bytes_exact_model": 1048576,
+      "kv_bytes_ratio": 0.023681640625
+    },
+    {
+      "case": "diffuse_head_eps_1e-3",
+      "epsilon": 0.001,
+      "blocks_total": 64,
+      "blocks_computed": 64,
+      "blocks_skipped": 0,
+      "tokens_computed": 4096,
+      "tokens_total": 4096,
+      "omitted_mass_bound_fraction": 0.0,
+      "output_error_true": 7.274111468780534e-16,
+      "output_error_certificate": 0.0,
+      "certificate_holds": true,
+      "kv_bytes_read_model": 1057024,
+      "kv_bytes_exact_model": 1048576,
+      "kv_bytes_ratio": 1.008056640625
+    },
+    {
+      "case": "isotropic_eps_1e-3_negative",
+      "epsilon": 0.001,
+      "blocks_total": 64,
+      "blocks_computed": 64,
+      "blocks_skipped": 0,
+      "tokens_computed": 4096,
+      "tokens_total": 4096,
+      "omitted_mass_bound_fraction": 0.0,
+      "output_error_true": 7.106927294634207e-16,
+      "output_error_certificate": 0.0,
+      "certificate_holds": true,
+      "kv_bytes_read_model": 1057024,
+      "kv_bytes_exact_model": 1048576,
+      "kv_bytes_ratio": 1.008056640625
+    }
+  ],
+  "verdict": "PASSOU",
+  "non_claims": [
+    "clustered keys are an assumption; real Qwen KV geometry unmeasured",
+    "KV bytes are a counting model, not latency",
+    "certificate depends on seal-time metadata being correct"
+  ]
+}

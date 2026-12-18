@@ -1,0 +1,27 @@
+{
+  "evidence": "synthetic, labelled; no model, no weights",
+  "downloaded_bytes": 0,
+  "synthetic_shape": {
+    "layers": 4,
+    "dim": 128,
+    "base_seq": 512,
+    "added": 64
+  },
+  "full_checkpoint_bytes": 1184322,
+  "delta_checkpoint_bytes": 132626,
+  "delta_fraction_of_full": 0.11198474739133445,
+  "resume_tokens_exact": true,
+  "corruption_detected": true,
+  "assumed_geometry_formula_only": {
+    "layers": 28,
+    "kv_dim_per_layer": 512,
+    "seq": 8192,
+    "dtype": "fp16",
+    "full_payload_bytes": 469762048,
+    "bytes_per_token": 57344,
+    "delta_64_tokens_payload_bytes": 3670016
+  },
+  "honest_negative": "full checkpoint ~= KV cache size (assumed geometry: 469762048 B at 8192 tokens); saves prefill recompute and enables swap-out, does not shrink resident KV; fp16 mode is not bit-identical (certificate in header)",
+  "dense_materialized": 0,
+  "verdict": "PASSOU"
+}

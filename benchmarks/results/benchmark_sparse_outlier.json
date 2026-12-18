@@ -1,0 +1,50 @@
+{
+  "evidence": "synthetic_only",
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "n": 65536,
+  "group_size": 64,
+  "results": [
+    {
+      "case": "A_outliers_0.5pct_sensitive",
+      "mode": "sparse_outlier",
+      "outliers": 327,
+      "outlier_fraction": 0.00499,
+      "residual_l2": 1.3641,
+      "plain_int4_residual_l2": 6.4119,
+      "max_weighted_error": 0.013786,
+      "modelled_bytes": 36794,
+      "fp16_bytes": 131072,
+      "ratio_vs_fp16": 0.2807
+    },
+    {
+      "case": "B_uniform_no_outliers",
+      "mode": "sparse_outlier",
+      "outliers": 0,
+      "outlier_fraction": 0.0,
+      "residual_l2": 0.5158,
+      "plain_int4_residual_l2": 0.5158,
+      "max_weighted_error": 0.00357,
+      "modelled_bytes": 34832,
+      "fp16_bytes": 131072,
+      "ratio_vs_fp16": 0.2657
+    },
+    {
+      "case": "C_unreachable_tol_no_fallback",
+      "verdict": "FAIL_CLOSED",
+      "error": "tolerance needs 64468 outliers > budget 1310; refusing partial result"
+    },
+    {
+      "case": "D_unreachable_tol_exact_fallback",
+      "mode": "exact_fallback",
+      "outliers": 0,
+      "outlier_fraction": 0.0,
+      "residual_l2": 0.0,
+      "plain_int4_residual_l2": 27.5424,
+      "max_weighted_error": 0.0,
+      "modelled_bytes": 131088,
+      "fp16_bytes": 131072,
+      "ratio_vs_fp16": 1.0001
+    }
+  ]
+}

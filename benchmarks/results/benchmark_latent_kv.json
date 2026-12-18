@@ -1,0 +1,57 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "dim": 128,
+  "rank": 16,
+  "tol_rel": 0.1,
+  "verdict": "PASSOU",
+  "results": [
+    {
+      "case": "correlated_seq4096_basis_is_true_top_r",
+      "tokens": 4096,
+      "latent_tokens": 4031,
+      "exact_fallback_tokens": 65,
+      "basis_bytes": 4096,
+      "stored_bytes": 178400,
+      "total_resident_bytes": 182496,
+      "fp16_baseline_bytes": 1048576,
+      "ratio_vs_fp16": 0.174041748046875,
+      "dense_materialized": 0,
+      "max_rel_residual_stored": 0.09951884093904284,
+      "mean_rel_residual_stored": 0.04649264216678895
+    },
+    {
+      "case": "isotropic_seq4096_negative",
+      "tokens": 4096,
+      "latent_tokens": 0,
+      "exact_fallback_tokens": 4096,
+      "basis_bytes": 4096,
+      "stored_bytes": 1081344,
+      "total_resident_bytes": 1085440,
+      "fp16_baseline_bytes": 1048576,
+      "ratio_vs_fp16": 1.03515625,
+      "dense_materialized": 0,
+      "max_rel_residual_stored": 0.0,
+      "mean_rel_residual_stored": 0.0
+    },
+    {
+      "case": "correlated_seq16_negative_basis_amortisation",
+      "tokens": 16,
+      "latent_tokens": 16,
+      "exact_fallback_tokens": 0,
+      "basis_bytes": 4096,
+      "stored_bytes": 640,
+      "total_resident_bytes": 4736,
+      "fp16_baseline_bytes": 4096,
+      "ratio_vs_fp16": 1.15625,
+      "dense_materialized": 0,
+      "max_rel_residual_stored": 0.06667671074240224,
+      "mean_rel_residual_stored": 0.04890605410180628
+    }
+  ],
+  "non_claims": [
+    "no real KV measured; basis=assumed true top-r of synthetic distribution",
+    "bytes are fp16 accounting model, not measured container/latency",
+    "no quality claim: tolerance is caller-set, effect on model output unmeasured"
+  ]
+}

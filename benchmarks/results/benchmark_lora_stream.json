@@ -1,0 +1,35 @@
+{
+  "label": "synthetic",
+  "downloaded_bytes": 0,
+  "geometry": {
+    "in_dim": 512,
+    "out_dim": 512,
+    "rank": 8,
+    "alpha": 16.0,
+    "a_tile_width": 64,
+    "b_tile_height": 64
+  },
+  "max_abs_err_vs_dense_oracle": 0.0,
+  "stats": {
+    "a_tiles": 8,
+    "b_tiles": 8,
+    "peak_tile_elems": 512,
+    "dense_delta_materialized": 0,
+    "applies": 1
+  },
+  "plan_512": {
+    "dense_delta_bytes": 1048576,
+    "adapter_bytes": 32768,
+    "ratio_dense_over_adapter": 32.0,
+    "hidden_state_bytes": 32,
+    "dense_delta_materialized": 0
+  },
+  "plan_qwen_like_3584_rank16_formula_only": {
+    "dense_delta_bytes": 51380224,
+    "adapter_bytes": 458752,
+    "ratio_dense_over_adapter": 112.0,
+    "hidden_state_bytes": 64,
+    "dense_delta_materialized": 0
+  },
+  "verdict": "PASSOU"
+}

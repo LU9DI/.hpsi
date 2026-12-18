@@ -1,0 +1,95 @@
+{
+  "label": "synthetic only; invented matrices; no real weights; no quality/latency claim",
+  "downloaded_bytes": 0,
+  "scenarios": [
+    {
+      "scenario": "structured_rank4_plus_noise0.01",
+      "shape": [
+        192,
+        256
+      ],
+      "plain_int4": {
+        "bytes": 27664,
+        "rel_frobenius_error": 0.09653884377612647
+      },
+      "rank6_int3_residual": {
+        "bytes": 26896,
+        "rel_frobenius_error": 0.002035224032217284,
+        "effective_rank": 6
+      },
+      "rank6_int3_no_alternation_rel_err": 0.0021114879390412822,
+      "bytes_ratio_split_over_plain": 0.9722382880277617,
+      "error_ratio_split_over_plain": 0.02108191845488607,
+      "dense_materialized": 0
+    },
+    {
+      "scenario": "structured_rank4_plus_noise0.10",
+      "shape": [
+        192,
+        256
+      ],
+      "plain_int4": {
+        "bytes": 27664,
+        "rel_frobenius_error": 0.09700875571808958
+      },
+      "rank6_int3_residual": {
+        "bytes": 26896,
+        "rel_frobenius_error": 0.020248949254852,
+        "effective_rank": 6
+      },
+      "rank6_int3_no_alternation_rel_err": 0.02101253774248788,
+      "bytes_ratio_split_over_plain": 0.9722382880277617,
+      "error_ratio_split_over_plain": 0.20873321284210744,
+      "dense_materialized": 0
+    },
+    {
+      "scenario": "full_rank_gaussian_NEGATIVE",
+      "shape": [
+        192,
+        256
+      ],
+      "plain_int4": {
+        "bytes": 27664,
+        "rel_frobenius_error": 0.09596604984595651
+      },
+      "rank6_int3_residual": {
+        "bytes": 26896,
+        "rel_frobenius_error": 0.20457771943499087,
+        "effective_rank": 6
+      },
+      "rank6_int3_no_alternation_rel_err": 0.21302258559334825,
+      "bytes_ratio_split_over_plain": 0.9722382880277617,
+      "error_ratio_split_over_plain": 2.1317718064187954,
+      "dense_materialized": 0
+    }
+  ],
+  "geometry_formula_3584x3584": {
+    "plain_int4_g64": {
+      "codes_bytes": 6422528,
+      "scales_bytes": 401408,
+      "factors_bytes": 0,
+      "header_bytes": 16,
+      "total_bytes": 6823952,
+      "bits_per_weight": 4.2500099649234695
+    },
+    "rank16_int3_g64": {
+      "codes_bytes": 4816896,
+      "scales_bytes": 401408,
+      "factors_bytes": 229376,
+      "header_bytes": 16,
+      "total_bytes": 5447696,
+      "bits_per_weight": 3.3928671077806123
+    },
+    "rank64_int3_g64": {
+      "codes_bytes": 4816896,
+      "scales_bytes": 401408,
+      "factors_bytes": 917504,
+      "header_bytes": 16,
+      "total_bytes": 6135824,
+      "bits_per_weight": 3.8214385363520407
+    },
+    "fp16": {
+      "total_bytes": 25690112
+    }
+  }
+}
