@@ -1,0 +1,35 @@
+{
+  "block_size": 32,
+  "blocks": 8,
+  "dense_weight_bytes_materialized": 0,
+  "downloaded_bytes": 0,
+  "fallback_used": false,
+  "final_go": "BLOCKED",
+  "full_intermediate_bytes": 16384,
+  "gate": {
+    "dense_weight_bytes_materialized_eq": 0,
+    "intermediate_reduction_x_gte": 4.0,
+    "max_abs_err_lte": 1e-05,
+    "verdict": "PASSOU"
+  },
+  "intermediate_reduction_x": 8.0,
+  "max_abs_err": 1.2665987014770508e-07,
+  "max_rel_err_vs_ref_peak": 4.715289698523238e-07,
+  "peak_intermediate_bytes": 2048,
+  "seed": 20261217,
+  "sha256": {
+    "down": "1f7474826560fc90e8b3a7ff9578e19397eb9b139c5c7f7e5ad935ba756fb6c8",
+    "fused_out": "6a522d0e8b5eb882388400480412a9a05c672d139cba40c8f33c94c53b73a098",
+    "gate": "74bbd63ea2edf586d0e13126e47e6721e7572de07e3995100bb92e79a1118d5a",
+    "reference_out": "063b2696f8c5f1d8f3beb31c2b349e1d6d2990ce22505d79969e35d33833837c",
+    "up": "41f14606051e866a9080933c6fe1cddbfcfda3266bb96d8295e649332390344c",
+    "x": "1ad0798f30c553b91e30896d202e8dd36c6868791f049881cc212ba44991b83b"
+  },
+  "shapes": {
+    "hidden": 64,
+    "intermediate": 256,
+    "seq": 8
+  },
+  "slice": "qwen-gateup-fusion",
+  "synthetic_only": true
+}
