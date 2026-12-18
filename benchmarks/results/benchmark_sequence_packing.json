@@ -1,0 +1,32 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "seed": 20261218,
+  "distribution": "256 prompts, lognormal median~148, clip [8,2048]",
+  "stats": {
+    "sequences": 256,
+    "rows": 32,
+    "max_len": 2048,
+    "total_tokens": 65000,
+    "packed_slots": 65536,
+    "padded_baseline_slots": 524288,
+    "slot_saving_fraction": 0.875,
+    "dense_mask_materialized": 0
+  },
+  "activation_bytes_one_buffer_fp16_hidden4096": {
+    "packed": 536870912,
+    "padded_baseline": 4294967296
+  },
+  "exactness_max_err_vs_dense_oracle": 8.881784197001252e-16,
+  "homogeneous_negative": {
+    "packed_slots": 32768,
+    "padded_baseline_slots": 32768,
+    "slot_saving_fraction": 0.0
+  },
+  "criteria": {
+    "C1_err<=1e-9": true,
+    "C2_packed<=50%_padded": true,
+    "C3_packed<=1.20*total_tokens": true
+  },
+  "all_criteria_pass": true
+}

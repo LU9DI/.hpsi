@@ -1,0 +1,71 @@
+{
+  "label": "synthetic, planted-structure; no real model",
+  "downloaded_bytes": 0,
+  "geometry": {
+    "hidden": 128,
+    "neurons": 512,
+    "rank": 24,
+    "calibration": 500,
+    "held_out": 200
+  },
+  "clustered": {
+    "0.05": {
+      "k": 25,
+      "predictor_energy": 0.3431859008137002,
+      "static_energy": 0.1442038977092573,
+      "random_expectation": 0.048828125
+    },
+    "0.1": {
+      "k": 51,
+      "predictor_energy": 0.5146902359018576,
+      "static_energy": 0.23934823303137776,
+      "random_expectation": 0.099609375
+    },
+    "0.2": {
+      "k": 102,
+      "predictor_energy": 0.6932494825754583,
+      "static_energy": 0.40337977535539443,
+      "random_expectation": 0.19921875
+    }
+  },
+  "isotropic_negative_control": {
+    "0.05": {
+      "k": 25,
+      "predictor_energy": 0.07595716648809253,
+      "static_energy": 0.054285555699027974,
+      "random_expectation": 0.048828125
+    },
+    "0.1": {
+      "k": 51,
+      "predictor_energy": 0.14276187233030505,
+      "static_energy": 0.10877826978907822,
+      "random_expectation": 0.099609375
+    },
+    "0.2": {
+      "k": 102,
+      "predictor_energy": 0.26314442036331065,
+      "static_energy": 0.21802848216198,
+      "random_expectation": 0.19921875
+    }
+  },
+  "isotropic_advantage_at_10pct": 0.03398360254122683,
+  "exact_on_fetched_zero_elsewhere": true,
+  "dense_fallback_above_cap": true,
+  "byte_arithmetic_7b_shaped": {
+    "predictor_head_bytes": 1078784,
+    "projection_stored_bytes": 0,
+    "dense_gate_up_bytes": 157810688,
+    "fetched_gate_up_bytes": 15783936,
+    "fetch_ratio": 0.10001816860465117,
+    "dense_materialized": 0,
+    "fetch_fraction_of_dense": 0.10001816860465117,
+    "head_fraction_of_dense": 0.0068359375
+  },
+  "criteria": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true
+  },
+  "verdict": "PASSOU"
+}

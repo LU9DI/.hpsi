@@ -1,0 +1,36 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "c1_exhaustive": {
+    "subsets": 130,
+    "exact": 130,
+    "pass": true
+  },
+  "c2_random_k16_m4": {
+    "trials": 200,
+    "exact": 200,
+    "pass": true
+  },
+  "c3_overhead_1mib": {
+    "stored_bytes": 1311840,
+    "ratio": 1.2511,
+    "replica_ratio": 2.0,
+    "no_parity_ratio": 1.0,
+    "header_bytes_per_shard": 56,
+    "pass": true
+  },
+  "c4_beyond_m_fail_closed": {
+    "cases": 3,
+    "raised": 3,
+    "pass": true
+  },
+  "negatives": {
+    "overhead_1kib_k16_m4": 2.344,
+    "overhead_64b_k4_m2": 6.75,
+    "encode_mib_per_s": 76.38,
+    "repair_mib_per_s_avg_200": 80.51,
+    "burst_loss_gt_m": "unrecoverable by construction (C4)",
+    "note": "parity is storage spent always to avoid re-download on loss; if re-download is cheap/available, no-parity wins"
+  },
+  "all_pass": true
+}

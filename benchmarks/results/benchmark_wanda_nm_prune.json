@@ -1,0 +1,104 @@
+{
+  "label": "SYNTHETIC invented Gaussian weights/activations; no real model, no quality/perplexity/latency claim",
+  "downloaded_bytes": 0,
+  "dense_materialized": 0,
+  "geometry": {
+    "rows": 64,
+    "cols": 256,
+    "calibration": 256,
+    "held_out": 256
+  },
+  "A_skewed_channels_x30_stable": {
+    "wanda_2of4_int4": {
+      "rel_mse": 0.018616278132830864,
+      "stored_bytes": 5888,
+      "bits_per_weight": 2.875
+    },
+    "magnitude_2of4_int4": {
+      "rel_mse": 0.1409120324697502,
+      "stored_bytes": 5888,
+      "bits_per_weight": 2.875
+    },
+    "dense_int3": {
+      "rel_mse": 0.08723963224119875,
+      "stored_bytes": 6400,
+      "bits_per_weight": 3.125
+    },
+    "dense_int2": {
+      "rel_mse": 0.6536787985870042,
+      "stored_bytes": 4352,
+      "bits_per_weight": 2.125
+    },
+    "dense_int4": {
+      "rel_mse": 0.015900768250083238,
+      "stored_bytes": 8448,
+      "bits_per_weight": 4.125
+    }
+  },
+  "B_uniform_channels_negative": {
+    "wanda_2of4_int4": {
+      "rel_mse": 0.1371980467062324,
+      "stored_bytes": 5888,
+      "bits_per_weight": 2.875
+    },
+    "magnitude_2of4_int4": {
+      "rel_mse": 0.137138813280776,
+      "stored_bytes": 5888,
+      "bits_per_weight": 2.875
+    },
+    "dense_int3": {
+      "rel_mse": 0.08411365620362889,
+      "stored_bytes": 6400,
+      "bits_per_weight": 3.125
+    },
+    "dense_int2": {
+      "rel_mse": 0.6327498939836774,
+      "stored_bytes": 4352,
+      "bits_per_weight": 2.125
+    },
+    "dense_int4": {
+      "rel_mse": 0.01542343138694749,
+      "stored_bytes": 8448,
+      "bits_per_weight": 4.125
+    }
+  },
+  "C_shifted_channels_negative": {
+    "wanda_2of4_int4": {
+      "rel_mse": 0.14824414909115508,
+      "stored_bytes": 5888,
+      "bits_per_weight": 2.875
+    },
+    "magnitude_2of4_int4": {
+      "rel_mse": 0.14716981641169855,
+      "stored_bytes": 5888,
+      "bits_per_weight": 2.875
+    },
+    "dense_int3": {
+      "rel_mse": 0.09769734078263002,
+      "stored_bytes": 6400,
+      "bits_per_weight": 3.125
+    },
+    "dense_int2": {
+      "rel_mse": 0.7033326099529138,
+      "stored_bytes": 4352,
+      "bits_per_weight": 2.125
+    },
+    "dense_int4": {
+      "rel_mse": 0.01674405822294288,
+      "stored_bytes": 8448,
+      "bits_per_weight": 4.125
+    }
+  },
+  "D_geometry_formula_only_not_encoded": {
+    "3584x3584_2of4_int4_bytes": 4429824,
+    "3584x3584_dense_int4_bytes": 6436864,
+    "3584x3584_fp16_bytes": 25690112
+  },
+  "ratios": {
+    "A_wanda_vs_magnitude_same_bytes": 0.13211276430085733,
+    "A_wanda_vs_dense_int3_more_bytes": 0.2133924416526754,
+    "B_wanda_vs_magnitude_uniform": 1.0004319231298517,
+    "C_wanda_vs_magnitude_shifted": 1.007299952569426
+  },
+  "verdict": "PASS"
+}

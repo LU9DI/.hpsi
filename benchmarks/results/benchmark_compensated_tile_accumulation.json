@@ -1,0 +1,41 @@
+{
+  "downloaded_bytes": 0,
+  "synthetic": true,
+  "adversarial": {
+    "compensated_err": 0.0,
+    "naive_err": 1000.0,
+    "bound_ok": true
+  },
+  "gaussian_control": {
+    "compensated_err": 1.866370439529419e-06,
+    "naive_err": 2.8209993615746498e-05,
+    "compensated_rel": 4.550209238751614e-08,
+    "naive_rel": 6.877593582539724e-07,
+    "bound_ok": true
+  },
+  "heavy_cancellation": {
+    "trials": 50,
+    "bound_ok_all": true,
+    "worst_naive_over_compensated_err_ratio": 15.419162030762852
+  },
+  "overhead": {
+    "width": 3584,
+    "state_bytes": 28672,
+    "flops_per_partial_per_output": 4,
+    "naive_flops": 1,
+    "extra_over_tile_matvec_flops_ratio": 0.0234375
+  },
+  "criteria": {
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "all_pass": true
+  },
+  "honest_negatives": [
+    "Gaussian control: naive fp32 already accurate; compensation buys ~nothing there.",
+    "Saves zero weight bytes; exactness hardening only, not compression.",
+    "4x accumulation flops (small vs tile matvec, but real in a fused kernel).",
+    "No real-model/perplexity/latency claim; Python timing not reported as latency."
+  ]
+}

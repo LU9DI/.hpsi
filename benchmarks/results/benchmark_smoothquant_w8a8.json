@@ -1,0 +1,38 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "shape": [
+    64,
+    128
+  ],
+  "outlier_channels": 4,
+  "outlier_scale": 30.0,
+  "A_w8a8_alpha0.5_relerr": 4.87978231394984e-05,
+  "A_plain_w8a8_relerr": 0.0004923986514466125,
+  "A_ratio_smooth_over_plain": 0.09910226804264353,
+  "B_alpha_sweep_ratio": {
+    "0.0": 0.9616408170385062,
+    "0.25": 0.20499913464486136,
+    "0.5": 0.09910226804264353,
+    "0.75": 0.19656194372389718,
+    "1.0": 0.883979818594681
+  },
+  "C_lowbit_ratio_smooth_over_plain": {
+    "W4A8": 0.4764170490186192,
+    "W8A4": 0.23347332963977657,
+    "W4A4": 0.31639179142010393
+  },
+  "D_negative_no_outliers_ratio": 0.9646988904689949,
+  "E_negative_shifted_outliers_ratio": 2.9441886293989064,
+  "stored_bytes_smooth": 8960,
+  "stored_bytes_plain": 8448,
+  "stored_bytes_fp16": 16384,
+  "bits_per_weight_smooth": 8.75,
+  "dense_materialized": 0,
+  "verdict": "PASS",
+  "non_claims": [
+    "synthetic invented data only; no real model ran",
+    "no quality/perplexity/latency claim; Python reference",
+    "gain requires outlier channels stable from calibration"
+  ]
+}
