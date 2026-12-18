@@ -1,5 +1,15 @@
 #include <stdint.h>
 #include <stdlib.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+void sa_set_threads(int t){
+#ifdef _OPENMP
+ if(t>0) omp_set_num_threads(t);
+#else
+ (void)t;
+#endif
+}
 /* y[b][i] = sum_sg scale[i][sg] * sum_{j in sg,s} T[b][s][g][codes[s][i][g]]
    T[b][s][g][k] = dot(x[b][g*dim..], codebooks[s][k]) ; codes uint8 K<=256 */
 void sa_kernel(const float*x,const uint8_t*codes,const float*cb,
@@ -86,10 +96,14 @@ void sa_dense_chunk(const float*x,const uint8_t*codes,const float*cb,
    for(int sg=0;sg<SG;sg++){float sc=scales[(size_t)i*SG+sg];
      float*Wg=W+sg*group;
      for(int j=0;j<group;j++)Wg[j]*=sc;}}
+  /* Flatten (b,r) b-major: R alone (chunk<=32) starves threads and
+     re-streams x per row; a thread's static slice keeps its x rows
+     hot across the R output rows. SIMD reduction for the dot. */
   #pragma omp parallel for schedule(static) if(batch*R>=8192)
-  for(int r=0;r<R;r++){
+  for(int idx=0;idx<batch*R;idx++){
+   int b=idx/R, r=idx%R;
    const float*W=wbuf+(size_t)r*n;
-   for(int b=0;b<batch;b++){
-     const float*xb=x+(size_t)b*n; float a=0;
-     for(int j=0;j<n;j++)a+=xb[j]*W[j];
-     y[(size_t)b*m+i0+r]=a;}}}}
+   const float*xb=x+(size_t)b*n; float a=0;
+   #pragma omp simd reduction(+:a)
+   for(int j=0;j<n;j++)a+=xb[j]*W[j];
+   y[(size_t)b*m+i0+r]=a;}}}

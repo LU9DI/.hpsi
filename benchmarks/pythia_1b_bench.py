@@ -23,7 +23,7 @@ G9 stays PASS_WITH_RESTRICTIONS, FINAL_GO BLOCKED, no release claim,
 no trillion-parameter claim.
 """
 from __future__ import annotations
-import argparse, hashlib, json, resource, struct, subprocess, sys, time
+import argparse, hashlib, json, os, resource, struct, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -211,6 +211,8 @@ def mode_all(a):
         experiment="pythia-1b whole-model paired HPSI test, "
                    "EleutherAI/pythia-1b Apache-2.0, weights outside Git",
         geometry=GEOMETRY, seed=SEED, eval_tokens=EVAL_TOKENS,
+        native_kernel=os.environ.get("HPSI_NATIVE_KERNEL") == "1",
+        native_threads=os.environ.get("HPSI_NATIVE_THREADS"),
         gates=dict(max_ppl_degradation=MAX_PPL_DEGRADATION,
                    min_linears_compression=MIN_LINEARS,
                    max_rss_bytes_per_subprocess=MAX_RSS_BYTES,
