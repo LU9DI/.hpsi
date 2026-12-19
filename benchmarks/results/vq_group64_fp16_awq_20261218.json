@@ -1,0 +1,287 @@
+{
+  "synthetic": true,
+  "downloaded_bytes": 0,
+  "shape": [
+    512,
+    1024
+  ],
+  "heldout_samples": 256,
+  "cases": [
+    {
+      "case": "iid",
+      "variants": {
+        "base_g128_fp32": {
+          "heldout_rel_mse": 0.004764433018863201,
+          "heldout_cosine": 0.9976180195808411,
+          "weight_rel_mse": 0.013640055432915688,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 0,
+            "total_bytes": 280576,
+            "bits_per_weight": 4.28125
+          },
+          "weighted_rel_mse_calib": 0.00791457470030317
+        },
+        "g64_fp16": {
+          "heldout_rel_mse": 0.004314051009714603,
+          "heldout_cosine": 0.9978420734405518,
+          "weight_rel_mse": 0.013116379268467426,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 0,
+            "total_bytes": 280576,
+            "bits_per_weight": 4.28125
+          },
+          "weighted_rel_mse_calib": 0.007411408490789003,
+          "heldout_ratio_vs_base": 0.9054699672835238
+        },
+        "g128_fp16": {
+          "heldout_rel_mse": 0.00476448517292738,
+          "heldout_cosine": 0.9976179003715515,
+          "weight_rel_mse": 0.013640020042657852,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 8192,
+            "channel_scale_fp16": 0,
+            "total_bytes": 272384,
+            "bits_per_weight": 4.15625
+          },
+          "weighted_rel_mse_calib": 0.007914607315624118,
+          "heldout_ratio_vs_base": 1.0000109465415867
+        },
+        "awq_g128_fp32": {
+          "heldout_rel_mse": 0.004764433018863201,
+          "heldout_cosine": 0.9976180195808411,
+          "weight_rel_mse": 0.013640055432915688,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 2048,
+            "total_bytes": 282624,
+            "bits_per_weight": 4.3125
+          },
+          "weighted_rel_mse_calib": 0.00791457470030317,
+          "heldout_ratio_vs_base": 1.0
+        }
+      }
+    },
+    {
+      "case": "colscale",
+      "variants": {
+        "base_g128_fp32": {
+          "heldout_rel_mse": 0.008889361284673214,
+          "heldout_cosine": 0.9955582618713379,
+          "weight_rel_mse": 0.027373377233743668,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 0,
+            "total_bytes": 280576,
+            "bits_per_weight": 4.28125
+          },
+          "weighted_rel_mse_calib": 0.015594922045045602
+        },
+        "g64_fp16": {
+          "heldout_rel_mse": 0.007603872567415237,
+          "heldout_cosine": 0.9961969256401062,
+          "weight_rel_mse": 0.025656279176473618,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 0,
+            "total_bytes": 280576,
+            "bits_per_weight": 4.28125
+          },
+          "weighted_rel_mse_calib": 0.013936468733785337,
+          "heldout_ratio_vs_base": 0.8553902045274749
+        },
+        "g128_fp16": {
+          "heldout_rel_mse": 0.00888946745544672,
+          "heldout_cosine": 0.9955582618713379,
+          "weight_rel_mse": 0.027373120188713074,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 8192,
+            "channel_scale_fp16": 0,
+            "total_bytes": 272384,
+            "bits_per_weight": 4.15625
+          },
+          "weighted_rel_mse_calib": 0.015594967507154759,
+          "heldout_ratio_vs_base": 1.0000119435772836
+        },
+        "awq_g128_fp32": {
+          "heldout_rel_mse": 0.008889361284673214,
+          "heldout_cosine": 0.9955582618713379,
+          "weight_rel_mse": 0.027373377233743668,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 2048,
+            "total_bytes": 282624,
+            "bits_per_weight": 4.3125
+          },
+          "weighted_rel_mse_calib": 0.015594922045045602,
+          "heldout_ratio_vs_base": 1.0
+        }
+      }
+    },
+    {
+      "case": "outlier",
+      "variants": {
+        "base_g128_fp32": {
+          "heldout_rel_mse": 0.0021167651284486055,
+          "heldout_cosine": 0.9989427924156189,
+          "weight_rel_mse": 0.014431661926209927,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 0,
+            "total_bytes": 280576,
+            "bits_per_weight": 4.28125
+          },
+          "weighted_rel_mse_calib": 0.007586788316219898
+        },
+        "g64_fp16": {
+          "heldout_rel_mse": 0.0018539888551458716,
+          "heldout_cosine": 0.9990749955177307,
+          "weight_rel_mse": 0.013737120665609837,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 0,
+            "total_bytes": 280576,
+            "bits_per_weight": 4.28125
+          },
+          "weighted_rel_mse_calib": 0.007038240168264638,
+          "heldout_ratio_vs_base": 0.8758595038386121
+        },
+        "g128_fp16": {
+          "heldout_rel_mse": 0.0021169744431972504,
+          "heldout_cosine": 0.9989426732063293,
+          "weight_rel_mse": 0.014431627467274666,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 8192,
+            "channel_scale_fp16": 0,
+            "total_bytes": 272384,
+            "bits_per_weight": 4.15625
+          },
+          "weighted_rel_mse_calib": 0.0075868224564763324,
+          "heldout_ratio_vs_base": 1.0000988842577911
+        },
+        "awq_g128_fp32": {
+          "heldout_rel_mse": 0.0021167651284486055,
+          "heldout_cosine": 0.9989427924156189,
+          "weight_rel_mse": 0.014431661926209927,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 2048,
+            "total_bytes": 282624,
+            "bits_per_weight": 4.3125
+          },
+          "weighted_rel_mse_calib": 0.007586788316219898,
+          "heldout_ratio_vs_base": 1.0
+        }
+      }
+    },
+    {
+      "case": "blockscale",
+      "variants": {
+        "base_g128_fp32": {
+          "heldout_rel_mse": 0.004712439142167568,
+          "heldout_cosine": 0.9976429343223572,
+          "weight_rel_mse": 0.013930732384324074,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 0,
+            "total_bytes": 280576,
+            "bits_per_weight": 4.28125
+          },
+          "weighted_rel_mse_calib": 0.008223009930956015
+        },
+        "g64_fp16": {
+          "heldout_rel_mse": 0.00433218851685524,
+          "heldout_cosine": 0.9978328347206116,
+          "weight_rel_mse": 0.014269193634390831,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 0,
+            "total_bytes": 280576,
+            "bits_per_weight": 4.28125
+          },
+          "weighted_rel_mse_calib": 0.008033205773828168,
+          "heldout_ratio_vs_base": 0.9193091700835365
+        },
+        "g128_fp16": {
+          "heldout_rel_mse": 0.004712505731731653,
+          "heldout_cosine": 0.9976428747177124,
+          "weight_rel_mse": 0.013930855318903923,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 8192,
+            "channel_scale_fp16": 0,
+            "total_bytes": 272384,
+            "bits_per_weight": 4.15625
+          },
+          "weighted_rel_mse_calib": 0.008223052643451995,
+          "heldout_ratio_vs_base": 1.0000141305939612
+        },
+        "awq_g128_fp32": {
+          "heldout_rel_mse": 0.004712439142167568,
+          "heldout_cosine": 0.9976429343223572,
+          "weight_rel_mse": 0.013930732384324074,
+          "bytes": {
+            "codes": 262144,
+            "centers_fp32": 2048,
+            "scales": 16384,
+            "channel_scale_fp16": 2048,
+            "total_bytes": 282624,
+            "bits_per_weight": 4.3125
+          },
+          "weighted_rel_mse_calib": 0.008223009930956015,
+          "heldout_ratio_vs_base": 1.0
+        }
+      }
+    }
+  ],
+  "summary": {
+    "g64_fp16": {
+      "mean_ratio": 0.889007211433287,
+      "max_ratio": 0.9193091700835365
+    },
+    "g128_fp16": {
+      "mean_ratio": 1.0000339762426558,
+      "max_ratio": 1.0000988842577911
+    },
+    "awq_g128_fp32": {
+      "mean_ratio": 1.0,
+      "max_ratio": 1.0
+    }
+  },
+  "verdict": {
+    "g64_fp16_pass": true,
+    "awq_pass": false,
+    "g128_fp16_pass": true
+  },
+  "preregistration": "docs/decisions/2026-12-18-vq-group64-fp16-awq-preregistration.md"
+}
