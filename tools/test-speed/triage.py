@@ -187,6 +187,20 @@ CACHE_REQUIRED_FIELDS = {
     "canary_diag": CACHE_COMMON_REQUIRED_FIELDS + (
         "tensor_sha256", "codec_config", "bits",
         "calibration_moments_key", "encode_code_sha256"),
+    # Gemini 19/12: baseline por janela (independe do codec).
+    "fp16_nll_per_window": CACHE_COMMON_REQUIRED_FIELDS + (
+        "model_revision", "shard_sha256", "eval_windows",
+        "tokenizer_sha256", "seq_len",
+        "perplexity_code_sha256", "gpu_arch"),
+    # Gemini 19/12: X/H/absmax. activation_kind separa X puro
+    # ("raw") de X propagado ("propagated", Qronos) — chaves
+    # diferentes, nunca reutilizar um pelo outro.
+    "calib_stats": CACHE_COMMON_REQUIRED_FIELDS + (
+        "model_revision", "shard_sha256",
+        "cal_domains", "cal_seqs_per_domain",
+        "cal_offsets", "seq_len",
+        "capture_code_sha256", "activation_kind",
+        "stats_schema"),
 }
 
 

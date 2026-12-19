@@ -137,3 +137,26 @@ Não feito (fora do escopo/local): integrar no script Kaggle (v18
 rodando), medir tempos reais de eval/calibração p/ trocar pressuposto
 por medição — fazer na próxima run registrando `seconds` por estágio
 (o script já registra por janela; falta por estágio do pipeline).
+
+## 7. Funil Gemini A/B/C (19/12, aprovado por Lucas)
+
+`tools/test-speed/funnel.py` + `test_funnel.py` (12 testes):
+- **A (segundos, 1 camada)**: `dense_bytes_materialized==0`,
+  bpw ≤4,50, alinhamento múltiplo de 64B, rel_RMSE ≤0,15.
+  Layout/kernel quebrado morre antes de encode/eval. Separação
+  kernel≠PPL: A valida layout, nunca qualidade.
+- **B (triagem PPL)**: 15–20% das janelas incl. pior histórica;
+  aborta agregado >+9% ou pior >+22%. Amostra sem pior janela
+  ou fração fora = abort de protocolo (corrigir amostra).
+  Honestidade: B sozinho NÃO mataria o v17 (+8,79/+18,14) —
+  checkpoints de encode (§1, mais estritos) continuam mandando;
+  B é rede de segurança p/ candidato extremo.
+- **C**: avaliação completa, único estágio que aprova gate.
+- Cache novos tipos fail-closed: `fp16_nll_per_window` e
+  `calib_stats` com `activation_kind` raw≠propagated (Qronos
+  exige X̃ propagado; X puro nunca reutiliza).
+- `timing_report` (t_load/calib/quant/pack_io/eval/bench, estágio
+  ausente = missing, nunca zero silencioso) + `funnel_audit`
+  (rejeição por estágio, falso-negativo em auditoria periódica).
+- Proxy rápido antes do 14B full e checkpoint camada-a-camada
+  seguem desenho (§4), não implementados nesta fatia.
