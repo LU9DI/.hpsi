@@ -1,0 +1,157 @@
+{
+ "scope": "KERNEL_DIRETO_OWQ05_RVQ_HIER4_CPU_PROXY_SIMULADO_NAO_APROVA_PPL_GATE_NEM_FINAL_GO",
+ "final_go": false,
+ "dense_weight_bytes": 0,
+ "metodo": "matvec direto do artefato (LUT RVQ + escalas hier4 empacotadas + salientes BF16 exatas), batch=1 decode",
+ "maquina": {
+  "cpu": "AMD EPYC 9D25 126-Core Processor",
+  "cpu_count": 4,
+  "threads_melhor_config": 2,
+  "numpy": "1.26.4",
+  "python": "3.12.3",
+  "nota": "VM compartilhada desta sessão (cpu_count pode exceder a quota de CPU), NÃO o PC de Lucas"
+ },
+ "accounting_14b": {
+  "bpw": 4.212423259105173,
+  "compressao_vs_bf16": 3.7982887796035034,
+  "artifact_bytes_total": 7777204168,
+  "bytes_lidos_por_token_aprox": 7365251748,
+  "nota_bytes": "48 camadas + lm_head; embed é lookup de 1 linha (fora); norms/signs desprezíveis fora"
+ },
+ "camada_sintetica_residente": {
+  "artefato_bytes": 144914994,
+  "runtime_bytes": 145528584,
+  "projecoes_melhor_config": {
+   "q_proj": {
+    "shape": [
+     5120,
+     5120
+    ],
+    "artefato_bytes": 13809732,
+    "runtime_bytes": 13889744,
+    "lut_bytes_transitoria": 2621440,
+    "ms_por_token_mediana": 9.048,
+    "gb_s_efetivo": 1.53
+   },
+   "k_proj": {
+    "shape": [
+     1024,
+     5120
+    ],
+    "artefato_bytes": 2775108,
+    "runtime_bytes": 2846928,
+    "lut_bytes_transitoria": 2621440,
+    "ms_por_token_mediana": 2.158,
+    "gb_s_efetivo": 1.29
+   },
+   "v_proj": {
+    "shape": [
+     1024,
+     5120
+    ],
+    "artefato_bytes": 2775108,
+    "runtime_bytes": 2846928,
+    "lut_bytes_transitoria": 2621440,
+    "ms_por_token_mediana": 2.076,
+    "gb_s_efetivo": 1.34
+   },
+   "o_proj": {
+    "shape": [
+     5120,
+     5120
+    ],
+    "artefato_bytes": 13809732,
+    "runtime_bytes": 13889744,
+    "lut_bytes_transitoria": 2621440,
+    "ms_por_token_mediana": 8.261,
+    "gb_s_efetivo": 1.67
+   },
+   "gate_proj": {
+    "shape": [
+     13824,
+     5120
+    ],
+    "artefato_bytes": 37258308,
+    "runtime_bytes": 37355728,
+    "lut_bytes_transitoria": 2621440,
+    "ms_por_token_mediana": 25.165,
+    "gb_s_efetivo": 1.48
+   },
+   "up_proj": {
+    "shape": [
+     13824,
+     5120
+    ],
+    "artefato_bytes": 37258308,
+    "runtime_bytes": 37355728,
+    "lut_bytes_transitoria": 2621440,
+    "ms_por_token_mediana": 48.942,
+    "gb_s_efetivo": 0.76
+   },
+   "down_proj": {
+    "shape": [
+     5120,
+     13824
+    ],
+    "artefato_bytes": 37228698,
+    "runtime_bytes": 37343784,
+    "lut_bytes_transitoria": 7077888,
+    "ms_por_token_mediana": 25.717,
+    "gb_s_efetivo": 1.45
+   }
+  },
+  "ms_camada_por_config_mediana": {
+   "c_lut_1thread": 183.88,
+   "c_lut_2thread": 119.31,
+   "c_lut_4thread": 278.11,
+   "c_codebook_dot_1thread": 417.18,
+   "numpy_referencia": 1302.08
+  },
+  "ms_camada_por_config_minimo": {
+   "c_lut_1thread": 178.83,
+   "c_lut_2thread": 117.61,
+   "c_lut_4thread": 111.48,
+   "c_codebook_dot_1thread": 409.51,
+   "numpy_referencia": 1302.08
+  },
+  "nota_variancia": "VM compartilhada c/ quota de CPU: medianas variam entre corridas e soma das medianas por projeção pode diferir da mediana da camada; extrapolação usa a mediana da camada inteira",
+  "melhor_config": "c_lut_2thread",
+  "gb_s_efetivo_camada_melhor": 1.21,
+  "reps": 7
+ },
+ "lm_head": {
+  "shape": [
+   151936,
+   5120
+  ],
+  "linhas_medidas": 16384,
+  "ms_subconjunto_mediana": 27.16,
+  "ms_escalado_estimado": 251.86,
+  "nota": "escala linear por linhas; LUT amortiza melhor no lm_head inteiro (estimativa conservadora)"
+ },
+ "extrapolacao_14b_projecoes_apenas": {
+  "formula": "48 x camada + lm_head escalado; sem atenção/norms/KV/amostragem/embed",
+  "c_lut_melhor_config": {
+   "s_por_token_simulado": 5.9785,
+   "tok_s_simulado": 0.1673
+  },
+  "c_1thread": {
+   "s_por_token_simulado": 9.2145,
+   "tok_s_simulado": 0.1085,
+   "nota": "lm_head 1-thread estimado pela razão da camada, não medido"
+  },
+  "numpy_referencia": {
+   "s_por_token_simulado": 65.2488,
+   "tok_s_simulado": 0.0153
+  }
+ },
+ "ressalvas": [
+  "artefato sintético shapes reais: tempo depende de shape/bytes, não dos valores; nenhum peso real foi lido",
+  "mesma camada repetida residente: cache/RAM quentes; modelo real faz streaming de ~7,37 GB/token — banda real pode ser menor e tok/s real menor",
+  "tok/s simulado = teto das projeções nesta CPU/VM; atenção, norms, KV-cache e amostragem ficam fora e só reduzem",
+  "kernel C escalar gather + OpenMP, sem SIMD de gather/prefetch manual: kernel otimizado pode ser mais rápido; numpy é referência, não o kernel alvo",
+  "batch=1 (decode); prefill/batch maior não medido nem inferível daqui (loop de tokens)",
+  "não mede PPL/qualidade: gate continua dependendo da corrida real (GPU gratuita) do pacote gate-owq"
+ ],
+ "tempo_total_bench_s": 11.0
+}

@@ -1,0 +1,817 @@
+{
+ "modo": "dry_run_sintetico_cpu",
+ "nota": "sintetico NAO e evidencia sobre o 14B; prova pipeline, artefato, accounting e gate PPL",
+ "smoke": {
+  "scope": "SMOKE_OWQ_HIER4_PROXY_E_HIDDEN_NAO_APROVA_PPL_NEM_FINAL_GO",
+  "backend": "numpy-cpu",
+  "seed": 20261221,
+  "camadas": [
+   0,
+   1
+  ],
+  "owq_frac": 0.005,
+  "accounting_14b": {
+   "params": 14770033664,
+   "frac_saliente": 0.005,
+   "indices_bytes": 7384596480,
+   "escalas_hier4_bytes": 235094016,
+   "sinais_rht_bytes": 268544,
+   "codebooks_bytes": 5505024,
+   "nao_quantizados_bytes": 1681408,
+   "salientes_bf16_bytes": 149396480,
+   "salientes_ids_uint16_bytes": 21704,
+   "codebooks_embed_lmhead_bytes": 32768,
+   "rms_linha_embed_lmhead_bytes": 607744,
+   "salientes_params": 74698240,
+   "artifact_bytes": 7777204168,
+   "bpw": 4.212423259105173,
+   "compressao_vs_bf16": 3.7982887796035034,
+   "teto_gate_bpw": 4.25,
+   "fecha_teto": true,
+   "gate_compressao_min_x": 3.5,
+   "fecha_compressao": true,
+   "nota": "indices das salientes mantidos; bpw=hier4(4,131)+0,5%*16+metadados exatos; sinais contados mesmo sendo derivados de seed"
+  },
+  "projecoes": [
+   {
+    "camada": 0,
+    "proj": "q_proj",
+    "shape": [
+     256,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.08492148667573929,
+      "proxy_hessiano": 0.007411539057775229,
+      "erro_saida_rel": 0.08609029595590452,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 50704,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.0847414955496788,
+      "proxy_hessiano": 0.007334600365762816,
+      "erro_saida_rel": 0.08564228141381344,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 51218,
+      "proxy_vs_hier4": 0.9896190667805091
+     },
+     "owq_residual": {
+      "rel_fro": 0.08453625440597534,
+      "proxy_hessiano": 0.0070556092701456715,
+      "erro_saida_rel": 0.08399767419485894,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 51218,
+      "proxy_vs_hier4": 0.9519762650031288
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.15359285473823547,
+      "proxy_hessiano": 0.025775131129382074,
+      "erro_saida_rel": 0.1605463519653501,
+      "proxy_vs_hier4": 3.477702934364508
+     }
+    },
+    "tempo_s": 5.88
+   },
+   {
+    "camada": 0,
+    "proj": "k_proj",
+    "shape": [
+     128,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.07189465314149857,
+      "proxy_hessiano": 0.0052387704238279825,
+      "erro_saida_rel": 0.07237935081104266,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 33552,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.07176905870437622,
+      "proxy_hessiano": 0.005219569623077682,
+      "erro_saida_rel": 0.0722465890065246,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 33810,
+      "proxy_vs_hier4": 0.9963348650166138
+     },
+     "owq_residual": {
+      "rel_fro": 0.07104888558387756,
+      "proxy_hessiano": 0.005422826006689052,
+      "erro_saida_rel": 0.07363983980624246,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 33810,
+      "proxy_vs_hier4": 1.0351333553430615
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.15247347950935364,
+      "proxy_hessiano": 0.027308204809194537,
+      "erro_saida_rel": 0.16525194343545416,
+      "proxy_vs_hier4": 5.212712640543688
+     }
+    },
+    "tempo_s": 2.19
+   },
+   {
+    "camada": 0,
+    "proj": "v_proj",
+    "shape": [
+     128,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.07149916142225266,
+      "proxy_hessiano": 0.0053320818765128656,
+      "erro_saida_rel": 0.07302110569220974,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 33552,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.07135030627250671,
+      "proxy_hessiano": 0.005321512620686485,
+      "erro_saida_rel": 0.0729486985537541,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 33810,
+      "proxy_vs_hier4": 0.9980177994128454
+     },
+     "owq_residual": {
+      "rel_fro": 0.0710790827870369,
+      "proxy_hessiano": 0.005009452334318125,
+      "erro_saida_rel": 0.07077748465662032,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 33810,
+      "proxy_vs_hier4": 0.9394927629270131
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.15573911368846893,
+      "proxy_hessiano": 0.03087595373078006,
+      "erro_saida_rel": 0.1757155477775944,
+      "proxy_vs_hier4": 5.790600078139209
+     }
+    },
+    "tempo_s": 2.23
+   },
+   {
+    "camada": 0,
+    "proj": "o_proj",
+    "shape": [
+     256,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.08529070764780045,
+      "proxy_hessiano": 0.007593456693852569,
+      "erro_saida_rel": 0.08714044235515774,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 50704,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.08511417359113693,
+      "proxy_hessiano": 0.007387393661834428,
+      "erro_saida_rel": 0.08594994858540887,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 51218,
+      "proxy_vs_hier4": 0.9728630793160428
+     },
+     "owq_residual": {
+      "rel_fro": 0.08456174284219742,
+      "proxy_hessiano": 0.006971130023954622,
+      "erro_saida_rel": 0.08349329328727322,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 51218,
+      "proxy_vs_hier4": 0.9180443512107254
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.14014071226119995,
+      "proxy_hessiano": 0.04421443720871648,
+      "erro_saida_rel": 0.21027229301245678,
+      "proxy_vs_hier4": 5.822702227894594
+     }
+    },
+    "tempo_s": 4.2
+   },
+   {
+    "camada": 0,
+    "proj": "gate_proj",
+    "shape": [
+     512,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.10204831510782242,
+      "proxy_hessiano": 0.010006669014646882,
+      "erro_saida_rel": 0.10003333951561791,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 85008,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.10185614973306656,
+      "proxy_hessiano": 0.0099706585846565,
+      "erro_saida_rel": 0.09985318515028202,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 86034,
+      "proxy_vs_hier4": 0.9964013569412886
+     },
+     "owq_residual": {
+      "rel_fro": 0.10142316669225693,
+      "proxy_hessiano": 0.010240602614062483,
+      "erro_saida_rel": 0.10119586263312588,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 86034,
+      "proxy_vs_hier4": 1.0233777692729908
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.15616700053215027,
+      "proxy_hessiano": 0.028251404958422984,
+      "erro_saida_rel": 0.16808154258699254,
+      "proxy_vs_hier4": 2.82325766117287
+     }
+    },
+    "tempo_s": 5.17
+   },
+   {
+    "camada": 0,
+    "proj": "up_proj",
+    "shape": [
+     512,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.1018405482172966,
+      "proxy_hessiano": 0.010239249755009845,
+      "erro_saida_rel": 0.10118917805284242,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 85008,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.1016344204545021,
+      "proxy_hessiano": 0.010153893334256188,
+      "erro_saida_rel": 0.10076652883897602,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 86034,
+      "proxy_vs_hier4": 0.9916638012749035
+     },
+     "owq_residual": {
+      "rel_fro": 0.10070519894361496,
+      "proxy_hessiano": 0.009994599235051072,
+      "erro_saida_rel": 0.0999729925282377,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 86034,
+      "proxy_vs_hier4": 0.9761065970835343
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.15528705716133118,
+      "proxy_hessiano": 0.025717432778696023,
+      "erro_saida_rel": 0.16036655754457044,
+      "proxy_vs_hier4": 2.5116520637767463
+     }
+    },
+    "tempo_s": 5.2
+   },
+   {
+    "camada": 0,
+    "proj": "down_proj",
+    "shape": [
+     256,
+     512
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.10245674848556519,
+      "proxy_hessiano": 0.010786151757592241,
+      "erro_saida_rel": 0.10385639969492608,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 84496,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.10214707255363464,
+      "proxy_hessiano": 0.01038335629449404,
+      "erro_saida_rel": 0.10189875511748925,
+      "n_salientes": 3,
+      "artefato_bytes_matriz": 86038,
+      "proxy_vs_hier4": 0.9626562399500194
+     },
+     "owq_residual": {
+      "rel_fro": 0.1017531007528305,
+      "proxy_hessiano": 0.010205861075611097,
+      "erro_saida_rel": 0.10102406186454342,
+      "n_salientes": 3,
+      "artefato_bytes_matriz": 86038,
+      "proxy_vs_hier4": 0.9462003970440445
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.16750624775886536,
+      "proxy_hessiano": 0.03232261403680906,
+      "erro_saida_rel": 0.17978491048141126,
+      "proxy_vs_hier4": 2.996677106277275
+     }
+    },
+    "tempo_s": 5.74
+   },
+   {
+    "camada": 1,
+    "proj": "q_proj",
+    "shape": [
+     256,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.08471221476793289,
+      "proxy_hessiano": 0.00726704074548074,
+      "erro_saida_rel": 0.08524693980126642,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 50704,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.08451564610004425,
+      "proxy_hessiano": 0.007231972098413964,
+      "erro_saida_rel": 0.08504100245419244,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 51218,
+      "proxy_vs_hier4": 0.9951742878160433
+     },
+     "owq_residual": {
+      "rel_fro": 0.08488716930150986,
+      "proxy_hessiano": 0.007225083475580239,
+      "erro_saida_rel": 0.08500049103140662,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 51218,
+      "proxy_vs_hier4": 0.9942263609947978
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.16176791489124298,
+      "proxy_hessiano": 0.02604353912618561,
+      "erro_saida_rel": 0.16138010759131874,
+      "proxy_vs_hier4": 3.5837887853293906
+     }
+    },
+    "tempo_s": 4.29
+   },
+   {
+    "camada": 1,
+    "proj": "k_proj",
+    "shape": [
+     128,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.07124969363212585,
+      "proxy_hessiano": 0.005375615212600742,
+      "erro_saida_rel": 0.07331858708813709,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 33552,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.07109425961971283,
+      "proxy_hessiano": 0.00534995750785286,
+      "erro_saida_rel": 0.07314340372072427,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 33810,
+      "proxy_vs_hier4": 0.9952270198417962
+     },
+     "owq_residual": {
+      "rel_fro": 0.07028219848871231,
+      "proxy_hessiano": 0.005135336289794925,
+      "erro_saida_rel": 0.07166126073266452,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 33810,
+      "proxy_vs_hier4": 0.9553020606380848
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.16011683642864227,
+      "proxy_hessiano": 0.025839411179110757,
+      "erro_saida_rel": 0.16074641886869753,
+      "proxy_vs_hier4": 4.8067821369620605
+     }
+    },
+    "tempo_s": 2.06
+   },
+   {
+    "camada": 1,
+    "proj": "v_proj",
+    "shape": [
+     128,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.07198696583509445,
+      "proxy_hessiano": 0.005236299127741203,
+      "erro_saida_rel": 0.07236227696625641,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 33552,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.07185788452625275,
+      "proxy_hessiano": 0.005153201594622526,
+      "erro_saida_rel": 0.07178580357300826,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 33810,
+      "proxy_vs_hier4": 0.9841304839369399
+     },
+     "owq_residual": {
+      "rel_fro": 0.07171865552663803,
+      "proxy_hessiano": 0.004915905310843865,
+      "erro_saida_rel": 0.07011351731901536,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 33810,
+      "proxy_vs_hier4": 0.9388129270155835
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.16271784901618958,
+      "proxy_hessiano": 0.027392852826661655,
+      "erro_saida_rel": 0.1655078633378537,
+      "proxy_vs_hier4": 5.231338424028917
+     }
+    },
+    "tempo_s": 2.11
+   },
+   {
+    "camada": 1,
+    "proj": "o_proj",
+    "shape": [
+     256,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.08511263877153397,
+      "proxy_hessiano": 0.006602699846359457,
+      "erro_saida_rel": 0.0812569987530887,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 50704,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.08497241139411926,
+      "proxy_hessiano": 0.0066717096674342195,
+      "erro_saida_rel": 0.08168053420144986,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 51218,
+      "proxy_vs_hier4": 1.010451758020291
+     },
+     "owq_residual": {
+      "rel_fro": 0.08458191156387329,
+      "proxy_hessiano": 0.006357595433837448,
+      "erro_saida_rel": 0.07973453100029779,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 51218,
+      "proxy_vs_hier4": 0.9628781531456178
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.13429975509643555,
+      "proxy_hessiano": 0.036723550486360196,
+      "erro_saida_rel": 0.1916338970181429,
+      "proxy_vs_hier4": 5.561899123221318
+     }
+    },
+    "tempo_s": 4.34
+   },
+   {
+    "camada": 1,
+    "proj": "gate_proj",
+    "shape": [
+     512,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.1022866740822792,
+      "proxy_hessiano": 0.010845684859084688,
+      "erro_saida_rel": 0.10414261788088817,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 85008,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.10209758579730988,
+      "proxy_hessiano": 0.010745338448028916,
+      "erro_saida_rel": 0.1036597243293118,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 86034,
+      "proxy_vs_hier4": 0.9907478031715333
+     },
+     "owq_residual": {
+      "rel_fro": 0.10137234628200531,
+      "proxy_hessiano": 0.010411835028851065,
+      "erro_saida_rel": 0.10203839977602092,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 86034,
+      "proxy_vs_hier4": 0.9599979313551401
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.15722154080867767,
+      "proxy_hessiano": 0.03047909313432131,
+      "erro_saida_rel": 0.17458262552247664,
+      "proxy_vs_hier4": 2.8102506693056877
+     }
+    },
+    "tempo_s": 5.5
+   },
+   {
+    "camada": 1,
+    "proj": "up_proj",
+    "shape": [
+     512,
+     256
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.10166969150304794,
+      "proxy_hessiano": 0.011100887420512512,
+      "erro_saida_rel": 0.10536074895573072,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 85008,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.10148951411247253,
+      "proxy_hessiano": 0.010949365136640483,
+      "erro_saida_rel": 0.10463921414384036,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 86034,
+      "proxy_vs_hier4": 0.9863504350479185
+     },
+     "owq_residual": {
+      "rel_fro": 0.10148055851459503,
+      "proxy_hessiano": 0.01074436558908417,
+      "erro_saida_rel": 0.10365503166312849,
+      "n_salientes": 1,
+      "artefato_bytes_matriz": 86034,
+      "proxy_vs_hier4": 0.9678834837321608
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.15816840529441833,
+      "proxy_hessiano": 0.026908873734762875,
+      "erro_saida_rel": 0.16403924449583054,
+      "proxy_vs_hier4": 2.424029063211645
+     }
+    },
+    "tempo_s": 4.79
+   },
+   {
+    "camada": 1,
+    "proj": "down_proj",
+    "shape": [
+     256,
+     512
+    ],
+    "metodos": {
+     "hier4": {
+      "rel_fro": 0.1019948348402977,
+      "proxy_hessiano": 0.010390353515004256,
+      "erro_saida_rel": 0.1019330835156293,
+      "n_salientes": 0,
+      "artefato_bytes_matriz": 84496,
+      "proxy_vs_hier4": 1.0
+     },
+     "owq_override": {
+      "rel_fro": 0.10166562348604202,
+      "proxy_hessiano": 0.010073209804889105,
+      "erro_saida_rel": 0.10036538150622008,
+      "n_salientes": 3,
+      "artefato_bytes_matriz": 86038,
+      "proxy_vs_hier4": 0.9694771010767653
+     },
+     "owq_residual": {
+      "rel_fro": 0.10108974575996399,
+      "proxy_hessiano": 0.0101481724378947,
+      "erro_saida_rel": 0.10073813795129777,
+      "n_salientes": 3,
+      "artefato_bytes_matriz": 86038,
+      "proxy_vs_hier4": 0.9766917384707043
+     },
+     "ldlq_int4": {
+      "rel_fro": 0.1678110659122467,
+      "proxy_hessiano": 0.030922726927538117,
+      "erro_saida_rel": 0.17584859091712426,
+      "proxy_vs_hier4": 2.976099598813838
+     }
+    },
+    "tempo_s": 5.81
+   }
+  ],
+  "proxy_mediano_vs_hier4": {
+   "hier4": 1.0,
+   "owq_override": 0.9912058022232184,
+   "owq_residual": 0.961438042250379,
+   "ldlq_int4": 3.530745859846949
+  },
+  "erro_hidden_por_camada": {
+   "hier4": [
+    {
+     "camada": 0,
+     "erro_hidden_rel_fro": 0.08171543597442275
+    },
+    {
+     "camada": 1,
+     "erro_hidden_rel_fro": 0.12290918505598539
+    }
+   ],
+   "owq_override": [
+    {
+     "camada": 0,
+     "erro_hidden_rel_fro": 0.08122228348428015
+    },
+    {
+     "camada": 1,
+     "erro_hidden_rel_fro": 0.12217785960077818
+    }
+   ],
+   "owq_residual": [
+    {
+     "camada": 0,
+     "erro_hidden_rel_fro": 0.08218278727517916
+    },
+    {
+     "camada": 1,
+     "erro_hidden_rel_fro": 0.1172476879531871
+    }
+   ]
+  },
+  "modo_owq_vencedor_regra_predeclarada": "owq_residual",
+  "veredito_smoke": "OWQ_VENCE_SMOKE_SEGUIR_PARA_FULL",
+  "final_go": false,
+  "tempo_total_s": 61.2
+ },
+ "full_mini": {
+  "scope": "GATE_14B_OWQ_HIER4_PPL_NAO_LIGA_FINAL_GO",
+  "backend": "numpy-cpu",
+  "seed": 20261221,
+  "metodo": "owq_override",
+  "owq_frac": 0.005,
+  "accounting_14b": {
+   "params": 14770033664,
+   "frac_saliente": 0.005,
+   "indices_bytes": 7384596480,
+   "escalas_hier4_bytes": 235094016,
+   "sinais_rht_bytes": 268544,
+   "codebooks_bytes": 5505024,
+   "nao_quantizados_bytes": 1681408,
+   "salientes_bf16_bytes": 149396480,
+   "salientes_ids_uint16_bytes": 21704,
+   "codebooks_embed_lmhead_bytes": 32768,
+   "rms_linha_embed_lmhead_bytes": 607744,
+   "salientes_params": 74698240,
+   "artifact_bytes": 7777204168,
+   "bpw": 4.212423259105173,
+   "compressao_vs_bf16": 3.7982887796035034,
+   "teto_gate_bpw": 4.25,
+   "fecha_teto": true,
+   "gate_compressao_min_x": 3.5,
+   "fecha_compressao": true,
+   "nota": "indices das salientes mantidos; bpw=hier4(4,131)+0,5%*16+metadados exatos; sinais contados mesmo sendo derivados de seed"
+  },
+  "artefato_bytes_somados_matrizes": 1028392,
+  "calib_tokens": 128,
+  "eval_tokens": 128,
+  "eval_tokens_ppl": 126,
+  "ppl_bf16": 575.7080481874243,
+  "ppl_quantizado": 576.1391392358317,
+  "ppl_delta_pct": 0.07488014971559487,
+  "gate": {
+   "compressao_min_x": 3.5,
+   "compressao_x": 3.7982887796035034,
+   "bpw": 4.212423259105173,
+   "teto_bpw": 4.25,
+   "ppl_delta_max_pct": 5.0,
+   "resultado": "GATE_PASS"
+  },
+  "final_go": false,
+  "nota_final_go": "GATE_PASS nao liga FINAL_GO; decisao separada com esta evidencia",
+  "camadas": [
+   {
+    "camada": 0,
+    "projecoes": {
+     "q_proj": {
+      "rel_fro": 0.0847414955496788,
+      "proxy_hessiano": 0.007310025091381278,
+      "erro_saida_rel": 0.08549868473480325,
+      "n_salientes": 1,
+      "artefato_bytes": 51218
+     },
+     "k_proj": {
+      "rel_fro": 0.07176905870437622,
+      "proxy_hessiano": 0.005213199668554845,
+      "erro_saida_rel": 0.0722024907365033,
+      "n_salientes": 1,
+      "artefato_bytes": 33810
+     },
+     "v_proj": {
+      "rel_fro": 0.07135030627250671,
+      "proxy_hessiano": 0.005318137189576187,
+      "erro_saida_rel": 0.07292555923389403,
+      "n_salientes": 1,
+      "artefato_bytes": 33810
+     },
+     "o_proj": {
+      "rel_fro": 0.08511417359113693,
+      "proxy_hessiano": 0.007428058219153216,
+      "erro_saida_rel": 0.0861861834585638,
+      "n_salientes": 1,
+      "artefato_bytes": 51218
+     },
+     "gate_proj": {
+      "rel_fro": 0.10185614973306656,
+      "proxy_hessiano": 0.009927731391923336,
+      "erro_saida_rel": 0.09963800174593695,
+      "n_salientes": 1,
+      "artefato_bytes": 86034
+     },
+     "up_proj": {
+      "rel_fro": 0.1016344204545021,
+      "proxy_hessiano": 0.010171308733238965,
+      "erro_saida_rel": 0.10085290641939361,
+      "n_salientes": 1,
+      "artefato_bytes": 86034
+     },
+     "down_proj": {
+      "rel_fro": 0.10214707255363464,
+      "proxy_hessiano": 0.010353403986313658,
+      "erro_saida_rel": 0.10175167805158625,
+      "n_salientes": 3,
+      "artefato_bytes": 86038
+     }
+    },
+    "proxy_mediano": 0.007428058219153216,
+    "tempo_s": 9.5,
+    "tempo_acumulado_s": 11.4
+   },
+   {
+    "camada": 1,
+    "projecoes": {
+     "q_proj": {
+      "rel_fro": 0.08451564610004425,
+      "proxy_hessiano": 0.007249397811009905,
+      "erro_saida_rel": 0.08514339558069026,
+      "n_salientes": 1,
+      "artefato_bytes": 51218
+     },
+     "k_proj": {
+      "rel_fro": 0.07109425961971283,
+      "proxy_hessiano": 0.005347881284789361,
+      "erro_saida_rel": 0.07312920951842267,
+      "n_salientes": 1,
+      "artefato_bytes": 33810
+     },
+     "v_proj": {
+      "rel_fro": 0.07185788452625275,
+      "proxy_hessiano": 0.0051735844747278345,
+      "erro_saida_rel": 0.07192763359605149,
+      "n_salientes": 1,
+      "artefato_bytes": 33810
+     },
+     "o_proj": {
+      "rel_fro": 0.08495501428842545,
+      "proxy_hessiano": 0.006587671814534362,
+      "erro_saida_rel": 0.08116447384499183,
+      "n_salientes": 1,
+      "artefato_bytes": 51218
+     },
+     "gate_proj": {
+      "rel_fro": 0.10209758579730988,
+      "proxy_hessiano": 0.010795068470222732,
+      "erro_saida_rel": 0.1038993189112553,
+      "n_salientes": 1,
+      "artefato_bytes": 86034
+     },
+     "up_proj": {
+      "rel_fro": 0.10148951411247253,
+      "proxy_hessiano": 0.01097780365424127,
+      "erro_saida_rel": 0.10477501445593444,
+      "n_salientes": 1,
+      "artefato_bytes": 86034
+     },
+     "down_proj": {
+      "rel_fro": 0.10167255252599716,
+      "proxy_hessiano": 0.010174825500650743,
+      "erro_saida_rel": 0.10087034004429024,
+      "n_salientes": 3,
+      "artefato_bytes": 86038
+     }
+    },
+    "proxy_mediano": 0.007249397811009905,
+    "tempo_s": 8.8,
+    "tempo_acumulado_s": 20.2
+   }
+  ],
+  "tempo_total_s": 21.8
+ }
+}
