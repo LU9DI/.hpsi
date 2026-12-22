@@ -1,0 +1,16 @@
+{
+ "alvo_compressao_x": [
+  3.5,
+  3.6
+ ],
+ "bpw_alvo": [
+  4.5714,
+  4.4444
+ ],
+ "params_14b": 14770033664,
+ "signs_rht_bytes": 268544,
+ "desenho": "VQ dim-8, 4 indices 8bit (4.0bpw) + escala FP16/bloco32 (0.5bpw) + codebooks + sinais RHT 268544B + metadados",
+ "bpw_estimado": 4.510145453426097,
+ "compressao_estimada": 3.5475574269662906,
+ "artifact_bytes_estimado": 8326875022
+}
