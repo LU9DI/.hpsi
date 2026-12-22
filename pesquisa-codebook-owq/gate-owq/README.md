@@ -35,6 +35,10 @@ cd gate-owq
 bash run_gate.sh dry                                   # CPU, sem download
 CONFIRM_FREE_CREDIT=1 bash run_gate.sh smoke           # 2 camadas reais
 CONFIRM_FREE_CREDIT=1 bash run_gate.sh full            # smoke+48 cam.+PPL
+# full fatiado R$0 em sessoes curtas (smoke vencido nao repete):
+CONFIRM_FREE_CREDIT=1 STOP_AFTER_LAYER=7  bash run_gate.sh full
+CONFIRM_FREE_CREDIT=1 STOP_AFTER_LAYER=15 bash run_gate.sh full  # retoma
+CONFIRM_FREE_CREDIT=1 bash run_gate.sh full                      # ate PPL
 ```
 
 `CONFIRM_FREE_CREDIT=1` só depois de confirmar crédito gratuito
@@ -45,8 +49,31 @@ O script confere disco ≥40 GB e GPU visível (torch CUDA ou ROCm via
 train 8192 (calibração) e test 16384 (eval, disjunto), smoke com
 aborto cedo, e só gasta a corrida completa se o smoke vencer
 (OWQ < hier4 e < LDLQ na mediana, bpw ≤4,25). Variáveis:
-`METHOD=`, `MAX_HOURS=`, `SAVE_ARTIFACT=0`, `ALLOW_CPU=1` (não usar
-no real sem decisão consciente).
+`METHOD=`, `MAX_HOURS=` (teto desta sessão, para após checkpoint),
+`RESUME_DIR=checkpoint_owq` (default), `STOP_AFTER_LAYER=K`,
+`CHECKPOINT_EVERY=N` (default 1), `SAVE_ARTIFACT=0` (desliga
+checkpoint/resume), `ALLOW_CPU=1` (não usar no real sem decisão
+consciente).
+
+**Checkpoint/resume (decisão R$0 de Lucas, 2026-12-22):** o smoke real
+venceu (2 camadas, 7.647 s, `owq_override`) mas o full de 48 não cabe
+numa sessão gratuita (~17 h estimadas só nas camadas). Após cada
+camada o full grava em `RESUME_DIR`, atomicamente e com o manifesto
+como commit point: artefatos `.npz` das matrizes prontas, hidden de
+calibração+eval float32 exato (~500 MB, só o mais recente), estado do
+RNG, PPL baseline BF16 e fingerprint (método/seed/config/hash dos ids
+calib+eval). Repetir o mesmo comando valida o fingerprint — config
+diferente recusa o resume — e continua da próxima camada sem repetir
+baseline, embed nem camadas prontas; crash no meio de uma camada só
+refaz aquela camada. `lm_head` também checkpointa antes do PPL, que
+pode rodar em sessão separada. Parada por `STOP_AFTER_LAYER`/
+`MAX_HOURS` devolve `status: INCOMPLETO_CHECKPOINT`, `gate: null`,
+`final_go: false`. Pré-requisito: `RESUME_DIR` e
+`resultado_gate_smoke.json` precisam sobreviver entre sessões (no
+ModelScope, manter sob `/mnt/workspace/`; se a instância nova não
+enxergar o disco anterior, baixar/subir a pasta `checkpoint_owq`).
+Equivalência resume=contínuo provada em teste sintético (PPL, bytes e
+proxy idênticos).
 
 ## O que cada corrida mede
 
@@ -57,12 +84,11 @@ no real sem decisão consciente).
   hier4 por >5% já na camada 0.
 - **Full (48 camadas + embed + lm_head, streaming, 1 camada densa
   por vez):** calibração sequencial pelas camadas quantizadas,
-  checkpoint JSONL por camada, PPL WikiText2 test quantizado vs
-  baseline BF16 no mesmo eval. **Gate: compressão ≥3,50× (3,798×)
+  checkpoint/resume por camada (acima), PPL WikiText2 test quantizado
+  vs baseline BF16 no mesmo eval. **Gate: compressão ≥3,50× (3,798×)
   e bpw ≤4,25 e ΔPPL ≤ +5%** → `GATE_PASS`/`GATE_FAIL` no JSON.
   Mesmo `GATE_PASS` **não liga FINAL_GO** (`final_go: false` sempre;
-  decisão separada com esta evidência). Sem resume de pesos:
-  interrompeu, o JSONL parcial é evidência e a corrida recomeça.
+  decisão separada com esta evidência).
 
 ## Arquivos
 
@@ -77,7 +103,7 @@ no real sem decisão consciente).
   CPU dense=0 e medição proxy tok/s simulado (seção acima).
 - `resultado_gate_dryrun.json` — evidência dry-run sintético CPU
   (**não é evidência sobre o 14B**; prova pipeline/artefato/gate).
-  Medido 2026-12-22: testes 7/7 (96 s), dry-run 84 s, proxy mediano
+  Medido 2026-12-22: testes 9/9 (inclui resume=fingerprint), dry-run 84 s, proxy mediano
   vs hier4: OWQ override 0,991×, OWQ residual 0,961× (vencedor pela
   regra), LDLQ 3,531×; hidden camada 1: hier4 0,123, residual 0,117.
   O `GATE_PASS` do full-mini sintético é só prova de pipeline (PPL de

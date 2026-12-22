@@ -11,6 +11,10 @@
 # Variaveis: METHOD=owq_override|owq_residual (default: vencedor do smoke
 #   se smoke ja rodou nesta pasta; senao owq_override, o medido no proxy)
 #   MAX_HOURS=6  ALLOW_CPU=1 (nao recomendado no real)  SAVE_ARTIFACT=0
+#   RESUME_DIR=checkpoint_owq (default; manifesto+hidden+artefato, repetir
+#   o mesmo comando retoma da proxima camada)  STOP_AFTER_LAYER=K (para
+#   limpo apos checkpoint da camada K: fatiar em sessoes curtas R$0)
+#   CHECKPOINT_EVERY=N (default 1)
 set -euo pipefail
 cd "$(dirname "$0")"
 MODE="${1:-dry}"
@@ -80,9 +84,15 @@ EOF
 fi
 
 # --- smoke 2 camadas: hier4 vs OWQ override/residual vs LDLQ ---
+# full fatiado: smoke ja vencido nesta pasta nao repete (custou ~2h)
+if [ "$MODE" = "full" ] && [ -f resultado_gate_smoke.json ] && \
+   [ "$(python3 -c "import json;print(json.load(open('resultado_gate_smoke.json'))['veredito_smoke'])" 2>/dev/null)" = "OWQ_VENCE_SMOKE_SEGUIR_PARA_FULL" ]; then
+  echo "smoke ja vencido (resultado_gate_smoke.json): pulando p/ full/resume"
+else
 python3 gate_owq.py --smoke --hf-model Qwen/Qwen2.5-14B --layers 0,1 \
   --seq-len 8192 --calib-file tokens_wikitext2_train.npy --early-abort \
   --out resultado_gate_smoke.json
+fi
 VEREDITO=$(python3 -c "import json;print(json.load(open('resultado_gate_smoke.json'))['veredito_smoke'])")
 echo "smoke: $VEREDITO"
 [ "$MODE" = "smoke" ] && exit 0
@@ -96,13 +106,28 @@ fi
 METHOD="${METHOD:-$(python3 -c "import json;print(json.load(open('resultado_gate_smoke.json'))['modo_owq_vencedor_regra_predeclarada'])")}"
 echo "metodo full: $METHOD"
 EXTRA=()
-[ "${SAVE_ARTIFACT:-1}" = "1" ] && EXTRA+=(--save-artifact artefato_owq_hier4)
+RESUME_DIR="${RESUME_DIR:-checkpoint_owq}"
+if [ "${SAVE_ARTIFACT:-1}" = "1" ]; then
+  EXTRA+=(--resume-dir "$RESUME_DIR"
+          --checkpoint-every "${CHECKPOINT_EVERY:-1}")
+  [ -n "${STOP_AFTER_LAYER:-}" ] && EXTRA+=(--stop-after-layer "$STOP_AFTER_LAYER")
+else
+  echo "AVISO: SAVE_ARTIFACT=0 = sem checkpoint/resume; interrompeu, recomeca."
+fi
 python3 gate_owq.py --full --method "$METHOD" \
   --hf-model Qwen/Qwen2.5-14B --seq-len 8192 --eval-len 16384 \
   --calib-file tokens_wikitext2_train.npy \
   --eval-file tokens_wikitext2_test.npy \
   --checkpoint checkpoint_full.jsonl --max-hours "${MAX_HOURS:-0}" \
   "${EXTRA[@]}" --out resultado_gate_full.json
-echo "FIM. Baixar resultado_gate_smoke.json + resultado_gate_full.json"
-echo "+ checkpoint_full.jsonl ANTES de desligar; conferir credito gasto"
-echo "(so gratuito) e desligar/apagar a instancia. FINAL_GO segue false."
+STATUS=$(python3 -c "import json;print(json.load(open('resultado_gate_full.json')).get('status',''))")
+if [ "$STATUS" = "INCOMPLETO_CHECKPOINT" ]; then
+  echo "PARCIAL salvo em $RESUME_DIR (manifesto+hidden+artefato)."
+  echo "Proxima sessao: MESMO comando retoma da proxima camada:"
+  echo "  CONFIRM_FREE_CREDIT=1 STOP_AFTER_LAYER=<K> bash run_gate.sh full"
+  echo "Nao apagar $RESUME_DIR nem resultado_gate_smoke.json entre sessoes."
+else
+  echo "FIM. Baixar resultado_gate_smoke.json + resultado_gate_full.json"
+  echo "+ checkpoint_full.jsonl ANTES de desligar; conferir credito gasto"
+  echo "(so gratuito) e desligar/apagar a instancia. FINAL_GO segue false."
+fi

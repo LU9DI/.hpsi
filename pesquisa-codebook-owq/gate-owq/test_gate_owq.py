@@ -122,6 +122,65 @@ def test_dry_run_json_schema_e_final_go_false():
     assert len(f["camadas"]) == 2
 
 
+def _args_full(resume_dir=None, stop_after=-1, seed=None):
+    return argparse.Namespace(
+        method="owq_override", owq_frac=0.005, seed=seed or sc.SEED_DEFAULT,
+        chunk_len=64, calib_rows=4096, train_vectors=8000, kmeans_iters=6,
+        save_artifact=None, checkpoint=None, max_hours=0,
+        resume_dir=resume_dir, stop_after_layer=stop_after,
+        checkpoint_every=1, hf_model=None, model_dir=None)
+
+
+def _mini_full(args):
+    a = argparse.Namespace(seed=sc.SEED_DEFAULT, seq_len=128,
+                           layer_ids=[0, 1], dry_hidden=256, dry_inter=512)
+    layers, embed, ids, cfg = sc.synthetic(a)
+    rng = np.random.default_rng(sc.SEED_DEFAULT)
+    lm_head = (rng.standard_normal(embed.shape) * 0.02).astype(np.float32)
+    return g.run_full(lambda li: layers[li], embed, lm_head,
+                      np.ones(embed.shape[1], np.float32), ids, ids,
+                      cfg, BE, args, len(layers))
+
+
+def test_checkpoint_resume_igual_ao_continuo():
+    continuo = _mini_full(_args_full())
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        parcial = _mini_full(_args_full(rd, stop_after=0))
+        assert parcial["status"] == "INCOMPLETO_CHECKPOINT"
+        assert parcial["checkpoint"]["next_layer"] == 1
+        assert parcial["ppl_quantizado"] is None
+        assert parcial["final_go"] is False
+        man = json.load(open(os.path.join(rd, "manifesto.json")))
+        assert man["next_layer"] == 1 and man["stage"] == "camadas"
+        assert os.path.exists(os.path.join(rd, "hidden_next01.npz"))
+        assert os.path.exists(os.path.join(
+            rd, "artefato", "layer00_q_proj.npz"))
+        retomado = _mini_full(_args_full(rd))
+    assert retomado["status"] == "COMPLETO"
+    assert retomado["checkpoint"]["retomado_de_camada"] == 1
+    assert retomado["checkpoint"]["sessoes"] == 2
+    # resume exato: mesmos numeros do continuo (hidden/RNG float32/estado)
+    assert retomado["ppl_bf16"] == continuo["ppl_bf16"]
+    assert retomado["ppl_quantizado"] == continuo["ppl_quantizado"]
+    assert retomado["artefato_bytes_somados_matrizes"] == \
+        continuo["artefato_bytes_somados_matrizes"]
+    assert [c["proxy_mediano"] for c in retomado["camadas"]] == \
+        [c["proxy_mediano"] for c in continuo["camadas"]]
+
+
+def test_checkpoint_fingerprint_diferente_recusa_resume():
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        try:
+            _mini_full(_args_full(rd, seed=sc.SEED_DEFAULT + 1))
+        except SystemExit as e:
+            assert "fingerprint" in str(e)
+        else:
+            raise AssertionError("resume com seed diferente nao recusou")
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

@@ -31,8 +31,15 @@ assim, conservador). --save-artifact grava 1 .npz por camada/matriz
 Corrida completa: streaming camada a camada (nunca materializa o
 modelo denso inteiro), calibracao sequencial (ativacoes propagam pelas
 camadas ja quantizadas), PPL WikiText2 test vs baseline BF16 no mesmo
-eval, checkpoint JSONL por camada. Sem resume de pesos: interrompeu,
-recomeca (o JSONL parcial continua sendo evidencia valida).
+eval. Checkpoint/resume real (--resume-dir): apos cada camada (ou
+bloco, --checkpoint-every) grava atomicamente artefatos .npz das
+matrizes, hidden de calibracao+eval (float32 exato, ~500 MB no 14B),
+estado do RNG, PPL baseline e manifesto com fingerprint da config e
+hash dos ids; a sessao seguinte valida o fingerprint e continua da
+proxima camada sem requantizar as prontas. --stop-after-layer K para
+limpo apos o checkpoint da camada K (fatiar em sessoes curtas de GPU
+gratuita); --max-hours idem. Resultado parcial tem
+status=INCOMPLETO_CHECKPOINT e final_go=false; PPL so na sessao final.
 
 Uso:
   python3 gate_owq.py --dry-run --out resultado_gate_dryrun.json
@@ -44,7 +51,7 @@ Uso:
       --eval-file tokens_wikitext2_test.npy --save-artifact artefato \
       --out resultado_gate_full.json
 """
-import argparse, json, math, os, sys, time
+import argparse, hashlib, json, math, os, sys, time
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -383,47 +390,252 @@ def _ppl_from_hidden(hidden_chunks, eval_chunks, final_norm, lm_head,
     return float(np.exp(nll / ntok)), ntok
 
 
+def _atomic_replace(tmp, path):
+    with open(tmp, "rb") as f:
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    try:  # fsync do diretorio: rename duravel apos queda da sessao
+        dfd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+        os.fsync(dfd); os.close(dfd)
+    except OSError:
+        pass
+
+
 def _save_art(art, path):
-    np.savez(path, **{k: v for k, v in art.items()
-                      if isinstance(v, np.ndarray)})
+    """npz atomico: crash no meio nao corrompe o artefato anterior."""
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        np.savez(f, **{k: v for k, v in art.items()
+                       if isinstance(v, np.ndarray)})
+    _atomic_replace(tmp, path)
+
+
+def _load_art(path):
+    with np.load(path) as z:
+        return {k: z[k] for k in z.files}
+
+
+def _atomic_json(path, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(obj, f, indent=1); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _sha256_ids(ids):
+    return hashlib.sha256(np.asarray(ids, np.int64).tobytes()).hexdigest()
+
+
+def _fingerprint(args, embed_shape, n_layers, calib_ids, eval_ids):
+    """Identidade da corrida: resume com config/ids diferentes recusa
+    (misturar camadas de corridas distintas invalidaria o gate)."""
+    cfg = {"metodo": args.method, "seed": args.seed,
+           "owq_frac": args.owq_frac, "chunk_len": args.chunk_len,
+           "calib_rows": args.calib_rows,
+           "train_vectors": args.train_vectors,
+           "kmeans_iters": args.kmeans_iters,
+           "n_layers": n_layers, "embed_shape": list(embed_shape),
+           "modelo": getattr(args, "hf_model", None)
+           or getattr(args, "model_dir", None),
+           "calib_sha256": _sha256_ids(calib_ids),
+           "eval_sha256": _sha256_ids(eval_ids),
+           "calib_tokens": int(len(calib_ids)),
+           "eval_tokens": int(len(eval_ids))}
+    cfg["fingerprint"] = hashlib.sha256(
+        json.dumps(cfg, sort_keys=True).encode()).hexdigest()
+    return cfg
+
+
+class _Checkpoint:
+    """Resume real por camada em --resume-dir:
+      artefato/embed.npz, layerNN_<proj>.npz, lm_head.npz
+      hidden_nextNN.npz  (calib+eval float32 concatenados + tamanhos)
+      manifesto.json     (commit point: gravado por ultimo, atomico)
+    Crash antes do manifesto = camada refeita; depois = camada pronta.
+    Hidden antigo so e apagado apos o manifesto novo apontar p/ o novo.
+    """
+    def __init__(self, resume_dir, cfg):
+        self.dir = resume_dir
+        self.art_dir = os.path.join(resume_dir, "artefato")
+        self.manifest_path = os.path.join(resume_dir, "manifesto.json")
+        self.cfg = cfg
+        self.manifest = None
+        os.makedirs(self.art_dir, exist_ok=True)
+        if os.path.exists(self.manifest_path):
+            with open(self.manifest_path) as f:
+                self.manifest = json.load(f)
+            old = self.manifest["config"]
+            if old["fingerprint"] != cfg["fingerprint"]:
+                diff = {k: (old.get(k), cfg.get(k)) for k in cfg
+                        if old.get(k) != cfg.get(k)}
+                raise SystemExit(
+                    "resume recusado: fingerprint difere da corrida "
+                    f"salva {diff}; use outro --resume-dir p/ config nova")
+            self._validar_artefatos()
+
+    def _validar_artefatos(self):
+        m = self.manifest
+        faltam = []
+        if m["stage"] != "baseline":
+            if not os.path.exists(os.path.join(self.art_dir, "embed.npz")):
+                faltam.append("embed.npz")
+            for li in range(m["next_layer"]):
+                for proj in sc.PROJS:
+                    fn = f"layer{li:02d}_{proj}.npz"
+                    if not os.path.exists(os.path.join(self.art_dir, fn)):
+                        faltam.append(fn)
+            if m["stage"] == "lm_head_done" and not os.path.exists(
+                    os.path.join(self.art_dir, "lm_head.npz")):
+                faltam.append("lm_head.npz")
+        if faltam:
+            raise SystemExit("resume recusado: manifesto aponta camada "
+                             f"{m['next_layer']} mas faltam artefatos "
+                             f"{faltam[:5]} em {self.art_dir}")
+
+    def commit(self, stage, next_layer, ppl_base, ntok, bytes_disco,
+               layer_rows, rng, tempo_acumulado_s, sessoes,
+               hs_cal=None, hs_ev=None):
+        hidden_fn = None
+        if hs_cal is not None:
+            hidden_fn = f"hidden_next{next_layer:02d}.npz"
+            tmp = os.path.join(self.dir, hidden_fn + ".tmp")
+            with open(tmp, "wb") as f:
+                np.savez(f,
+                         cal=np.concatenate(hs_cal, axis=0),
+                         cal_lens=np.array([len(h) for h in hs_cal]),
+                         ev=np.concatenate(hs_ev, axis=0),
+                         ev_lens=np.array([len(h) for h in hs_ev]))
+            _atomic_replace(tmp, os.path.join(self.dir, hidden_fn))
+        old_hidden = (self.manifest or {}).get("hidden_file")
+        self.manifest = {
+            "schema": "hpsi_gate_owq_checkpoint/v1", "stage": stage,
+            "config": self.cfg, "next_layer": next_layer,
+            "ppl_bf16": ppl_base, "eval_tokens_ppl": ntok,
+            "artefato_bytes_somados_matrizes": bytes_disco,
+            "camadas": layer_rows,
+            "rng_state": rng.bit_generator.state,
+            "tempo_acumulado_s": round(tempo_acumulado_s, 1),
+            "sessoes": sessoes, "hidden_file": hidden_fn,
+            "final_go": False}
+        _atomic_json(self.manifest_path, self.manifest)
+        if old_hidden and old_hidden != hidden_fn:
+            try:
+                os.remove(os.path.join(self.dir, old_hidden))
+            except OSError:
+                pass
+
+    def load_hidden(self):
+        fn = self.manifest["hidden_file"]
+        with np.load(os.path.join(self.dir, fn)) as z:
+            cal, cal_lens = z["cal"], z["cal_lens"]
+            ev, ev_lens = z["ev"], z["ev_lens"]
+        def split(a, lens):
+            out, i = [], 0
+            for n in lens:
+                out.append(a[i:i + int(n)].astype(np.float32)); i += int(n)
+            assert i == len(a), (i, len(a))
+            return out
+        return split(cal, cal_lens), split(ev, ev_lens)
 
 
 def run_full(get_layer, embed, lm_head, final_norm, calib_ids, eval_ids,
              cfg, backend, args, n_layers):
     """Streaming: get_layer(li) -> dict de pesos originais da camada.
     Baseline BF16 e quantizado propagam hidden de calib+eval camada a
-    camada; so 1 camada densa por vez na memoria."""
+    camada; so 1 camada densa por vez na memoria. Com --resume-dir,
+    retoma do manifesto (baseline/embed/camadas prontas nao repetem)."""
     t0 = time.time()
     method = args.method
-    rng = np.random.default_rng(args.seed)
+    resume_dir = getattr(args, "resume_dir", None)
+    stop_after = getattr(args, "stop_after_layer", -1)
+    ckpt_every = max(1, getattr(args, "checkpoint_every", 1))
+    if resume_dir and not args.save_artifact:
+        args.save_artifact = os.path.join(resume_dir, "artefato")
     cal = [calib_ids[i:i + args.chunk_len]
            for i in range(0, len(calib_ids), args.chunk_len)]
     ev = [eval_ids[i:i + args.chunk_len]
           for i in range(0, len(eval_ids), args.chunk_len)]
-    # baseline BF16 (eval) — hidden final guardado p/ PPL com lm_head BF16
-    hs = [embed[c].astype(np.float32) for c in ev]
-    for li in range(n_layers):
-        wts = get_layer(li)
-        hs = [sc.layer_forward(h, wts, cfg, backend) for h in hs]
-        print(json.dumps({"fase": "baseline_bf16", "camada": li}),
-              flush=True)
-    ppl_base, ntok = _ppl_from_hidden(hs, ev, final_norm, lm_head,
-                                      backend, cfg["eps"])
-    del hs
-    # embed quantizado (salientes por energia: lookup nao tem Hessiana)
-    signs_e = sc.signs_for("embed", embed.shape[1], args.seed)
-    rec_embed, art_e, sal_e = quantize_method(
-        embed, None, signs_e, backend, np.random.default_rng(args.seed),
-        method, args)
-    if args.save_artifact:
-        os.makedirs(args.save_artifact, exist_ok=True)
-        _save_art(art_e, os.path.join(args.save_artifact, "embed.npz"))
-    hs_cal = [rec_embed[c] for c in cal]
-    hs_ev = [rec_embed[c] for c in ev]
-    del rec_embed
-    ckpt = open(args.checkpoint, "a") if args.checkpoint else None
-    layer_rows, bytes_disco = [], artifact_bytes(art_e)
-    for li in range(n_layers):
+    ck = _Checkpoint(resume_dir, _fingerprint(
+        args, embed.shape, n_layers, calib_ids, eval_ids)) \
+        if resume_dir else None
+    m = ck.manifest if ck else None
+    sessoes = (m["sessoes"] + 1) if m else 1
+    tempo_previo = m["tempo_acumulado_s"] if m else 0.0
+    retomado_de = m["next_layer"] if m else 0
+
+    def elapsed():
+        return tempo_previo + (time.time() - t0)
+
+    rng = np.random.default_rng(args.seed)
+    if m:
+        rng.bit_generator.state = m["rng_state"]
+        ppl_base, ntok = m["ppl_bf16"], m["eval_tokens_ppl"]
+        layer_rows = m["camadas"]
+        bytes_disco = m["artefato_bytes_somados_matrizes"]
+        print(json.dumps({"fase": "resume", "stage": m["stage"],
+                          "next_layer": m["next_layer"],
+                          "sessoes": sessoes}), flush=True)
+    else:
+        # baseline BF16 (eval) — PPL guardado no manifesto p/ nao repetir
+        hs = [embed[c].astype(np.float32) for c in ev]
+        for li in range(n_layers):
+            wts = get_layer(li)
+            hs = [sc.layer_forward(h, wts, cfg, backend) for h in hs]
+            print(json.dumps({"fase": "baseline_bf16", "camada": li}),
+                  flush=True)
+        ppl_base, ntok = _ppl_from_hidden(hs, ev, final_norm, lm_head,
+                                          backend, cfg["eps"])
+        del hs
+        layer_rows, bytes_disco = [], 0
+        if ck:
+            ck.commit("baseline", 0, ppl_base, ntok, 0, [], rng,
+                      elapsed(), sessoes)
+
+    if m and m["stage"] in ("camadas", "lm_head_done"):
+        hs_cal, hs_ev = ck.load_hidden()
+        start_layer = m["next_layer"]
+    else:
+        # embed quantizado (salientes por energia: lookup nao tem Hessiana)
+        signs_e = sc.signs_for("embed", embed.shape[1], args.seed)
+        rec_embed, art_e, sal_e = quantize_method(
+            embed, None, signs_e, backend,
+            np.random.default_rng(args.seed), method, args)
+        if args.save_artifact:
+            os.makedirs(args.save_artifact, exist_ok=True)
+            _save_art(art_e, os.path.join(args.save_artifact, "embed.npz"))
+        hs_cal = [rec_embed[c] for c in cal]
+        hs_ev = [rec_embed[c] for c in ev]
+        del rec_embed
+        bytes_disco += artifact_bytes(art_e)
+        start_layer = 0
+        if ck:
+            ck.commit("camadas", 0, ppl_base, ntok, bytes_disco,
+                      layer_rows, rng, elapsed(), sessoes, hs_cal, hs_ev)
+
+    ckpt = open(args.checkpoint, "w") if args.checkpoint else None
+    if ckpt:  # JSONL = espelho do manifesto (autoritativo), sem duplicar
+        for row in layer_rows:
+            ckpt.write(json.dumps(row) + "\n")
+        ckpt.flush()
+
+    def parcial(next_layer, motivo):
+        if ckpt:
+            ckpt.close()
+        return {"scope": "GATE_14B_OWQ_HIER4_PPL_NAO_LIGA_FINAL_GO",
+                "status": "INCOMPLETO_CHECKPOINT", "motivo_parada": motivo,
+                "backend": backend.name, "seed": args.seed,
+                "metodo": method, "owq_frac": args.owq_frac,
+                "accounting_14b": accounting_owq(args.owq_frac),
+                "ppl_bf16": ppl_base, "ppl_quantizado": None,
+                "gate": None, "final_go": False,
+                "checkpoint": {"resume_dir": resume_dir,
+                               "next_layer": next_layer,
+                               "n_layers": n_layers, "sessoes": sessoes,
+                               "retomado_de_camada": retomado_de},
+                "camadas": layer_rows,
+                "tempo_total_s": round(elapsed(), 1)}
+
+    for li in range(start_layer, n_layers):
         tl = time.time()
         wts = get_layer(li)
         capture = {}
@@ -455,7 +667,7 @@ def run_full(get_layer, embed, lm_head, final_norm, calib_ids, eval_ids,
                "proxy_mediano": float(np.median(
                    [p["proxy_hessiano"] for p in prow.values()])),
                "tempo_s": round(time.time() - tl, 1),
-               "tempo_acumulado_s": round(time.time() - t0, 1)}
+               "tempo_acumulado_s": round(elapsed(), 1)}
         layer_rows.append(row)
         print(json.dumps({"fase": "quant", "camada": li,
                           "proxy_mediano": row["proxy_mediano"],
@@ -463,21 +675,44 @@ def run_full(get_layer, embed, lm_head, final_norm, calib_ids, eval_ids,
               flush=True)
         if ckpt:
             ckpt.write(json.dumps(row) + "\n"); ckpt.flush()
-        if args.max_hours and (time.time() - t0) > args.max_hours * 3600:
-            raise SystemExit("max-hours atingido: checkpoint JSONL e "
-                             "evidencia parcial; PPL nao medido")
+        parar = (stop_after >= 0 and li >= stop_after) or \
+            (args.max_hours and (time.time() - t0) > args.max_hours * 3600)
+        if ck and ((li + 1) % ckpt_every == 0 or li == n_layers - 1
+                   or parar):
+            ck.commit("camadas", li + 1, ppl_base, ntok, bytes_disco,
+                      layer_rows, rng, elapsed(), sessoes, hs_cal, hs_ev)
+            print(json.dumps({"fase": "checkpoint", "next_layer": li + 1}),
+                  flush=True)
+        if parar:
+            return parcial(li + 1,
+                           f"stop-after-layer={stop_after}" if
+                           stop_after >= 0 and li >= stop_after
+                           else f"max-hours={args.max_hours} da sessao")
+
     # lm_head quantizado, Hessiana = hidden final de calibracao
-    x = np.concatenate([sc.rmsnorm(h, final_norm, cfg["eps"])
-                        for h in hs_cal], axis=0).astype(np.float32)
-    if len(x) > args.calib_rows:
-        x = x[rng.choice(len(x), args.calib_rows, replace=False)]
-    signs_l = sc.signs_for("lm_head", lm_head.shape[1], args.seed)
-    rec_lm, art_l, sal_l = quantize_method(
-        lm_head, x, signs_l, backend, np.random.default_rng(args.seed),
-        method, args)
-    bytes_disco += artifact_bytes(art_l)
-    if args.save_artifact:
-        _save_art(art_l, os.path.join(args.save_artifact, "lm_head.npz"))
+    if m and m["stage"] == "lm_head_done":
+        rec_lm = decode_owq(_load_art(os.path.join(
+            args.save_artifact, "lm_head.npz")),
+            sc.signs_for("lm_head", lm_head.shape[1], args.seed))
+    else:
+        x = np.concatenate([sc.rmsnorm(h, final_norm, cfg["eps"])
+                            for h in hs_cal], axis=0).astype(np.float32)
+        if len(x) > args.calib_rows:
+            x = x[rng.choice(len(x), args.calib_rows, replace=False)]
+        signs_l = sc.signs_for("lm_head", lm_head.shape[1], args.seed)
+        rec_lm, art_l, sal_l = quantize_method(
+            lm_head, x, signs_l, backend,
+            np.random.default_rng(args.seed), method, args)
+        bytes_disco += artifact_bytes(art_l)
+        if args.save_artifact:
+            _save_art(art_l, os.path.join(args.save_artifact,
+                                          "lm_head.npz"))
+        if ck:  # PPL vira sessao separada se esta cair aqui
+            ck.commit("lm_head_done", n_layers, ppl_base, ntok,
+                      bytes_disco, layer_rows, rng, elapsed(), sessoes,
+                      hs_cal, hs_ev)
+    if ckpt:
+        ckpt.close()
     ppl_q, _ = _ppl_from_hidden(hs_ev, ev, final_norm, rec_lm, backend,
                                 cfg["eps"])
     acc = accounting_owq(args.owq_frac)
@@ -485,6 +720,7 @@ def run_full(get_layer, embed, lm_head, final_norm, calib_ids, eval_ids,
     gate = bool(acc["fecha_compressao"] and acc["fecha_teto"]
                 and delta <= GATE_PPL_DELTA_MAX_PCT)
     return {"scope": "GATE_14B_OWQ_HIER4_PPL_NAO_LIGA_FINAL_GO",
+            "status": "COMPLETO",
             "backend": backend.name, "seed": args.seed, "metodo": method,
             "owq_frac": args.owq_frac, "accounting_14b": acc,
             "artefato_bytes_somados_matrizes": bytes_disco,
@@ -500,8 +736,11 @@ def run_full(get_layer, embed, lm_head, final_norm, calib_ids, eval_ids,
             "final_go": False,
             "nota_final_go": "GATE_PASS nao liga FINAL_GO; decisao "
                              "separada com esta evidencia",
+            "checkpoint": {"resume_dir": resume_dir,
+                           "sessoes": sessoes,
+                           "retomado_de_camada": retomado_de},
             "camadas": layer_rows,
-            "tempo_total_s": round(time.time() - t0, 1)}
+            "tempo_total_s": round(elapsed(), 1)}
 
 
 # ------------------------------------------------------------------ fontes
@@ -589,7 +828,18 @@ def main(argv=None):
     ap.add_argument("--early-abort", action="store_true")
     ap.add_argument("--save-artifact", help="dir p/ .npz por matriz (full)")
     ap.add_argument("--checkpoint", default="checkpoint_full.jsonl")
-    ap.add_argument("--max-hours", type=float, default=0)
+    ap.add_argument("--resume-dir",
+                    help="dir de checkpoint/resume do full (manifesto + "
+                         "hidden + artefato/); repetir o mesmo comando "
+                         "retoma da proxima camada")
+    ap.add_argument("--stop-after-layer", type=int, default=-1,
+                    help="para limpo apos checkpoint desta camada "
+                         "(fatiar full em sessoes; exige --resume-dir)")
+    ap.add_argument("--checkpoint-every", type=int, default=1,
+                    help="checkpoint a cada N camadas (default 1)")
+    ap.add_argument("--max-hours", type=float, default=0,
+                    help="teto de horas DESTA sessao; para apos o "
+                         "checkpoint da camada corrente")
     ap.add_argument("--out", default="resultado_gate.json")
     args = ap.parse_args(argv)
     args.layer_ids = [int(v) for v in args.layers.split(",") if v.strip()]
@@ -631,6 +881,9 @@ def main(argv=None):
         if os.path.abspath(args.calib_file) == \
                 os.path.abspath(args.eval_file):
             raise SystemExit("calib e eval no mesmo arquivo: PPL viciado")
+        if args.stop_after_layer >= 0 and not args.resume_dir:
+            raise SystemExit("--stop-after-layer exige --resume-dir "
+                             "(sem checkpoint nao ha retomada)")
         get_layer, embed, lm_head, norm, cfg, n_layers = _real_source(args)
         result = run_full(get_layer, embed, lm_head, norm,
                           _load_ids(args.calib_file, args.seq_len),
