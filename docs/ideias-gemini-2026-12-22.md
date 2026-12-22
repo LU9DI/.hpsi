@@ -16,3 +16,9 @@ Memória sessão: sketch32 recall 0,995 8,2× + recentes/H2O ΔNLL +0,019, quent
 
 ## Ordem
 Triagem CPU P1 → P2 → vencedor sobe GPU (ModelScope A10 quota 34h57m / Kaggle reset / Nebius / AMD) só gate final. Não esperar GPU p/ implementar/comparar.
+
+## Atualização 2026-12-22 — superados/mortos e falsificação
+- **Superados/mortos:** Plano A escalar; 4,1258 bpw uniforme (V6 +25,68% PPL; RHT+BlockLDLQ +14,96% PPL); E8 LUT-bound como caminho único.
+- **Contrato:** `evidence_manifest/v1` com `metrics.dense_bytes_materialized == 0`.
+- **Falsificação 2026-12-22:** OWQ 0,5% + RVQ venceu no proxy em 4,211 bpw (~3,80×, dentro do gate ≥3,50× e mais enxuto que QuIP# 4,509 bpw); QTIP aproximado perdeu no proxy e foi descartado.
+- **Próximo gate:** PPL real do 14B em GPU (≤+5%). Único candidato: OWQ 0,5% + RVQ.
