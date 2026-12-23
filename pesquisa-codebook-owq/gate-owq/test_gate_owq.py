@@ -220,6 +220,36 @@ def test_checkpoint_hashchain_tamper_recusa_e_v1_legado_sobe():
         assert man2["arquivos_sha256"]
 
 
+def test_checkpoint_manifesto_e_hidden_adulterados_recusam():
+    # manifesto editado (next_layer) sem refazer o hash -> recusa
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        man_p = os.path.join(rd, "manifesto.json")
+        man = json.load(open(man_p))
+        man["next_layer"] = 2
+        json.dump(man, open(man_p, "w"))
+        try:
+            _mini_full(_args_full(rd))
+        except SystemExit as e:
+            assert "manifesto" in str(e), e
+        else:
+            raise AssertionError("manifesto adulterado nao recusou resume")
+    # hidden trocado (1 byte) -> recusa por hash, igual ao artefato
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        hid = os.path.join(rd, "hidden_next01.npz")
+        dados = bytearray(open(hid, "rb").read()); dados[-1] ^= 1
+        open(hid, "wb").write(dados)
+        try:
+            _mini_full(_args_full(rd))
+        except SystemExit as e:
+            assert "hash" in str(e), e
+        else:
+            raise AssertionError("hidden trocado nao recusou resume")
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:
