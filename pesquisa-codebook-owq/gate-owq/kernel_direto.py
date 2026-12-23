@@ -166,10 +166,13 @@ def _load_c(path=None):
     if _C_LIB is None:
         lib = ctypes.CDLL(path or build_c())
         lib.owq_rvq_matvec.restype = None
-        lib.owq_rvq_matvec.argtypes = [ctypes.c_void_p] * 7 + \
+        # contagem exata de ponteiros das chamadas abaixo (8 e 9):
+        # argtypes menor que a chamada desalinhava os argumentos via
+        # ctypes e segfaultava no CI (exit -11), passando local por sorte.
+        lib.owq_rvq_matvec.argtypes = [ctypes.c_void_p] * 8 + \
             [ctypes.c_int] * 4
         lib.owq_rvq_matvec_cb.restype = None
-        lib.owq_rvq_matvec_cb.argtypes = [ctypes.c_void_p] * 8 + \
+        lib.owq_rvq_matvec_cb.argtypes = [ctypes.c_void_p] * 9 + \
             [ctypes.c_int] * 4
         lib.owq_build_lut.restype = None
         lib.owq_build_lut.argtypes = [ctypes.c_void_p] * 3 + \
