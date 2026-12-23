@@ -40,6 +40,15 @@ proxima camada sem requantizar as prontas. --stop-after-layer K para
 limpo apos o checkpoint da camada K (fatiar em sessoes curtas de GPU
 gratuita); --max-hours idem. Resultado parcial tem
 status=INCOMPLETO_CHECKPOINT e final_go=false; PPL so na sessao final.
+Checkpoint legado sem manifesto/hidden (corrida anterior ao resume,
+so checkpoint_full.jsonl + artefato/*.npz, ex. camadas 0-6 salvas):
+NAO recomeca do zero nem sobrescreve; recusa ate o operador repetir
+com --import-legacy-checkpoint declarando mesma config/metodo/seed/ids.
+O import preserva os .npz prontos, reconstroi o hidden decodificando
+embed+camadas prontas (sem requantizar), refaz so o PPL baseline,
+replaya os sorteios do RNG das camadas prontas e grava manifesto v2
+com hash-chain; dai o resume normal continua da proxima camada.
+Manifesto presente mas hidden ausente: hidden reconstruido igual.
 
 Uso:
   python3 gate_owq.py --dry-run --out resultado_gate_dryrun.json
@@ -51,7 +60,7 @@ Uso:
       --eval-file tokens_wikitext2_test.npy --save-artifact artefato \
       --out resultado_gate_full.json
 """
-import argparse, hashlib, json, math, os, sys, time
+import argparse, hashlib, json, math, os, shutil, sys, time
 import numpy as np
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -487,34 +496,51 @@ class _Checkpoint:
                     f"salva {diff}; use outro --resume-dir p/ config nova")
             self._validar_artefatos()
 
+    @staticmethod
+    def _arquivos_commitados(stage, next_layer, hidden_fn):
+        """So o que o manifesto commitou entra no hash-chain. Artefato
+        parcial de camada >= next_layer (crash no meio dela) e lixo
+        nao-commitado: sera sobrescrito na refacao e nao pode travar
+        o resume por hash de um estado que nunca foi commitado."""
+        nomes = []
+        if stage != "baseline":
+            nomes.append("embed.npz")
+            for li in range(next_layer):
+                nomes += [f"layer{li:02d}_{proj}.npz" for proj in sc.PROJS]
+            if stage == "lm_head_done":
+                nomes.append("lm_head.npz")
+        if hidden_fn:
+            nomes.append(hidden_fn)
+        return nomes
+
     def _validar_artefatos(self):
         m = self.manifest
-        faltam = []
-        if m["stage"] != "baseline":
-            if not os.path.exists(os.path.join(self.art_dir, "embed.npz")):
-                faltam.append("embed.npz")
-            for li in range(m["next_layer"]):
-                for proj in sc.PROJS:
-                    fn = f"layer{li:02d}_{proj}.npz"
-                    if not os.path.exists(os.path.join(self.art_dir, fn)):
-                        faltam.append(fn)
-            if m["stage"] == "lm_head_done" and not os.path.exists(
-                    os.path.join(self.art_dir, "lm_head.npz")):
-                faltam.append("lm_head.npz")
+        esperados = self._arquivos_commitados(
+            m["stage"], m["next_layer"], m.get("hidden_file"))
+        faltam = [fn for fn in esperados
+                  if not fn.startswith("hidden_")
+                  and not os.path.exists(os.path.join(self.art_dir, fn))]
         if faltam:
             raise SystemExit("resume recusado: manifesto aponta camada "
                              f"{m['next_layer']} mas faltam artefatos "
                              f"{faltam[:5]} em {self.art_dir}")
         hashes = m.get("arquivos_sha256")
         if hashes is None:
-            return  # v1 legado (STOP7 vivo): aceito 1x, commit sobe p/ v2
+            return  # v1 legado: aceito 1x, commit sobe p/ v2 (hidden
+            # ausente e reconstruido dos artefatos em run_full)
         if _manifesto_hash(m) != m.get("manifesto_sha256"):
             raise SystemExit("resume recusado: manifesto adulterado "
                              "(manifesto_sha256 diverge)")
-        for nome, esperado in sorted(hashes.items()):
+        for nome in esperados:
+            esperado = hashes.get(nome)
             base = self.dir if nome.startswith("hidden_") else self.art_dir
             p = os.path.join(base, nome)
-            if not os.path.exists(p) or _sha256_file(p) != esperado:
+            # hidden ausente nao e adulteracao: run_full reconstroi dos
+            # artefatos commitados e regrava manifesto v2 antes de seguir
+            if nome.startswith("hidden_") and not os.path.exists(p):
+                continue
+            if esperado is None or not os.path.exists(p) or \
+                    _sha256_file(p) != esperado:
                 raise SystemExit(f"resume recusado: {nome} diverge do "
                                  "hash do manifesto (trocado/corrompido)")
 
@@ -547,12 +573,11 @@ class _Checkpoint:
         # (antes so fingerprint de config + existencia). Custo: reler os
         # arquivos a cada commit; assinatura ML-DSA (hpsi/provenance.py)
         # e fatia seguinte, ausencia explicita, nunca fingida.
-        arquivos = {nome: _sha256_file(os.path.join(self.art_dir, nome))
-                    for nome in sorted(os.listdir(self.art_dir))
-                    if nome.endswith(".npz")}
-        if hidden_fn:
-            arquivos[hidden_fn] = _sha256_file(
-                os.path.join(self.dir, hidden_fn))
+        arquivos = {}
+        for nome in self._arquivos_commitados(stage, next_layer,
+                                              hidden_fn):
+            base = self.dir if nome.startswith("hidden_") else self.art_dir
+            arquivos[nome] = _sha256_file(os.path.join(base, nome))
         self.manifest["arquivos_sha256"] = arquivos
         self.manifest["integridade"] = "hash_chain_sha256"
         self.manifest["assinatura_pq"] = "nao_assinado"
@@ -578,6 +603,199 @@ class _Checkpoint:
         return split(cal, cal_lens), split(ev, ev_lens)
 
 
+def _baseline_ppl(get_layer, embed, lm_head, final_norm, ev, cfg,
+                  backend, n_layers):
+    hs = [embed[c].astype(np.float32) for c in ev]
+    for li in range(n_layers):
+        wts = get_layer(li)
+        hs = [sc.layer_forward(h, wts, cfg, backend) for h in hs]
+        print(json.dumps({"fase": "baseline_bf16", "camada": li}),
+              flush=True)
+    return _ppl_from_hidden(hs, ev, final_norm, lm_head, backend,
+                            cfg["eps"])
+
+
+def _reconstruir_hidden(art_dir, k, get_layer, embed, cal, ev, cfg,
+                        backend, seed):
+    """Hidden de calib+eval apos k camadas, decodificando os artefatos
+    prontos (embed + layer00..k-1) sem requantizar nada. decode e o
+    mesmo rec usado na corrida continua, logo o hidden reconstruido e
+    identico ao que a sessao original tinha apos a camada k-1 (mesmo
+    backend). Devolve (hs_cal, hs_ev, bytes_disco)."""
+    art_e = _load_art(os.path.join(art_dir, "embed.npz"))
+    if tuple(int(v) for v in art_e["shape"]) != tuple(embed.shape):
+        raise SystemExit("import legado recusado: embed.npz shape "
+                         f"{list(art_e['shape'])} != modelo {list(embed.shape)}")
+    rec_embed = decode_owq(art_e, sc.signs_for("embed", embed.shape[1],
+                                               seed))
+    hs_cal = [rec_embed[c] for c in cal]
+    hs_ev = [rec_embed[c] for c in ev]
+    del rec_embed
+    bytes_disco = artifact_bytes(art_e)
+    for li in range(k):
+        wts = get_layer(li)
+        qw = dict(wts)
+        for proj in sc.PROJS:
+            art = _load_art(os.path.join(art_dir,
+                                         f"layer{li:02d}_{proj}.npz"))
+            if tuple(int(v) for v in art["shape"]) != tuple(wts[proj].shape):
+                raise SystemExit(
+                    f"import legado recusado: layer{li:02d}_{proj}.npz "
+                    f"shape {list(art['shape'])} != modelo "
+                    f"{list(wts[proj].shape)}")
+            qw[proj] = decode_owq(
+                art, sc.signs_for(f"{li}.{proj}", wts[proj].shape[1], seed))
+            bytes_disco += artifact_bytes(art)
+        hs_cal = [sc.layer_forward(h, qw, cfg, backend) for h in hs_cal]
+        hs_ev = [sc.layer_forward(h, qw, cfg, backend) for h in hs_ev]
+        print(json.dumps({"fase": "import_legado_hidden", "camada": li}),
+              flush=True)
+    return hs_cal, hs_ev, bytes_disco
+
+
+def _ler_jsonl_camadas(path):
+    """Linhas do checkpoint_full.jsonl deduplicadas por camada: linha
+    identica repetida (rerun antigo que anexava) colapsa; mesma camada
+    com conteudo divergente recusa (duas corridas misturadas)."""
+    rows = {}
+    if not path or not os.path.exists(path):
+        return []
+    with open(path) as f:
+        for linha in f:
+            linha = linha.strip()
+            if not linha:
+                continue
+            row = json.loads(linha)
+            li = row.get("camada")
+            if li in rows and rows[li] != row:
+                raise SystemExit(
+                    f"import legado recusado: {path} tem camada {li} "
+                    "duplicada com conteudo divergente")
+            rows[li] = row
+    return [rows[li] for li in sorted(rows)]
+
+
+def _detectar_legado(args, resume_dir, n_layers):
+    """Checkpoint pre-resume: artefato/*.npz (+ checkpoint_full.jsonl)
+    sem manifesto. Devolve dict ou None. So detecta; quem decide
+    importar e a flag explicita do operador."""
+    pai = os.path.dirname(os.path.abspath(resume_dir))
+    art_cands = [getattr(args, "save_artifact", None),
+                 os.path.join(resume_dir, "artefato"), resume_dir,
+                 os.path.join(pai, "artefato"), pai]
+    jsonl_cands = [getattr(args, "checkpoint", None),
+                   os.path.join(resume_dir, "checkpoint_full.jsonl"),
+                   os.path.join(pai, "checkpoint_full.jsonl")]
+    rows, jsonl = [], None
+    for cand in jsonl_cands:
+        if cand and os.path.exists(cand):
+            rows = _ler_jsonl_camadas(cand)
+            if rows:
+                jsonl = cand
+                break
+    art_dir = None
+    for cand in art_cands:
+        if cand and os.path.exists(os.path.join(cand, "embed.npz")) and \
+                os.path.exists(os.path.join(cand, "layer00_q_proj.npz")):
+            art_dir = cand
+            break
+    if art_dir is None and not rows:
+        return None
+    if rows:
+        camadas = [r["camada"] for r in rows]
+        if camadas != list(range(len(rows))):
+            raise SystemExit("import legado recusado: checkpoint_full.jsonl "
+                             f"camadas {camadas} nao sao 0..K-1 contiguas")
+        k = len(rows)
+    else:
+        k = 0
+        while k < n_layers and all(
+                os.path.exists(os.path.join(art_dir,
+                                            f"layer{k:02d}_{p}.npz"))
+                for p in sc.PROJS):
+            k += 1
+        rows = [{"camada": li, "projecoes": {}, "proxy_mediano": None,
+                 "importado_legado_sem_metricas": True}
+                for li in range(k)]
+    if k == 0 or k > n_layers:
+        raise SystemExit(f"import legado recusado: K={k} camadas prontas "
+                         f"fora de 1..{n_layers}")
+    if art_dir is None:
+        raise SystemExit("import legado recusado: checkpoint_full.jsonl "
+                         f"tem {k} camadas mas nenhum artefato/embed.npz "
+                         "foi achado (aponte --save-artifact p/ a pasta "
+                         "dos .npz); sem pesos nao ha resume real")
+    faltam = [f"layer{li:02d}_{p}.npz" for li in range(k)
+              for p in sc.PROJS
+              if not os.path.exists(os.path.join(art_dir,
+                                                 f"layer{li:02d}_{p}.npz"))]
+    if faltam:
+        raise SystemExit("import legado recusado: faltam artefatos das "
+                         f"camadas prontas {faltam[:5]} em {art_dir}")
+    return {"art_dir": art_dir, "jsonl": jsonl, "rows": rows, "k": k}
+
+
+def _importar_legado(ck, legado, get_layer, embed, lm_head, final_norm,
+                     cal, ev, cfg, backend, args, n_layers, calib_ids):
+    """Preserva os .npz prontos, reconstroi hidden/RNG/baseline e grava
+    o manifesto v2. Devolve (manifest, hs_cal, hs_ev)."""
+    k, rows = legado["k"], legado["rows"]
+    # coerencia config x artefato onde o jsonl registra: n_salientes e
+    # bytes por matriz tem que fechar com metodo/frac atuais
+    for row in rows:
+        for proj, prow in (row.get("projecoes") or {}).items():
+            art = _load_art(os.path.join(
+                legado["art_dir"], f"layer{row['camada']:02d}_{proj}.npz"))
+            if "artefato_bytes" in prow and \
+                    prow["artefato_bytes"] != artifact_bytes(art):
+                raise SystemExit(
+                    "import legado recusado: bytes de "
+                    f"layer{row['camada']:02d}_{proj} divergem do jsonl "
+                    "(config/metodo diferente da corrida salva?)")
+            if "n_salientes" in prow and \
+                    prow["n_salientes"] != len(art["sal_ids"]):
+                raise SystemExit(
+                    "import legado recusado: n_salientes de "
+                    f"layer{row['camada']:02d}_{proj} diverge do artefato")
+    # copia p/ resume_dir/artefato se legado mora fora (origem intacta;
+    # destino divergente preexistente recusa, nunca sobrescreve calado)
+    if os.path.abspath(legado["art_dir"]) != os.path.abspath(ck.art_dir):
+        nomes = ["embed.npz"] + [f"layer{li:02d}_{p}.npz"
+                                 for li in range(k) for p in sc.PROJS]
+        for nome in nomes:
+            src = os.path.join(legado["art_dir"], nome)
+            dst = os.path.join(ck.art_dir, nome)
+            if os.path.exists(dst):
+                if _sha256_file(dst) != _sha256_file(src):
+                    raise SystemExit(f"import legado recusado: {dst} ja "
+                                     "existe e diverge da origem legada")
+                continue
+            tmp = dst + ".tmp"
+            shutil.copyfile(src, tmp)
+            _atomic_replace(tmp, dst)
+            if _sha256_file(dst) != _sha256_file(src):
+                raise SystemExit(f"import legado recusado: copia de {nome} "
+                                 "divergiu no hash")
+    ppl_base, ntok = _baseline_ppl(get_layer, embed, lm_head, final_norm,
+                                   ev, cfg, backend, n_layers)
+    hs_cal, hs_ev, bytes_disco = _reconstruir_hidden(
+        ck.art_dir, k, get_layer, embed, cal, ev, cfg, backend, args.seed)
+    # replay dos sorteios de subamostra das camadas prontas: em run_full
+    # cada projecao sorteia rng.choice(calib_tokens, calib_rows) se
+    # calib_tokens > calib_rows; quantizacao usa RNG proprio por matriz
+    rng = np.random.default_rng(args.seed)
+    if len(calib_ids) > args.calib_rows:
+        for _ in range(k * len(sc.PROJS)):
+            rng.choice(len(calib_ids), args.calib_rows, replace=False)
+    tempo_previo = rows[-1].get("tempo_acumulado_s") or 0.0
+    ck.commit("camadas", k, ppl_base, ntok, bytes_disco, rows, rng,
+              tempo_previo, 1, hs_cal, hs_ev)
+    print(json.dumps({"fase": "import_legado", "camadas_preservadas": k,
+                      "next_layer": k, "artefato_origem": legado["art_dir"],
+                      "jsonl": legado["jsonl"]}), flush=True)
+    return ck.manifest, hs_cal, hs_ev
+
+
 def run_full(get_layer, embed, lm_head, final_norm, calib_ids, eval_ids,
              cfg, backend, args, n_layers):
     """Streaming: get_layer(li) -> dict de pesos originais da camada.
@@ -599,7 +817,30 @@ def run_full(get_layer, embed, lm_head, final_norm, calib_ids, eval_ids,
         args, embed.shape, n_layers, calib_ids, eval_ids)) \
         if resume_dir else None
     m = ck.manifest if ck else None
-    sessoes = (m["sessoes"] + 1) if m else 1
+    hs_importado = None
+    if ck and not m:
+        legado = _detectar_legado(args, resume_dir, n_layers)
+        if legado is not None:
+            if not getattr(args, "import_legacy_checkpoint", False):
+                raise SystemExit(
+                    "checkpoint legado sem manifesto detectado: "
+                    f"{legado['k']} camadas prontas em "
+                    f"{legado['art_dir']} (jsonl={legado['jsonl']}). "
+                    "Nao vou recomecar do zero nem sobrescrever. Se "
+                    "metodo/seed/frac/ids/calib-rows/train-vectors/"
+                    "kmeans-iters forem os mesmos da corrida salva, "
+                    "repita com --import-legacy-checkpoint "
+                    "(run_gate.sh: IMPORT_LEGACY=1); senao use outro "
+                    "--resume-dir/--checkpoint.")
+            m, hs_cal_i, hs_ev_i = _importar_legado(
+                ck, legado, get_layer, embed, lm_head, final_norm, cal,
+                ev, cfg, backend, args, n_layers, calib_ids)
+            hs_importado = (hs_cal_i, hs_ev_i)
+    if resume_dir:
+        # artefato novo mora sempre sob o manifesto; --save-artifact
+        # divergente so serve p/ localizar o legado acima
+        args.save_artifact = ck.art_dir
+    sessoes = (m["sessoes"] + 1) if m and hs_importado is None else 1
     tempo_previo = m["tempo_acumulado_s"] if m else 0.0
     retomado_de = m["next_layer"] if m else 0
 
@@ -617,22 +858,35 @@ def run_full(get_layer, embed, lm_head, final_norm, calib_ids, eval_ids,
                           "sessoes": sessoes}), flush=True)
     else:
         # baseline BF16 (eval) — PPL guardado no manifesto p/ nao repetir
-        hs = [embed[c].astype(np.float32) for c in ev]
-        for li in range(n_layers):
-            wts = get_layer(li)
-            hs = [sc.layer_forward(h, wts, cfg, backend) for h in hs]
-            print(json.dumps({"fase": "baseline_bf16", "camada": li}),
-                  flush=True)
-        ppl_base, ntok = _ppl_from_hidden(hs, ev, final_norm, lm_head,
-                                          backend, cfg["eps"])
-        del hs
+        ppl_base, ntok = _baseline_ppl(get_layer, embed, lm_head,
+                                       final_norm, ev, cfg, backend,
+                                       n_layers)
         layer_rows, bytes_disco = [], 0
         if ck:
             ck.commit("baseline", 0, ppl_base, ntok, 0, [], rng,
                       elapsed(), sessoes)
 
     if m and m["stage"] in ("camadas", "lm_head_done"):
-        hs_cal, hs_ev = ck.load_hidden()
+        if hs_importado is not None:
+            hs_cal, hs_ev = hs_importado
+        elif m.get("hidden_file") and os.path.exists(
+                os.path.join(resume_dir, m["hidden_file"])):
+            hs_cal, hs_ev = ck.load_hidden()
+        else:
+            # manifesto sem hidden (v1/legado): reconstroi dos artefatos
+            # commitados e regrava manifesto v2 com hash-chain
+            hs_cal, hs_ev, bytes_recon = _reconstruir_hidden(
+                ck.art_dir, m["next_layer"], get_layer, embed, cal, ev,
+                cfg, backend, args.seed)
+            if bytes_recon != bytes_disco:
+                raise SystemExit(
+                    "resume recusado: bytes dos artefatos commitados "
+                    f"({bytes_recon}) divergem do manifesto ({bytes_disco})")
+            ck.commit(m["stage"], m["next_layer"], ppl_base, ntok,
+                      bytes_disco, layer_rows, rng, elapsed(), sessoes,
+                      hs_cal, hs_ev)
+            print(json.dumps({"fase": "hidden_reconstruido",
+                              "next_layer": m["next_layer"]}), flush=True)
         start_layer = m["next_layer"]
     else:
         # embed quantizado (salientes por energia: lookup nao tem Hessiana)
@@ -877,6 +1131,11 @@ def main(argv=None):
                          "(fatiar full em sessoes; exige --resume-dir)")
     ap.add_argument("--checkpoint-every", type=int, default=1,
                     help="checkpoint a cada N camadas (default 1)")
+    ap.add_argument("--import-legacy-checkpoint", action="store_true",
+                    help="importa checkpoint pre-resume (checkpoint_full"
+                         ".jsonl + artefato/*.npz sem manifesto/hidden) "
+                         "preservando as camadas prontas; declara mesma "
+                         "config/metodo/seed/ids da corrida salva")
     ap.add_argument("--max-hours", type=float, default=0,
                     help="teto de horas DESTA sessao; para apos o "
                          "checkpoint da camada corrente")

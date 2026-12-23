@@ -75,6 +75,40 @@ enxergar o disco anterior, baixar/subir a pasta `checkpoint_owq`).
 Equivalência resume=contínuo provada em teste sintético (PPL, bytes e
 proxy idênticos).
 
+**Import de checkpoint legado (STOP7, camadas 0–6 sem manifesto):** a
+corrida anterior ao resume salvou só `checkpoint_full.jsonl` +
+`artefato/*.npz` (sem manifesto/hidden), então repetir o comando
+recomeçaria do zero. Agora o full detecta esse legado e **recusa sem
+sobrescrever** até o operador declarar a mesma config com
+`IMPORT_LEGACY=1` (aponte `RESUME_DIR`/`CHECKPOINT_JSONL`/
+`SAVE_ARTIFACT_DIR` p/ onde o checkpoint mora, ex. sob
+`/mnt/workspace/` no ModelScope). O import preserva os `.npz` prontos
+byte a byte, reconstrói o hidden decodificando embed+camadas prontas
+(sem requantizar), refaz só o PPL baseline, replaya os sorteios de
+subamostra do RNG, deduplica linhas idênticas do jsonl, ignora
+artefato parcial não-commitado da camada seguinte e grava manifesto
+v2 com hash-chain — daí continua da camada 7. Manifesto presente mas
+hidden ausente também reconstrói o hidden dos artefatos. Provado em
+teste sintético CPU: import=contínuo (PPL/bytes/proxy idênticos,
+`calib_rows` < tokens p/ exercitar o replay do RNG), legado sem flag
+recusa sem tocar nos arquivos, fingerprint divergente após o import
+recusa. Próxima sessão GPU (custo zero confirmado, sem cartão):
+
+```bash
+cd .hpsi/pesquisa-codebook-owq/gate-owq   # branch do PR #194
+CONFIRM_FREE_CREDIT=1 IMPORT_LEGACY=1 \
+  RESUME_DIR=/mnt/workspace/checkpoint_owq \
+  CHECKPOINT_JSONL=/mnt/workspace/checkpoint_full.jsonl \
+  SAVE_ARTIFACT_DIR=/mnt/workspace/checkpoint_owq/artefato \
+  STOP_AFTER_LAYER=15 bash run_gate.sh full   # importa 0-6, roda 7-15
+CONFIRM_FREE_CREDIT=1 RESUME_DIR=/mnt/workspace/checkpoint_owq \
+  CHECKPOINT_JSONL=/mnt/workspace/checkpoint_full.jsonl \
+  bash run_gate.sh full                       # sessões seguintes
+```
+
+(ajustar os caminhos ao layout real salvo; `SAVE_ARTIFACT_DIR` só é
+necessário se os `.npz` legados morarem fora de `RESUME_DIR/artefato`.)
+
 ## O que cada corrida mede
 
 - **Smoke (camadas 0,1):** proxy Hessiano por projeção de hier4 /

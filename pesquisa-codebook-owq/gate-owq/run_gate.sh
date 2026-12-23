@@ -15,6 +15,12 @@
 #   o mesmo comando retoma da proxima camada)  STOP_AFTER_LAYER=K (para
 #   limpo apos checkpoint da camada K: fatiar em sessoes curtas R$0)
 #   CHECKPOINT_EVERY=N (default 1)
+#   IMPORT_LEGACY=1: importa checkpoint pre-resume (checkpoint_full.jsonl
+#   + artefato/*.npz sem manifesto/hidden, ex. camadas 0-6 do STOP7)
+#   preservando os pesos prontos; declara mesma config/metodo/seed/ids.
+#   Sem isso, legado detectado recusa (nunca recomeca do zero calado).
+#   CHECKPOINT_JSONL=checkpoint_full.jsonl (aponte p/ onde o legado mora)
+#   SAVE_ARTIFACT_DIR=artefato (pasta dos .npz legados, se fora do RESUME_DIR)
 set -euo pipefail
 cd "$(dirname "$0")"
 MODE="${1:-dry}"
@@ -111,6 +117,8 @@ if [ "${SAVE_ARTIFACT:-1}" = "1" ]; then
   EXTRA+=(--resume-dir "$RESUME_DIR"
           --checkpoint-every "${CHECKPOINT_EVERY:-1}")
   [ -n "${STOP_AFTER_LAYER:-}" ] && EXTRA+=(--stop-after-layer "$STOP_AFTER_LAYER")
+  [ "${IMPORT_LEGACY:-0}" = "1" ] && EXTRA+=(--import-legacy-checkpoint)
+  [ -n "${SAVE_ARTIFACT_DIR:-}" ] && EXTRA+=(--save-artifact "$SAVE_ARTIFACT_DIR")
 else
   echo "AVISO: SAVE_ARTIFACT=0 = sem checkpoint/resume; interrompeu, recomeca."
 fi
@@ -118,7 +126,8 @@ python3 gate_owq.py --full --method "$METHOD" \
   --hf-model Qwen/Qwen2.5-14B --seq-len 8192 --eval-len 16384 \
   --calib-file tokens_wikitext2_train.npy \
   --eval-file tokens_wikitext2_test.npy \
-  --checkpoint checkpoint_full.jsonl --max-hours "${MAX_HOURS:-0}" \
+  --checkpoint "${CHECKPOINT_JSONL:-checkpoint_full.jsonl}" \
+  --max-hours "${MAX_HOURS:-0}" \
   "${EXTRA[@]}" --out resultado_gate_full.json
 STATUS=$(python3 -c "import json;print(json.load(open('resultado_gate_full.json')).get('status',''))")
 if [ "$STATUS" = "INCOMPLETO_CHECKPOINT" ]; then
