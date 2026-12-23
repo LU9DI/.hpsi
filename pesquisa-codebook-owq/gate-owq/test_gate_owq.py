@@ -122,13 +122,15 @@ def test_dry_run_json_schema_e_final_go_false():
     assert len(f["camadas"]) == 2
 
 
-def _args_full(resume_dir=None, stop_after=-1, seed=None):
+def _args_full(resume_dir=None, stop_after=-1, seed=None, checkpoint=None,
+               import_legacy=False, calib_rows=4096):
     return argparse.Namespace(
         method="owq_override", owq_frac=0.005, seed=seed or sc.SEED_DEFAULT,
-        chunk_len=64, calib_rows=4096, train_vectors=8000, kmeans_iters=6,
-        save_artifact=None, checkpoint=None, max_hours=0,
-        resume_dir=resume_dir, stop_after_layer=stop_after,
-        checkpoint_every=1, hf_model=None, model_dir=None)
+        chunk_len=64, calib_rows=calib_rows, train_vectors=8000,
+        kmeans_iters=6, save_artifact=None, checkpoint=checkpoint,
+        max_hours=0, resume_dir=resume_dir, stop_after_layer=stop_after,
+        checkpoint_every=1, hf_model=None, model_dir=None,
+        import_legacy_checkpoint=import_legacy)
 
 
 def _mini_full(args):
@@ -179,6 +181,181 @@ def test_checkpoint_fingerprint_diferente_recusa_resume():
             assert "fingerprint" in str(e)
         else:
             raise AssertionError("resume com seed diferente nao recusou")
+
+
+def test_checkpoint_hashchain_tamper_recusa_e_v1_legado_sobe():
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        man_p = os.path.join(rd, "manifesto.json")
+        man = json.load(open(man_p))
+        assert man["schema"].endswith("/v2")
+        assert man["integridade"] == "hash_chain_sha256"
+        assert man["assinatura_pq"] == "nao_assinado"
+        assert "hidden_next01.npz" in man["arquivos_sha256"]
+        assert any(k.startswith("layer00_") for k in man["arquivos_sha256"])
+        # artefato trocado (1 byte) -> resume recusa por hash
+        art = os.path.join(rd, "artefato", "layer00_q_proj.npz")
+        dados = bytearray(open(art, "rb").read()); dados[-1] ^= 1
+        open(art, "wb").write(dados)
+        try:
+            _mini_full(_args_full(rd))
+        except SystemExit as e:
+            assert "hash" in str(e), e
+        else:
+            raise AssertionError("artefato trocado nao recusou resume")
+    # v1 legado sem hashes (STOP7): aceito e sobe p/ v2 no commit
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        man_p = os.path.join(rd, "manifesto.json")
+        man = json.load(open(man_p))
+        for k in ("arquivos_sha256", "manifesto_sha256", "integridade",
+                  "assinatura_pq"):
+            man.pop(k, None)
+        man["schema"] = "hpsi_gate_owq_checkpoint/v1"
+        json.dump(man, open(man_p, "w"))
+        retomado = _mini_full(_args_full(rd))
+        assert retomado["status"] == "COMPLETO"
+        man2 = json.load(open(man_p))
+        assert man2["schema"].endswith("/v2")
+        assert man2["arquivos_sha256"]
+
+
+def test_checkpoint_manifesto_e_hidden_adulterados_recusam():
+    # manifesto editado (next_layer) sem refazer o hash -> recusa
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        man_p = os.path.join(rd, "manifesto.json")
+        man = json.load(open(man_p))
+        man["next_layer"] = 2
+        json.dump(man, open(man_p, "w"))
+        try:
+            _mini_full(_args_full(rd))
+        except SystemExit as e:
+            assert "manifesto" in str(e), e
+        else:
+            raise AssertionError("manifesto adulterado nao recusou resume")
+    # hidden trocado (1 byte) -> recusa por hash, igual ao artefato
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        hid = os.path.join(rd, "hidden_next01.npz")
+        dados = bytearray(open(hid, "rb").read()); dados[-1] ^= 1
+        open(hid, "wb").write(dados)
+        try:
+            _mini_full(_args_full(rd))
+        except SystemExit as e:
+            assert "hash" in str(e), e
+        else:
+            raise AssertionError("hidden trocado nao recusou resume")
+def _legado_sem_manifesto(d, calib_rows=64):
+    """Simula STOP7 pre-resume: artefato/*.npz + checkpoint_full.jsonl
+    (com linha duplicada identica, como rerun que anexava), sem
+    manifesto nem hidden. Devolve (resume_dir, jsonl, hashes_prontos)."""
+    rd = os.path.join(d, "ckpt")
+    jsonl = os.path.join(d, "checkpoint_full.jsonl")
+    parcial = _mini_full(_args_full(rd, stop_after=0, checkpoint=jsonl,
+                                    calib_rows=calib_rows))
+    assert parcial["checkpoint"]["next_layer"] == 1
+    os.remove(os.path.join(rd, "manifesto.json"))
+    os.remove(os.path.join(rd, "hidden_next01.npz"))
+    linhas = open(jsonl).read().strip().splitlines()
+    assert len(linhas) == 1
+    with open(jsonl, "a") as f:      # duplicata identica nao pode duplicar
+        f.write(linhas[0] + "\n")
+    # parcial nao-commitado da camada seguinte (crash no meio dela)
+    import shutil
+    shutil.copyfile(os.path.join(rd, "artefato", "layer00_q_proj.npz"),
+                    os.path.join(rd, "artefato", "layer01_q_proj.npz"))
+    prontos = {fn: g._sha256_file(os.path.join(rd, "artefato", fn))
+               for fn in os.listdir(os.path.join(rd, "artefato"))
+               if fn == "embed.npz" or fn.startswith("layer00_")}
+    return rd, jsonl, prontos
+
+
+def test_checkpoint_legado_sem_manifesto_importa_igual_continuo():
+    continuo = _mini_full(_args_full(calib_rows=64))
+    with tempfile.TemporaryDirectory() as d:
+        rd, jsonl, prontos = _legado_sem_manifesto(d)
+        retomado = _mini_full(_args_full(rd, checkpoint=jsonl,
+                                         import_legacy=True,
+                                         calib_rows=64))
+        assert retomado["status"] == "COMPLETO"
+        assert retomado["checkpoint"]["retomado_de_camada"] == 1
+        assert retomado["final_go"] is False
+        # pesos prontos preservados byte a byte (nao requantizou camada 0)
+        for fn, h in prontos.items():
+            assert g._sha256_file(os.path.join(rd, "artefato", fn)) == h, fn
+        man = json.load(open(os.path.join(rd, "manifesto.json")))
+        assert man["schema"].endswith("/v2") and man["next_layer"] == 2
+        assert man["arquivos_sha256"]["layer00_q_proj.npz"] == \
+            prontos["layer00_q_proj.npz"]
+        # jsonl espelho sem duplicar: 1 linha por camada
+        linhas = [json.loads(x) for x in open(jsonl) if x.strip()]
+        assert [r["camada"] for r in linhas] == [0, 1]
+        # fingerprint diferente depois do import recusa (manifesto existe)
+        try:
+            _mini_full(_args_full(rd, seed=sc.SEED_DEFAULT + 1,
+                                  checkpoint=jsonl, calib_rows=64))
+        except SystemExit as e:
+            assert "fingerprint" in str(e)
+        else:
+            raise AssertionError("seed diferente apos import nao recusou")
+    # resume real de pesos: identico ao continuo (hidden reconstruido
+    # dos artefatos + replay do RNG de subamostra, calib_rows=64<128)
+    assert retomado["ppl_bf16"] == continuo["ppl_bf16"]
+    assert retomado["ppl_quantizado"] == continuo["ppl_quantizado"]
+    assert retomado["artefato_bytes_somados_matrizes"] == \
+        continuo["artefato_bytes_somados_matrizes"]
+    assert [c["proxy_mediano"] for c in retomado["camadas"]] == \
+        [c["proxy_mediano"] for c in continuo["camadas"]]
+
+
+def test_checkpoint_legado_sem_flag_recusa_sem_sobrescrever():
+    with tempfile.TemporaryDirectory() as d:
+        rd, jsonl, prontos = _legado_sem_manifesto(d)
+        antes = open(jsonl, "rb").read()
+        try:
+            _mini_full(_args_full(rd, checkpoint=jsonl, calib_rows=64))
+        except SystemExit as e:
+            assert "import-legacy" in str(e), e
+        else:
+            raise AssertionError("legado sem flag nao recusou")
+        assert open(jsonl, "rb").read() == antes       # nada truncado
+        assert not os.path.exists(os.path.join(rd, "manifesto.json"))
+        for fn, h in prontos.items():
+            assert g._sha256_file(os.path.join(rd, "artefato", fn)) == h
+
+
+def test_checkpoint_manifesto_sem_hidden_reconstroi():
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        os.remove(os.path.join(rd, "hidden_next01.npz"))
+        retomado = _mini_full(_args_full(rd))
+        assert retomado["status"] == "COMPLETO"
+        assert retomado["checkpoint"]["retomado_de_camada"] == 1
+        man = json.load(open(os.path.join(rd, "manifesto.json")))
+        assert man["schema"].endswith("/v2") and man["next_layer"] == 2
+        assert os.path.exists(os.path.join(rd, man["hidden_file"]))
+
+
+def test_checkpoint_hashchain_ignora_parcial_nao_commitado():
+    # artefato parcial de camada >= next_layer nao entra no hash-chain
+    # nem trava o resume ao ser sobrescrito na refacao da camada
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        man = json.load(open(os.path.join(rd, "manifesto.json")))
+        assert not any(k.startswith("layer01_")
+                       for k in man["arquivos_sha256"])
+        parcial = os.path.join(rd, "artefato", "layer01_q_proj.npz")
+        with open(parcial, "wb") as f:
+            f.write(b"parcial de crash, sera refeito")
+        retomado = _mini_full(_args_full(rd))
+        assert retomado["status"] == "COMPLETO"
 
 
 if __name__ == "__main__":
