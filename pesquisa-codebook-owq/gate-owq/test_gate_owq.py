@@ -181,6 +181,45 @@ def test_checkpoint_fingerprint_diferente_recusa_resume():
             raise AssertionError("resume com seed diferente nao recusou")
 
 
+def test_checkpoint_hashchain_tamper_recusa_e_v1_legado_sobe():
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        man_p = os.path.join(rd, "manifesto.json")
+        man = json.load(open(man_p))
+        assert man["schema"].endswith("/v2")
+        assert man["integridade"] == "hash_chain_sha256"
+        assert man["assinatura_pq"] == "nao_assinado"
+        assert "hidden_next01.npz" in man["arquivos_sha256"]
+        assert any(k.startswith("layer00_") for k in man["arquivos_sha256"])
+        # artefato trocado (1 byte) -> resume recusa por hash
+        art = os.path.join(rd, "artefato", "layer00_q_proj.npz")
+        dados = bytearray(open(art, "rb").read()); dados[-1] ^= 1
+        open(art, "wb").write(dados)
+        try:
+            _mini_full(_args_full(rd))
+        except SystemExit as e:
+            assert "hash" in str(e), e
+        else:
+            raise AssertionError("artefato trocado nao recusou resume")
+    # v1 legado sem hashes (STOP7): aceito e sobe p/ v2 no commit
+    with tempfile.TemporaryDirectory() as d:
+        rd = os.path.join(d, "ckpt")
+        _mini_full(_args_full(rd, stop_after=0))
+        man_p = os.path.join(rd, "manifesto.json")
+        man = json.load(open(man_p))
+        for k in ("arquivos_sha256", "manifesto_sha256", "integridade",
+                  "assinatura_pq"):
+            man.pop(k, None)
+        man["schema"] = "hpsi_gate_owq_checkpoint/v1"
+        json.dump(man, open(man_p, "w"))
+        retomado = _mini_full(_args_full(rd))
+        assert retomado["status"] == "COMPLETO"
+        man2 = json.load(open(man_p))
+        assert man2["schema"].endswith("/v2")
+        assert man2["arquivos_sha256"]
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

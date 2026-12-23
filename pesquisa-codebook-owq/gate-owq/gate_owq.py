@@ -426,6 +426,20 @@ def _sha256_ids(ids):
     return hashlib.sha256(np.asarray(ids, np.int64).tobytes()).hexdigest()
 
 
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for bloco in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloco)
+    return h.hexdigest()
+
+
+def _manifesto_hash(m):
+    corpo = {k: v for k, v in m.items() if k != "manifesto_sha256"}
+    return hashlib.sha256(json.dumps(
+        corpo, sort_keys=True, default=str).encode()).hexdigest()
+
+
 def _fingerprint(args, embed_shape, n_layers, calib_ids, eval_ids):
     """Identidade da corrida: resume com config/ids diferentes recusa
     (misturar camadas de corridas distintas invalidaria o gate)."""
@@ -491,6 +505,18 @@ class _Checkpoint:
             raise SystemExit("resume recusado: manifesto aponta camada "
                              f"{m['next_layer']} mas faltam artefatos "
                              f"{faltam[:5]} em {self.art_dir}")
+        hashes = m.get("arquivos_sha256")
+        if hashes is None:
+            return  # v1 legado (STOP7 vivo): aceito 1x, commit sobe p/ v2
+        if _manifesto_hash(m) != m.get("manifesto_sha256"):
+            raise SystemExit("resume recusado: manifesto adulterado "
+                             "(manifesto_sha256 diverge)")
+        for nome, esperado in sorted(hashes.items()):
+            base = self.dir if nome.startswith("hidden_") else self.art_dir
+            p = os.path.join(base, nome)
+            if not os.path.exists(p) or _sha256_file(p) != esperado:
+                raise SystemExit(f"resume recusado: {nome} diverge do "
+                                 "hash do manifesto (trocado/corrompido)")
 
     def commit(self, stage, next_layer, ppl_base, ntok, bytes_disco,
                layer_rows, rng, tempo_acumulado_s, sessoes,
@@ -508,7 +534,7 @@ class _Checkpoint:
             _atomic_replace(tmp, os.path.join(self.dir, hidden_fn))
         old_hidden = (self.manifest or {}).get("hidden_file")
         self.manifest = {
-            "schema": "hpsi_gate_owq_checkpoint/v1", "stage": stage,
+            "schema": "hpsi_gate_owq_checkpoint/v2", "stage": stage,
             "config": self.cfg, "next_layer": next_layer,
             "ppl_bf16": ppl_base, "eval_tokens_ppl": ntok,
             "artefato_bytes_somados_matrizes": bytes_disco,
@@ -517,6 +543,20 @@ class _Checkpoint:
             "tempo_acumulado_s": round(tempo_acumulado_s, 1),
             "sessoes": sessoes, "hidden_file": hidden_fn,
             "final_go": False}
+        # Hash-chain: bytes de artefato/hidden vinculados ao manifesto
+        # (antes so fingerprint de config + existencia). Custo: reler os
+        # arquivos a cada commit; assinatura ML-DSA (hpsi/provenance.py)
+        # e fatia seguinte, ausencia explicita, nunca fingida.
+        arquivos = {nome: _sha256_file(os.path.join(self.art_dir, nome))
+                    for nome in sorted(os.listdir(self.art_dir))
+                    if nome.endswith(".npz")}
+        if hidden_fn:
+            arquivos[hidden_fn] = _sha256_file(
+                os.path.join(self.dir, hidden_fn))
+        self.manifest["arquivos_sha256"] = arquivos
+        self.manifest["integridade"] = "hash_chain_sha256"
+        self.manifest["assinatura_pq"] = "nao_assinado"
+        self.manifest["manifesto_sha256"] = _manifesto_hash(self.manifest)
         _atomic_json(self.manifest_path, self.manifest)
         if old_hidden and old_hidden != hidden_fn:
             try:
