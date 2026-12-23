@@ -1,0 +1,36 @@
+{
+ "rht_inverse_max_err": 9.313225746154785e-09,
+ "hessian_objective_rel_err": 6.957306281285702e-08,
+ "proxy_ldlq_rht": 0.0012624839636140588,
+ "proxy_rtn_rht": 0.0106244251869692,
+ "proxy_rtn_sem_rotacao": 0.010116359329678845,
+ "ganho_ldlq_vs_rtn_rht_x": 8.415493181042168,
+ "damp_used": 0.01,
+ "pack_bytes": 131072,
+ "accounting": {
+  "Qwen/Qwen2.5-14B": {
+   "params": 14770033664,
+   "quant_params": 14769192960,
+   "nonq_params": 840704,
+   "artifact_bytes": 7617328746,
+   "bpw": 4.1258287796953255,
+   "compression_vs_bf16": 3.8780087236634015
+  },
+  "meta-llama/Llama-3.1-8B": {
+   "params": 8030261248,
+   "quant_params": 8029995008,
+   "nonq_params": 266240,
+   "artifact_bytes": 4141162440,
+   "bpw": 4.125556877523893,
+   "compression_vs_bf16": 3.8782643107330026
+  },
+  "meta-llama/Llama-2-13b-hf": {
+   "params": 13015864320,
+   "quant_params": 13015449600,
+   "nonq_params": 414720,
+   "artifact_bytes": 6712153536,
+   "bpw": 4.125521514963057,
+   "compression_vs_bf16": 3.8782975538895657
+  }
+ }
+}
