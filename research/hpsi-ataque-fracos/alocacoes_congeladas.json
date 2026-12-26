@@ -1,0 +1,14647 @@
+{
+ "gate": {
+  "compressao_total_min_x": 3.5,
+  "alvo_desenho_x": 3.55,
+  "dppl_max_pct": 5.0
+ },
+ "cenarios": {
+  "S0_CAL": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     }
+    ],
+    "embed": {
+     "bits": 4,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 413614080
+    },
+    "lm_head": {
+     "bits": 4,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 413614080
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 7852091392,
+    "compressao_total": 3.7620636150639446,
+    "bpw_total_equivalente": 4.252984967062564,
+    "margem_bytes_vs_gate": 587927844,
+    "margem_bytes_vs_alvo": 469054334,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": true,
+    "gate_up_min_bits": 4
+   },
+   "embed": [
+    4,
+    128
+   ],
+   "lm_head": [
+    4,
+    128
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     4,
+     128
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     4,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     128
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     4,
+     128
+    ],
+    "L1_down_proj": [
+     4,
+     128
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     4,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     128
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     4,
+     128
+    ],
+    "L2_down_proj": [
+     4,
+     128
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     4,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     128
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     4,
+     128
+    ],
+    "L3_down_proj": [
+     4,
+     128
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     4,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     128
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     4,
+     128
+    ],
+    "L4_down_proj": [
+     4,
+     128
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     4,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     4,
+     128
+    ],
+    "L5_down_proj": [
+     4,
+     128
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     4,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     4,
+     128
+    ],
+    "L6_down_proj": [
+     4,
+     128
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     4,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     4,
+     128
+    ],
+    "L7_down_proj": [
+     4,
+     128
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     4,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     4,
+     128
+    ],
+    "L8_down_proj": [
+     4,
+     128
+    ],
+    "L8_gate_proj": [
+     4,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     4,
+     128
+    ],
+    "L8_v_proj": [
+     4,
+     128
+    ],
+    "L9_down_proj": [
+     4,
+     128
+    ],
+    "L9_gate_proj": [
+     4,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     4,
+     128
+    ],
+    "L9_v_proj": [
+     4,
+     128
+    ],
+    "L10_down_proj": [
+     4,
+     128
+    ],
+    "L10_gate_proj": [
+     4,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     4,
+     128
+    ],
+    "L10_v_proj": [
+     4,
+     128
+    ],
+    "L11_down_proj": [
+     4,
+     128
+    ],
+    "L11_gate_proj": [
+     4,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     4,
+     128
+    ],
+    "L11_v_proj": [
+     4,
+     128
+    ],
+    "L12_down_proj": [
+     4,
+     128
+    ],
+    "L12_gate_proj": [
+     4,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     4,
+     128
+    ],
+    "L12_v_proj": [
+     4,
+     128
+    ],
+    "L13_down_proj": [
+     4,
+     128
+    ],
+    "L13_gate_proj": [
+     4,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     4,
+     128
+    ],
+    "L13_v_proj": [
+     4,
+     128
+    ],
+    "L14_down_proj": [
+     4,
+     128
+    ],
+    "L14_gate_proj": [
+     4,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     4,
+     128
+    ],
+    "L14_v_proj": [
+     4,
+     128
+    ],
+    "L15_down_proj": [
+     4,
+     128
+    ],
+    "L15_gate_proj": [
+     4,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     4,
+     128
+    ],
+    "L15_v_proj": [
+     4,
+     128
+    ],
+    "L16_down_proj": [
+     4,
+     128
+    ],
+    "L16_gate_proj": [
+     4,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     4,
+     128
+    ],
+    "L16_v_proj": [
+     4,
+     128
+    ],
+    "L17_down_proj": [
+     4,
+     128
+    ],
+    "L17_gate_proj": [
+     4,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     4,
+     128
+    ],
+    "L17_v_proj": [
+     4,
+     128
+    ],
+    "L18_down_proj": [
+     4,
+     128
+    ],
+    "L18_gate_proj": [
+     4,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     4,
+     128
+    ],
+    "L18_v_proj": [
+     4,
+     128
+    ],
+    "L19_down_proj": [
+     4,
+     128
+    ],
+    "L19_gate_proj": [
+     4,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     4,
+     128
+    ],
+    "L19_v_proj": [
+     4,
+     128
+    ],
+    "L20_down_proj": [
+     4,
+     128
+    ],
+    "L20_gate_proj": [
+     4,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     4,
+     128
+    ],
+    "L20_v_proj": [
+     4,
+     128
+    ],
+    "L21_down_proj": [
+     4,
+     128
+    ],
+    "L21_gate_proj": [
+     4,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     4,
+     128
+    ],
+    "L21_v_proj": [
+     4,
+     128
+    ],
+    "L22_down_proj": [
+     4,
+     128
+    ],
+    "L22_gate_proj": [
+     4,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     4,
+     128
+    ],
+    "L22_v_proj": [
+     4,
+     128
+    ],
+    "L23_down_proj": [
+     4,
+     128
+    ],
+    "L23_gate_proj": [
+     4,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     4,
+     128
+    ],
+    "L23_v_proj": [
+     4,
+     128
+    ],
+    "L24_down_proj": [
+     4,
+     128
+    ],
+    "L24_gate_proj": [
+     4,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     4,
+     128
+    ],
+    "L24_v_proj": [
+     4,
+     128
+    ],
+    "L25_down_proj": [
+     4,
+     128
+    ],
+    "L25_gate_proj": [
+     4,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     4,
+     128
+    ],
+    "L25_v_proj": [
+     4,
+     128
+    ],
+    "L26_down_proj": [
+     4,
+     128
+    ],
+    "L26_gate_proj": [
+     4,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     4,
+     128
+    ],
+    "L26_v_proj": [
+     4,
+     128
+    ],
+    "L27_down_proj": [
+     4,
+     128
+    ],
+    "L27_gate_proj": [
+     4,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     4,
+     128
+    ],
+    "L27_v_proj": [
+     4,
+     128
+    ],
+    "L28_down_proj": [
+     4,
+     128
+    ],
+    "L28_gate_proj": [
+     4,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     4,
+     128
+    ],
+    "L28_v_proj": [
+     4,
+     128
+    ],
+    "L29_down_proj": [
+     4,
+     128
+    ],
+    "L29_gate_proj": [
+     4,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     4,
+     128
+    ],
+    "L29_v_proj": [
+     4,
+     128
+    ],
+    "L30_down_proj": [
+     4,
+     128
+    ],
+    "L30_gate_proj": [
+     4,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     4,
+     128
+    ],
+    "L30_v_proj": [
+     4,
+     128
+    ],
+    "L31_down_proj": [
+     4,
+     128
+    ],
+    "L31_gate_proj": [
+     4,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     4,
+     128
+    ],
+    "L31_v_proj": [
+     4,
+     128
+    ],
+    "L32_down_proj": [
+     4,
+     128
+    ],
+    "L32_gate_proj": [
+     4,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     4,
+     128
+    ],
+    "L32_v_proj": [
+     4,
+     128
+    ],
+    "L33_down_proj": [
+     4,
+     128
+    ],
+    "L33_gate_proj": [
+     4,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     4,
+     128
+    ],
+    "L33_v_proj": [
+     4,
+     128
+    ],
+    "L34_down_proj": [
+     4,
+     128
+    ],
+    "L34_gate_proj": [
+     4,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     4,
+     128
+    ],
+    "L34_v_proj": [
+     4,
+     128
+    ],
+    "L35_down_proj": [
+     4,
+     128
+    ],
+    "L35_gate_proj": [
+     4,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     4,
+     128
+    ],
+    "L35_v_proj": [
+     4,
+     128
+    ],
+    "L36_down_proj": [
+     4,
+     128
+    ],
+    "L36_gate_proj": [
+     4,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     4,
+     128
+    ],
+    "L36_v_proj": [
+     4,
+     128
+    ],
+    "L37_down_proj": [
+     4,
+     128
+    ],
+    "L37_gate_proj": [
+     4,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     4,
+     128
+    ],
+    "L37_v_proj": [
+     4,
+     128
+    ],
+    "L38_down_proj": [
+     4,
+     128
+    ],
+    "L38_gate_proj": [
+     4,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     4,
+     128
+    ],
+    "L38_v_proj": [
+     4,
+     128
+    ],
+    "L39_down_proj": [
+     4,
+     128
+    ],
+    "L39_gate_proj": [
+     4,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     4,
+     128
+    ],
+    "L39_v_proj": [
+     4,
+     128
+    ],
+    "L40_down_proj": [
+     4,
+     128
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     4,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     4,
+     128
+    ],
+    "L41_down_proj": [
+     4,
+     128
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     4,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     4,
+     128
+    ],
+    "L42_down_proj": [
+     4,
+     128
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     4,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     4,
+     128
+    ],
+    "L43_down_proj": [
+     4,
+     128
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     4,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     4,
+     128
+    ],
+    "L44_down_proj": [
+     4,
+     128
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     4,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     128
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     4,
+     128
+    ],
+    "L45_down_proj": [
+     4,
+     128
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     4,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     128
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     4,
+     128
+    ],
+    "L46_down_proj": [
+     4,
+     128
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     4,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     128
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     4,
+     128
+    ],
+    "L47_down_proj": [
+     4,
+     128
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     4,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     128
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     4,
+     128
+    ]
+   },
+   "rodavel": true
+  },
+  "S1_DOWN5": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 5,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 2229534720,
+      "bpw": 5.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 8,
+      "params": 209715200,
+      "bytes": 117964800,
+      "bpw": 4.5
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 40,
+      "params": 1048576000,
+      "bytes": 557056000,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 5,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 165150720,
+      "bpw": 5.25
+     }
+    ],
+    "embed": {
+     "bits": 4,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 413614080
+    },
+    "lm_head": {
+     "bits": 4,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 413614080
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 8314775552,
+    "compressao_total": 3.5527197509131274,
+    "bpw_total_equivalente": 4.503591930066436,
+    "margem_bytes_vs_gate": 125243684,
+    "margem_bytes_vs_alvo": 6370174,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": true,
+    "gate_up_min_bits": 4
+   },
+   "embed": [
+    4,
+    128
+   ],
+   "lm_head": [
+    4,
+    128
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     5,
+     128
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     4,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     64
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     5,
+     128
+    ],
+    "L1_down_proj": [
+     5,
+     128
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     4,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     64
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     5,
+     128
+    ],
+    "L2_down_proj": [
+     5,
+     128
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     4,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     64
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     5,
+     128
+    ],
+    "L3_down_proj": [
+     5,
+     128
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     4,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     64
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     5,
+     128
+    ],
+    "L4_down_proj": [
+     5,
+     128
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     4,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     5,
+     128
+    ],
+    "L5_down_proj": [
+     5,
+     128
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     4,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     5,
+     128
+    ],
+    "L6_down_proj": [
+     5,
+     128
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     4,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     5,
+     128
+    ],
+    "L7_down_proj": [
+     5,
+     128
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     4,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     5,
+     128
+    ],
+    "L8_down_proj": [
+     5,
+     128
+    ],
+    "L8_gate_proj": [
+     4,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     4,
+     128
+    ],
+    "L8_v_proj": [
+     5,
+     128
+    ],
+    "L9_down_proj": [
+     5,
+     128
+    ],
+    "L9_gate_proj": [
+     4,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     4,
+     128
+    ],
+    "L9_v_proj": [
+     5,
+     128
+    ],
+    "L10_down_proj": [
+     5,
+     128
+    ],
+    "L10_gate_proj": [
+     4,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     4,
+     128
+    ],
+    "L10_v_proj": [
+     5,
+     128
+    ],
+    "L11_down_proj": [
+     5,
+     128
+    ],
+    "L11_gate_proj": [
+     4,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     4,
+     128
+    ],
+    "L11_v_proj": [
+     5,
+     128
+    ],
+    "L12_down_proj": [
+     5,
+     128
+    ],
+    "L12_gate_proj": [
+     4,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     4,
+     128
+    ],
+    "L12_v_proj": [
+     5,
+     128
+    ],
+    "L13_down_proj": [
+     5,
+     128
+    ],
+    "L13_gate_proj": [
+     4,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     4,
+     128
+    ],
+    "L13_v_proj": [
+     5,
+     128
+    ],
+    "L14_down_proj": [
+     5,
+     128
+    ],
+    "L14_gate_proj": [
+     4,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     4,
+     128
+    ],
+    "L14_v_proj": [
+     5,
+     128
+    ],
+    "L15_down_proj": [
+     5,
+     128
+    ],
+    "L15_gate_proj": [
+     4,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     4,
+     128
+    ],
+    "L15_v_proj": [
+     5,
+     128
+    ],
+    "L16_down_proj": [
+     5,
+     128
+    ],
+    "L16_gate_proj": [
+     4,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     4,
+     128
+    ],
+    "L16_v_proj": [
+     5,
+     128
+    ],
+    "L17_down_proj": [
+     5,
+     128
+    ],
+    "L17_gate_proj": [
+     4,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     4,
+     128
+    ],
+    "L17_v_proj": [
+     5,
+     128
+    ],
+    "L18_down_proj": [
+     5,
+     128
+    ],
+    "L18_gate_proj": [
+     4,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     4,
+     128
+    ],
+    "L18_v_proj": [
+     5,
+     128
+    ],
+    "L19_down_proj": [
+     5,
+     128
+    ],
+    "L19_gate_proj": [
+     4,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     4,
+     128
+    ],
+    "L19_v_proj": [
+     5,
+     128
+    ],
+    "L20_down_proj": [
+     5,
+     128
+    ],
+    "L20_gate_proj": [
+     4,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     4,
+     128
+    ],
+    "L20_v_proj": [
+     5,
+     128
+    ],
+    "L21_down_proj": [
+     5,
+     128
+    ],
+    "L21_gate_proj": [
+     4,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     4,
+     128
+    ],
+    "L21_v_proj": [
+     5,
+     128
+    ],
+    "L22_down_proj": [
+     5,
+     128
+    ],
+    "L22_gate_proj": [
+     4,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     4,
+     128
+    ],
+    "L22_v_proj": [
+     5,
+     128
+    ],
+    "L23_down_proj": [
+     5,
+     128
+    ],
+    "L23_gate_proj": [
+     4,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     4,
+     128
+    ],
+    "L23_v_proj": [
+     5,
+     128
+    ],
+    "L24_down_proj": [
+     5,
+     128
+    ],
+    "L24_gate_proj": [
+     4,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     4,
+     128
+    ],
+    "L24_v_proj": [
+     5,
+     128
+    ],
+    "L25_down_proj": [
+     5,
+     128
+    ],
+    "L25_gate_proj": [
+     4,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     4,
+     128
+    ],
+    "L25_v_proj": [
+     5,
+     128
+    ],
+    "L26_down_proj": [
+     5,
+     128
+    ],
+    "L26_gate_proj": [
+     4,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     4,
+     128
+    ],
+    "L26_v_proj": [
+     5,
+     128
+    ],
+    "L27_down_proj": [
+     5,
+     128
+    ],
+    "L27_gate_proj": [
+     4,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     4,
+     128
+    ],
+    "L27_v_proj": [
+     5,
+     128
+    ],
+    "L28_down_proj": [
+     5,
+     128
+    ],
+    "L28_gate_proj": [
+     4,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     4,
+     128
+    ],
+    "L28_v_proj": [
+     5,
+     128
+    ],
+    "L29_down_proj": [
+     5,
+     128
+    ],
+    "L29_gate_proj": [
+     4,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     4,
+     128
+    ],
+    "L29_v_proj": [
+     5,
+     128
+    ],
+    "L30_down_proj": [
+     5,
+     128
+    ],
+    "L30_gate_proj": [
+     4,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     4,
+     128
+    ],
+    "L30_v_proj": [
+     5,
+     128
+    ],
+    "L31_down_proj": [
+     5,
+     128
+    ],
+    "L31_gate_proj": [
+     4,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     4,
+     128
+    ],
+    "L31_v_proj": [
+     5,
+     128
+    ],
+    "L32_down_proj": [
+     5,
+     128
+    ],
+    "L32_gate_proj": [
+     4,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     4,
+     128
+    ],
+    "L32_v_proj": [
+     5,
+     128
+    ],
+    "L33_down_proj": [
+     5,
+     128
+    ],
+    "L33_gate_proj": [
+     4,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     4,
+     128
+    ],
+    "L33_v_proj": [
+     5,
+     128
+    ],
+    "L34_down_proj": [
+     5,
+     128
+    ],
+    "L34_gate_proj": [
+     4,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     4,
+     128
+    ],
+    "L34_v_proj": [
+     5,
+     128
+    ],
+    "L35_down_proj": [
+     5,
+     128
+    ],
+    "L35_gate_proj": [
+     4,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     4,
+     128
+    ],
+    "L35_v_proj": [
+     5,
+     128
+    ],
+    "L36_down_proj": [
+     5,
+     128
+    ],
+    "L36_gate_proj": [
+     4,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     4,
+     128
+    ],
+    "L36_v_proj": [
+     5,
+     128
+    ],
+    "L37_down_proj": [
+     5,
+     128
+    ],
+    "L37_gate_proj": [
+     4,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     4,
+     128
+    ],
+    "L37_v_proj": [
+     5,
+     128
+    ],
+    "L38_down_proj": [
+     5,
+     128
+    ],
+    "L38_gate_proj": [
+     4,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     4,
+     128
+    ],
+    "L38_v_proj": [
+     5,
+     128
+    ],
+    "L39_down_proj": [
+     5,
+     128
+    ],
+    "L39_gate_proj": [
+     4,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     4,
+     128
+    ],
+    "L39_v_proj": [
+     5,
+     128
+    ],
+    "L40_down_proj": [
+     5,
+     128
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     4,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     5,
+     128
+    ],
+    "L41_down_proj": [
+     5,
+     128
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     4,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     5,
+     128
+    ],
+    "L42_down_proj": [
+     5,
+     128
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     4,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     5,
+     128
+    ],
+    "L43_down_proj": [
+     5,
+     128
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     4,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     5,
+     128
+    ],
+    "L44_down_proj": [
+     5,
+     128
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     4,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     64
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     5,
+     128
+    ],
+    "L45_down_proj": [
+     5,
+     128
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     4,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     64
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     5,
+     128
+    ],
+    "L46_down_proj": [
+     5,
+     128
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     4,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     64
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     5,
+     128
+    ],
+    "L47_down_proj": [
+     5,
+     128
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     4,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     64
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     5,
+     128
+    ]
+   },
+   "rodavel": true
+  },
+  "S2_BORDAS": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 32,
+      "params": 2264924160,
+      "bytes": 1274019840,
+      "bpw": 4.5
+     },
+     {
+      "componente": "down_proj",
+      "bits": 6,
+      "group": 128,
+      "camadas": 16,
+      "params": 1132462080,
+      "bytes": 884736000,
+      "bpw": 6.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 32,
+      "params": 838860800,
+      "bytes": 445644800,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 5,
+      "group": 128,
+      "camadas": 16,
+      "params": 419430400,
+      "bytes": 275251200,
+      "bpw": 5.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 8,
+      "params": 209715200,
+      "bytes": 117964800,
+      "bpw": 4.5
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 40,
+      "params": 1048576000,
+      "bytes": 557056000,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 5,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 165150720,
+      "bpw": 5.25
+     }
+    ],
+    "embed": {
+     "bits": 4,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 413614080
+    },
+    "lm_head": {
+     "bits": 4,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 413614080
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 8296425472,
+    "compressao_total": 3.5605776762168446,
+    "bpw_total_equivalente": 4.493652843715008,
+    "margem_bytes_vs_gate": 143593764,
+    "margem_bytes_vs_alvo": 24720254,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": true,
+    "gate_up_min_bits": 4
+   },
+   "embed": [
+    4,
+    128
+   ],
+   "lm_head": [
+    4,
+    128
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     6,
+     128
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     5,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     64
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     5,
+     128
+    ],
+    "L1_down_proj": [
+     6,
+     128
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     5,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     64
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     5,
+     128
+    ],
+    "L2_down_proj": [
+     6,
+     128
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     5,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     64
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     5,
+     128
+    ],
+    "L3_down_proj": [
+     6,
+     128
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     5,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     64
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     5,
+     128
+    ],
+    "L4_down_proj": [
+     6,
+     128
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     5,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     5,
+     128
+    ],
+    "L5_down_proj": [
+     6,
+     128
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     5,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     5,
+     128
+    ],
+    "L6_down_proj": [
+     6,
+     128
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     5,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     5,
+     128
+    ],
+    "L7_down_proj": [
+     6,
+     128
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     5,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     5,
+     128
+    ],
+    "L8_down_proj": [
+     4,
+     64
+    ],
+    "L8_gate_proj": [
+     4,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     4,
+     128
+    ],
+    "L8_v_proj": [
+     5,
+     128
+    ],
+    "L9_down_proj": [
+     4,
+     64
+    ],
+    "L9_gate_proj": [
+     4,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     4,
+     128
+    ],
+    "L9_v_proj": [
+     5,
+     128
+    ],
+    "L10_down_proj": [
+     4,
+     64
+    ],
+    "L10_gate_proj": [
+     4,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     4,
+     128
+    ],
+    "L10_v_proj": [
+     5,
+     128
+    ],
+    "L11_down_proj": [
+     4,
+     64
+    ],
+    "L11_gate_proj": [
+     4,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     4,
+     128
+    ],
+    "L11_v_proj": [
+     5,
+     128
+    ],
+    "L12_down_proj": [
+     4,
+     64
+    ],
+    "L12_gate_proj": [
+     4,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     4,
+     128
+    ],
+    "L12_v_proj": [
+     5,
+     128
+    ],
+    "L13_down_proj": [
+     4,
+     64
+    ],
+    "L13_gate_proj": [
+     4,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     4,
+     128
+    ],
+    "L13_v_proj": [
+     5,
+     128
+    ],
+    "L14_down_proj": [
+     4,
+     64
+    ],
+    "L14_gate_proj": [
+     4,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     4,
+     128
+    ],
+    "L14_v_proj": [
+     5,
+     128
+    ],
+    "L15_down_proj": [
+     4,
+     64
+    ],
+    "L15_gate_proj": [
+     4,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     4,
+     128
+    ],
+    "L15_v_proj": [
+     5,
+     128
+    ],
+    "L16_down_proj": [
+     4,
+     64
+    ],
+    "L16_gate_proj": [
+     4,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     4,
+     128
+    ],
+    "L16_v_proj": [
+     5,
+     128
+    ],
+    "L17_down_proj": [
+     4,
+     64
+    ],
+    "L17_gate_proj": [
+     4,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     4,
+     128
+    ],
+    "L17_v_proj": [
+     5,
+     128
+    ],
+    "L18_down_proj": [
+     4,
+     64
+    ],
+    "L18_gate_proj": [
+     4,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     4,
+     128
+    ],
+    "L18_v_proj": [
+     5,
+     128
+    ],
+    "L19_down_proj": [
+     4,
+     64
+    ],
+    "L19_gate_proj": [
+     4,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     4,
+     128
+    ],
+    "L19_v_proj": [
+     5,
+     128
+    ],
+    "L20_down_proj": [
+     4,
+     64
+    ],
+    "L20_gate_proj": [
+     4,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     4,
+     128
+    ],
+    "L20_v_proj": [
+     5,
+     128
+    ],
+    "L21_down_proj": [
+     4,
+     64
+    ],
+    "L21_gate_proj": [
+     4,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     4,
+     128
+    ],
+    "L21_v_proj": [
+     5,
+     128
+    ],
+    "L22_down_proj": [
+     4,
+     64
+    ],
+    "L22_gate_proj": [
+     4,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     4,
+     128
+    ],
+    "L22_v_proj": [
+     5,
+     128
+    ],
+    "L23_down_proj": [
+     4,
+     64
+    ],
+    "L23_gate_proj": [
+     4,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     4,
+     128
+    ],
+    "L23_v_proj": [
+     5,
+     128
+    ],
+    "L24_down_proj": [
+     4,
+     64
+    ],
+    "L24_gate_proj": [
+     4,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     4,
+     128
+    ],
+    "L24_v_proj": [
+     5,
+     128
+    ],
+    "L25_down_proj": [
+     4,
+     64
+    ],
+    "L25_gate_proj": [
+     4,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     4,
+     128
+    ],
+    "L25_v_proj": [
+     5,
+     128
+    ],
+    "L26_down_proj": [
+     4,
+     64
+    ],
+    "L26_gate_proj": [
+     4,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     4,
+     128
+    ],
+    "L26_v_proj": [
+     5,
+     128
+    ],
+    "L27_down_proj": [
+     4,
+     64
+    ],
+    "L27_gate_proj": [
+     4,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     4,
+     128
+    ],
+    "L27_v_proj": [
+     5,
+     128
+    ],
+    "L28_down_proj": [
+     4,
+     64
+    ],
+    "L28_gate_proj": [
+     4,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     4,
+     128
+    ],
+    "L28_v_proj": [
+     5,
+     128
+    ],
+    "L29_down_proj": [
+     4,
+     64
+    ],
+    "L29_gate_proj": [
+     4,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     4,
+     128
+    ],
+    "L29_v_proj": [
+     5,
+     128
+    ],
+    "L30_down_proj": [
+     4,
+     64
+    ],
+    "L30_gate_proj": [
+     4,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     4,
+     128
+    ],
+    "L30_v_proj": [
+     5,
+     128
+    ],
+    "L31_down_proj": [
+     4,
+     64
+    ],
+    "L31_gate_proj": [
+     4,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     4,
+     128
+    ],
+    "L31_v_proj": [
+     5,
+     128
+    ],
+    "L32_down_proj": [
+     4,
+     64
+    ],
+    "L32_gate_proj": [
+     4,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     4,
+     128
+    ],
+    "L32_v_proj": [
+     5,
+     128
+    ],
+    "L33_down_proj": [
+     4,
+     64
+    ],
+    "L33_gate_proj": [
+     4,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     4,
+     128
+    ],
+    "L33_v_proj": [
+     5,
+     128
+    ],
+    "L34_down_proj": [
+     4,
+     64
+    ],
+    "L34_gate_proj": [
+     4,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     4,
+     128
+    ],
+    "L34_v_proj": [
+     5,
+     128
+    ],
+    "L35_down_proj": [
+     4,
+     64
+    ],
+    "L35_gate_proj": [
+     4,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     4,
+     128
+    ],
+    "L35_v_proj": [
+     5,
+     128
+    ],
+    "L36_down_proj": [
+     4,
+     64
+    ],
+    "L36_gate_proj": [
+     4,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     4,
+     128
+    ],
+    "L36_v_proj": [
+     5,
+     128
+    ],
+    "L37_down_proj": [
+     4,
+     64
+    ],
+    "L37_gate_proj": [
+     4,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     4,
+     128
+    ],
+    "L37_v_proj": [
+     5,
+     128
+    ],
+    "L38_down_proj": [
+     4,
+     64
+    ],
+    "L38_gate_proj": [
+     4,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     4,
+     128
+    ],
+    "L38_v_proj": [
+     5,
+     128
+    ],
+    "L39_down_proj": [
+     4,
+     64
+    ],
+    "L39_gate_proj": [
+     4,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     4,
+     128
+    ],
+    "L39_v_proj": [
+     5,
+     128
+    ],
+    "L40_down_proj": [
+     6,
+     128
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     5,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     5,
+     128
+    ],
+    "L41_down_proj": [
+     6,
+     128
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     5,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     5,
+     128
+    ],
+    "L42_down_proj": [
+     6,
+     128
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     5,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     5,
+     128
+    ],
+    "L43_down_proj": [
+     6,
+     128
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     5,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     5,
+     128
+    ],
+    "L44_down_proj": [
+     6,
+     128
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     5,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     64
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     5,
+     128
+    ],
+    "L45_down_proj": [
+     6,
+     128
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     5,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     64
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     5,
+     128
+    ],
+    "L46_down_proj": [
+     6,
+     128
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     5,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     64
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     5,
+     128
+    ],
+    "L47_down_proj": [
+     6,
+     128
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     5,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     64
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     5,
+     128
+    ]
+   },
+   "rodavel": true
+  },
+  "S3_EMBED_LM": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1911029760,
+      "bpw": 4.5
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 6,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 196608000,
+      "bpw": 6.25
+     }
+    ],
+    "embed": {
+     "bits": 5,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 510935040
+    },
+    "lm_head": {
+     "bits": 6,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 608256000
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 8313137152,
+    "compressao_total": 3.5534199409777765,
+    "bpw_total_equivalente": 4.502704511642202,
+    "margem_bytes_vs_gate": 126882084,
+    "margem_bytes_vs_alvo": 8008574,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": true,
+    "gate_up_min_bits": 4
+   },
+   "embed": [
+    5,
+    128
+   ],
+   "lm_head": [
+    6,
+    128
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     4,
+     64
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     4,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     128
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     6,
+     128
+    ],
+    "L1_down_proj": [
+     4,
+     64
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     4,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     128
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     6,
+     128
+    ],
+    "L2_down_proj": [
+     4,
+     64
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     4,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     128
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     6,
+     128
+    ],
+    "L3_down_proj": [
+     4,
+     64
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     4,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     128
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     6,
+     128
+    ],
+    "L4_down_proj": [
+     4,
+     64
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     4,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     6,
+     128
+    ],
+    "L5_down_proj": [
+     4,
+     64
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     4,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     6,
+     128
+    ],
+    "L6_down_proj": [
+     4,
+     64
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     4,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     6,
+     128
+    ],
+    "L7_down_proj": [
+     4,
+     64
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     4,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     6,
+     128
+    ],
+    "L8_down_proj": [
+     4,
+     64
+    ],
+    "L8_gate_proj": [
+     4,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     4,
+     128
+    ],
+    "L8_v_proj": [
+     6,
+     128
+    ],
+    "L9_down_proj": [
+     4,
+     64
+    ],
+    "L9_gate_proj": [
+     4,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     4,
+     128
+    ],
+    "L9_v_proj": [
+     6,
+     128
+    ],
+    "L10_down_proj": [
+     4,
+     64
+    ],
+    "L10_gate_proj": [
+     4,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     4,
+     128
+    ],
+    "L10_v_proj": [
+     6,
+     128
+    ],
+    "L11_down_proj": [
+     4,
+     64
+    ],
+    "L11_gate_proj": [
+     4,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     4,
+     128
+    ],
+    "L11_v_proj": [
+     6,
+     128
+    ],
+    "L12_down_proj": [
+     4,
+     64
+    ],
+    "L12_gate_proj": [
+     4,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     4,
+     128
+    ],
+    "L12_v_proj": [
+     6,
+     128
+    ],
+    "L13_down_proj": [
+     4,
+     64
+    ],
+    "L13_gate_proj": [
+     4,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     4,
+     128
+    ],
+    "L13_v_proj": [
+     6,
+     128
+    ],
+    "L14_down_proj": [
+     4,
+     64
+    ],
+    "L14_gate_proj": [
+     4,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     4,
+     128
+    ],
+    "L14_v_proj": [
+     6,
+     128
+    ],
+    "L15_down_proj": [
+     4,
+     64
+    ],
+    "L15_gate_proj": [
+     4,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     4,
+     128
+    ],
+    "L15_v_proj": [
+     6,
+     128
+    ],
+    "L16_down_proj": [
+     4,
+     64
+    ],
+    "L16_gate_proj": [
+     4,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     4,
+     128
+    ],
+    "L16_v_proj": [
+     6,
+     128
+    ],
+    "L17_down_proj": [
+     4,
+     64
+    ],
+    "L17_gate_proj": [
+     4,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     4,
+     128
+    ],
+    "L17_v_proj": [
+     6,
+     128
+    ],
+    "L18_down_proj": [
+     4,
+     64
+    ],
+    "L18_gate_proj": [
+     4,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     4,
+     128
+    ],
+    "L18_v_proj": [
+     6,
+     128
+    ],
+    "L19_down_proj": [
+     4,
+     64
+    ],
+    "L19_gate_proj": [
+     4,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     4,
+     128
+    ],
+    "L19_v_proj": [
+     6,
+     128
+    ],
+    "L20_down_proj": [
+     4,
+     64
+    ],
+    "L20_gate_proj": [
+     4,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     4,
+     128
+    ],
+    "L20_v_proj": [
+     6,
+     128
+    ],
+    "L21_down_proj": [
+     4,
+     64
+    ],
+    "L21_gate_proj": [
+     4,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     4,
+     128
+    ],
+    "L21_v_proj": [
+     6,
+     128
+    ],
+    "L22_down_proj": [
+     4,
+     64
+    ],
+    "L22_gate_proj": [
+     4,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     4,
+     128
+    ],
+    "L22_v_proj": [
+     6,
+     128
+    ],
+    "L23_down_proj": [
+     4,
+     64
+    ],
+    "L23_gate_proj": [
+     4,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     4,
+     128
+    ],
+    "L23_v_proj": [
+     6,
+     128
+    ],
+    "L24_down_proj": [
+     4,
+     64
+    ],
+    "L24_gate_proj": [
+     4,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     4,
+     128
+    ],
+    "L24_v_proj": [
+     6,
+     128
+    ],
+    "L25_down_proj": [
+     4,
+     64
+    ],
+    "L25_gate_proj": [
+     4,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     4,
+     128
+    ],
+    "L25_v_proj": [
+     6,
+     128
+    ],
+    "L26_down_proj": [
+     4,
+     64
+    ],
+    "L26_gate_proj": [
+     4,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     4,
+     128
+    ],
+    "L26_v_proj": [
+     6,
+     128
+    ],
+    "L27_down_proj": [
+     4,
+     64
+    ],
+    "L27_gate_proj": [
+     4,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     4,
+     128
+    ],
+    "L27_v_proj": [
+     6,
+     128
+    ],
+    "L28_down_proj": [
+     4,
+     64
+    ],
+    "L28_gate_proj": [
+     4,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     4,
+     128
+    ],
+    "L28_v_proj": [
+     6,
+     128
+    ],
+    "L29_down_proj": [
+     4,
+     64
+    ],
+    "L29_gate_proj": [
+     4,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     4,
+     128
+    ],
+    "L29_v_proj": [
+     6,
+     128
+    ],
+    "L30_down_proj": [
+     4,
+     64
+    ],
+    "L30_gate_proj": [
+     4,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     4,
+     128
+    ],
+    "L30_v_proj": [
+     6,
+     128
+    ],
+    "L31_down_proj": [
+     4,
+     64
+    ],
+    "L31_gate_proj": [
+     4,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     4,
+     128
+    ],
+    "L31_v_proj": [
+     6,
+     128
+    ],
+    "L32_down_proj": [
+     4,
+     64
+    ],
+    "L32_gate_proj": [
+     4,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     4,
+     128
+    ],
+    "L32_v_proj": [
+     6,
+     128
+    ],
+    "L33_down_proj": [
+     4,
+     64
+    ],
+    "L33_gate_proj": [
+     4,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     4,
+     128
+    ],
+    "L33_v_proj": [
+     6,
+     128
+    ],
+    "L34_down_proj": [
+     4,
+     64
+    ],
+    "L34_gate_proj": [
+     4,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     4,
+     128
+    ],
+    "L34_v_proj": [
+     6,
+     128
+    ],
+    "L35_down_proj": [
+     4,
+     64
+    ],
+    "L35_gate_proj": [
+     4,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     4,
+     128
+    ],
+    "L35_v_proj": [
+     6,
+     128
+    ],
+    "L36_down_proj": [
+     4,
+     64
+    ],
+    "L36_gate_proj": [
+     4,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     4,
+     128
+    ],
+    "L36_v_proj": [
+     6,
+     128
+    ],
+    "L37_down_proj": [
+     4,
+     64
+    ],
+    "L37_gate_proj": [
+     4,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     4,
+     128
+    ],
+    "L37_v_proj": [
+     6,
+     128
+    ],
+    "L38_down_proj": [
+     4,
+     64
+    ],
+    "L38_gate_proj": [
+     4,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     4,
+     128
+    ],
+    "L38_v_proj": [
+     6,
+     128
+    ],
+    "L39_down_proj": [
+     4,
+     64
+    ],
+    "L39_gate_proj": [
+     4,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     4,
+     128
+    ],
+    "L39_v_proj": [
+     6,
+     128
+    ],
+    "L40_down_proj": [
+     4,
+     64
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     4,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     6,
+     128
+    ],
+    "L41_down_proj": [
+     4,
+     64
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     4,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     6,
+     128
+    ],
+    "L42_down_proj": [
+     4,
+     64
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     4,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     6,
+     128
+    ],
+    "L43_down_proj": [
+     4,
+     64
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     4,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     6,
+     128
+    ],
+    "L44_down_proj": [
+     4,
+     64
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     4,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     128
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     6,
+     128
+    ],
+    "L45_down_proj": [
+     4,
+     64
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     4,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     128
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     6,
+     128
+    ],
+    "L46_down_proj": [
+     4,
+     64
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     4,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     128
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     6,
+     128
+    ],
+    "L47_down_proj": [
+     4,
+     64
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     4,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     128
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     6,
+     128
+    ]
+   },
+   "rodavel": true
+  },
+  "S4_GRUPO64": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1911029760,
+      "bpw": 4.5
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1911029760,
+      "bpw": 4.5
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 141557760,
+      "bpw": 4.5
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 707788800,
+      "bpw": 4.5
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 707788800,
+      "bpw": 4.5
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1911029760,
+      "bpw": 4.5
+     },
+     {
+      "componente": "v_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 141557760,
+      "bpw": 4.5
+     }
+    ],
+    "embed": {
+     "bits": 4,
+     "group": 64,
+     "params": 778567680,
+     "bytes": 437944320
+    },
+    "lm_head": {
+     "bits": 4,
+     "group": 64,
+     "params": 778567680,
+     "bytes": 437944320
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 8313628672,
+    "compressao_total": 3.5532098549806386,
+    "bpw_total_equivalente": 4.5029707371694725,
+    "margem_bytes_vs_gate": 126390564,
+    "margem_bytes_vs_alvo": 7517054,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": true,
+    "gate_up_min_bits": 4
+   },
+   "embed": [
+    4,
+    64
+   ],
+   "lm_head": [
+    4,
+    64
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     4,
+     64
+    ],
+    "L0_gate_proj": [
+     4,
+     64
+    ],
+    "L0_k_proj": [
+     4,
+     64
+    ],
+    "L0_o_proj": [
+     4,
+     64
+    ],
+    "L0_q_proj": [
+     4,
+     64
+    ],
+    "L0_up_proj": [
+     4,
+     64
+    ],
+    "L0_v_proj": [
+     4,
+     64
+    ],
+    "L1_down_proj": [
+     4,
+     64
+    ],
+    "L1_gate_proj": [
+     4,
+     64
+    ],
+    "L1_k_proj": [
+     4,
+     64
+    ],
+    "L1_o_proj": [
+     4,
+     64
+    ],
+    "L1_q_proj": [
+     4,
+     64
+    ],
+    "L1_up_proj": [
+     4,
+     64
+    ],
+    "L1_v_proj": [
+     4,
+     64
+    ],
+    "L2_down_proj": [
+     4,
+     64
+    ],
+    "L2_gate_proj": [
+     4,
+     64
+    ],
+    "L2_k_proj": [
+     4,
+     64
+    ],
+    "L2_o_proj": [
+     4,
+     64
+    ],
+    "L2_q_proj": [
+     4,
+     64
+    ],
+    "L2_up_proj": [
+     4,
+     64
+    ],
+    "L2_v_proj": [
+     4,
+     64
+    ],
+    "L3_down_proj": [
+     4,
+     64
+    ],
+    "L3_gate_proj": [
+     4,
+     64
+    ],
+    "L3_k_proj": [
+     4,
+     64
+    ],
+    "L3_o_proj": [
+     4,
+     64
+    ],
+    "L3_q_proj": [
+     4,
+     64
+    ],
+    "L3_up_proj": [
+     4,
+     64
+    ],
+    "L3_v_proj": [
+     4,
+     64
+    ],
+    "L4_down_proj": [
+     4,
+     64
+    ],
+    "L4_gate_proj": [
+     4,
+     64
+    ],
+    "L4_k_proj": [
+     4,
+     64
+    ],
+    "L4_o_proj": [
+     4,
+     64
+    ],
+    "L4_q_proj": [
+     4,
+     64
+    ],
+    "L4_up_proj": [
+     4,
+     64
+    ],
+    "L4_v_proj": [
+     4,
+     64
+    ],
+    "L5_down_proj": [
+     4,
+     64
+    ],
+    "L5_gate_proj": [
+     4,
+     64
+    ],
+    "L5_k_proj": [
+     4,
+     64
+    ],
+    "L5_o_proj": [
+     4,
+     64
+    ],
+    "L5_q_proj": [
+     4,
+     64
+    ],
+    "L5_up_proj": [
+     4,
+     64
+    ],
+    "L5_v_proj": [
+     4,
+     64
+    ],
+    "L6_down_proj": [
+     4,
+     64
+    ],
+    "L6_gate_proj": [
+     4,
+     64
+    ],
+    "L6_k_proj": [
+     4,
+     64
+    ],
+    "L6_o_proj": [
+     4,
+     64
+    ],
+    "L6_q_proj": [
+     4,
+     64
+    ],
+    "L6_up_proj": [
+     4,
+     64
+    ],
+    "L6_v_proj": [
+     4,
+     64
+    ],
+    "L7_down_proj": [
+     4,
+     64
+    ],
+    "L7_gate_proj": [
+     4,
+     64
+    ],
+    "L7_k_proj": [
+     4,
+     64
+    ],
+    "L7_o_proj": [
+     4,
+     64
+    ],
+    "L7_q_proj": [
+     4,
+     64
+    ],
+    "L7_up_proj": [
+     4,
+     64
+    ],
+    "L7_v_proj": [
+     4,
+     64
+    ],
+    "L8_down_proj": [
+     4,
+     64
+    ],
+    "L8_gate_proj": [
+     4,
+     64
+    ],
+    "L8_k_proj": [
+     4,
+     64
+    ],
+    "L8_o_proj": [
+     4,
+     64
+    ],
+    "L8_q_proj": [
+     4,
+     64
+    ],
+    "L8_up_proj": [
+     4,
+     64
+    ],
+    "L8_v_proj": [
+     4,
+     64
+    ],
+    "L9_down_proj": [
+     4,
+     64
+    ],
+    "L9_gate_proj": [
+     4,
+     64
+    ],
+    "L9_k_proj": [
+     4,
+     64
+    ],
+    "L9_o_proj": [
+     4,
+     64
+    ],
+    "L9_q_proj": [
+     4,
+     64
+    ],
+    "L9_up_proj": [
+     4,
+     64
+    ],
+    "L9_v_proj": [
+     4,
+     64
+    ],
+    "L10_down_proj": [
+     4,
+     64
+    ],
+    "L10_gate_proj": [
+     4,
+     64
+    ],
+    "L10_k_proj": [
+     4,
+     64
+    ],
+    "L10_o_proj": [
+     4,
+     64
+    ],
+    "L10_q_proj": [
+     4,
+     64
+    ],
+    "L10_up_proj": [
+     4,
+     64
+    ],
+    "L10_v_proj": [
+     4,
+     64
+    ],
+    "L11_down_proj": [
+     4,
+     64
+    ],
+    "L11_gate_proj": [
+     4,
+     64
+    ],
+    "L11_k_proj": [
+     4,
+     64
+    ],
+    "L11_o_proj": [
+     4,
+     64
+    ],
+    "L11_q_proj": [
+     4,
+     64
+    ],
+    "L11_up_proj": [
+     4,
+     64
+    ],
+    "L11_v_proj": [
+     4,
+     64
+    ],
+    "L12_down_proj": [
+     4,
+     64
+    ],
+    "L12_gate_proj": [
+     4,
+     64
+    ],
+    "L12_k_proj": [
+     4,
+     64
+    ],
+    "L12_o_proj": [
+     4,
+     64
+    ],
+    "L12_q_proj": [
+     4,
+     64
+    ],
+    "L12_up_proj": [
+     4,
+     64
+    ],
+    "L12_v_proj": [
+     4,
+     64
+    ],
+    "L13_down_proj": [
+     4,
+     64
+    ],
+    "L13_gate_proj": [
+     4,
+     64
+    ],
+    "L13_k_proj": [
+     4,
+     64
+    ],
+    "L13_o_proj": [
+     4,
+     64
+    ],
+    "L13_q_proj": [
+     4,
+     64
+    ],
+    "L13_up_proj": [
+     4,
+     64
+    ],
+    "L13_v_proj": [
+     4,
+     64
+    ],
+    "L14_down_proj": [
+     4,
+     64
+    ],
+    "L14_gate_proj": [
+     4,
+     64
+    ],
+    "L14_k_proj": [
+     4,
+     64
+    ],
+    "L14_o_proj": [
+     4,
+     64
+    ],
+    "L14_q_proj": [
+     4,
+     64
+    ],
+    "L14_up_proj": [
+     4,
+     64
+    ],
+    "L14_v_proj": [
+     4,
+     64
+    ],
+    "L15_down_proj": [
+     4,
+     64
+    ],
+    "L15_gate_proj": [
+     4,
+     64
+    ],
+    "L15_k_proj": [
+     4,
+     64
+    ],
+    "L15_o_proj": [
+     4,
+     64
+    ],
+    "L15_q_proj": [
+     4,
+     64
+    ],
+    "L15_up_proj": [
+     4,
+     64
+    ],
+    "L15_v_proj": [
+     4,
+     64
+    ],
+    "L16_down_proj": [
+     4,
+     64
+    ],
+    "L16_gate_proj": [
+     4,
+     64
+    ],
+    "L16_k_proj": [
+     4,
+     64
+    ],
+    "L16_o_proj": [
+     4,
+     64
+    ],
+    "L16_q_proj": [
+     4,
+     64
+    ],
+    "L16_up_proj": [
+     4,
+     64
+    ],
+    "L16_v_proj": [
+     4,
+     64
+    ],
+    "L17_down_proj": [
+     4,
+     64
+    ],
+    "L17_gate_proj": [
+     4,
+     64
+    ],
+    "L17_k_proj": [
+     4,
+     64
+    ],
+    "L17_o_proj": [
+     4,
+     64
+    ],
+    "L17_q_proj": [
+     4,
+     64
+    ],
+    "L17_up_proj": [
+     4,
+     64
+    ],
+    "L17_v_proj": [
+     4,
+     64
+    ],
+    "L18_down_proj": [
+     4,
+     64
+    ],
+    "L18_gate_proj": [
+     4,
+     64
+    ],
+    "L18_k_proj": [
+     4,
+     64
+    ],
+    "L18_o_proj": [
+     4,
+     64
+    ],
+    "L18_q_proj": [
+     4,
+     64
+    ],
+    "L18_up_proj": [
+     4,
+     64
+    ],
+    "L18_v_proj": [
+     4,
+     64
+    ],
+    "L19_down_proj": [
+     4,
+     64
+    ],
+    "L19_gate_proj": [
+     4,
+     64
+    ],
+    "L19_k_proj": [
+     4,
+     64
+    ],
+    "L19_o_proj": [
+     4,
+     64
+    ],
+    "L19_q_proj": [
+     4,
+     64
+    ],
+    "L19_up_proj": [
+     4,
+     64
+    ],
+    "L19_v_proj": [
+     4,
+     64
+    ],
+    "L20_down_proj": [
+     4,
+     64
+    ],
+    "L20_gate_proj": [
+     4,
+     64
+    ],
+    "L20_k_proj": [
+     4,
+     64
+    ],
+    "L20_o_proj": [
+     4,
+     64
+    ],
+    "L20_q_proj": [
+     4,
+     64
+    ],
+    "L20_up_proj": [
+     4,
+     64
+    ],
+    "L20_v_proj": [
+     4,
+     64
+    ],
+    "L21_down_proj": [
+     4,
+     64
+    ],
+    "L21_gate_proj": [
+     4,
+     64
+    ],
+    "L21_k_proj": [
+     4,
+     64
+    ],
+    "L21_o_proj": [
+     4,
+     64
+    ],
+    "L21_q_proj": [
+     4,
+     64
+    ],
+    "L21_up_proj": [
+     4,
+     64
+    ],
+    "L21_v_proj": [
+     4,
+     64
+    ],
+    "L22_down_proj": [
+     4,
+     64
+    ],
+    "L22_gate_proj": [
+     4,
+     64
+    ],
+    "L22_k_proj": [
+     4,
+     64
+    ],
+    "L22_o_proj": [
+     4,
+     64
+    ],
+    "L22_q_proj": [
+     4,
+     64
+    ],
+    "L22_up_proj": [
+     4,
+     64
+    ],
+    "L22_v_proj": [
+     4,
+     64
+    ],
+    "L23_down_proj": [
+     4,
+     64
+    ],
+    "L23_gate_proj": [
+     4,
+     64
+    ],
+    "L23_k_proj": [
+     4,
+     64
+    ],
+    "L23_o_proj": [
+     4,
+     64
+    ],
+    "L23_q_proj": [
+     4,
+     64
+    ],
+    "L23_up_proj": [
+     4,
+     64
+    ],
+    "L23_v_proj": [
+     4,
+     64
+    ],
+    "L24_down_proj": [
+     4,
+     64
+    ],
+    "L24_gate_proj": [
+     4,
+     64
+    ],
+    "L24_k_proj": [
+     4,
+     64
+    ],
+    "L24_o_proj": [
+     4,
+     64
+    ],
+    "L24_q_proj": [
+     4,
+     64
+    ],
+    "L24_up_proj": [
+     4,
+     64
+    ],
+    "L24_v_proj": [
+     4,
+     64
+    ],
+    "L25_down_proj": [
+     4,
+     64
+    ],
+    "L25_gate_proj": [
+     4,
+     64
+    ],
+    "L25_k_proj": [
+     4,
+     64
+    ],
+    "L25_o_proj": [
+     4,
+     64
+    ],
+    "L25_q_proj": [
+     4,
+     64
+    ],
+    "L25_up_proj": [
+     4,
+     64
+    ],
+    "L25_v_proj": [
+     4,
+     64
+    ],
+    "L26_down_proj": [
+     4,
+     64
+    ],
+    "L26_gate_proj": [
+     4,
+     64
+    ],
+    "L26_k_proj": [
+     4,
+     64
+    ],
+    "L26_o_proj": [
+     4,
+     64
+    ],
+    "L26_q_proj": [
+     4,
+     64
+    ],
+    "L26_up_proj": [
+     4,
+     64
+    ],
+    "L26_v_proj": [
+     4,
+     64
+    ],
+    "L27_down_proj": [
+     4,
+     64
+    ],
+    "L27_gate_proj": [
+     4,
+     64
+    ],
+    "L27_k_proj": [
+     4,
+     64
+    ],
+    "L27_o_proj": [
+     4,
+     64
+    ],
+    "L27_q_proj": [
+     4,
+     64
+    ],
+    "L27_up_proj": [
+     4,
+     64
+    ],
+    "L27_v_proj": [
+     4,
+     64
+    ],
+    "L28_down_proj": [
+     4,
+     64
+    ],
+    "L28_gate_proj": [
+     4,
+     64
+    ],
+    "L28_k_proj": [
+     4,
+     64
+    ],
+    "L28_o_proj": [
+     4,
+     64
+    ],
+    "L28_q_proj": [
+     4,
+     64
+    ],
+    "L28_up_proj": [
+     4,
+     64
+    ],
+    "L28_v_proj": [
+     4,
+     64
+    ],
+    "L29_down_proj": [
+     4,
+     64
+    ],
+    "L29_gate_proj": [
+     4,
+     64
+    ],
+    "L29_k_proj": [
+     4,
+     64
+    ],
+    "L29_o_proj": [
+     4,
+     64
+    ],
+    "L29_q_proj": [
+     4,
+     64
+    ],
+    "L29_up_proj": [
+     4,
+     64
+    ],
+    "L29_v_proj": [
+     4,
+     64
+    ],
+    "L30_down_proj": [
+     4,
+     64
+    ],
+    "L30_gate_proj": [
+     4,
+     64
+    ],
+    "L30_k_proj": [
+     4,
+     64
+    ],
+    "L30_o_proj": [
+     4,
+     64
+    ],
+    "L30_q_proj": [
+     4,
+     64
+    ],
+    "L30_up_proj": [
+     4,
+     64
+    ],
+    "L30_v_proj": [
+     4,
+     64
+    ],
+    "L31_down_proj": [
+     4,
+     64
+    ],
+    "L31_gate_proj": [
+     4,
+     64
+    ],
+    "L31_k_proj": [
+     4,
+     64
+    ],
+    "L31_o_proj": [
+     4,
+     64
+    ],
+    "L31_q_proj": [
+     4,
+     64
+    ],
+    "L31_up_proj": [
+     4,
+     64
+    ],
+    "L31_v_proj": [
+     4,
+     64
+    ],
+    "L32_down_proj": [
+     4,
+     64
+    ],
+    "L32_gate_proj": [
+     4,
+     64
+    ],
+    "L32_k_proj": [
+     4,
+     64
+    ],
+    "L32_o_proj": [
+     4,
+     64
+    ],
+    "L32_q_proj": [
+     4,
+     64
+    ],
+    "L32_up_proj": [
+     4,
+     64
+    ],
+    "L32_v_proj": [
+     4,
+     64
+    ],
+    "L33_down_proj": [
+     4,
+     64
+    ],
+    "L33_gate_proj": [
+     4,
+     64
+    ],
+    "L33_k_proj": [
+     4,
+     64
+    ],
+    "L33_o_proj": [
+     4,
+     64
+    ],
+    "L33_q_proj": [
+     4,
+     64
+    ],
+    "L33_up_proj": [
+     4,
+     64
+    ],
+    "L33_v_proj": [
+     4,
+     64
+    ],
+    "L34_down_proj": [
+     4,
+     64
+    ],
+    "L34_gate_proj": [
+     4,
+     64
+    ],
+    "L34_k_proj": [
+     4,
+     64
+    ],
+    "L34_o_proj": [
+     4,
+     64
+    ],
+    "L34_q_proj": [
+     4,
+     64
+    ],
+    "L34_up_proj": [
+     4,
+     64
+    ],
+    "L34_v_proj": [
+     4,
+     64
+    ],
+    "L35_down_proj": [
+     4,
+     64
+    ],
+    "L35_gate_proj": [
+     4,
+     64
+    ],
+    "L35_k_proj": [
+     4,
+     64
+    ],
+    "L35_o_proj": [
+     4,
+     64
+    ],
+    "L35_q_proj": [
+     4,
+     64
+    ],
+    "L35_up_proj": [
+     4,
+     64
+    ],
+    "L35_v_proj": [
+     4,
+     64
+    ],
+    "L36_down_proj": [
+     4,
+     64
+    ],
+    "L36_gate_proj": [
+     4,
+     64
+    ],
+    "L36_k_proj": [
+     4,
+     64
+    ],
+    "L36_o_proj": [
+     4,
+     64
+    ],
+    "L36_q_proj": [
+     4,
+     64
+    ],
+    "L36_up_proj": [
+     4,
+     64
+    ],
+    "L36_v_proj": [
+     4,
+     64
+    ],
+    "L37_down_proj": [
+     4,
+     64
+    ],
+    "L37_gate_proj": [
+     4,
+     64
+    ],
+    "L37_k_proj": [
+     4,
+     64
+    ],
+    "L37_o_proj": [
+     4,
+     64
+    ],
+    "L37_q_proj": [
+     4,
+     64
+    ],
+    "L37_up_proj": [
+     4,
+     64
+    ],
+    "L37_v_proj": [
+     4,
+     64
+    ],
+    "L38_down_proj": [
+     4,
+     64
+    ],
+    "L38_gate_proj": [
+     4,
+     64
+    ],
+    "L38_k_proj": [
+     4,
+     64
+    ],
+    "L38_o_proj": [
+     4,
+     64
+    ],
+    "L38_q_proj": [
+     4,
+     64
+    ],
+    "L38_up_proj": [
+     4,
+     64
+    ],
+    "L38_v_proj": [
+     4,
+     64
+    ],
+    "L39_down_proj": [
+     4,
+     64
+    ],
+    "L39_gate_proj": [
+     4,
+     64
+    ],
+    "L39_k_proj": [
+     4,
+     64
+    ],
+    "L39_o_proj": [
+     4,
+     64
+    ],
+    "L39_q_proj": [
+     4,
+     64
+    ],
+    "L39_up_proj": [
+     4,
+     64
+    ],
+    "L39_v_proj": [
+     4,
+     64
+    ],
+    "L40_down_proj": [
+     4,
+     64
+    ],
+    "L40_gate_proj": [
+     4,
+     64
+    ],
+    "L40_k_proj": [
+     4,
+     64
+    ],
+    "L40_o_proj": [
+     4,
+     64
+    ],
+    "L40_q_proj": [
+     4,
+     64
+    ],
+    "L40_up_proj": [
+     4,
+     64
+    ],
+    "L40_v_proj": [
+     4,
+     64
+    ],
+    "L41_down_proj": [
+     4,
+     64
+    ],
+    "L41_gate_proj": [
+     4,
+     64
+    ],
+    "L41_k_proj": [
+     4,
+     64
+    ],
+    "L41_o_proj": [
+     4,
+     64
+    ],
+    "L41_q_proj": [
+     4,
+     64
+    ],
+    "L41_up_proj": [
+     4,
+     64
+    ],
+    "L41_v_proj": [
+     4,
+     64
+    ],
+    "L42_down_proj": [
+     4,
+     64
+    ],
+    "L42_gate_proj": [
+     4,
+     64
+    ],
+    "L42_k_proj": [
+     4,
+     64
+    ],
+    "L42_o_proj": [
+     4,
+     64
+    ],
+    "L42_q_proj": [
+     4,
+     64
+    ],
+    "L42_up_proj": [
+     4,
+     64
+    ],
+    "L42_v_proj": [
+     4,
+     64
+    ],
+    "L43_down_proj": [
+     4,
+     64
+    ],
+    "L43_gate_proj": [
+     4,
+     64
+    ],
+    "L43_k_proj": [
+     4,
+     64
+    ],
+    "L43_o_proj": [
+     4,
+     64
+    ],
+    "L43_q_proj": [
+     4,
+     64
+    ],
+    "L43_up_proj": [
+     4,
+     64
+    ],
+    "L43_v_proj": [
+     4,
+     64
+    ],
+    "L44_down_proj": [
+     4,
+     64
+    ],
+    "L44_gate_proj": [
+     4,
+     64
+    ],
+    "L44_k_proj": [
+     4,
+     64
+    ],
+    "L44_o_proj": [
+     4,
+     64
+    ],
+    "L44_q_proj": [
+     4,
+     64
+    ],
+    "L44_up_proj": [
+     4,
+     64
+    ],
+    "L44_v_proj": [
+     4,
+     64
+    ],
+    "L45_down_proj": [
+     4,
+     64
+    ],
+    "L45_gate_proj": [
+     4,
+     64
+    ],
+    "L45_k_proj": [
+     4,
+     64
+    ],
+    "L45_o_proj": [
+     4,
+     64
+    ],
+    "L45_q_proj": [
+     4,
+     64
+    ],
+    "L45_up_proj": [
+     4,
+     64
+    ],
+    "L45_v_proj": [
+     4,
+     64
+    ],
+    "L46_down_proj": [
+     4,
+     64
+    ],
+    "L46_gate_proj": [
+     4,
+     64
+    ],
+    "L46_k_proj": [
+     4,
+     64
+    ],
+    "L46_o_proj": [
+     4,
+     64
+    ],
+    "L46_q_proj": [
+     4,
+     64
+    ],
+    "L46_up_proj": [
+     4,
+     64
+    ],
+    "L46_v_proj": [
+     4,
+     64
+    ],
+    "L47_down_proj": [
+     4,
+     64
+    ],
+    "L47_gate_proj": [
+     4,
+     64
+    ],
+    "L47_k_proj": [
+     4,
+     64
+    ],
+    "L47_o_proj": [
+     4,
+     64
+    ],
+    "L47_q_proj": [
+     4,
+     64
+    ],
+    "L47_up_proj": [
+     4,
+     64
+    ],
+    "L47_v_proj": [
+     4,
+     64
+    ]
+   },
+   "rodavel": true
+  },
+  "S5_PATCH": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1911029760,
+      "bpw": 4.5
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 32,
+      "params": 838860800,
+      "bytes": 445644800,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 6,
+      "group": 128,
+      "camadas": 16,
+      "params": 419430400,
+      "bytes": 327680000,
+      "bpw": 6.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 8,
+      "params": 209715200,
+      "bytes": 117964800,
+      "bpw": 4.5
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 40,
+      "params": 1048576000,
+      "bytes": 557056000,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 6,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 196608000,
+      "bpw": 6.25
+     }
+    ],
+    "embed": {
+     "bits": 5,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 510935040
+    },
+    "lm_head": {
+     "bits": 4,
+     "group": 64,
+     "params": 778567680,
+     "bytes": 437944320
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 64,
+     "bytes": 31463424
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 8285700096,
+    "compressao_total": 3.565186645152743,
+    "bpw_total_equivalente": 4.487843580855362,
+    "margem_bytes_vs_gate": 154319140,
+    "margem_bytes_vs_alvo": 35445630,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": true,
+    "gate_up_min_bits": 4
+   },
+   "embed": [
+    5,
+    128
+   ],
+   "lm_head": [
+    4,
+    64
+   ],
+   "patch_down_colunas": 64,
+   "alocacao": {
+    "L0_down_proj": [
+     4,
+     64
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     6,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     64
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     6,
+     128
+    ],
+    "L1_down_proj": [
+     4,
+     64
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     6,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     64
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     6,
+     128
+    ],
+    "L2_down_proj": [
+     4,
+     64
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     6,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     64
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     6,
+     128
+    ],
+    "L3_down_proj": [
+     4,
+     64
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     6,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     64
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     6,
+     128
+    ],
+    "L4_down_proj": [
+     4,
+     64
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     6,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     6,
+     128
+    ],
+    "L5_down_proj": [
+     4,
+     64
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     6,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     6,
+     128
+    ],
+    "L6_down_proj": [
+     4,
+     64
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     6,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     6,
+     128
+    ],
+    "L7_down_proj": [
+     4,
+     64
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     6,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     6,
+     128
+    ],
+    "L8_down_proj": [
+     4,
+     64
+    ],
+    "L8_gate_proj": [
+     4,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     4,
+     128
+    ],
+    "L8_v_proj": [
+     6,
+     128
+    ],
+    "L9_down_proj": [
+     4,
+     64
+    ],
+    "L9_gate_proj": [
+     4,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     4,
+     128
+    ],
+    "L9_v_proj": [
+     6,
+     128
+    ],
+    "L10_down_proj": [
+     4,
+     64
+    ],
+    "L10_gate_proj": [
+     4,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     4,
+     128
+    ],
+    "L10_v_proj": [
+     6,
+     128
+    ],
+    "L11_down_proj": [
+     4,
+     64
+    ],
+    "L11_gate_proj": [
+     4,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     4,
+     128
+    ],
+    "L11_v_proj": [
+     6,
+     128
+    ],
+    "L12_down_proj": [
+     4,
+     64
+    ],
+    "L12_gate_proj": [
+     4,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     4,
+     128
+    ],
+    "L12_v_proj": [
+     6,
+     128
+    ],
+    "L13_down_proj": [
+     4,
+     64
+    ],
+    "L13_gate_proj": [
+     4,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     4,
+     128
+    ],
+    "L13_v_proj": [
+     6,
+     128
+    ],
+    "L14_down_proj": [
+     4,
+     64
+    ],
+    "L14_gate_proj": [
+     4,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     4,
+     128
+    ],
+    "L14_v_proj": [
+     6,
+     128
+    ],
+    "L15_down_proj": [
+     4,
+     64
+    ],
+    "L15_gate_proj": [
+     4,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     4,
+     128
+    ],
+    "L15_v_proj": [
+     6,
+     128
+    ],
+    "L16_down_proj": [
+     4,
+     64
+    ],
+    "L16_gate_proj": [
+     4,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     4,
+     128
+    ],
+    "L16_v_proj": [
+     6,
+     128
+    ],
+    "L17_down_proj": [
+     4,
+     64
+    ],
+    "L17_gate_proj": [
+     4,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     4,
+     128
+    ],
+    "L17_v_proj": [
+     6,
+     128
+    ],
+    "L18_down_proj": [
+     4,
+     64
+    ],
+    "L18_gate_proj": [
+     4,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     4,
+     128
+    ],
+    "L18_v_proj": [
+     6,
+     128
+    ],
+    "L19_down_proj": [
+     4,
+     64
+    ],
+    "L19_gate_proj": [
+     4,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     4,
+     128
+    ],
+    "L19_v_proj": [
+     6,
+     128
+    ],
+    "L20_down_proj": [
+     4,
+     64
+    ],
+    "L20_gate_proj": [
+     4,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     4,
+     128
+    ],
+    "L20_v_proj": [
+     6,
+     128
+    ],
+    "L21_down_proj": [
+     4,
+     64
+    ],
+    "L21_gate_proj": [
+     4,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     4,
+     128
+    ],
+    "L21_v_proj": [
+     6,
+     128
+    ],
+    "L22_down_proj": [
+     4,
+     64
+    ],
+    "L22_gate_proj": [
+     4,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     4,
+     128
+    ],
+    "L22_v_proj": [
+     6,
+     128
+    ],
+    "L23_down_proj": [
+     4,
+     64
+    ],
+    "L23_gate_proj": [
+     4,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     4,
+     128
+    ],
+    "L23_v_proj": [
+     6,
+     128
+    ],
+    "L24_down_proj": [
+     4,
+     64
+    ],
+    "L24_gate_proj": [
+     4,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     4,
+     128
+    ],
+    "L24_v_proj": [
+     6,
+     128
+    ],
+    "L25_down_proj": [
+     4,
+     64
+    ],
+    "L25_gate_proj": [
+     4,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     4,
+     128
+    ],
+    "L25_v_proj": [
+     6,
+     128
+    ],
+    "L26_down_proj": [
+     4,
+     64
+    ],
+    "L26_gate_proj": [
+     4,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     4,
+     128
+    ],
+    "L26_v_proj": [
+     6,
+     128
+    ],
+    "L27_down_proj": [
+     4,
+     64
+    ],
+    "L27_gate_proj": [
+     4,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     4,
+     128
+    ],
+    "L27_v_proj": [
+     6,
+     128
+    ],
+    "L28_down_proj": [
+     4,
+     64
+    ],
+    "L28_gate_proj": [
+     4,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     4,
+     128
+    ],
+    "L28_v_proj": [
+     6,
+     128
+    ],
+    "L29_down_proj": [
+     4,
+     64
+    ],
+    "L29_gate_proj": [
+     4,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     4,
+     128
+    ],
+    "L29_v_proj": [
+     6,
+     128
+    ],
+    "L30_down_proj": [
+     4,
+     64
+    ],
+    "L30_gate_proj": [
+     4,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     4,
+     128
+    ],
+    "L30_v_proj": [
+     6,
+     128
+    ],
+    "L31_down_proj": [
+     4,
+     64
+    ],
+    "L31_gate_proj": [
+     4,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     4,
+     128
+    ],
+    "L31_v_proj": [
+     6,
+     128
+    ],
+    "L32_down_proj": [
+     4,
+     64
+    ],
+    "L32_gate_proj": [
+     4,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     4,
+     128
+    ],
+    "L32_v_proj": [
+     6,
+     128
+    ],
+    "L33_down_proj": [
+     4,
+     64
+    ],
+    "L33_gate_proj": [
+     4,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     4,
+     128
+    ],
+    "L33_v_proj": [
+     6,
+     128
+    ],
+    "L34_down_proj": [
+     4,
+     64
+    ],
+    "L34_gate_proj": [
+     4,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     4,
+     128
+    ],
+    "L34_v_proj": [
+     6,
+     128
+    ],
+    "L35_down_proj": [
+     4,
+     64
+    ],
+    "L35_gate_proj": [
+     4,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     4,
+     128
+    ],
+    "L35_v_proj": [
+     6,
+     128
+    ],
+    "L36_down_proj": [
+     4,
+     64
+    ],
+    "L36_gate_proj": [
+     4,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     4,
+     128
+    ],
+    "L36_v_proj": [
+     6,
+     128
+    ],
+    "L37_down_proj": [
+     4,
+     64
+    ],
+    "L37_gate_proj": [
+     4,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     4,
+     128
+    ],
+    "L37_v_proj": [
+     6,
+     128
+    ],
+    "L38_down_proj": [
+     4,
+     64
+    ],
+    "L38_gate_proj": [
+     4,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     4,
+     128
+    ],
+    "L38_v_proj": [
+     6,
+     128
+    ],
+    "L39_down_proj": [
+     4,
+     64
+    ],
+    "L39_gate_proj": [
+     4,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     4,
+     128
+    ],
+    "L39_v_proj": [
+     6,
+     128
+    ],
+    "L40_down_proj": [
+     4,
+     64
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     6,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     6,
+     128
+    ],
+    "L41_down_proj": [
+     4,
+     64
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     6,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     6,
+     128
+    ],
+    "L42_down_proj": [
+     4,
+     64
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     6,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     6,
+     128
+    ],
+    "L43_down_proj": [
+     4,
+     64
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     6,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     6,
+     128
+    ],
+    "L44_down_proj": [
+     4,
+     64
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     6,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     64
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     6,
+     128
+    ],
+    "L45_down_proj": [
+     4,
+     64
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     6,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     64
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     6,
+     128
+    ],
+    "L46_down_proj": [
+     4,
+     64
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     6,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     64
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     6,
+     128
+    ],
+    "L47_down_proj": [
+     4,
+     64
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     6,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     64
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     6,
+     128
+    ]
+   },
+   "rodavel": true
+  },
+  "REF_B1": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 6,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 2654208000,
+      "bpw": 6.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 3,
+      "group": 128,
+      "camadas": 32,
+      "params": 2264924160,
+      "bytes": 920125440,
+      "bpw": 3.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 16,
+      "params": 1132462080,
+      "bytes": 601620480,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 32,
+      "params": 838860800,
+      "bytes": 445644800,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 6,
+      "group": 128,
+      "camadas": 16,
+      "params": 419430400,
+      "bytes": 327680000,
+      "bpw": 6.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 64,
+      "camadas": 8,
+      "params": 209715200,
+      "bytes": 117964800,
+      "bpw": 4.5
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 40,
+      "params": 1048576000,
+      "bytes": 557056000,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 3,
+      "group": 128,
+      "camadas": 32,
+      "params": 2264924160,
+      "bytes": 920125440,
+      "bpw": 3.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 16,
+      "params": 1132462080,
+      "bytes": 601620480,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 6,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 196608000,
+      "bpw": 6.25
+     }
+    ],
+    "embed": {
+     "bits": 4,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 413614080
+    },
+    "lm_head": {
+     "bits": 4,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 413614080
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 8309532672,
+    "compressao_total": 3.5549613310431907,
+    "bpw_total_equivalente": 4.5007521911088855,
+    "margem_bytes_vs_gate": 130486564,
+    "margem_bytes_vs_alvo": 11613054,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": true,
+    "gate_up_min_bits": 3
+   },
+   "embed": [
+    4,
+    128
+   ],
+   "lm_head": [
+    4,
+    128
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     6,
+     128
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     6,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     64
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     6,
+     128
+    ],
+    "L1_down_proj": [
+     6,
+     128
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     6,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     64
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     6,
+     128
+    ],
+    "L2_down_proj": [
+     6,
+     128
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     6,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     64
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     6,
+     128
+    ],
+    "L3_down_proj": [
+     6,
+     128
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     6,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     64
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     6,
+     128
+    ],
+    "L4_down_proj": [
+     6,
+     128
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     6,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     6,
+     128
+    ],
+    "L5_down_proj": [
+     6,
+     128
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     6,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     6,
+     128
+    ],
+    "L6_down_proj": [
+     6,
+     128
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     6,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     6,
+     128
+    ],
+    "L7_down_proj": [
+     6,
+     128
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     6,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     6,
+     128
+    ],
+    "L8_down_proj": [
+     6,
+     128
+    ],
+    "L8_gate_proj": [
+     3,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     3,
+     128
+    ],
+    "L8_v_proj": [
+     6,
+     128
+    ],
+    "L9_down_proj": [
+     6,
+     128
+    ],
+    "L9_gate_proj": [
+     3,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     3,
+     128
+    ],
+    "L9_v_proj": [
+     6,
+     128
+    ],
+    "L10_down_proj": [
+     6,
+     128
+    ],
+    "L10_gate_proj": [
+     3,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     3,
+     128
+    ],
+    "L10_v_proj": [
+     6,
+     128
+    ],
+    "L11_down_proj": [
+     6,
+     128
+    ],
+    "L11_gate_proj": [
+     3,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     3,
+     128
+    ],
+    "L11_v_proj": [
+     6,
+     128
+    ],
+    "L12_down_proj": [
+     6,
+     128
+    ],
+    "L12_gate_proj": [
+     3,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     3,
+     128
+    ],
+    "L12_v_proj": [
+     6,
+     128
+    ],
+    "L13_down_proj": [
+     6,
+     128
+    ],
+    "L13_gate_proj": [
+     3,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     3,
+     128
+    ],
+    "L13_v_proj": [
+     6,
+     128
+    ],
+    "L14_down_proj": [
+     6,
+     128
+    ],
+    "L14_gate_proj": [
+     3,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     3,
+     128
+    ],
+    "L14_v_proj": [
+     6,
+     128
+    ],
+    "L15_down_proj": [
+     6,
+     128
+    ],
+    "L15_gate_proj": [
+     3,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     3,
+     128
+    ],
+    "L15_v_proj": [
+     6,
+     128
+    ],
+    "L16_down_proj": [
+     6,
+     128
+    ],
+    "L16_gate_proj": [
+     3,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     3,
+     128
+    ],
+    "L16_v_proj": [
+     6,
+     128
+    ],
+    "L17_down_proj": [
+     6,
+     128
+    ],
+    "L17_gate_proj": [
+     3,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     3,
+     128
+    ],
+    "L17_v_proj": [
+     6,
+     128
+    ],
+    "L18_down_proj": [
+     6,
+     128
+    ],
+    "L18_gate_proj": [
+     3,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     3,
+     128
+    ],
+    "L18_v_proj": [
+     6,
+     128
+    ],
+    "L19_down_proj": [
+     6,
+     128
+    ],
+    "L19_gate_proj": [
+     3,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     3,
+     128
+    ],
+    "L19_v_proj": [
+     6,
+     128
+    ],
+    "L20_down_proj": [
+     6,
+     128
+    ],
+    "L20_gate_proj": [
+     3,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     3,
+     128
+    ],
+    "L20_v_proj": [
+     6,
+     128
+    ],
+    "L21_down_proj": [
+     6,
+     128
+    ],
+    "L21_gate_proj": [
+     3,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     3,
+     128
+    ],
+    "L21_v_proj": [
+     6,
+     128
+    ],
+    "L22_down_proj": [
+     6,
+     128
+    ],
+    "L22_gate_proj": [
+     3,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     3,
+     128
+    ],
+    "L22_v_proj": [
+     6,
+     128
+    ],
+    "L23_down_proj": [
+     6,
+     128
+    ],
+    "L23_gate_proj": [
+     3,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     3,
+     128
+    ],
+    "L23_v_proj": [
+     6,
+     128
+    ],
+    "L24_down_proj": [
+     6,
+     128
+    ],
+    "L24_gate_proj": [
+     3,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     3,
+     128
+    ],
+    "L24_v_proj": [
+     6,
+     128
+    ],
+    "L25_down_proj": [
+     6,
+     128
+    ],
+    "L25_gate_proj": [
+     3,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     3,
+     128
+    ],
+    "L25_v_proj": [
+     6,
+     128
+    ],
+    "L26_down_proj": [
+     6,
+     128
+    ],
+    "L26_gate_proj": [
+     3,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     3,
+     128
+    ],
+    "L26_v_proj": [
+     6,
+     128
+    ],
+    "L27_down_proj": [
+     6,
+     128
+    ],
+    "L27_gate_proj": [
+     3,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     3,
+     128
+    ],
+    "L27_v_proj": [
+     6,
+     128
+    ],
+    "L28_down_proj": [
+     6,
+     128
+    ],
+    "L28_gate_proj": [
+     3,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     3,
+     128
+    ],
+    "L28_v_proj": [
+     6,
+     128
+    ],
+    "L29_down_proj": [
+     6,
+     128
+    ],
+    "L29_gate_proj": [
+     3,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     3,
+     128
+    ],
+    "L29_v_proj": [
+     6,
+     128
+    ],
+    "L30_down_proj": [
+     6,
+     128
+    ],
+    "L30_gate_proj": [
+     3,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     3,
+     128
+    ],
+    "L30_v_proj": [
+     6,
+     128
+    ],
+    "L31_down_proj": [
+     6,
+     128
+    ],
+    "L31_gate_proj": [
+     3,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     3,
+     128
+    ],
+    "L31_v_proj": [
+     6,
+     128
+    ],
+    "L32_down_proj": [
+     6,
+     128
+    ],
+    "L32_gate_proj": [
+     3,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     3,
+     128
+    ],
+    "L32_v_proj": [
+     6,
+     128
+    ],
+    "L33_down_proj": [
+     6,
+     128
+    ],
+    "L33_gate_proj": [
+     3,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     3,
+     128
+    ],
+    "L33_v_proj": [
+     6,
+     128
+    ],
+    "L34_down_proj": [
+     6,
+     128
+    ],
+    "L34_gate_proj": [
+     3,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     3,
+     128
+    ],
+    "L34_v_proj": [
+     6,
+     128
+    ],
+    "L35_down_proj": [
+     6,
+     128
+    ],
+    "L35_gate_proj": [
+     3,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     3,
+     128
+    ],
+    "L35_v_proj": [
+     6,
+     128
+    ],
+    "L36_down_proj": [
+     6,
+     128
+    ],
+    "L36_gate_proj": [
+     3,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     3,
+     128
+    ],
+    "L36_v_proj": [
+     6,
+     128
+    ],
+    "L37_down_proj": [
+     6,
+     128
+    ],
+    "L37_gate_proj": [
+     3,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     3,
+     128
+    ],
+    "L37_v_proj": [
+     6,
+     128
+    ],
+    "L38_down_proj": [
+     6,
+     128
+    ],
+    "L38_gate_proj": [
+     3,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     3,
+     128
+    ],
+    "L38_v_proj": [
+     6,
+     128
+    ],
+    "L39_down_proj": [
+     6,
+     128
+    ],
+    "L39_gate_proj": [
+     3,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     3,
+     128
+    ],
+    "L39_v_proj": [
+     6,
+     128
+    ],
+    "L40_down_proj": [
+     6,
+     128
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     6,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     6,
+     128
+    ],
+    "L41_down_proj": [
+     6,
+     128
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     6,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     6,
+     128
+    ],
+    "L42_down_proj": [
+     6,
+     128
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     6,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     6,
+     128
+    ],
+    "L43_down_proj": [
+     6,
+     128
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     6,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     6,
+     128
+    ],
+    "L44_down_proj": [
+     6,
+     128
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     6,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     64
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     6,
+     128
+    ],
+    "L45_down_proj": [
+     6,
+     128
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     6,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     64
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     6,
+     128
+    ],
+    "L46_down_proj": [
+     6,
+     128
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     6,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     64
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     6,
+     128
+    ],
+    "L47_down_proj": [
+     6,
+     128
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     6,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     64
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     6,
+     128
+    ]
+   },
+   "rodavel": false
+  },
+  "REF_GEMINI_LITERAL": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     }
+    ],
+    "embed": {
+     "bits": 6,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 608256000
+    },
+    "lm_head": {
+     "bits": 8,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 802897920
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 8436017152,
+    "compressao_total": 3.5016604157800555,
+    "bpw_total_equivalente": 4.569260893459803,
+    "margem_bytes_vs_gate": 4002084,
+    "margem_bytes_vs_alvo": -114871426,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": false,
+    "gate_up_min_bits": 4
+   },
+   "embed": [
+    6,
+    128
+   ],
+   "lm_head": [
+    8,
+    128
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     4,
+     128
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     4,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     128
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     4,
+     128
+    ],
+    "L1_down_proj": [
+     4,
+     128
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     4,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     128
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     4,
+     128
+    ],
+    "L2_down_proj": [
+     4,
+     128
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     4,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     128
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     4,
+     128
+    ],
+    "L3_down_proj": [
+     4,
+     128
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     4,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     128
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     4,
+     128
+    ],
+    "L4_down_proj": [
+     4,
+     128
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     4,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     4,
+     128
+    ],
+    "L5_down_proj": [
+     4,
+     128
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     4,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     4,
+     128
+    ],
+    "L6_down_proj": [
+     4,
+     128
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     4,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     4,
+     128
+    ],
+    "L7_down_proj": [
+     4,
+     128
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     4,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     4,
+     128
+    ],
+    "L8_down_proj": [
+     4,
+     128
+    ],
+    "L8_gate_proj": [
+     4,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     4,
+     128
+    ],
+    "L8_v_proj": [
+     4,
+     128
+    ],
+    "L9_down_proj": [
+     4,
+     128
+    ],
+    "L9_gate_proj": [
+     4,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     4,
+     128
+    ],
+    "L9_v_proj": [
+     4,
+     128
+    ],
+    "L10_down_proj": [
+     4,
+     128
+    ],
+    "L10_gate_proj": [
+     4,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     4,
+     128
+    ],
+    "L10_v_proj": [
+     4,
+     128
+    ],
+    "L11_down_proj": [
+     4,
+     128
+    ],
+    "L11_gate_proj": [
+     4,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     4,
+     128
+    ],
+    "L11_v_proj": [
+     4,
+     128
+    ],
+    "L12_down_proj": [
+     4,
+     128
+    ],
+    "L12_gate_proj": [
+     4,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     4,
+     128
+    ],
+    "L12_v_proj": [
+     4,
+     128
+    ],
+    "L13_down_proj": [
+     4,
+     128
+    ],
+    "L13_gate_proj": [
+     4,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     4,
+     128
+    ],
+    "L13_v_proj": [
+     4,
+     128
+    ],
+    "L14_down_proj": [
+     4,
+     128
+    ],
+    "L14_gate_proj": [
+     4,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     4,
+     128
+    ],
+    "L14_v_proj": [
+     4,
+     128
+    ],
+    "L15_down_proj": [
+     4,
+     128
+    ],
+    "L15_gate_proj": [
+     4,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     4,
+     128
+    ],
+    "L15_v_proj": [
+     4,
+     128
+    ],
+    "L16_down_proj": [
+     4,
+     128
+    ],
+    "L16_gate_proj": [
+     4,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     4,
+     128
+    ],
+    "L16_v_proj": [
+     4,
+     128
+    ],
+    "L17_down_proj": [
+     4,
+     128
+    ],
+    "L17_gate_proj": [
+     4,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     4,
+     128
+    ],
+    "L17_v_proj": [
+     4,
+     128
+    ],
+    "L18_down_proj": [
+     4,
+     128
+    ],
+    "L18_gate_proj": [
+     4,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     4,
+     128
+    ],
+    "L18_v_proj": [
+     4,
+     128
+    ],
+    "L19_down_proj": [
+     4,
+     128
+    ],
+    "L19_gate_proj": [
+     4,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     4,
+     128
+    ],
+    "L19_v_proj": [
+     4,
+     128
+    ],
+    "L20_down_proj": [
+     4,
+     128
+    ],
+    "L20_gate_proj": [
+     4,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     4,
+     128
+    ],
+    "L20_v_proj": [
+     4,
+     128
+    ],
+    "L21_down_proj": [
+     4,
+     128
+    ],
+    "L21_gate_proj": [
+     4,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     4,
+     128
+    ],
+    "L21_v_proj": [
+     4,
+     128
+    ],
+    "L22_down_proj": [
+     4,
+     128
+    ],
+    "L22_gate_proj": [
+     4,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     4,
+     128
+    ],
+    "L22_v_proj": [
+     4,
+     128
+    ],
+    "L23_down_proj": [
+     4,
+     128
+    ],
+    "L23_gate_proj": [
+     4,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     4,
+     128
+    ],
+    "L23_v_proj": [
+     4,
+     128
+    ],
+    "L24_down_proj": [
+     4,
+     128
+    ],
+    "L24_gate_proj": [
+     4,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     4,
+     128
+    ],
+    "L24_v_proj": [
+     4,
+     128
+    ],
+    "L25_down_proj": [
+     4,
+     128
+    ],
+    "L25_gate_proj": [
+     4,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     4,
+     128
+    ],
+    "L25_v_proj": [
+     4,
+     128
+    ],
+    "L26_down_proj": [
+     4,
+     128
+    ],
+    "L26_gate_proj": [
+     4,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     4,
+     128
+    ],
+    "L26_v_proj": [
+     4,
+     128
+    ],
+    "L27_down_proj": [
+     4,
+     128
+    ],
+    "L27_gate_proj": [
+     4,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     4,
+     128
+    ],
+    "L27_v_proj": [
+     4,
+     128
+    ],
+    "L28_down_proj": [
+     4,
+     128
+    ],
+    "L28_gate_proj": [
+     4,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     4,
+     128
+    ],
+    "L28_v_proj": [
+     4,
+     128
+    ],
+    "L29_down_proj": [
+     4,
+     128
+    ],
+    "L29_gate_proj": [
+     4,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     4,
+     128
+    ],
+    "L29_v_proj": [
+     4,
+     128
+    ],
+    "L30_down_proj": [
+     4,
+     128
+    ],
+    "L30_gate_proj": [
+     4,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     4,
+     128
+    ],
+    "L30_v_proj": [
+     4,
+     128
+    ],
+    "L31_down_proj": [
+     4,
+     128
+    ],
+    "L31_gate_proj": [
+     4,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     4,
+     128
+    ],
+    "L31_v_proj": [
+     4,
+     128
+    ],
+    "L32_down_proj": [
+     4,
+     128
+    ],
+    "L32_gate_proj": [
+     4,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     4,
+     128
+    ],
+    "L32_v_proj": [
+     4,
+     128
+    ],
+    "L33_down_proj": [
+     4,
+     128
+    ],
+    "L33_gate_proj": [
+     4,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     4,
+     128
+    ],
+    "L33_v_proj": [
+     4,
+     128
+    ],
+    "L34_down_proj": [
+     4,
+     128
+    ],
+    "L34_gate_proj": [
+     4,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     4,
+     128
+    ],
+    "L34_v_proj": [
+     4,
+     128
+    ],
+    "L35_down_proj": [
+     4,
+     128
+    ],
+    "L35_gate_proj": [
+     4,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     4,
+     128
+    ],
+    "L35_v_proj": [
+     4,
+     128
+    ],
+    "L36_down_proj": [
+     4,
+     128
+    ],
+    "L36_gate_proj": [
+     4,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     4,
+     128
+    ],
+    "L36_v_proj": [
+     4,
+     128
+    ],
+    "L37_down_proj": [
+     4,
+     128
+    ],
+    "L37_gate_proj": [
+     4,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     4,
+     128
+    ],
+    "L37_v_proj": [
+     4,
+     128
+    ],
+    "L38_down_proj": [
+     4,
+     128
+    ],
+    "L38_gate_proj": [
+     4,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     4,
+     128
+    ],
+    "L38_v_proj": [
+     4,
+     128
+    ],
+    "L39_down_proj": [
+     4,
+     128
+    ],
+    "L39_gate_proj": [
+     4,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     4,
+     128
+    ],
+    "L39_v_proj": [
+     4,
+     128
+    ],
+    "L40_down_proj": [
+     4,
+     128
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     4,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     4,
+     128
+    ],
+    "L41_down_proj": [
+     4,
+     128
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     4,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     4,
+     128
+    ],
+    "L42_down_proj": [
+     4,
+     128
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     4,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     4,
+     128
+    ],
+    "L43_down_proj": [
+     4,
+     128
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     4,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     4,
+     128
+    ],
+    "L44_down_proj": [
+     4,
+     128
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     4,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     128
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     4,
+     128
+    ],
+    "L45_down_proj": [
+     4,
+     128
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     4,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     128
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     4,
+     128
+    ],
+    "L46_down_proj": [
+     4,
+     128
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     4,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     128
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     4,
+     128
+    ],
+    "L47_down_proj": [
+     4,
+     128
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     4,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     128
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     4,
+     128
+    ]
+   },
+   "rodavel": false
+  },
+  "REF_GEMINI_DOWN5": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 5,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 2229534720,
+      "bpw": 5.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     }
+    ],
+    "embed": {
+     "bits": 6,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 608256000
+    },
+    "lm_head": {
+     "bits": 8,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 802897920
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 8860690432,
+    "compressao_total": 3.3338335826875665,
+    "bpw_total_equivalente": 4.799279749021431,
+    "margem_bytes_vs_gate": -420671196,
+    "margem_bytes_vs_alvo": -539544706,
+    "gate_compressao_total": false,
+    "alvo_desenho_ok": false,
+    "gate_up_min_bits": 4
+   },
+   "embed": [
+    6,
+    128
+   ],
+   "lm_head": [
+    8,
+    128
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     5,
+     128
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     4,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     128
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     4,
+     128
+    ],
+    "L1_down_proj": [
+     5,
+     128
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     4,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     128
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     4,
+     128
+    ],
+    "L2_down_proj": [
+     5,
+     128
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     4,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     128
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     4,
+     128
+    ],
+    "L3_down_proj": [
+     5,
+     128
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     4,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     128
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     4,
+     128
+    ],
+    "L4_down_proj": [
+     5,
+     128
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     4,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     4,
+     128
+    ],
+    "L5_down_proj": [
+     5,
+     128
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     4,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     4,
+     128
+    ],
+    "L6_down_proj": [
+     5,
+     128
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     4,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     4,
+     128
+    ],
+    "L7_down_proj": [
+     5,
+     128
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     4,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     4,
+     128
+    ],
+    "L8_down_proj": [
+     5,
+     128
+    ],
+    "L8_gate_proj": [
+     4,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     4,
+     128
+    ],
+    "L8_v_proj": [
+     4,
+     128
+    ],
+    "L9_down_proj": [
+     5,
+     128
+    ],
+    "L9_gate_proj": [
+     4,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     4,
+     128
+    ],
+    "L9_v_proj": [
+     4,
+     128
+    ],
+    "L10_down_proj": [
+     5,
+     128
+    ],
+    "L10_gate_proj": [
+     4,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     4,
+     128
+    ],
+    "L10_v_proj": [
+     4,
+     128
+    ],
+    "L11_down_proj": [
+     5,
+     128
+    ],
+    "L11_gate_proj": [
+     4,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     4,
+     128
+    ],
+    "L11_v_proj": [
+     4,
+     128
+    ],
+    "L12_down_proj": [
+     5,
+     128
+    ],
+    "L12_gate_proj": [
+     4,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     4,
+     128
+    ],
+    "L12_v_proj": [
+     4,
+     128
+    ],
+    "L13_down_proj": [
+     5,
+     128
+    ],
+    "L13_gate_proj": [
+     4,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     4,
+     128
+    ],
+    "L13_v_proj": [
+     4,
+     128
+    ],
+    "L14_down_proj": [
+     5,
+     128
+    ],
+    "L14_gate_proj": [
+     4,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     4,
+     128
+    ],
+    "L14_v_proj": [
+     4,
+     128
+    ],
+    "L15_down_proj": [
+     5,
+     128
+    ],
+    "L15_gate_proj": [
+     4,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     4,
+     128
+    ],
+    "L15_v_proj": [
+     4,
+     128
+    ],
+    "L16_down_proj": [
+     5,
+     128
+    ],
+    "L16_gate_proj": [
+     4,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     4,
+     128
+    ],
+    "L16_v_proj": [
+     4,
+     128
+    ],
+    "L17_down_proj": [
+     5,
+     128
+    ],
+    "L17_gate_proj": [
+     4,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     4,
+     128
+    ],
+    "L17_v_proj": [
+     4,
+     128
+    ],
+    "L18_down_proj": [
+     5,
+     128
+    ],
+    "L18_gate_proj": [
+     4,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     4,
+     128
+    ],
+    "L18_v_proj": [
+     4,
+     128
+    ],
+    "L19_down_proj": [
+     5,
+     128
+    ],
+    "L19_gate_proj": [
+     4,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     4,
+     128
+    ],
+    "L19_v_proj": [
+     4,
+     128
+    ],
+    "L20_down_proj": [
+     5,
+     128
+    ],
+    "L20_gate_proj": [
+     4,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     4,
+     128
+    ],
+    "L20_v_proj": [
+     4,
+     128
+    ],
+    "L21_down_proj": [
+     5,
+     128
+    ],
+    "L21_gate_proj": [
+     4,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     4,
+     128
+    ],
+    "L21_v_proj": [
+     4,
+     128
+    ],
+    "L22_down_proj": [
+     5,
+     128
+    ],
+    "L22_gate_proj": [
+     4,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     4,
+     128
+    ],
+    "L22_v_proj": [
+     4,
+     128
+    ],
+    "L23_down_proj": [
+     5,
+     128
+    ],
+    "L23_gate_proj": [
+     4,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     4,
+     128
+    ],
+    "L23_v_proj": [
+     4,
+     128
+    ],
+    "L24_down_proj": [
+     5,
+     128
+    ],
+    "L24_gate_proj": [
+     4,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     4,
+     128
+    ],
+    "L24_v_proj": [
+     4,
+     128
+    ],
+    "L25_down_proj": [
+     5,
+     128
+    ],
+    "L25_gate_proj": [
+     4,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     4,
+     128
+    ],
+    "L25_v_proj": [
+     4,
+     128
+    ],
+    "L26_down_proj": [
+     5,
+     128
+    ],
+    "L26_gate_proj": [
+     4,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     4,
+     128
+    ],
+    "L26_v_proj": [
+     4,
+     128
+    ],
+    "L27_down_proj": [
+     5,
+     128
+    ],
+    "L27_gate_proj": [
+     4,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     4,
+     128
+    ],
+    "L27_v_proj": [
+     4,
+     128
+    ],
+    "L28_down_proj": [
+     5,
+     128
+    ],
+    "L28_gate_proj": [
+     4,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     4,
+     128
+    ],
+    "L28_v_proj": [
+     4,
+     128
+    ],
+    "L29_down_proj": [
+     5,
+     128
+    ],
+    "L29_gate_proj": [
+     4,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     4,
+     128
+    ],
+    "L29_v_proj": [
+     4,
+     128
+    ],
+    "L30_down_proj": [
+     5,
+     128
+    ],
+    "L30_gate_proj": [
+     4,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     4,
+     128
+    ],
+    "L30_v_proj": [
+     4,
+     128
+    ],
+    "L31_down_proj": [
+     5,
+     128
+    ],
+    "L31_gate_proj": [
+     4,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     4,
+     128
+    ],
+    "L31_v_proj": [
+     4,
+     128
+    ],
+    "L32_down_proj": [
+     5,
+     128
+    ],
+    "L32_gate_proj": [
+     4,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     4,
+     128
+    ],
+    "L32_v_proj": [
+     4,
+     128
+    ],
+    "L33_down_proj": [
+     5,
+     128
+    ],
+    "L33_gate_proj": [
+     4,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     4,
+     128
+    ],
+    "L33_v_proj": [
+     4,
+     128
+    ],
+    "L34_down_proj": [
+     5,
+     128
+    ],
+    "L34_gate_proj": [
+     4,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     4,
+     128
+    ],
+    "L34_v_proj": [
+     4,
+     128
+    ],
+    "L35_down_proj": [
+     5,
+     128
+    ],
+    "L35_gate_proj": [
+     4,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     4,
+     128
+    ],
+    "L35_v_proj": [
+     4,
+     128
+    ],
+    "L36_down_proj": [
+     5,
+     128
+    ],
+    "L36_gate_proj": [
+     4,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     4,
+     128
+    ],
+    "L36_v_proj": [
+     4,
+     128
+    ],
+    "L37_down_proj": [
+     5,
+     128
+    ],
+    "L37_gate_proj": [
+     4,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     4,
+     128
+    ],
+    "L37_v_proj": [
+     4,
+     128
+    ],
+    "L38_down_proj": [
+     5,
+     128
+    ],
+    "L38_gate_proj": [
+     4,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     4,
+     128
+    ],
+    "L38_v_proj": [
+     4,
+     128
+    ],
+    "L39_down_proj": [
+     5,
+     128
+    ],
+    "L39_gate_proj": [
+     4,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     4,
+     128
+    ],
+    "L39_v_proj": [
+     4,
+     128
+    ],
+    "L40_down_proj": [
+     5,
+     128
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     4,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     4,
+     128
+    ],
+    "L41_down_proj": [
+     5,
+     128
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     4,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     4,
+     128
+    ],
+    "L42_down_proj": [
+     5,
+     128
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     4,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     4,
+     128
+    ],
+    "L43_down_proj": [
+     5,
+     128
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     4,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     4,
+     128
+    ],
+    "L44_down_proj": [
+     5,
+     128
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     4,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     128
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     4,
+     128
+    ],
+    "L45_down_proj": [
+     5,
+     128
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     4,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     128
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     4,
+     128
+    ],
+    "L46_down_proj": [
+     5,
+     128
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     4,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     128
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     4,
+     128
+    ],
+    "L47_down_proj": [
+     5,
+     128
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     4,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     128
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     4,
+     128
+    ]
+   },
+   "rodavel": false
+  },
+  "REF_GEMINI_FUNDED": {
+   "contabilidade": {
+    "tabela": [
+     {
+      "componente": "down_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 3397386240,
+      "bytes": 1804861440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 3,
+      "group": 128,
+      "camadas": 32,
+      "params": 2264924160,
+      "bytes": 920125440,
+      "bpw": 3.25
+     },
+     {
+      "componente": "gate_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 16,
+      "params": 1132462080,
+      "bytes": 601620480,
+      "bpw": 4.25
+     },
+     {
+      "componente": "k_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     },
+     {
+      "componente": "o_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "q_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 1258291200,
+      "bytes": 668467200,
+      "bpw": 4.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 3,
+      "group": 128,
+      "camadas": 32,
+      "params": 2264924160,
+      "bytes": 920125440,
+      "bpw": 3.25
+     },
+     {
+      "componente": "up_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 16,
+      "params": 1132462080,
+      "bytes": 601620480,
+      "bpw": 4.25
+     },
+     {
+      "componente": "v_proj",
+      "bits": 4,
+      "group": 128,
+      "camadas": 48,
+      "params": 251658240,
+      "bytes": 133693440,
+      "bpw": 4.25
+     }
+    ],
+    "embed": {
+     "bits": 6,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 608256000
+    },
+    "lm_head": {
+     "bits": 8,
+     "group": 128,
+     "params": 778567680,
+     "bytes": 802897920
+    },
+    "permutacao_actorder_bytes": 4276224,
+    "patch_down": {
+     "colunas_por_camada": 0,
+     "bytes": 0
+    },
+    "outros_fp16_bytes": 1681408,
+    "params_total": 14770033664,
+    "bytes_fp16_total": 29540067328,
+    "bytes_quant_total": 7869786112,
+    "compressao_total": 3.7536048512114886,
+    "bpw_total_equivalente": 4.262569086044298,
+    "margem_bytes_vs_gate": 570233124,
+    "margem_bytes_vs_alvo": 451359614,
+    "gate_compressao_total": true,
+    "alvo_desenho_ok": true,
+    "gate_up_min_bits": 3
+   },
+   "embed": [
+    6,
+    128
+   ],
+   "lm_head": [
+    8,
+    128
+   ],
+   "patch_down_colunas": 0,
+   "alocacao": {
+    "L0_down_proj": [
+     4,
+     128
+    ],
+    "L0_gate_proj": [
+     4,
+     128
+    ],
+    "L0_k_proj": [
+     4,
+     128
+    ],
+    "L0_o_proj": [
+     4,
+     128
+    ],
+    "L0_q_proj": [
+     4,
+     128
+    ],
+    "L0_up_proj": [
+     4,
+     128
+    ],
+    "L0_v_proj": [
+     4,
+     128
+    ],
+    "L1_down_proj": [
+     4,
+     128
+    ],
+    "L1_gate_proj": [
+     4,
+     128
+    ],
+    "L1_k_proj": [
+     4,
+     128
+    ],
+    "L1_o_proj": [
+     4,
+     128
+    ],
+    "L1_q_proj": [
+     4,
+     128
+    ],
+    "L1_up_proj": [
+     4,
+     128
+    ],
+    "L1_v_proj": [
+     4,
+     128
+    ],
+    "L2_down_proj": [
+     4,
+     128
+    ],
+    "L2_gate_proj": [
+     4,
+     128
+    ],
+    "L2_k_proj": [
+     4,
+     128
+    ],
+    "L2_o_proj": [
+     4,
+     128
+    ],
+    "L2_q_proj": [
+     4,
+     128
+    ],
+    "L2_up_proj": [
+     4,
+     128
+    ],
+    "L2_v_proj": [
+     4,
+     128
+    ],
+    "L3_down_proj": [
+     4,
+     128
+    ],
+    "L3_gate_proj": [
+     4,
+     128
+    ],
+    "L3_k_proj": [
+     4,
+     128
+    ],
+    "L3_o_proj": [
+     4,
+     128
+    ],
+    "L3_q_proj": [
+     4,
+     128
+    ],
+    "L3_up_proj": [
+     4,
+     128
+    ],
+    "L3_v_proj": [
+     4,
+     128
+    ],
+    "L4_down_proj": [
+     4,
+     128
+    ],
+    "L4_gate_proj": [
+     4,
+     128
+    ],
+    "L4_k_proj": [
+     4,
+     128
+    ],
+    "L4_o_proj": [
+     4,
+     128
+    ],
+    "L4_q_proj": [
+     4,
+     128
+    ],
+    "L4_up_proj": [
+     4,
+     128
+    ],
+    "L4_v_proj": [
+     4,
+     128
+    ],
+    "L5_down_proj": [
+     4,
+     128
+    ],
+    "L5_gate_proj": [
+     4,
+     128
+    ],
+    "L5_k_proj": [
+     4,
+     128
+    ],
+    "L5_o_proj": [
+     4,
+     128
+    ],
+    "L5_q_proj": [
+     4,
+     128
+    ],
+    "L5_up_proj": [
+     4,
+     128
+    ],
+    "L5_v_proj": [
+     4,
+     128
+    ],
+    "L6_down_proj": [
+     4,
+     128
+    ],
+    "L6_gate_proj": [
+     4,
+     128
+    ],
+    "L6_k_proj": [
+     4,
+     128
+    ],
+    "L6_o_proj": [
+     4,
+     128
+    ],
+    "L6_q_proj": [
+     4,
+     128
+    ],
+    "L6_up_proj": [
+     4,
+     128
+    ],
+    "L6_v_proj": [
+     4,
+     128
+    ],
+    "L7_down_proj": [
+     4,
+     128
+    ],
+    "L7_gate_proj": [
+     4,
+     128
+    ],
+    "L7_k_proj": [
+     4,
+     128
+    ],
+    "L7_o_proj": [
+     4,
+     128
+    ],
+    "L7_q_proj": [
+     4,
+     128
+    ],
+    "L7_up_proj": [
+     4,
+     128
+    ],
+    "L7_v_proj": [
+     4,
+     128
+    ],
+    "L8_down_proj": [
+     4,
+     128
+    ],
+    "L8_gate_proj": [
+     3,
+     128
+    ],
+    "L8_k_proj": [
+     4,
+     128
+    ],
+    "L8_o_proj": [
+     4,
+     128
+    ],
+    "L8_q_proj": [
+     4,
+     128
+    ],
+    "L8_up_proj": [
+     3,
+     128
+    ],
+    "L8_v_proj": [
+     4,
+     128
+    ],
+    "L9_down_proj": [
+     4,
+     128
+    ],
+    "L9_gate_proj": [
+     3,
+     128
+    ],
+    "L9_k_proj": [
+     4,
+     128
+    ],
+    "L9_o_proj": [
+     4,
+     128
+    ],
+    "L9_q_proj": [
+     4,
+     128
+    ],
+    "L9_up_proj": [
+     3,
+     128
+    ],
+    "L9_v_proj": [
+     4,
+     128
+    ],
+    "L10_down_proj": [
+     4,
+     128
+    ],
+    "L10_gate_proj": [
+     3,
+     128
+    ],
+    "L10_k_proj": [
+     4,
+     128
+    ],
+    "L10_o_proj": [
+     4,
+     128
+    ],
+    "L10_q_proj": [
+     4,
+     128
+    ],
+    "L10_up_proj": [
+     3,
+     128
+    ],
+    "L10_v_proj": [
+     4,
+     128
+    ],
+    "L11_down_proj": [
+     4,
+     128
+    ],
+    "L11_gate_proj": [
+     3,
+     128
+    ],
+    "L11_k_proj": [
+     4,
+     128
+    ],
+    "L11_o_proj": [
+     4,
+     128
+    ],
+    "L11_q_proj": [
+     4,
+     128
+    ],
+    "L11_up_proj": [
+     3,
+     128
+    ],
+    "L11_v_proj": [
+     4,
+     128
+    ],
+    "L12_down_proj": [
+     4,
+     128
+    ],
+    "L12_gate_proj": [
+     3,
+     128
+    ],
+    "L12_k_proj": [
+     4,
+     128
+    ],
+    "L12_o_proj": [
+     4,
+     128
+    ],
+    "L12_q_proj": [
+     4,
+     128
+    ],
+    "L12_up_proj": [
+     3,
+     128
+    ],
+    "L12_v_proj": [
+     4,
+     128
+    ],
+    "L13_down_proj": [
+     4,
+     128
+    ],
+    "L13_gate_proj": [
+     3,
+     128
+    ],
+    "L13_k_proj": [
+     4,
+     128
+    ],
+    "L13_o_proj": [
+     4,
+     128
+    ],
+    "L13_q_proj": [
+     4,
+     128
+    ],
+    "L13_up_proj": [
+     3,
+     128
+    ],
+    "L13_v_proj": [
+     4,
+     128
+    ],
+    "L14_down_proj": [
+     4,
+     128
+    ],
+    "L14_gate_proj": [
+     3,
+     128
+    ],
+    "L14_k_proj": [
+     4,
+     128
+    ],
+    "L14_o_proj": [
+     4,
+     128
+    ],
+    "L14_q_proj": [
+     4,
+     128
+    ],
+    "L14_up_proj": [
+     3,
+     128
+    ],
+    "L14_v_proj": [
+     4,
+     128
+    ],
+    "L15_down_proj": [
+     4,
+     128
+    ],
+    "L15_gate_proj": [
+     3,
+     128
+    ],
+    "L15_k_proj": [
+     4,
+     128
+    ],
+    "L15_o_proj": [
+     4,
+     128
+    ],
+    "L15_q_proj": [
+     4,
+     128
+    ],
+    "L15_up_proj": [
+     3,
+     128
+    ],
+    "L15_v_proj": [
+     4,
+     128
+    ],
+    "L16_down_proj": [
+     4,
+     128
+    ],
+    "L16_gate_proj": [
+     3,
+     128
+    ],
+    "L16_k_proj": [
+     4,
+     128
+    ],
+    "L16_o_proj": [
+     4,
+     128
+    ],
+    "L16_q_proj": [
+     4,
+     128
+    ],
+    "L16_up_proj": [
+     3,
+     128
+    ],
+    "L16_v_proj": [
+     4,
+     128
+    ],
+    "L17_down_proj": [
+     4,
+     128
+    ],
+    "L17_gate_proj": [
+     3,
+     128
+    ],
+    "L17_k_proj": [
+     4,
+     128
+    ],
+    "L17_o_proj": [
+     4,
+     128
+    ],
+    "L17_q_proj": [
+     4,
+     128
+    ],
+    "L17_up_proj": [
+     3,
+     128
+    ],
+    "L17_v_proj": [
+     4,
+     128
+    ],
+    "L18_down_proj": [
+     4,
+     128
+    ],
+    "L18_gate_proj": [
+     3,
+     128
+    ],
+    "L18_k_proj": [
+     4,
+     128
+    ],
+    "L18_o_proj": [
+     4,
+     128
+    ],
+    "L18_q_proj": [
+     4,
+     128
+    ],
+    "L18_up_proj": [
+     3,
+     128
+    ],
+    "L18_v_proj": [
+     4,
+     128
+    ],
+    "L19_down_proj": [
+     4,
+     128
+    ],
+    "L19_gate_proj": [
+     3,
+     128
+    ],
+    "L19_k_proj": [
+     4,
+     128
+    ],
+    "L19_o_proj": [
+     4,
+     128
+    ],
+    "L19_q_proj": [
+     4,
+     128
+    ],
+    "L19_up_proj": [
+     3,
+     128
+    ],
+    "L19_v_proj": [
+     4,
+     128
+    ],
+    "L20_down_proj": [
+     4,
+     128
+    ],
+    "L20_gate_proj": [
+     3,
+     128
+    ],
+    "L20_k_proj": [
+     4,
+     128
+    ],
+    "L20_o_proj": [
+     4,
+     128
+    ],
+    "L20_q_proj": [
+     4,
+     128
+    ],
+    "L20_up_proj": [
+     3,
+     128
+    ],
+    "L20_v_proj": [
+     4,
+     128
+    ],
+    "L21_down_proj": [
+     4,
+     128
+    ],
+    "L21_gate_proj": [
+     3,
+     128
+    ],
+    "L21_k_proj": [
+     4,
+     128
+    ],
+    "L21_o_proj": [
+     4,
+     128
+    ],
+    "L21_q_proj": [
+     4,
+     128
+    ],
+    "L21_up_proj": [
+     3,
+     128
+    ],
+    "L21_v_proj": [
+     4,
+     128
+    ],
+    "L22_down_proj": [
+     4,
+     128
+    ],
+    "L22_gate_proj": [
+     3,
+     128
+    ],
+    "L22_k_proj": [
+     4,
+     128
+    ],
+    "L22_o_proj": [
+     4,
+     128
+    ],
+    "L22_q_proj": [
+     4,
+     128
+    ],
+    "L22_up_proj": [
+     3,
+     128
+    ],
+    "L22_v_proj": [
+     4,
+     128
+    ],
+    "L23_down_proj": [
+     4,
+     128
+    ],
+    "L23_gate_proj": [
+     3,
+     128
+    ],
+    "L23_k_proj": [
+     4,
+     128
+    ],
+    "L23_o_proj": [
+     4,
+     128
+    ],
+    "L23_q_proj": [
+     4,
+     128
+    ],
+    "L23_up_proj": [
+     3,
+     128
+    ],
+    "L23_v_proj": [
+     4,
+     128
+    ],
+    "L24_down_proj": [
+     4,
+     128
+    ],
+    "L24_gate_proj": [
+     3,
+     128
+    ],
+    "L24_k_proj": [
+     4,
+     128
+    ],
+    "L24_o_proj": [
+     4,
+     128
+    ],
+    "L24_q_proj": [
+     4,
+     128
+    ],
+    "L24_up_proj": [
+     3,
+     128
+    ],
+    "L24_v_proj": [
+     4,
+     128
+    ],
+    "L25_down_proj": [
+     4,
+     128
+    ],
+    "L25_gate_proj": [
+     3,
+     128
+    ],
+    "L25_k_proj": [
+     4,
+     128
+    ],
+    "L25_o_proj": [
+     4,
+     128
+    ],
+    "L25_q_proj": [
+     4,
+     128
+    ],
+    "L25_up_proj": [
+     3,
+     128
+    ],
+    "L25_v_proj": [
+     4,
+     128
+    ],
+    "L26_down_proj": [
+     4,
+     128
+    ],
+    "L26_gate_proj": [
+     3,
+     128
+    ],
+    "L26_k_proj": [
+     4,
+     128
+    ],
+    "L26_o_proj": [
+     4,
+     128
+    ],
+    "L26_q_proj": [
+     4,
+     128
+    ],
+    "L26_up_proj": [
+     3,
+     128
+    ],
+    "L26_v_proj": [
+     4,
+     128
+    ],
+    "L27_down_proj": [
+     4,
+     128
+    ],
+    "L27_gate_proj": [
+     3,
+     128
+    ],
+    "L27_k_proj": [
+     4,
+     128
+    ],
+    "L27_o_proj": [
+     4,
+     128
+    ],
+    "L27_q_proj": [
+     4,
+     128
+    ],
+    "L27_up_proj": [
+     3,
+     128
+    ],
+    "L27_v_proj": [
+     4,
+     128
+    ],
+    "L28_down_proj": [
+     4,
+     128
+    ],
+    "L28_gate_proj": [
+     3,
+     128
+    ],
+    "L28_k_proj": [
+     4,
+     128
+    ],
+    "L28_o_proj": [
+     4,
+     128
+    ],
+    "L28_q_proj": [
+     4,
+     128
+    ],
+    "L28_up_proj": [
+     3,
+     128
+    ],
+    "L28_v_proj": [
+     4,
+     128
+    ],
+    "L29_down_proj": [
+     4,
+     128
+    ],
+    "L29_gate_proj": [
+     3,
+     128
+    ],
+    "L29_k_proj": [
+     4,
+     128
+    ],
+    "L29_o_proj": [
+     4,
+     128
+    ],
+    "L29_q_proj": [
+     4,
+     128
+    ],
+    "L29_up_proj": [
+     3,
+     128
+    ],
+    "L29_v_proj": [
+     4,
+     128
+    ],
+    "L30_down_proj": [
+     4,
+     128
+    ],
+    "L30_gate_proj": [
+     3,
+     128
+    ],
+    "L30_k_proj": [
+     4,
+     128
+    ],
+    "L30_o_proj": [
+     4,
+     128
+    ],
+    "L30_q_proj": [
+     4,
+     128
+    ],
+    "L30_up_proj": [
+     3,
+     128
+    ],
+    "L30_v_proj": [
+     4,
+     128
+    ],
+    "L31_down_proj": [
+     4,
+     128
+    ],
+    "L31_gate_proj": [
+     3,
+     128
+    ],
+    "L31_k_proj": [
+     4,
+     128
+    ],
+    "L31_o_proj": [
+     4,
+     128
+    ],
+    "L31_q_proj": [
+     4,
+     128
+    ],
+    "L31_up_proj": [
+     3,
+     128
+    ],
+    "L31_v_proj": [
+     4,
+     128
+    ],
+    "L32_down_proj": [
+     4,
+     128
+    ],
+    "L32_gate_proj": [
+     3,
+     128
+    ],
+    "L32_k_proj": [
+     4,
+     128
+    ],
+    "L32_o_proj": [
+     4,
+     128
+    ],
+    "L32_q_proj": [
+     4,
+     128
+    ],
+    "L32_up_proj": [
+     3,
+     128
+    ],
+    "L32_v_proj": [
+     4,
+     128
+    ],
+    "L33_down_proj": [
+     4,
+     128
+    ],
+    "L33_gate_proj": [
+     3,
+     128
+    ],
+    "L33_k_proj": [
+     4,
+     128
+    ],
+    "L33_o_proj": [
+     4,
+     128
+    ],
+    "L33_q_proj": [
+     4,
+     128
+    ],
+    "L33_up_proj": [
+     3,
+     128
+    ],
+    "L33_v_proj": [
+     4,
+     128
+    ],
+    "L34_down_proj": [
+     4,
+     128
+    ],
+    "L34_gate_proj": [
+     3,
+     128
+    ],
+    "L34_k_proj": [
+     4,
+     128
+    ],
+    "L34_o_proj": [
+     4,
+     128
+    ],
+    "L34_q_proj": [
+     4,
+     128
+    ],
+    "L34_up_proj": [
+     3,
+     128
+    ],
+    "L34_v_proj": [
+     4,
+     128
+    ],
+    "L35_down_proj": [
+     4,
+     128
+    ],
+    "L35_gate_proj": [
+     3,
+     128
+    ],
+    "L35_k_proj": [
+     4,
+     128
+    ],
+    "L35_o_proj": [
+     4,
+     128
+    ],
+    "L35_q_proj": [
+     4,
+     128
+    ],
+    "L35_up_proj": [
+     3,
+     128
+    ],
+    "L35_v_proj": [
+     4,
+     128
+    ],
+    "L36_down_proj": [
+     4,
+     128
+    ],
+    "L36_gate_proj": [
+     3,
+     128
+    ],
+    "L36_k_proj": [
+     4,
+     128
+    ],
+    "L36_o_proj": [
+     4,
+     128
+    ],
+    "L36_q_proj": [
+     4,
+     128
+    ],
+    "L36_up_proj": [
+     3,
+     128
+    ],
+    "L36_v_proj": [
+     4,
+     128
+    ],
+    "L37_down_proj": [
+     4,
+     128
+    ],
+    "L37_gate_proj": [
+     3,
+     128
+    ],
+    "L37_k_proj": [
+     4,
+     128
+    ],
+    "L37_o_proj": [
+     4,
+     128
+    ],
+    "L37_q_proj": [
+     4,
+     128
+    ],
+    "L37_up_proj": [
+     3,
+     128
+    ],
+    "L37_v_proj": [
+     4,
+     128
+    ],
+    "L38_down_proj": [
+     4,
+     128
+    ],
+    "L38_gate_proj": [
+     3,
+     128
+    ],
+    "L38_k_proj": [
+     4,
+     128
+    ],
+    "L38_o_proj": [
+     4,
+     128
+    ],
+    "L38_q_proj": [
+     4,
+     128
+    ],
+    "L38_up_proj": [
+     3,
+     128
+    ],
+    "L38_v_proj": [
+     4,
+     128
+    ],
+    "L39_down_proj": [
+     4,
+     128
+    ],
+    "L39_gate_proj": [
+     3,
+     128
+    ],
+    "L39_k_proj": [
+     4,
+     128
+    ],
+    "L39_o_proj": [
+     4,
+     128
+    ],
+    "L39_q_proj": [
+     4,
+     128
+    ],
+    "L39_up_proj": [
+     3,
+     128
+    ],
+    "L39_v_proj": [
+     4,
+     128
+    ],
+    "L40_down_proj": [
+     4,
+     128
+    ],
+    "L40_gate_proj": [
+     4,
+     128
+    ],
+    "L40_k_proj": [
+     4,
+     128
+    ],
+    "L40_o_proj": [
+     4,
+     128
+    ],
+    "L40_q_proj": [
+     4,
+     128
+    ],
+    "L40_up_proj": [
+     4,
+     128
+    ],
+    "L40_v_proj": [
+     4,
+     128
+    ],
+    "L41_down_proj": [
+     4,
+     128
+    ],
+    "L41_gate_proj": [
+     4,
+     128
+    ],
+    "L41_k_proj": [
+     4,
+     128
+    ],
+    "L41_o_proj": [
+     4,
+     128
+    ],
+    "L41_q_proj": [
+     4,
+     128
+    ],
+    "L41_up_proj": [
+     4,
+     128
+    ],
+    "L41_v_proj": [
+     4,
+     128
+    ],
+    "L42_down_proj": [
+     4,
+     128
+    ],
+    "L42_gate_proj": [
+     4,
+     128
+    ],
+    "L42_k_proj": [
+     4,
+     128
+    ],
+    "L42_o_proj": [
+     4,
+     128
+    ],
+    "L42_q_proj": [
+     4,
+     128
+    ],
+    "L42_up_proj": [
+     4,
+     128
+    ],
+    "L42_v_proj": [
+     4,
+     128
+    ],
+    "L43_down_proj": [
+     4,
+     128
+    ],
+    "L43_gate_proj": [
+     4,
+     128
+    ],
+    "L43_k_proj": [
+     4,
+     128
+    ],
+    "L43_o_proj": [
+     4,
+     128
+    ],
+    "L43_q_proj": [
+     4,
+     128
+    ],
+    "L43_up_proj": [
+     4,
+     128
+    ],
+    "L43_v_proj": [
+     4,
+     128
+    ],
+    "L44_down_proj": [
+     4,
+     128
+    ],
+    "L44_gate_proj": [
+     4,
+     128
+    ],
+    "L44_k_proj": [
+     4,
+     128
+    ],
+    "L44_o_proj": [
+     4,
+     128
+    ],
+    "L44_q_proj": [
+     4,
+     128
+    ],
+    "L44_up_proj": [
+     4,
+     128
+    ],
+    "L44_v_proj": [
+     4,
+     128
+    ],
+    "L45_down_proj": [
+     4,
+     128
+    ],
+    "L45_gate_proj": [
+     4,
+     128
+    ],
+    "L45_k_proj": [
+     4,
+     128
+    ],
+    "L45_o_proj": [
+     4,
+     128
+    ],
+    "L45_q_proj": [
+     4,
+     128
+    ],
+    "L45_up_proj": [
+     4,
+     128
+    ],
+    "L45_v_proj": [
+     4,
+     128
+    ],
+    "L46_down_proj": [
+     4,
+     128
+    ],
+    "L46_gate_proj": [
+     4,
+     128
+    ],
+    "L46_k_proj": [
+     4,
+     128
+    ],
+    "L46_o_proj": [
+     4,
+     128
+    ],
+    "L46_q_proj": [
+     4,
+     128
+    ],
+    "L46_up_proj": [
+     4,
+     128
+    ],
+    "L46_v_proj": [
+     4,
+     128
+    ],
+    "L47_down_proj": [
+     4,
+     128
+    ],
+    "L47_gate_proj": [
+     4,
+     128
+    ],
+    "L47_k_proj": [
+     4,
+     128
+    ],
+    "L47_o_proj": [
+     4,
+     128
+    ],
+    "L47_q_proj": [
+     4,
+     128
+    ],
+    "L47_up_proj": [
+     4,
+     128
+    ],
+    "L47_v_proj": [
+     4,
+     128
+    ]
+   },
+   "rodavel": false
+  }
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "14B": {
+  "bpw16": 28.0,
+  "bpw8": 14.0,
+  "bpw4.57": 8.0,
+  "bpw4.25": 7.4,
+  "bpw4.0": 7.0
+ },
+ "32B": {
+  "bpw16": 64.0,
+  "bpw8": 32.0,
+  "bpw4.57": 18.3,
+  "bpw4.25": 17.0,
+  "bpw4.0": 16.0
+ },
+ "70B": {
+  "bpw16": 140.0,
+  "bpw8": 70.0,
+  "bpw4.57": 40.0,
+  "bpw4.25": 37.2,
+  "bpw4.0": 35.0
+ },
+ "120B": {
+  "bpw16": 240.0,
+  "bpw8": 120.0,
+  "bpw4.57": 68.6,
+  "bpw4.25": 63.8,
+  "bpw4.0": 60.0
+ },
+ "1200B": {
+  "bpw16": 2400.0,
+  "bpw8": 1200.0,
+  "bpw4.57": 685.5,
+  "bpw4.25": 637.5,
+  "bpw4.0": 600.0
+ },
+ "kv_qwen14b_ctx8192_gb": 1.61,
+ "previsao_70b_ram32": {
+  "pesos_gb": 39.99,
+  "kv_gb": 2.0,
+  "total_residente_gb": 42.99,
+  "cabe_ram": false,
+  "modo": "blocos_sob_demanda/streaming (velocidade a medir)"
+ },
+ "previsao_1200b_ram64": {
+  "pesos_gb": 685.5,
+  "kv_gb": 8.0,
+  "total_residente_gb": 694.5,
+  "cabe_ram": false,
+  "modo": "blocos_sob_demanda/streaming (velocidade a medir)"
+ }
+}
