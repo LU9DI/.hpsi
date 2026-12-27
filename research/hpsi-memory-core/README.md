@@ -31,3 +31,23 @@ evictions, matvec 1024×1024 executado sob pressão. Bug real achado e
 corrigido: submissão eager de todos os loads materializava o stream em
 futures (RSS 928MiB); janela de submissão limitada → RSS máx ~34MiB.
 Rodar: `python3 benchmark_real.py <model.safetensors>`.
+
+## Universal: manifest persistente + Execution Core quantizado
+Ordem GPT: tensor quantizado real primeiro, manifest depois — ambos neste
+slice. `universal_format.py`: converte safetensors → diretório universal
+(`payload.bin` INT8 simétrico por linha/grupo de 128 + `manifest.json`
+persistente auto-hashado, magic/versão, CRC32+SHA256 por bloco, payload
+hashado, escrita atômica, fail-closed em adulteração/versão). Reabrir usa
+só o manifest. `matvec_q8_stream` executa dequantizando grupo a grupo sob
+MemoryCore, sem desquantizar/materializar o tensor integral, determinístico,
+falha explícita em shape/dtype incompatível. Benchmark sintético
+determinístico 1024×1024 fp16, orçamento 256KiB: residente pico =
+orçamento, ratio 1,92× vs fonte (payload+manifest), erro rel. máx 8,5%
+vs matvec fp16. Pesos reais: teste opt-in `HPSI_REAL_SAFETENSORS`.
+Rodar: `python3 benchmark_universal.py <model.safetensors> <out_dir>`.
+
+**Budget ≠ RSS total:** o orçamento (ex. 8MiB) limita só os blocos de
+payload residentes no MemoryCore (`peak_resident_bytes ≤ budget`).
+`rss_max_bytes` é o RSS do processo inteiro (interpretador, manifest,
+buffers, código) e não é limitado pelo orçamento — por isso RSS ~34MiB
+com budget 8MiB nos pesos reais. Limite duro de processo é `RLIMIT_AS`.
