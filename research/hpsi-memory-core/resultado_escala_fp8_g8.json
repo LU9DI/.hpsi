@@ -1,0 +1,168 @@
+{
+  "verdict": "KILL",
+  "escopo": "local/sintetico, sem gate",
+  "pre_registro": "Escala FP8 E4M3 com grupo8 no INT8 simetrico (reinvestimento de\nmetadado: GPT sugeriu FP8 mantendo g16, o que so piora o RMS com os\nmesmos codigos; a correcao conferida antes de aplicar e usar a\neconomia de metadado para grupo menor).\n\nPRE-REGISTRO (fixado antes de medir; unica intervencao, sem varredura):\n- Baseline: INT8 simetrico congelado grupo16: escala FP32\n  absmax(grupo)/127 por linha/grupo (4 B/grupo = 0,25 B/peso),\n  codigo clip(rint(W/escala),-127,127), recon = codigo*escala.\n  Payload de pesos 1 + 4/16 = 1,25 B/peso.\n- Variante (unica): INT8 simetrico grupo8 com a MESMA escala\n  absmax(grupo)/127 quantizada para FP8 E4M3 (1 B/grupo =\n  0,125 B/peso; payload de pesos 1 + 1/8 = 1,125 B/peso, menor que\n  o baseline). E4M3 OCP: 1 sinal, 4 expoente (bias 7), 3 mantissa;\n  subnormais com expoente 0 (minimo 2^-9), maximo finito 448,\n  NaN apenas S.1111.111. Encode da escala: round-to-nearest-even\n  sobre os valores E4M3 finitos, saturando em 448 acima do maximo.\n  Codigos clip(rint(W/escala_fp8),-127,127) calculados COM a escala\n  FP8 ja quantizada; dequant usa a escala FP8 decodificada:\n  recon = codigo * escala_fp8. Grupo todo zero: escala 0, codigos 0.\n  Se escala_fp8 == 0 com absmax > 0 (underflow), codigos 0 (sem\n  divisao por zero) e o grupo conta como underflow. Nenhum expoente\n  compartilhado, nenhum fator 127 embutido, nenhuma outra variante\n  sera testada nesta rodada.\n- Overflow/underflow checados e reportados (diagnostico): grupos com\n  escala_fp8 == 0 e absmax > 0 (underflow total), grupos em faixa\n  subnormal E4M3 (0 < escala_fp8 < 2^-6), saturacao em 448, faixa\n  min/max da escala FP32 e erro relativo medio/maximo da escala.\n- Payload contado por inteiro, construido em bytes: header 16 B +\n  vetores small FP32 + codigos int8 + escalas (FP32 g16 no baseline,\n  FP8 g8 na variante).\n- Protocolo: configs 8x128, 4x256, 8x256 (layers x hidden), heads4,\n  mlp=2*hidden, seq16, batch1, seed23 dos pesos/entrada, referencia\n  FP32 de attention_core; determinismo = 3 forwards bit-identicos +\n  payload re-encodado com hash identico. Diagnostico (nao entra no\n  PASS): erro RMS relativo dos pesos e estatisticas da escala FP8.\nPASS: RMS rel <=1,00% E payload <= baseline E determinismo,\nsimultaneo nas 3 configs. Senao KILL.\nLocal/sintetico, sem gate, sem download/push/merge.\n",
+  "autoteste": {
+    "e4m3_valores_ok": true,
+    "roundtrip_127_codigos_ok": true,
+    "empate_rne_ok": true,
+    "saturacao_ok": true,
+    "grupo_zero_ok": true,
+    "passou": true
+  },
+  "configs": [
+    {
+      "layers": 8,
+      "hidden": 128,
+      "mlp": 256,
+      "heads": 4,
+      "seq": 16,
+      "seed": 23,
+      "group_baseline": 16,
+      "group_variante": 8,
+      "baseline": {
+        "rms_rel": 0.011159464716911316,
+        "rms_rel_pct": 1.1159,
+        "max_abs_err": 0.09607481956481934,
+        "peso_rms_rel_pct": 0.4698,
+        "payload_bytes": 1355792,
+        "nan": 0,
+        "inf": 0,
+        "hashes_unicos_3x": 1,
+        "payload_hash_reencode_igual": true
+      },
+      "escala_fp8_g8": {
+        "rms_rel": 0.9775761961936951,
+        "rms_rel_pct": 97.7576,
+        "max_abs_err": 9.252119064331055,
+        "peso_rms_rel_pct": 47.4695,
+        "payload_bytes": 1224720,
+        "nan": 0,
+        "inf": 0,
+        "hashes_unicos_3x": 1,
+        "payload_hash_reencode_igual": true,
+        "escala_fp8": {
+          "grupos": 131072,
+          "underflow_zero": 63242,
+          "subnormal": 67830,
+          "saturados_448": 0,
+          "escala32_min_pos": 9.500383748672903e-05,
+          "escala32_max": 0.0033058691769838333,
+          "erro_rel_escala_medio": 0.7440647704477215,
+          "erro_rel_escala_max": 1.0,
+          "underflow_zero_pct": 48.25,
+          "subnormal_pct": 51.75
+        }
+      },
+      "payload_razao_vs_baseline": 0.9033244037433471,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload<=baseline": true,
+        "determinismo": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 4,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "seed": 23,
+      "group_baseline": 16,
+      "group_variante": 8,
+      "baseline": {
+        "rms_rel": 0.010742325335741043,
+        "rms_rel_pct": 1.0742,
+        "max_abs_err": 0.05236518383026123,
+        "peso_rms_rel_pct": 0.4692,
+        "payload_bytes": 2666512,
+        "nan": 0,
+        "inf": 0,
+        "hashes_unicos_3x": 1,
+        "payload_hash_reencode_igual": true
+      },
+      "escala_fp8_g8": {
+        "rms_rel": 0.9174907803535461,
+        "rms_rel_pct": 91.7491,
+        "max_abs_err": 5.313267707824707,
+        "peso_rms_rel_pct": 77.0223,
+        "payload_bytes": 2404368,
+        "nan": 0,
+        "inf": 0,
+        "hashes_unicos_3x": 1,
+        "payload_hash_reencode_igual": true,
+        "escala_fp8": {
+          "grupos": 262144,
+          "underflow_zero": 208295,
+          "subnormal": 53849,
+          "saturados_448": 0,
+          "escala32_min_pos": 9.167461394099519e-05,
+          "escala32_max": 0.002401165198534727,
+          "erro_rel_escala_medio": 0.9374630477091564,
+          "erro_rel_escala_max": 1.0,
+          "underflow_zero_pct": 79.46,
+          "subnormal_pct": 20.54
+        }
+      },
+      "payload_razao_vs_baseline": 0.9016902980372862,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload<=baseline": true,
+        "determinismo": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 8,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "seed": 23,
+      "group_baseline": 16,
+      "group_variante": 8,
+      "baseline": {
+        "rms_rel": 0.012218830175697803,
+        "rms_rel_pct": 1.2219,
+        "max_abs_err": 0.0980149507522583,
+        "peso_rms_rel_pct": 0.4691,
+        "payload_bytes": 5333008,
+        "nan": 0,
+        "inf": 0,
+        "hashes_unicos_3x": 1,
+        "payload_hash_reencode_igual": true
+      },
+      "escala_fp8_g8": {
+        "rms_rel": 0.9655256867408752,
+        "rms_rel_pct": 96.5526,
+        "max_abs_err": 6.620175838470459,
+        "peso_rms_rel_pct": 77.1074,
+        "payload_bytes": 4808720,
+        "nan": 0,
+        "inf": 0,
+        "hashes_unicos_3x": 1,
+        "payload_hash_reencode_igual": true,
+        "escala_fp8": {
+          "grupos": 524288,
+          "underflow_zero": 417106,
+          "subnormal": 107182,
+          "saturados_448": 0,
+          "escala32_min_pos": 4.818824527319521e-05,
+          "escala32_max": 0.002584697911515832,
+          "erro_rel_escala_medio": 0.9377720745820532,
+          "erro_rel_escala_max": 1.0,
+          "underflow_zero_pct": 79.56,
+          "subnormal_pct": 20.44
+        }
+      },
+      "payload_razao_vs_baseline": 0.9016900030901885,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload<=baseline": true,
+        "determinismo": true
+      },
+      "verdict": "KILL"
+    }
+  ]
+}

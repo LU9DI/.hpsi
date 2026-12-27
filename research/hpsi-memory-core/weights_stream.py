@@ -8,13 +8,18 @@ streaming path (reference path in tests/benchmark is explicit)."""
 from __future__ import annotations
 import hashlib, json, struct, time, zlib
 from pathlib import Path
-from memory_core import BlockMeta, MemoryCore
+from memory_core import BlockMeta, IntegrityError, MemoryCore
 
 DTYPES = {"F16": ("e", 2), "F32": ("f", 4), "I8": ("b", 1), "U8": ("B", 1)}
 
 class SafetensorsSource:
     """Block source compatible with MemoryCore over a real .safetensors file."""
-    def __init__(self, path, chunk_bytes=1 << 20):
+    def __init__(self, path, chunk_bytes=1 << 20, expected_hashes=None):
+        # expected_hashes: optional {block_id: (crc32, sha256)} from a
+        # trusted manifest. Without it, safetensors carries no checksum,
+        # so first read can only pin (crc32, sha256) and later reads are
+        # verified against the pin; first-read integrity is then NOT
+        # proven. Supply expected_hashes to verify from the first read.
         self.path = Path(path); self.chunk = int(chunk_bytes)
         with open(self.path, "rb") as fh:
             raw = fh.read(8)
@@ -36,18 +41,33 @@ class SafetensorsSource:
                 self.block_tensor.append((name, pos // self.chunk, pos))
                 pos += ln
         self._hashes = {}
+        self._expected = {int(k): (int(v[0]), str(v[1]))
+                          for k, v in (expected_hashes or {}).items()}
+        for bid, (crc, sha) in self._expected.items():
+            if 0 <= bid < len(self.blocks):
+                b = self.blocks[bid]
+                self.blocks[bid] = BlockMeta(bid, b.offset, b.length, crc, sha)
     def read_raw(self, meta):
         with open(self.path, "rb") as fh:
             fh.seek(meta.offset); data = fh.read(meta.length)
-        if len(data) != meta.length: raise ValueError("short read")
+        if len(data) != meta.length: raise IntegrityError("short read")
         return data
     def verify(self, meta, data):
-        # First read pins sha256; later reads (post-eviction) must match.
-        h = hashlib.sha256(data).hexdigest()
-        prev = self._hashes.setdefault(meta.block_id, h)
-        if prev != h: raise ValueError(f"integrity mismatch block {meta.block_id}")
-        if zlib.crc32(data) & 0xffffffff != (zlib.crc32(data) & 0xffffffff):
-            raise ValueError("crc")
+        crc = zlib.crc32(data) & 0xffffffff
+        sha = hashlib.sha256(data).hexdigest()
+        expected = self._expected.get(meta.block_id)
+        if expected is not None:
+            if (crc, sha) != expected:
+                raise IntegrityError(
+                    f"integrity mismatch block {meta.block_id} (expected manifest)")
+            return
+        prev = self._hashes.setdefault(meta.block_id, (crc, sha))
+        if prev != (crc, sha):
+            raise IntegrityError(f"integrity mismatch block {meta.block_id}")
+    def pinned_hashes(self):
+        """{block_id: (crc32, sha256)} pinned/expected so far; persist
+        these in a trusted manifest to verify first reads next time."""
+        return {**self._hashes, **self._expected}
     def tensor_blocks(self, name):
         return [i for i, (n, _, _) in enumerate(self.block_tensor) if n == name]
     def manifest(self):

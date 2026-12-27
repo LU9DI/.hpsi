@@ -3,11 +3,11 @@
 Weights stay local (never committed). Prints sha256 of the extracted file.
 Usage: python3 fetch_layer.py <out.safetensors> [layer]
 """
-import hashlib, json, struct, sys, urllib.request
+import hashlib, json, struct, subprocess, sys
 URL = "https://huggingface.co/EleutherAI/pythia-410m/resolve/main/model.safetensors"
 def get(a, b):
-    req = urllib.request.Request(URL, headers={"Range": f"bytes={a}-{b}"})
-    with urllib.request.urlopen(req) as r: return r.read()
+    return subprocess.run(["curl","-sL","--max-time","120","-H",f"Range: bytes={a}-{b}",URL],
+                          capture_output=True,check=True).stdout
 def main(out, layer=0):
     hlen = struct.unpack("<Q", get(0, 7))[0]
     header = json.loads(get(8, 8 + hlen - 1)); base = 8 + hlen

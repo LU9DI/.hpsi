@@ -67,3 +67,27 @@ repo): RMS **0,383%**, cosseno 0,999993, ratio 1,81×, peak residente =
 `resultado_camada.json`. Sem gate/G1; próximo: bloco Transformer/múltiplas
 camadas. Rodar: `python3 fetch_layer.py /tmp/layer0.safetensors 0` e
 `python3 benchmark_layer.py /tmp/layer0.safetensors /tmp/universal`.
+
+## Pressão real + double buffering sintético (27/12/2026)
+`pressure_stream.py` + `benchmark_pressure.py`: 8 camadas × 16 blocos ×
+512 KiB = 64 MiB, orçamento residente 1 MiB (2 buffers), orçamento RSS
+32 MiB, RLIMIT_AS 160 MiB, subprocesso novo/run, 3 reps/modo. PASS local
+(steady-state page cache): espera I/O −80,6% (0,345→0,067 s), throughput
+195,6→225,0 MiB/s, p95 camada 41,2→37,8 ms, RSS pico 18,4 MiB, hash
+idêntico 6/6, 100 ciclos crescimento 24 KiB. Cold-cache informativo
+também favorável. Detalhe em `resumo_pressao.md`/`resultado_pressao.json`.
+Sem gate/G1. Rodar: `python3 benchmark_pressure.py`.
+
+## Execution Core multicamada quantizado + streaming (sintético)
+`execution_core.py`: 12 camadas MLP residuais (LN→W1→GELU→W2), hidden 512,
+seq 16, INT8 grupo 16 (grupo 64 mediu RMS rel. 1,102% >1%; grupo 16 = 0,853%
+com +25% de scales no payload de 7,50 MiB/96 blocos). Produtor double-buffer
+(preadv+SHA256 fail-closed+dequant) sobreposto ao compute; baseline sem
+streaming = pesos quantizados residentes com dequant+compute seriais;
+referência FP32 integral em memória. PASS local: throughput 207,4 vs
+197,7 tok/s (×1,049, mediana 3 reps ordem alternada), RSS pico 36,2 MiB
+(orçamento 64 MiB; residente 0,66 MiB), hash idêntico 3 reps e igual ao
+baseline, corrupção/truncamento/reordenação fail-closed, 100 ciclos
+crescimento 24 KiB. Sem gate/G1. Detalhe em
+`resumo_execution.md`/`resultado_execution.json`.
+Rodar: `python3 benchmark_execution.py`.

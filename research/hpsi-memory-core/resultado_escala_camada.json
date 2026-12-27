@@ -1,0 +1,227 @@
+{
+  "verdict": "KILL",
+  "escopo": "local/sintetico, sem gate",
+  "variavel_unica": "alpha por camada sobre escalas absmax/127 linha/grupo16, antes do arredondamento",
+  "protocolo": "heads4, mlp=2*hidden, block_rows32, group16, seed23, seq16, batch1, 3 reps+warmup, timeout 120s/config",
+  "calibracao": {
+    "grid_alpha": [
+      0.99,
+      0.995,
+      0.997,
+      0.999,
+      0.9995,
+      1.0,
+      1.0005,
+      1.001,
+      1.003,
+      1.005,
+      1.01,
+      1.02
+    ],
+    "primaria_seeds": [
+      7001,
+      7002,
+      7003,
+      7004,
+      7005,
+      7006,
+      7007,
+      7008
+    ],
+    "cruzada_seeds": [
+      8001,
+      8002,
+      8003,
+      8004,
+      8005,
+      8006,
+      8007,
+      8008
+    ],
+    "metodo": "por camada isolada, MSE saida da camada vs FP32, inputs sinteticos distintos do teste seed23"
+  },
+  "criterio": "PASS RMS<=1% todas incl 8x256 nas duas calibracoes + sem regredir 4x128 vs alpha=1 + determinismo + residente<payload + NaN/Inf 0 + manifesto reproduzivel; KILL qualquer >1% ou ganho so numa calibracao",
+  "sem_regressao_4x128": true,
+  "configs": [
+    {
+      "layers": 4,
+      "hidden": 128,
+      "mlp": 256,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "blocks": 112,
+      "payload_int8_bytes": 655360,
+      "resident_budget_bytes": 186384,
+      "peak_slots": 2,
+      "alphas_primaria": [
+        0.9995,
+        0.9995,
+        1.0,
+        1.0
+      ],
+      "alphas_cruzada": [
+        1.0,
+        0.9995,
+        1.0,
+        0.999
+      ],
+      "rms_rel_baseline_alpha1": 0.0097975367680192,
+      "rms_rel": 0.009600813500583172,
+      "rms_rel_cruzada": 0.009662476368248463,
+      "nan": 0,
+      "inf": 0,
+      "hashes_unicos": 1,
+      "latency_median_s": 0.00858,
+      "checks": {
+        "rms_rel<=0.01_primaria": true,
+        "rms_rel<=0.01_cruzada": true,
+        "zero_nan_inf": true,
+        "determinismo_3x_bitwise": true,
+        "residente<payload_int8": true,
+        "peak_slots==2": true,
+        "manifesto_reproduzivel": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "layers": 8,
+      "hidden": 128,
+      "mlp": 256,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "blocks": 224,
+      "payload_int8_bytes": 1310720,
+      "resident_budget_bytes": 208928,
+      "peak_slots": 2,
+      "alphas_primaria": [
+        0.9995,
+        0.9995,
+        1.0,
+        1.0,
+        0.999,
+        1.0,
+        0.9995,
+        1.0
+      ],
+      "alphas_cruzada": [
+        1.0,
+        0.9995,
+        1.0,
+        0.999,
+        0.9995,
+        0.9995,
+        1.0,
+        1.0
+      ],
+      "rms_rel_baseline_alpha1": 0.011159435845911503,
+      "rms_rel": 0.011368849314749241,
+      "rms_rel_cruzada": 0.010531864129006863,
+      "nan": 0,
+      "inf": 0,
+      "hashes_unicos": 1,
+      "latency_median_s": 0.02462,
+      "checks": {
+        "rms_rel<=0.01_primaria": false,
+        "rms_rel<=0.01_cruzada": false,
+        "zero_nan_inf": true,
+        "determinismo_3x_bitwise": true,
+        "residente<payload_int8": true,
+        "peak_slots==2": true,
+        "manifesto_reproduzivel": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 4,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "blocks": 224,
+      "payload_int8_bytes": 2621440,
+      "resident_budget_bytes": 368656,
+      "peak_slots": 2,
+      "alphas_primaria": [
+        1.0,
+        1.0,
+        0.9995,
+        0.999
+      ],
+      "alphas_cruzada": [
+        1.0005,
+        1.0,
+        0.999,
+        0.9995
+      ],
+      "rms_rel_baseline_alpha1": 0.010742325335741043,
+      "rms_rel": 0.010779273696243763,
+      "rms_rel_cruzada": 0.010662912391126156,
+      "nan": 0,
+      "inf": 0,
+      "hashes_unicos": 1,
+      "latency_median_s": 0.028,
+      "checks": {
+        "rms_rel<=0.01_primaria": false,
+        "rms_rel<=0.01_cruzada": false,
+        "zero_nan_inf": true,
+        "determinismo_3x_bitwise": true,
+        "residente<payload_int8": true,
+        "peak_slots==2": true,
+        "manifesto_reproduzivel": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 8,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "blocks": 448,
+      "payload_int8_bytes": 5242880,
+      "resident_budget_bytes": 413728,
+      "peak_slots": 2,
+      "alphas_primaria": [
+        1.0,
+        1.0,
+        0.9995,
+        0.999,
+        1.0,
+        0.999,
+        1.001,
+        0.9995
+      ],
+      "alphas_cruzada": [
+        1.0005,
+        1.0,
+        0.999,
+        0.9995,
+        1.0005,
+        0.999,
+        0.999,
+        1.0005
+      ],
+      "rms_rel_baseline_alpha1": 0.012218806892633438,
+      "rms_rel": 0.012075494974851608,
+      "rms_rel_cruzada": 0.01256971899420023,
+      "nan": 0,
+      "inf": 0,
+      "hashes_unicos": 1,
+      "latency_median_s": 0.05828,
+      "checks": {
+        "rms_rel<=0.01_primaria": false,
+        "rms_rel<=0.01_cruzada": false,
+        "zero_nan_inf": true,
+        "determinismo_3x_bitwise": true,
+        "residente<payload_int8": true,
+        "peak_slots==2": true,
+        "manifesto_reproduzivel": true
+      },
+      "verdict": "KILL"
+    }
+  ]
+}

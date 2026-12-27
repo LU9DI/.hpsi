@@ -83,3 +83,15 @@ class LayerStreamTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class MultiLayerTest(unittest.TestCase):
+    def test_chained_layers_budget_rms(self):
+        from layer_stream import run_layers
+        with tempfile.TemporaryDirectory() as d:
+            path=os.path.join(d,"layer.safetensors"); h,heads,rd=synth(path)
+            r=run_layers([(path,os.path.join(d,"u0"),0),(path,os.path.join(d,"u1"),0)],
+                         budget=4096,seq=3,heads=heads,rotary_dim=rd,hidden=h)
+            self.assertEqual(len(r["per_layer"]),2)
+            self.assertLessEqual(r["final_rms_rel_err"],0.01)
+            self.assertTrue(r["within_tolerance"])
+            self.assertEqual(len(r["hashes"]),2)
