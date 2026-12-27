@@ -56,7 +56,7 @@
         },
         {
           "name": "hpsi:extras",
-          "value": "bench,codec"
+          "value": "bench,codec,memory"
         }
       ]
     }
