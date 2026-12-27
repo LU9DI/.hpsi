@@ -16,6 +16,10 @@ requires-python = ">=3.10"
 # measured on NumPy 1.26.4.
 dependencies = []
 
+[project.entry-points."hpsi.codecs"]
+identity = "hpsi.memory.codec_plugin:IdentityCodec"
+zlib = "hpsi.memory.codec_plugin:ZlibCodec"
+
 [project.scripts]
 hpsi = "hpsi.cli:main"
 

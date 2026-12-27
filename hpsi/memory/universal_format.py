@@ -13,6 +13,7 @@ the dense tensor is never materialized by the streaming path.
 from __future__ import annotations
 import base64, hashlib, json, math, os, secrets, struct, time, zlib
 from pathlib import Path
+from .manifest_chain import GENESIS_SHA256, ManifestChainError, require_sha256
 from .memory_core import BlockMeta, IntegrityError, MemoryCore
 from .weights_stream import DTYPES, SafetensorsSource, matvec_fp16_stream
 
@@ -108,12 +109,17 @@ def quantize_row(vals, group=GROUP):
     return bytes(codes), scales, zero_points
 
 def write_universal(safetensors_path, out_dir, tensors=None,
-                    chunk_bytes=1 << 20, group=GROUP):
+                    chunk_bytes=1 << 20, group=GROUP, prev_sha256=None):
     """Convert safetensors tensors (default: all) to universal directory.
 
     Streams row by row from the source file; only one row + one block
-    buffer are resident in the writer.
+    buffer are resident in the writer. ``prev_sha256`` optionally chains
+    this generation onto the previous manifest hash (see
+    :mod:`hpsi.memory.manifest_chain`); omitted, the manifest is
+    byte-identical to the legacy unchained form.
     """
+    if prev_sha256 is not None:
+        require_sha256(prev_sha256, "prev_sha256")
     src = SafetensorsSource(safetensors_path, chunk_bytes=chunk_bytes)
     names = list(tensors) if tensors else sorted(src.tensors)
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
@@ -168,6 +174,8 @@ def write_universal(safetensors_path, out_dir, tensors=None,
         "chunk_bytes": chunk_bytes, "payload_bytes": payload_len,
         "payload_sha256": payload_hash.hexdigest(),
         "blocks": blocks, "tensors": entries}
+    if prev_sha256 is not None:
+        manifest["prev_sha256"] = prev_sha256
     manifest["manifest_sha256"] = _sha(_canon(manifest))
     payload_fh.flush(); os.fsync(payload_fh.fileno()); payload_fh.close()
     _atomic(staging / "manifest.json", _canon(manifest) + b"\n")
@@ -198,6 +206,13 @@ class UniversalSource:
         claimed = m.pop("manifest_sha256", None)
         if claimed != _sha(_canon(m)):
             raise IntegrityError("manifest hash mismatch")
+        self.manifest_sha256 = claimed
+        self.prev_sha256 = m.get("prev_sha256")
+        if self.prev_sha256 is not None:
+            try:
+                require_sha256(self.prev_sha256, "prev_sha256")
+            except ManifestChainError as exc:
+                raise IntegrityError(str(exc)) from exc
         self.manifest_data = m
         payload = self.dir / "payload.bin"
         if payload.stat().st_size != m["payload_bytes"]:
@@ -254,6 +269,8 @@ class UniversalSource:
                 "tensors": len(m["tensors"]), "blocks": len(m["blocks"]),
                 "payload_bytes": m["payload_bytes"],
                 "manifest_bytes": (self.dir / "manifest.json").stat().st_size,
+                "manifest_sha256": self.manifest_sha256,
+                "prev_sha256": self.prev_sha256,
                 "gate_claim": None}
 
 def matvec_q8_stream(core, source, name, vec):
@@ -318,3 +335,44 @@ def run_universal(safetensors_path, out_dir, tensor, budget=8 << 20,
             "ratio_vs_source": t["source_bytes"] / total_bytes,
             "resident_bytes": core.resident_bytes,
             **core.telemetry.snapshot()}
+
+def verify_generation_chain(directory, *, max_generations=10000):
+    """Walk ``prev_sha256`` links from CURRENT back to genesis/legacy.
+
+    Each ancestor must exist under ``generations/<manifest_sha256>/``
+    with a seal matching its directory name. Returns the chain
+    oldest-first as manifest dicts. A legacy head (no ``prev_sha256``)
+    yields a one-element chain; a chained manifest pointing at a
+    missing/tampered ancestor, or a cycle, raises IntegrityError.
+    """
+    root = Path(directory)
+    head_dir = resolve_generation(root)
+    chain, seen = [], set()
+    current = head_dir
+    while True:
+        if len(chain) >= max_generations:
+            raise IntegrityError("generation chain too long")
+        try:
+            manifest = json.loads((current / "manifest.json").read_bytes())
+        except (OSError, ValueError) as exc:
+            raise IntegrityError(f"unreadable manifest in {current}: {exc}") from exc
+        claimed = manifest.get("manifest_sha256")
+        body = {k: v for k, v in manifest.items() if k != "manifest_sha256"}
+        if claimed != _sha(_canon(body)):
+            raise IntegrityError(f"manifest hash mismatch in {current}")
+        if claimed in seen:
+            raise IntegrityError("generation chain cycle")
+        seen.add(claimed)
+        chain.append(manifest)
+        prev = manifest.get("prev_sha256")
+        if prev is None or prev == GENESIS_SHA256:
+            break
+        try:
+            require_sha256(prev, "prev_sha256")
+        except ManifestChainError as exc:
+            raise IntegrityError(str(exc)) from exc
+        current = root / "generations" / prev
+        if not current.is_dir():
+            raise IntegrityError(f"prev generation {prev} missing")
+    chain.reverse()
+    return chain

@@ -30,6 +30,7 @@ import re
 import struct
 import time
 
+from .manifest_chain import GENESIS_SHA256, seal_manifest
 from .memory_core import MemoryCore
 from .weights_stream import SafetensorsSource
 
@@ -245,3 +246,36 @@ class MoECheckpoint:
         roles = self.layers[layer]["experts"][expert]
         return {role: self.source.tensor_blocks(name)
                 for role, name in roles.items()}
+
+    def checkpoint_manifest(self, prev_sha256: str = GENESIS_SHA256):
+        """Hash-chained manifest describing this MoE checkpoint.
+
+        Pins layout, router/expert tensor shapes+dtypes and every block
+        hash pinned/expected so far (see SafetensorsSource: hashes for
+        blocks never read are absent, declared via ``blocks_pinned`` --
+        never fabricated). Sealed with ``prev_sha256`` via
+        :mod:`hpsi.memory.manifest_chain`, so successive checkpoints
+        form a verifiable chain. No gate claim.
+        """
+        pinned = self.source.pinned_hashes()
+        tensors = {}
+        for name in sorted(self.source.tensors):
+            info = self.source.tensors[name]
+            tensors[name] = {
+                "dtype": info["dtype"], "shape": list(info["shape"]),
+                "data_offsets": list(info["data_offsets"]),
+                "block_ids": self.source.tensor_blocks(name),
+            }
+        return seal_manifest({
+            "format": "HPSI-MOE-CHECKPOINT",
+            "layout": self.layout,
+            "layers": sorted(self.layers),
+            "n_experts": self.n_experts, "topk": self.topk,
+            "hidden": self.hidden, "intermediate": self.intermediate,
+            "tensors": tensors,
+            "blocks_total": len(self.source.blocks),
+            "blocks_pinned": len(pinned),
+            "block_hashes": {str(bid): {"crc32": crc, "sha256": sha}
+                             for bid, (crc, sha) in sorted(pinned.items())},
+            "gate_claim": None,
+        }, prev_sha256)
