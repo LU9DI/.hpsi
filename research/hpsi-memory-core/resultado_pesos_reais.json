@@ -1,0 +1,41 @@
+{
+  "format": "safetensors",
+  "path": "model.safetensors",
+  "chunk_bytes": 1048576,
+  "tensors": 364,
+  "blocks": 1112,
+  "payload_bytes": 911331760,
+  "gate_claim": null,
+  "budget_bytes": 8388608,
+  "blocks_streamed": 1112,
+  "wall_s": 7.933739,
+  "checksum_xor": 3826722480,
+  "resident_bytes": 7344128,
+  "rss_max_bytes": 34271232,
+  "page_faults_minor": 23235,
+  "page_faults_major": 0,
+  "bytes_read": 911331760,
+  "io_blocked_s": 15.253054,
+  "compute_s": 0.549162,
+  "overlap_s": 7.907182,
+  "latency_p50_s": 0.006721,
+  "latency_p95_s": 0.041813,
+  "hits": 0,
+  "misses": 1112,
+  "evictions": 1103,
+  "bypasses": 0,
+  "admissions_rejected": 0,
+  "recoveries": 0,
+  "peak_resident_bytes": 8388608,
+  "matvec": {
+    "tensor": "gpt_neox.layers.0.attention.dense.weight",
+    "shape": [
+      1024,
+      1024
+    ],
+    "wall_s": 0.205633,
+    "out0": 0.05253055319190025,
+    "out_last": -0.1655382663011551,
+    "resident_bytes": 7344128
+  }
+}

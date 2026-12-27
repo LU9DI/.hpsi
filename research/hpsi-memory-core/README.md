@@ -20,3 +20,14 @@ Telemetria: RSS máximo, page faults minor/major, bytes lidos, latência
 p50/p95, tempo bloqueado em I/O, compute, overlap, hits/misses/evictions.
 
 Rodar: `python3 -m unittest test_memory_core -v` e `python3 benchmark.py`.
+
+## Pesos reais (slice seguinte)
+`weights_stream.py`: safetensors real como blocos MemoryCore (sem formato
+novo), chunk ≤ orçamento, integridade sha256 pinada na 1ª leitura e
+conferida pós-eviction, matvec fp16 determinístico por tiles de linha sem
+materializar denso. Benchmark Pythia-410m (364 tensores, 911.331.760 B,
+1.112 blocos) com orçamento 8MiB: residente pico = orçamento, 1.103
+evictions, matvec 1024×1024 executado sob pressão. Bug real achado e
+corrigido: submissão eager de todos os loads materializava o stream em
+futures (RSS 928MiB); janela de submissão limitada → RSS máx ~34MiB.
+Rodar: `python3 benchmark_real.py <model.safetensors>`.
