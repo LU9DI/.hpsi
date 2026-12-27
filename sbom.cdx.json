@@ -59,6 +59,26 @@
           "value": "bench,codec,memory"
         }
       ]
+    },
+    {
+      "type": "library",
+      "name": "torch",
+      "scope": "optional",
+      "purl": "pkg:pypi/torch",
+      "properties": [
+        {
+          "name": "hpsi:declared-requirement",
+          "value": "torch>=2.0"
+        },
+        {
+          "name": "hpsi:resolved-version",
+          "value": "not pinned (no lockfile)"
+        },
+        {
+          "name": "hpsi:extras",
+          "value": "gpu"
+        }
+      ]
     }
   ]
 }

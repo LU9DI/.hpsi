@@ -12,11 +12,15 @@ from __future__ import annotations
 import importlib
 
 _SUBMODULES = (
+    "arch_adapters",
     "attention_core",
+    "backend",
     "config",
     "execution_core",
+    "kv_stream",
     "layer_stream",
     "memory_core",
+    "moe_checkpoint",
     "moe_stream",
     "pressure_stream",
     "universal_format",

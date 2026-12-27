@@ -49,7 +49,7 @@ class SbomTests(unittest.TestCase):
                 props["hpsi:extras"].split(","))
         self.assertEqual(got, declared)
         self.assertEqual({c["name"] for c in self.sbom["components"]},
-                         {"numpy", "cryptography"})
+                         {"numpy", "cryptography", "torch"})
 
 
 if __name__ == "__main__":

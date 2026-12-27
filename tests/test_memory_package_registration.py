@@ -14,7 +14,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 MEMORY_TESTS = (
+    "test_arch_adapters.py",
     "test_attention_core.py",
+    "test_backend.py",
+    "test_kv_stream.py",
+    "test_moe_checkpoint.py",
+    "test_moe_stream.py",
     "test_execution_core.py",
     "test_layer_stream.py",
     "test_memory_core.py",
