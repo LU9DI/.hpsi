@@ -125,7 +125,9 @@ class Streamer:
 def _pct(xs, q):
     ys = sorted(xs); return ys[min(len(ys) - 1, int(q * (len(ys) - 1) + 0.5))]
 
-def run_child(mode, path, hashes, passes=6, cold=False):
+def run_child(mode, path, hashes, passes=6, cold=False, tokens_per_pass=None):
+    if tokens_per_pass is not None and tokens_per_pass <= 0:
+        raise ValueError("tokens_per_pass must be > 0")
     resource.setrlimit(resource.RLIMIT_AS, (RLIMIT_AS, RLIMIT_AS))
     idle_rss = rss_bytes(); st = Streamer(path, hashes)
     if cold: os.posix_fadvise(st.fd, 0, 0, os.POSIX_FADV_DONTNEED)
@@ -158,8 +160,17 @@ def run_child(mode, path, hashes, passes=6, cold=False):
             "wall_s": round(wall, 4), "throughput_mib_s": round(nbytes / wall / 2**20, 2),
             "io_wait_s": round(st.wait_s, 4), "load_s": round(st.load_s, 4),
             "compute_s": round(st.compute_s, 4),
+            "layer_latency_samples": len(lat),
             "layer_latency_p50_s": round(_pct(lat, .50), 5),
             "layer_latency_p95_s": round(_pct(lat, .95), 5),
+            "layer_latency_p99_s": round(_pct(lat, .99), 5),
+            "layer_latency_max_s": round(max(lat, default=0.0), 5),
+            # Synthetic passes have no inherent token count: only
+            # report bytes/token when the caller states tokens/pass.
+            "tokens_processed": (passes * tokens_per_pass
+                                 if tokens_per_pass else None),
+            "bytes_per_token": (round(nbytes / (passes * tokens_per_pass), 3)
+                                if tokens_per_pass else None),
             "output_hash": hashlib.sha256("".join(hashes_out).encode()).hexdigest()}
 
 def run_leak(path, hashes, cycles=100):
@@ -186,6 +197,7 @@ if __name__ == "__main__":
     ap.add_argument("mode", choices=["seq", "double", "leak"])
     ap.add_argument("path"); ap.add_argument("manifest")
     ap.add_argument("--passes", type=int, default=6); ap.add_argument("--cold", action="store_true")
+    ap.add_argument("--tokens-per-pass", type=int, default=None)
     a = ap.parse_args(); hashes = json.load(open(a.manifest))
-    r = run_leak(a.path, hashes) if a.mode == "leak" else run_child(a.mode, a.path, hashes, a.passes, a.cold)
+    r = run_leak(a.path, hashes) if a.mode == "leak" else run_child(a.mode, a.path, hashes, a.passes, a.cold, a.tokens_per_pass)
     print(json.dumps(r))

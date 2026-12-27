@@ -1,7 +1,7 @@
 import os, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from hpsi.memory.memory_core import (AdmissionError, ExecutionCore, FileBlockSource,
-                         IntegrityError, MemoryCore)
+                         IntegrityError, MemoryCore, Telemetry, bytes_per_token)
 
 def make(n=8, size=1024):
     td = tempfile.TemporaryDirectory()
@@ -100,6 +100,28 @@ class T(unittest.TestCase):
         a=ExecutionCore.run_stream(self.core(8192),range(8),concurrent=True)
         b=ExecutionCore.run_stream(self.core(8192),range(8),concurrent=False)
         self.assertEqual(a,b)
+    def test_27_telemetry_p99_and_bytes_per_token(self):
+        t=Telemetry(bytes_read=8192, latencies_s=[i/1000 for i in range(1,101)])
+        s=t.snapshot()
+        self.assertEqual(s["latency_samples"],100)
+        self.assertLessEqual(s["latency_p50_s"],s["latency_p95_s"])
+        self.assertLessEqual(s["latency_p95_s"],s["latency_p99_s"])
+        self.assertLessEqual(s["latency_p99_s"],s["latency_max_s"])
+        self.assertIsNone(s["bytes_per_token"])  # no tokens recorded: honest None
+        t.record_tokens(4); s=t.snapshot()
+        self.assertEqual(s["tokens_processed"],4)
+        self.assertEqual(s["bytes_per_token"],2048.0)
+    def test_28_record_tokens_validation_and_core(self):
+        c=self.core(2048)
+        for bad in (0,-1,1.5):
+            with self.assertRaises(ValueError): c.record_tokens(bad)
+        for i in range(8): c.get(i)  # pressure: evictions under 2KiB budget
+        c.record_tokens(2); s=c.telemetry.snapshot()
+        self.assertGreater(s["evictions"],0)
+        self.assertEqual(s["bytes_per_token"],s["bytes_read"]/2)
+        self.assertIn("latency_p99_s",s)
+        self.assertEqual(bytes_per_token(100,0),None)
+        with self.assertRaises(ValueError): bytes_per_token(100,-1)
     def test_26_pressure_plus_execution(self):
         c=self.core(2048); out=ExecutionCore.run_stream(c,range(8),concurrent=False)
         self.assertEqual(len(out),8); self.assertLessEqual(c.resident_bytes,2048)

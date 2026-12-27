@@ -55,9 +55,21 @@ def _pct(xs, q):
     if not xs: return 0.0
     ys = sorted(xs); return ys[min(len(ys)-1, int(q*(len(ys)-1)+0.5))]
 
+def bytes_per_token(bytes_read, tokens):
+    """Measured traffic per token; None when no token count was recorded.
+
+    Never fabricate a denominator: synthetic passes without a known
+    token count report None, not a guessed bytes/token.
+    """
+    if tokens is None or int(tokens) == 0: return None
+    if int(tokens) < 0 or int(bytes_read) < 0:
+        raise ValueError("bytes_read and tokens must be >= 0")
+    return round(int(bytes_read) / int(tokens), 3)
+
 @dataclass
 class Telemetry:
     bytes_read: int = 0
+    tokens_processed: int = 0
     io_blocked_s: float = 0.0
     compute_s: float = 0.0
     overlap_s: float = 0.0
@@ -65,6 +77,10 @@ class Telemetry:
     hits: int = 0; misses: int = 0; evictions: int = 0
     admissions_rejected: int = 0; recoveries: int = 0; bypasses: int = 0
     peak_resident_bytes: int = 0
+    def record_tokens(self, tokens: int):
+        if int(tokens) != tokens or int(tokens) <= 0:
+            raise ValueError("tokens must be a positive integer")
+        self.tokens_processed += int(tokens)
     def snapshot(self):
         rss_max, minflt, majflt = _rusage()
         return {
@@ -72,11 +88,17 @@ class Telemetry:
             "page_faults_minor": minflt,
             "page_faults_major": majflt,
             "bytes_read": self.bytes_read,
+            "tokens_processed": self.tokens_processed,
+            "bytes_per_token": bytes_per_token(
+                self.bytes_read, self.tokens_processed),
             "io_blocked_s": round(self.io_blocked_s, 6),
             "compute_s": round(self.compute_s, 6),
             "overlap_s": round(self.overlap_s, 6),
+            "latency_samples": len(self.latencies_s),
             "latency_p50_s": round(_pct(self.latencies_s, .50), 6),
             "latency_p95_s": round(_pct(self.latencies_s, .95), 6),
+            "latency_p99_s": round(_pct(self.latencies_s, .99), 6),
+            "latency_max_s": round(max(self.latencies_s, default=0.0), 6),
             "hits": self.hits, "misses": self.misses,
             "evictions": self.evictions, "bypasses": self.bypasses,
             "admissions_rejected": self.admissions_rejected,
@@ -145,6 +167,9 @@ class MemoryCore:
     @property
     def resident_bytes(self):
         with self._lock: return self._resident
+    def record_tokens(self, tokens: int):
+        """Account tokens actually processed (bytes/token denominator)."""
+        with self._lock: self.telemetry.record_tokens(tokens)
     def pin(self, block_id):
         with self._lock: self._pinned.add(block_id)
     def unpin(self, block_id):
