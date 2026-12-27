@@ -1,5 +1,17 @@
 # HPSI Memory Core — pressão, streaming concorrente, Execution Core
 
+> **Integração (sem experimento novo):** os módulos canônicos vivem no
+> pacote `hpsi/memory/` (`memory_core`, `weights_stream`,
+> `universal_format`, `layer_stream`, `pressure_stream`,
+> `execution_core`, `attention_core`), com configuração única em
+> `hpsi/memory/config.py` (valores históricos, sem retuning) e registro
+> em `pyproject.toml` (`hpsi.memory` + extra `memory` p/ NumPy). Os
+> testes vivem em `tests/test_*_core.py`/`test_p1_fixes.py` etc. e rodam
+> no CI (`unittest discover -s tests`); antes ficavam neste diretório e
+> o CI nunca os executava. Este diretório guarda benchmarks/resultados
+> de pesquisa; os `*.py` homônimos aqui são shims de compatibilidade
+> que aliasam `hpsi.memory.*` para os benchmarks antigos.
+
 Alinhamento HPSI universal (PR #195, `research/hpsi-visao-universal/`):
 frente 4 (execução por blocos sob demanda + Memory Manager), fases P3/P4,
 módulos futuros `hpsi-memory`/`hpsi-runtime`. Representar ≠ carregar ≠
@@ -19,7 +31,8 @@ Implementado, nesta ordem:
 Telemetria: RSS máximo, page faults minor/major, bytes lidos, latência
 p50/p95, tempo bloqueado em I/O, compute, overlap, hits/misses/evictions.
 
-Rodar: `python3 -m unittest test_memory_core -v` e `python3 benchmark.py`.
+Rodar (da raiz do repo): `python3 -m unittest tests.test_memory_core -v`
+e, neste diretório, `python3 benchmark.py`.
 
 ## Pesos reais (slice seguinte)
 `weights_stream.py`: safetensors real como blocos MemoryCore (sem formato
