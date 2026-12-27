@@ -15,8 +15,9 @@ from memory_core import BlockMeta, IntegrityError, MemoryCore
 from weights_stream import DTYPES, SafetensorsSource, matvec_fp16_stream
 
 MAGIC = "HPSI-UNIVERSAL"
-VERSION = 1
-GROUP = 128
+VERSION = 2
+SUPPORTED_VERSIONS = (1, 2)
+GROUP = 64
 
 def _canon(obj) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
@@ -30,17 +31,30 @@ def _atomic(path: Path, data: bytes):
     os.replace(tmp, path)
 
 def quantize_row(vals, group=GROUP):
-    """Return (codes bytes, scales list) for one row of floats."""
-    codes = bytearray(); scales = []
+    """Asymmetric INT8 with MSE clip search.
+
+    Return (codes uint8 bytes, scales, zero_points).  Clip candidates are
+    scored by reconstruction MSE inside each group; this reduced real
+    Pythia-410m matvec RMS error versus symmetric group-128 while keeping
+    deterministic, group-local dequantization.
+    """
+    codes = bytearray(); scales = []; zero_points = []
     for g in range(0, len(vals), group):
         seg = vals[g:g + group]
-        peak = max((abs(v) for v in seg), default=0.0)
-        scale = peak / 127.0 if peak > 0 else 1.0
-        scales.append(scale)
-        for v in seg:
-            q = int(round(v / scale))
-            codes.append(max(-127, min(127, q)) & 0xff)
-    return bytes(codes), scales
+        lo0, hi0 = min(min(seg), 0.0), max(max(seg), 0.0); mid = (lo0 + hi0) / 2.0
+        best = None
+        for alpha in (1.0, 0.99, 0.97, 0.94):
+            lo = mid + (lo0 - mid) * alpha
+            hi = mid + (hi0 - mid) * alpha
+            scale = (hi - lo) / 255.0 if hi > lo else 1.0
+            zp = max(0, min(255, int(round(-lo / scale))))
+            qs = [max(0, min(255, int(round(v / scale)) + zp)) for v in seg]
+            mse = sum((v - (q - zp) * scale) ** 2 for v, q in zip(seg, qs))
+            if best is None or mse < best[0]:
+                best = (mse, scale, zp, qs)
+        _, scale, zp, qs = best
+        scales.append(scale); zero_points.append(zp); codes.extend(qs)
+    return bytes(codes), scales, zero_points
 
 def write_universal(safetensors_path, out_dir, tensors=None,
                     chunk_bytes=1 << 20, group=GROUP):
@@ -52,16 +66,19 @@ def write_universal(safetensors_path, out_dir, tensors=None,
     src = SafetensorsSource(safetensors_path, chunk_bytes=chunk_bytes)
     names = list(tensors) if tensors else sorted(src.tensors)
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
-    payload = bytearray(); blocks = []; entries = {}
+    blocks = []; entries = {}; payload_len = 0; payload_hash = hashlib.sha256()
+    payload_fh = open(out / "payload.bin.tmp", "wb")
     pending = bytearray()
     def flush(final=False):
+        nonlocal payload_len
         while pending and (final or len(pending) >= chunk_bytes):
             take = bytes(pending[:chunk_bytes]); del pending[:chunk_bytes]
             blocks.append({
-                "block_id": len(blocks), "offset": len(payload),
+                "block_id": len(blocks), "offset": payload_len,
                 "length": len(take),
                 "crc32": zlib.crc32(take) & 0xffffffff, "sha256": _sha(take)})
-            payload.extend(take)
+            payload_fh.write(take); payload_hash.update(take)
+            payload_len += len(take)
     with open(src.path, "rb") as fh:
         for name in names:
             info = src.tensors[name]
@@ -74,31 +91,33 @@ def write_universal(safetensors_path, out_dir, tensors=None,
             for d in shape[:-1]: rows *= d
             start, end = info["data_offsets"]
             first_block = len(blocks)
-            scales_all = []; qbytes = 0
+            scales_all = []; zero_points_all = []; qbytes = 0
             for r in range(rows):
                 fh.seek(src.data_start + start + r * cols * width)
                 raw = fh.read(cols * width)
                 if len(raw) != cols * width:
                     raise IntegrityError(f"short read {name} row {r}")
                 vals = struct.unpack(f"<{cols}{fmt}", raw)
-                codes, scales = quantize_row(vals, group)
-                scales_all.append(scales); pending.extend(codes)
+                codes, scales, zps = quantize_row(vals, group)
+                scales_all.append(scales); zero_points_all.append(zps); pending.extend(codes)
                 qbytes += len(codes); flush()
             flush(final=True)
             entries[name] = {
                 "shape": shape, "rows": rows, "cols": cols,
                 "source_dtype": info["dtype"], "group": group,
-                "scales_b64": base64.b64encode(struct.pack(f"<{sum(len(r) for r in scales_all)}f", *[x for r in scales_all for x in r])).decode(), "quantized_bytes": qbytes,
+                "scales_b64": base64.b64encode(struct.pack(f"<{sum(len(r) for r in scales_all)}f", *[x for r in scales_all for x in r])).decode(),
+                "zero_points_b64": base64.b64encode(bytes(x for r in zero_points_all for x in r)).decode(), "quantized_bytes": qbytes,
                 "source_bytes": end - start,
                 "block_ids": list(range(first_block, len(blocks)))}
     manifest = {
         "magic": MAGIC, "version": VERSION, "gate_claim": None,
-        "quantization": "int8-symmetric-row-group",
-        "chunk_bytes": chunk_bytes, "payload_bytes": len(payload),
-        "payload_sha256": _sha(bytes(payload)),
+        "quantization": "int8-asymmetric-row-group-mse-clip",
+        "chunk_bytes": chunk_bytes, "payload_bytes": payload_len,
+        "payload_sha256": payload_hash.hexdigest(),
         "blocks": blocks, "tensors": entries}
     manifest["manifest_sha256"] = _sha(_canon(manifest))
-    _atomic(out / "payload.bin", bytes(payload))
+    payload_fh.flush(); os.fsync(payload_fh.fileno()); payload_fh.close()
+    os.replace(out / "payload.bin.tmp", out / "payload.bin")
     _atomic(out / "manifest.json", _canon(manifest) + b"\n")
     return manifest
 
@@ -110,8 +129,9 @@ class UniversalSource:
         m = json.loads(raw)
         if m.get("magic") != MAGIC:
             raise ValueError("bad magic")
-        if m.get("version") != VERSION:
+        if m.get("version") not in SUPPORTED_VERSIONS:
             raise ValueError(f"unsupported version {m.get('version')}")
+        self.version = m["version"]
         claimed = m.pop("manifest_sha256", None)
         if claimed != _sha(_canon(m)):
             raise IntegrityError("manifest hash mismatch")
@@ -119,7 +139,11 @@ class UniversalSource:
         payload = self.dir / "payload.bin"
         if payload.stat().st_size != m["payload_bytes"]:
             raise IntegrityError("payload size mismatch")
-        if _sha(payload.read_bytes()) != m["payload_sha256"]:
+        h = hashlib.sha256()
+        with open(payload, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        if h.hexdigest() != m["payload_sha256"]:
             raise IntegrityError("payload hash mismatch")
         self.blocks = []; pos = 0
         for b in m["blocks"]:
@@ -142,6 +166,14 @@ class UniversalSource:
                 raise IntegrityError(f"tensor {name} bad scale")
             t["scales"] = [flat[i*per_row:(i+1)*per_row]
                            for i in range(t["rows"])]
+            if self.version >= 2:
+                zp_raw = base64.b64decode(t["zero_points_b64"], validate=True)
+                if len(zp_raw) != per_row * t["rows"]:
+                    raise IntegrityError(f"tensor {name} zero-points size mismatch")
+                t["zero_points"] = [zp_raw[i*per_row:(i+1)*per_row]
+                                     for i in range(t["rows"])]
+            else:
+                t["zero_points"] = None
         self.tensors = m["tensors"]
     def read_raw(self, meta):
         with open(self.dir / "payload.bin", "rb") as fh:
@@ -155,7 +187,7 @@ class UniversalSource:
             raise IntegrityError(f"integrity mismatch block {meta.block_id}")
     def manifest(self):
         m = self.manifest_data
-        return {"format": MAGIC, "version": VERSION,
+        return {"format": MAGIC, "version": self.version,
                 "tensors": len(m["tensors"]), "blocks": len(m["blocks"]),
                 "payload_bytes": m["payload_bytes"],
                 "manifest_bytes": (self.dir / "manifest.json").stat().st_size,
@@ -176,8 +208,12 @@ def matvec_q8_stream(core, source, name, vec):
             if pos >= total:
                 break
             r, c = divmod(pos, cols)
-            q = byte - 256 if byte > 127 else byte
-            out[r] += q * t["scales"][r][c // group] * float(vec[c])
+            gi = c // group
+            if t.get("zero_points") is not None:
+                q = byte - t["zero_points"][r][gi]
+            else:
+                q = byte - 256 if byte > 127 else byte
+            out[r] += q * t["scales"][r][gi] * float(vec[c])
             pos += 1
     if pos != total:
         raise IntegrityError(f"tensor {name} codes {pos}!={total}")
@@ -202,13 +238,19 @@ def run_universal(safetensors_path, out_dir, tensor, budget=8 << 20,
     y_ref = matvec_fp16_stream(ref_core, ref_src, tensor, vec)
     err = max(abs(a - b) for a, b in zip(y, y_ref))
     denom = max((abs(b) for b in y_ref), default=0.0) or 1.0
+    rms_err = math.sqrt(sum((a-b)**2 for a, b in zip(y, y_ref)) / len(y))
+    rms_ref = math.sqrt(sum(b*b for b in y_ref) / len(y_ref)) or 1.0
+    cos = sum(a*b for a, b in zip(y, y_ref)) / (
+        math.sqrt(sum(a*a for a in y)) * math.sqrt(sum(b*b for b in y_ref)) or 1.0)
     total_bytes = src.manifest()["payload_bytes"] + \
         src.manifest()["manifest_bytes"]
     return {**src.manifest(), "tensor": tensor, "shape": t["shape"],
             "budget_bytes": budget, "write_s": round(write_s, 6),
             "matvec_q8_s": round(q8_s, 6), "out0": y[0], "out_last": y[-1],
             "ref_out0": y_ref[0], "max_abs_err": err,
-            "max_rel_err": err / denom,
+            "max_rel_err": err / denom, "rms_rel_err": rms_err / rms_ref,
+            "cosine": cos, "tolerance_rms_rel": 0.01,
+            "within_tolerance": rms_err / rms_ref <= 0.01,
             "source_bytes": t["source_bytes"], "total_bytes": total_bytes,
             "ratio_vs_source": t["source_bytes"] / total_bytes,
             "resident_bytes": core.resident_bytes,

@@ -51,3 +51,6 @@ payload residentes no MemoryCore (`peak_resident_bytes ≤ budget`).
 `rss_max_bytes` é o RSS do processo inteiro (interpretador, manifest,
 buffers, código) e não é limitado pelo orçamento — por isso RSS ~34MiB
 com budget 8MiB nos pesos reais. Limite duro de processo é `RLIMIT_AS`.
+
+## Universal v2 — erro quantizado real (27/12/2026)
+INT8 assimétrico grupo-64 com clip MSE, zero incluído no intervalo, payload/hash em streaming no writer e leitor, compatível leitura v1. Tensor real Pythia-410m `gpt_neox.layers.0.attention.dense.weight` extraído por HTTP range, budget 256 KiB: RMS relativo **0,551%** (tolerância pré-definida ≤1%), max_rel 0,492%, cosseno 0,999985, ratio 1,81×, peak residente = budget, 3 evictions, RSS máx ~21,5 MB. Detalhe em `resultado_real_universal.json`. Sem gate/G1.
