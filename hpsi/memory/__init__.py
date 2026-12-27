@@ -17,6 +17,7 @@ _SUBMODULES = (
     "execution_core",
     "layer_stream",
     "memory_core",
+    "moe_stream",
     "pressure_stream",
     "universal_format",
     "weights_stream",
