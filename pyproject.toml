@@ -29,6 +29,9 @@ memory = ["numpy>=1.26,<3"]
 # ML-DSA). Range is the tested one (51.0.1, ML-DSA-44/65/87 present);
 # absence is fail-closed at runtime, never a silent downgrade.
 provenance = ["cryptography>=51,<52"]
+# hpsi.memory.backend TorchCudaBackend: optional, imported lazily;
+# absence is an explicit BackendUnavailableError, never a fake GPU.
+gpu = ["torch>=2.0"]
 
 [tool.setuptools]
 packages = ["hpsi", "hpsi.memory"]
