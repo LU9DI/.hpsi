@@ -38,6 +38,30 @@ def quantize_row(vals, group=GROUP):
     Pythia-410m matvec RMS error versus symmetric group-128 while keeping
     deterministic, group-local dequantization.
     """
+    try:
+        import numpy as _np
+    except ImportError:
+        _np = None
+    if _np is not None and len(vals) % group == 0 and len(vals) >= group:
+        x = _np.asarray(vals, dtype=_np.float64).reshape(-1, group)
+        lo0 = _np.minimum(x.min(axis=1), 0.0); hi0 = _np.maximum(x.max(axis=1), 0.0)
+        mid = (lo0 + hi0) / 2.0; best = None
+        for alpha in (1.0, 0.99, 0.97, 0.94):
+            lo = mid + (lo0 - mid) * alpha; hi = mid + (hi0 - mid) * alpha
+            scale = _np.where(hi > lo, (hi - lo) / 255.0, 1.0)
+            zp = _np.clip(_np.rint(-lo / scale), 0, 255)
+            q = _np.clip(_np.rint(x / scale[:, None]) + zp[:, None], 0, 255)
+            mse = ((x - (q - zp[:, None]) * scale[:, None]) ** 2).sum(axis=1)
+            if best is None:
+                best = (mse, scale, zp, q)
+            else:
+                m = mse < best[0]
+                best = (_np.where(m, mse, best[0]), _np.where(m, scale, best[1]),
+                        _np.where(m, zp, best[2]),
+                        _np.where(m[:, None], q, best[3]))
+        _, scale, zp, q = best
+        return (q.astype(_np.uint8).tobytes(), [float(s) for s in scale],
+                [int(z) for z in zp])
     codes = bytearray(); scales = []; zero_points = []
     for g in range(0, len(vals), group):
         seg = vals[g:g + group]
