@@ -217,6 +217,7 @@ def run_layer(safetensors_path, out_dir, *, layer=0, budget=256 << 10,
                        src.tensors[n]["data_offsets"][0] for n in names)
     total = manifest["payload_bytes"] + len(open(
         resolve_generation(out_dir) / "manifest.json", "rb").read())
+    q8.core.record_tokens(seq)
     tel = q8.core.telemetry.snapshot()
     return {"layer": layer, "tensors": names, "seq": seq, "hidden": 1024,
             "heads": heads, "rotary_dim": rotary_dim,
@@ -264,7 +265,11 @@ def run_layers(items, *, budget=256<<10, seq=4, heads=16, rotary_dim=16, hidden=
                     "write_s":round(write_s,6),"fp16_s":round(fp_s,6),"q8_s":round(q_s,6),
                     "peak_resident_bytes":tel_q["peak_resident_bytes"],
                     "fp16_peak_resident_bytes":tel_ref["peak_resident_bytes"],
-                    "evictions":tel_q["evictions"],"bytes_read":tel_q["bytes_read"]})
+                    "evictions":tel_q["evictions"],"bytes_read":tel_q["bytes_read"],
+                    "latency_p50_s":tel_q["latency_p50_s"],
+                    "latency_p95_s":tel_q["latency_p95_s"],
+                    "latency_p99_s":tel_q["latency_p99_s"],
+                    "bytes_per_token":round(tel_q["bytes_read"]/seq,3) if seq else None})
     rms,mx,cos=_rms_rel(xs_q,xs_ref)
     return {"layers":[i[2] for i in items],"seq":seq,"hidden":hidden,"budget_bytes":budget,
             "per_layer":per,"final_rms_rel_err":rms,"final_max_abs_err":mx,"final_cosine":cos,
@@ -274,4 +279,9 @@ def run_layers(items, *, budget=256<<10, seq=4, heads=16, rotary_dim=16, hidden=
             "rss_max_bytes":tel_q["rss_max_bytes"],"page_faults_minor":tel_q["page_faults_minor"],
             "page_faults_major":tel_q["page_faults_major"],"io_blocked_s":tel_q["io_blocked_s"],
             "latency_p50_s":tel_q["latency_p50_s"],"latency_p95_s":tel_q["latency_p95_s"],
+            "latency_p99_s":tel_q["latency_p99_s"],
+            "latency_p99_s_max_layer":max((p["latency_p99_s"] for p in per),default=0.0),
+            "bytes_read_total":sum(p["bytes_read"] for p in per),
+            "tokens_processed":seq,
+            "bytes_per_token":round(sum(p["bytes_read"] for p in per)/seq,3) if seq else None,
             "note":"chained complete Pythia layers, each backend feeds own output; predefined final RMS<=1%"}
