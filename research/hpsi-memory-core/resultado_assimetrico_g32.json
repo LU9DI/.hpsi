@@ -1,0 +1,203 @@
+{
+  "verdict": "KILL",
+  "escopo": "local/sintetico, sem gate",
+  "baseline_confirmado": "simetrico absmax/127 group16, escala FP32 4 B/grupo (attention_core.py)",
+  "pacote_pre_fixado": "assimetrico afim group32: escala FP32 (max-min)/255 + min FP32 = 8 B/grupo, payload/residente byte-iguais ao baseline; sem residuo, sem escala de camada, sem varredura",
+  "isolamento": "assimetrico group16 mesma formula (diagnostico, payload maior, nao entra no veredito)",
+  "protocolo": "heads4, mlp=2*hidden, block_rows32, seed23, seq16, batch1, 3 reps+warmup, referencia FP32",
+  "criterio": "PASS RMS<=1% simultaneo 8x128+4x256+8x256 (g32) + determinismo 3x + NaN/Inf 0 + residente<payload + residente<=256KiB onde baseline cabe + payload g32==baseline + manifesto reproduzivel; KILL qualquer violacao",
+  "configs": [
+    {
+      "layers": 8,
+      "hidden": 128,
+      "mlp": 256,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "orcamento_256KiB_aplicavel": true,
+      "variantes": {
+        "baseline_simetrico_g16": {
+          "group": 16,
+          "asymmetric": false,
+          "payload_bytes": 1310720,
+          "resident_budget_bytes": 208896,
+          "peak_slots": 2,
+          "rms_rel": 0.011159435845911503,
+          "max_abs_err": 0.09607529640197754,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.0205,
+          "manifesto_reproduzivel": null
+        },
+        "assimetrico_g32": {
+          "group": 32,
+          "asymmetric": true,
+          "payload_bytes": 1310720,
+          "resident_budget_bytes": 208896,
+          "peak_slots": 2,
+          "rms_rel": 0.011423719115555286,
+          "max_abs_err": 0.09224355220794678,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.01716,
+          "manifesto_reproduzivel": true
+        },
+        "assimetrico_g16_isolado": {
+          "group": 16,
+          "asymmetric": true,
+          "payload_bytes": 1572864,
+          "resident_budget_bytes": 212992,
+          "peak_slots": 2,
+          "rms_rel": 0.009448498487472534,
+          "max_abs_err": 0.06963086128234863,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02434,
+          "manifesto_reproduzivel": null
+        }
+      },
+      "checks_g32": {
+        "rms_rel<=0.01": false,
+        "determinismo_3x_bitwise": true,
+        "zero_nan_inf": true,
+        "residente<payload": true,
+        "residente<=256KiB_quando_baseline_cabe": true,
+        "payload_g32==payload_baseline": true,
+        "manifesto_reproduzivel": true,
+        "peak_slots==2": true
+      },
+      "verdict_g32": "KILL"
+    },
+    {
+      "layers": 4,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "orcamento_256KiB_aplicavel": false,
+      "variantes": {
+        "baseline_simetrico_g16": {
+          "group": 16,
+          "asymmetric": false,
+          "payload_bytes": 2621440,
+          "resident_budget_bytes": 368640,
+          "peak_slots": 2,
+          "rms_rel": 0.010742325335741043,
+          "max_abs_err": 0.05236470699310303,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.03169,
+          "manifesto_reproduzivel": null
+        },
+        "assimetrico_g32": {
+          "group": 32,
+          "asymmetric": true,
+          "payload_bytes": 2621440,
+          "resident_budget_bytes": 368640,
+          "peak_slots": 2,
+          "rms_rel": 0.010916548781096935,
+          "max_abs_err": 0.05431763827800751,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.03082,
+          "manifesto_reproduzivel": true
+        },
+        "assimetrico_g16_isolado": {
+          "group": 16,
+          "asymmetric": true,
+          "payload_bytes": 3145728,
+          "resident_budget_bytes": 376832,
+          "peak_slots": 2,
+          "rms_rel": 0.008601858280599117,
+          "max_abs_err": 0.0456998348236084,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02945,
+          "manifesto_reproduzivel": null
+        }
+      },
+      "checks_g32": {
+        "rms_rel<=0.01": false,
+        "determinismo_3x_bitwise": true,
+        "zero_nan_inf": true,
+        "residente<payload": true,
+        "residente<=256KiB_quando_baseline_cabe": true,
+        "payload_g32==payload_baseline": true,
+        "manifesto_reproduzivel": true,
+        "peak_slots==2": true
+      },
+      "verdict_g32": "KILL"
+    },
+    {
+      "layers": 8,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "orcamento_256KiB_aplicavel": false,
+      "variantes": {
+        "baseline_simetrico_g16": {
+          "group": 16,
+          "asymmetric": false,
+          "payload_bytes": 5242880,
+          "resident_budget_bytes": 413696,
+          "peak_slots": 2,
+          "rms_rel": 0.012218806892633438,
+          "max_abs_err": 0.09801402688026428,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.0675,
+          "manifesto_reproduzivel": null
+        },
+        "assimetrico_g32": {
+          "group": 32,
+          "asymmetric": true,
+          "payload_bytes": 5242880,
+          "resident_budget_bytes": 413696,
+          "peak_slots": 2,
+          "rms_rel": 0.012816043570637703,
+          "max_abs_err": 0.09755420684814453,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.05654,
+          "manifesto_reproduzivel": true
+        },
+        "assimetrico_g16_isolado": {
+          "group": 16,
+          "asymmetric": true,
+          "payload_bytes": 6291456,
+          "resident_budget_bytes": 421888,
+          "peak_slots": 2,
+          "rms_rel": 0.00975403469055891,
+          "max_abs_err": 0.08080911636352539,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.06311,
+          "manifesto_reproduzivel": null
+        }
+      },
+      "checks_g32": {
+        "rms_rel<=0.01": false,
+        "determinismo_3x_bitwise": true,
+        "zero_nan_inf": true,
+        "residente<payload": true,
+        "residente<=256KiB_quando_baseline_cabe": true,
+        "payload_g32==payload_baseline": true,
+        "manifesto_reproduzivel": true,
+        "peak_slots==2": true
+      },
+      "verdict_g32": "KILL"
+    }
+  ]
+}

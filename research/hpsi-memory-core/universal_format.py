@@ -1,15 +1,17 @@
 """HPSI universal persistent manifest + INT8 quantized tensor execution.
 
-Research slice, stdlib only, no gate/G1 claim. A directory holds:
-  payload.bin    quantized INT8 codes, split into MemoryCore blocks
-  manifest.json  persistent, self-hashed description of every tensor/block
+Research slice, stdlib only, no gate/G1 claim. A directory holds versioned generations published transactionally:
+  generations/<manifest_sha256>/payload.bin + manifest.json
+  CURRENT        pointer file, atomically replaced after fsync
+An interruption mid-write leaves CURRENT on the previous complete
+generation; legacy flat payload.bin/manifest.json dirs still read.
 
 Quantization: symmetric INT8, one fp64 scale per (row, group of columns).
 Execution streams blocks through MemoryCore and dequantizes on the fly;
 the dense tensor is never materialized by the streaming path.
 """
 from __future__ import annotations
-import base64, hashlib, json, math, os, struct, time, zlib
+import base64, hashlib, json, math, os, secrets, struct, time, zlib
 from pathlib import Path
 from memory_core import BlockMeta, IntegrityError, MemoryCore
 from weights_stream import DTYPES, SafetensorsSource, matvec_fp16_stream
@@ -25,10 +27,33 @@ def _canon(obj) -> bytes:
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
+def _fsync_dir(path: Path):
+    try:
+        fd = os.open(path, os.O_RDONLY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+    except OSError:
+        pass  # e.g. Windows: directory fsync unsupported
+
 def _atomic(path: Path, data: bytes):
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_bytes(data)
+    tmp = path.with_name(path.name + f".tmp-{secrets.token_hex(4)}")
+    with open(tmp, "wb") as fh:
+        fh.write(data); fh.flush(); os.fsync(fh.fileno())
     os.replace(tmp, path)
+    _fsync_dir(path.parent)
+
+def resolve_generation(directory) -> Path:
+    """Directory holding payload.bin/manifest.json for a universal dir."""
+    root = Path(directory)
+    current = root / "CURRENT"
+    if current.is_file():
+        name = current.read_text().strip()
+        gen = root / "generations" / name
+        # Pointer must name a plain generation dir, never escape root.
+        if name and Path(name).name == name and gen.is_dir():
+            return gen
+        raise IntegrityError("CURRENT pointer invalid")
+    return root  # legacy flat layout
 
 def quantize_row(vals, group=GROUP):
     """Asymmetric INT8 with MSE clip search.
@@ -90,8 +115,10 @@ def write_universal(safetensors_path, out_dir, tensors=None,
     src = SafetensorsSource(safetensors_path, chunk_bytes=chunk_bytes)
     names = list(tensors) if tensors else sorted(src.tensors)
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
+    staging = out / f".staging-{secrets.token_hex(6)}"
+    staging.mkdir(parents=True)
     blocks = []; entries = {}; payload_len = 0; payload_hash = hashlib.sha256()
-    payload_fh = open(out / "payload.bin.tmp", "wb")
+    payload_fh = open(staging / "payload.bin", "wb")
     pending = bytearray()
     def flush(final=False):
         nonlocal payload_len
@@ -141,14 +168,24 @@ def write_universal(safetensors_path, out_dir, tensors=None,
         "blocks": blocks, "tensors": entries}
     manifest["manifest_sha256"] = _sha(_canon(manifest))
     payload_fh.flush(); os.fsync(payload_fh.fileno()); payload_fh.close()
-    os.replace(out / "payload.bin.tmp", out / "payload.bin")
-    _atomic(out / "manifest.json", _canon(manifest) + b"\n")
+    _atomic(staging / "manifest.json", _canon(manifest) + b"\n")
+    _fsync_dir(staging)
+    # Transactional publish: complete generation first, CURRENT last.
+    generations = out / "generations"; generations.mkdir(exist_ok=True)
+    gen = generations / manifest["manifest_sha256"]
+    if gen.exists():
+        pass  # identical content already published; staging left as-is
+    else:
+        os.replace(staging, gen)
+    _fsync_dir(generations)
+    _atomic(out / "CURRENT", (manifest["manifest_sha256"] + "\n").encode())
     return manifest
 
 class UniversalSource:
     """MemoryCore block source over a universal directory, fail-closed."""
     def __init__(self, directory):
-        self.dir = Path(directory)
+        self.root = Path(directory)
+        self.dir = resolve_generation(directory)
         raw = (self.dir / "manifest.json").read_bytes()
         m = json.loads(raw)
         if m.get("magic") != MAGIC:

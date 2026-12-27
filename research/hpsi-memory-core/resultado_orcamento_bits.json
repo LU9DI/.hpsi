@@ -1,0 +1,172 @@
+{
+  "verdict": "KILL",
+  "escopo": "local/sintetico, sem gate",
+  "pre_registro": "(regra unica, sem varredura, fixada antes de medir):\n- Bloco = chunk de 32 linhas de um tensor/camada (mesma ordem do\n  manifesto de attention_core). Niveis {4,6,8,10,12} bits, grupo16,\n  escala FP32 absmax/(2^(b-1)-1) por linha/grupo (4 B/grupo, igual ao\n  baseline), codigos simetricos empacotados LSB-first, tabela de tags\n  1 B/bloco (nivel) no inicio do payload, contada; blocos alinhados\n  como no baseline. Baseline: INT8 grupo16, mesma escala, sem tags.\n- Sensibilidade analitica do bloco = var_entrada * ganho_jusante^2 *\n  (1 + 0.10 * camadas_restantes_apos_esta): qkv Q/K 1*0.05, qkv V\n  1*0.10, attn_out 0.25*1, mlp_in 1*(0.25*0.49)=0.1225, mlp_out\n  0.35*1. (var_entrada: LN=1, saida atencao=0.25, GELU=0.35; ganho:\n  residual direto=1, V via attn_out atenuado, mlp_in via GELU+mlp_out.)\n- Alocacao gulosa unica: todos os blocos comecam em 4 bits; sobe-se\n  +2 bits o bloco de maior beneficio previsto por byte extra,\n  beneficio = sensibilidade * linhas * colunas * (MSE_pesos(b) -\n  MSE_pesos(b+2)) com MSE exato do bloco calculado no encode, ate o\n  proximo upgrade nao caber no orcamento. Desempate: menor indice.\n- Orcamento total <= baseline contando TODOS os bytes: codigos +\n  escalas + tag/bloco + vetores small FP32 + header fixo de 16 B\n  (header e small iguais nas duas variantes).\n- Protocolo: heads4, mlp=2*hidden, block_rows32, seed23, seq16,\n  batch1, referencia FP32; throughput = seq/latencia mediana de\n  decode+compute no mesmo harness serial, 15 reps intercaladas\n  AB/BA apos 2 warmups de cada variante (encode fora do tempo).\nPASS: RMS rel <=1% E bytes_adaptativo <= bytes_baseline E\nthroughput_adaptativo >= throughput_baseline, simultaneo em\n8x128, 4x256 e 8x256 (+ determinismo, NaN/Inf 0). KILL: qualquer\nviolacao. Local/sintetico, sem gate, sem download.",
+  "configs": [
+    {
+      "layers": 8,
+      "hidden": 128,
+      "mlp": 256,
+      "heads": 4,
+      "seq": 16,
+      "reps": 15,
+      "blocks": 224,
+      "histograma_blocos_por_bits": {
+        "4": 0,
+        "6": 1,
+        "8": 223,
+        "10": 0,
+        "12": 0
+      },
+      "bits_medios_por_peso": 7.9922,
+      "bytes": {
+        "baseline_total": 1355792,
+        "adaptativo_total": 1354992,
+        "codigos_baseline": 1048576,
+        "codigos_adaptativo": 1047552,
+        "escalas_fp32": 262144,
+        "tags_1B_bloco": 224,
+        "small_fp32": 45056,
+        "header": 16
+      },
+      "variantes": {
+        "baseline": {
+          "rms_rel": 0.011159435845911503,
+          "max_abs_err": 0.09607529640197754,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02399,
+          "throughput_tokens_s": 666.8
+        },
+        "adaptativo": {
+          "rms_rel": 0.011187414638698101,
+          "max_abs_err": 0.0962533950805664,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02408,
+          "throughput_tokens_s": 664.4
+        }
+      },
+      "checks": {
+        "rms_rel<=0.01": false,
+        "bytes_adaptativo<=baseline": true,
+        "throughput_adaptativo>=baseline": false,
+        "determinismo": true,
+        "zero_nan_inf": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 4,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 15,
+      "blocks": 224,
+      "histograma_blocos_por_bits": {
+        "4": 0,
+        "6": 1,
+        "8": 223,
+        "10": 0,
+        "12": 0
+      },
+      "bits_medios_por_peso": 7.9922,
+      "bytes": {
+        "baseline_total": 2666512,
+        "adaptativo_total": 2664688,
+        "codigos_baseline": 2097152,
+        "codigos_adaptativo": 2095104,
+        "escalas_fp32": 524288,
+        "tags_1B_bloco": 224,
+        "small_fp32": 45056,
+        "header": 16
+      },
+      "variantes": {
+        "baseline": {
+          "rms_rel": 0.010742325335741043,
+          "max_abs_err": 0.05236470699310303,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.04401,
+          "throughput_tokens_s": 363.6
+        },
+        "adaptativo": {
+          "rms_rel": 0.01069195568561554,
+          "max_abs_err": 0.05009341239929199,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.04468,
+          "throughput_tokens_s": 358.1
+        }
+      },
+      "checks": {
+        "rms_rel<=0.01": false,
+        "bytes_adaptativo<=baseline": true,
+        "throughput_adaptativo>=baseline": false,
+        "determinismo": true,
+        "zero_nan_inf": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 8,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 15,
+      "blocks": 448,
+      "histograma_blocos_por_bits": {
+        "4": 0,
+        "6": 1,
+        "8": 447,
+        "10": 0,
+        "12": 0
+      },
+      "bits_medios_por_peso": 7.9961,
+      "bytes": {
+        "baseline_total": 5333008,
+        "adaptativo_total": 5331408,
+        "codigos_baseline": 4194304,
+        "codigos_adaptativo": 4192256,
+        "escalas_fp32": 1048576,
+        "tags_1B_bloco": 448,
+        "small_fp32": 90112,
+        "header": 16
+      },
+      "variantes": {
+        "baseline": {
+          "rms_rel": 0.012218806892633438,
+          "max_abs_err": 0.09801402688026428,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.09581,
+          "throughput_tokens_s": 167.0
+        },
+        "adaptativo": {
+          "rms_rel": 0.012219256721436977,
+          "max_abs_err": 0.09877794981002808,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.09014,
+          "throughput_tokens_s": 177.5
+        }
+      },
+      "checks": {
+        "rms_rel<=0.01": false,
+        "bytes_adaptativo<=baseline": true,
+        "throughput_adaptativo>=baseline": true,
+        "determinismo": true,
+        "zero_nan_inf": true
+      },
+      "verdict": "KILL"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "verdict": "PASS",
+  "escopo": "local/sintetico, sem gate",
+  "config": {
+    "layers": 3,
+    "hidden": 128,
+    "heads": 4,
+    "mlp": 256,
+    "block_rows": 32,
+    "group": 16,
+    "seed": 23,
+    "seq": 16,
+    "batch": 1,
+    "reps": 3
+  },
+  "blocks": 84,
+  "payload_int8_bytes": 491520,
+  "pesos_fp32_bytes": 1572864,
+  "resident_budget_bytes": 180736,
+  "rss_delta_budget_bytes": 16777216,
+  "base_rss_bytes": 36208640,
+  "peak_rss_bytes": 36470784,
+  "mean_rss_bytes": 36433692,
+  "rss_delta_bytes": 262144,
+  "peak_slots": 2,
+  "runs_streaming_int8": [
+    {
+      "latency_s": 0.00685,
+      "rms_rel": 0.009270899929106236,
+      "nan": 0,
+      "inf": 0,
+      "hash": "ddd22c934fb033b2071062f5fa19c4830e72cc298fe070e3cb82e01976149fe4"
+    },
+    {
+      "latency_s": 0.00687,
+      "rms_rel": 0.009270899929106236,
+      "nan": 0,
+      "inf": 0,
+      "hash": "ddd22c934fb033b2071062f5fa19c4830e72cc298fe070e3cb82e01976149fe4"
+    },
+    {
+      "latency_s": 0.00713,
+      "rms_rel": 0.009270899929106236,
+      "nan": 0,
+      "inf": 0,
+      "hash": "ddd22c934fb033b2071062f5fa19c4830e72cc298fe070e3cb82e01976149fe4"
+    }
+  ],
+  "latency_streaming_median_s": 0.00687,
+  "latency_fp32_residente_median_s": 0.00516,
+  "checks": {
+    "rms_rel<=0.01": true,
+    "zero_nan_inf": true,
+    "reprodutivel_3x_bitwise": true,
+    "residente<payload_int8": true,
+    "residente<pesos_fp32": true,
+    "rss_delta<=16MiB": true,
+    "peak_slots==2_streaming": true
+  }
+}

@@ -37,13 +37,13 @@ class T(unittest.TestCase):
         self.assertLess(out["max_rel_err"], 0.05)
     def test_04_tamper_payload_failclosed(self):
         write_universal(self.p, self.out, tensors=["w"], chunk_bytes=1024)
-        p = self.out / "payload.bin"
+        p = UniversalSource(self.out).dir / "payload.bin"
         data = bytearray(p.read_bytes()); data[0] ^= 1; p.write_bytes(data)
         with self.assertRaises(IntegrityError):
             UniversalSource(self.out)
     def test_05_tamper_manifest_failclosed(self):
         write_universal(self.p, self.out, tensors=["w"], chunk_bytes=1024)
-        p = self.out / "manifest.json"
+        p = UniversalSource(self.out).dir / "manifest.json"
         m = json.loads(p.read_text()); m["version"] = 99
         p.write_text(json.dumps(m))
         with self.assertRaises((IntegrityError, ValueError)):

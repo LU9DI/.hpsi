@@ -1,0 +1,100 @@
+{
+  "layers": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "seq": 4,
+  "hidden": 1024,
+  "budget_bytes": 262144,
+  "per_layer": [
+    {
+      "layer": 0,
+      "rms_rel_err": 0.003827978417146196,
+      "max_abs_err": 0.017966170595242303,
+      "cosine": 0.9999926772669384,
+      "write_s": 2.101733,
+      "fp16_s": 0.404349,
+      "q8_s": 0.537319,
+      "peak_resident_bytes": 262144,
+      "fp16_peak_resident_bytes": 262144,
+      "evictions": 200,
+      "bytes_read": 50344968
+    },
+    {
+      "layer": 1,
+      "rms_rel_err": 0.0049460793495846025,
+      "max_abs_err": 0.01742745088203934,
+      "cosine": 0.9999877818119577,
+      "write_s": 2.035214,
+      "fp16_s": 0.414075,
+      "q8_s": 0.546652,
+      "peak_resident_bytes": 262144,
+      "fp16_peak_resident_bytes": 262144,
+      "evictions": 200,
+      "bytes_read": 50344968
+    },
+    {
+      "layer": 2,
+      "rms_rel_err": 0.006212270598141775,
+      "max_abs_err": 0.034606987697333835,
+      "cosine": 0.9999807337124507,
+      "write_s": 2.08112,
+      "fp16_s": 0.407211,
+      "q8_s": 0.548519,
+      "peak_resident_bytes": 262144,
+      "fp16_peak_resident_bytes": 262144,
+      "evictions": 200,
+      "bytes_read": 50344968
+    },
+    {
+      "layer": 3,
+      "rms_rel_err": 0.00829554164714123,
+      "max_abs_err": 0.039717856592282885,
+      "cosine": 0.9999655989345605,
+      "write_s": 2.022451,
+      "fp16_s": 0.417836,
+      "q8_s": 0.54667,
+      "peak_resident_bytes": 262144,
+      "fp16_peak_resident_bytes": 262144,
+      "evictions": 200,
+      "bytes_read": 50344968
+    }
+  ],
+  "final_rms_rel_err": 0.00829554164714123,
+  "final_max_abs_err": 0.039717856592282885,
+  "final_cosine": 0.9999655989345605,
+  "tolerance_rms_rel": 0.01,
+  "within_tolerance": true,
+  "hashes": [
+    {
+      "layer": 0,
+      "payload_sha256": "958bd17ca45dca1b566c245b766e65b3517e2726eae4627b1bfaa0fae414d338",
+      "manifest_sha256": "d7d9ab8307c62f7ff75eb948b218c9f6d0b3d92dd86066b07f986556bde3e906"
+    },
+    {
+      "layer": 1,
+      "payload_sha256": "a23750b8b4b4161ecbcbaea26ce96fcfaff14ad150c3926dece90ccf9a49a34b",
+      "manifest_sha256": "ed1fc361c5d52c123a1a9e4435d4033933f1942797102273b6c567ce1b9e2f24"
+    },
+    {
+      "layer": 2,
+      "payload_sha256": "bc072bcc0eeaa073ede9ffdfba2ec79933497e0f7a0193128508b8c420b9b912",
+      "manifest_sha256": "9a427dbb5eb6934d549d76e77440e175078715f35723b8c48057381c8ef867fa"
+    },
+    {
+      "layer": 3,
+      "payload_sha256": "ac737c12120a09d2d7700fa904ff00ad30c6d402bcee1369ba400aaf744856e9",
+      "manifest_sha256": "dab857404dcb06a3877d505a68b7151c0ecf71b7c3c1fd88fc679fd30469ce18"
+    }
+  ],
+  "gate_claim": null,
+  "rss_max_bytes": 62582784,
+  "page_faults_minor": 26335,
+  "page_faults_major": 20,
+  "io_blocked_s": 0.058019,
+  "latency_p50_s": 0.000291,
+  "latency_p95_s": 0.000356,
+  "note": "chained complete Pythia layers, each backend feeds own output; predefined final RMS<=1%"
+}

@@ -1,0 +1,295 @@
+{
+  "verdict": "KILL",
+  "escopo": "local/sintetico, sem gate",
+  "pre_registro": "unica variavel feedback on/off no SR; mesmas escalas absmax/127 FP32/grupo16 e layout codigos+escalas; SR codigo=clip(floor(x)+(u<frac(x)),-127,127), x=v/escala, u FP32 seed fixa 20261227 reiniciada por config/variante, sorteio por bloco na ordem do manifesto (u identicos on/off); ON: cadeia nas 16 posicoes do grupo, v_i=W_i+acc_{i-1}, acc_i=FP16(v_i-codigo_i*escala), reset por bloco; acumulador 1 buffer FP16 (block_rows x max_ngroups) reutilizado no encode streaming, fora do payload/residente de inferencia",
+  "baseline": "rint deterministico simetrico g16 (mesmo protocolo) + controle SR sem feedback",
+  "protocolo": "heads4, mlp=2*hidden, block_rows32, seed23, seq16, batch1, 3 reps+warmup, referencia FP32, variavel unica, resto congelado, sem varredura de seed",
+  "criterio": "PASS RMS<=1% simultaneo 8x128+4x256+8x256 + payload adicional<=2% + sem acumulo (max|acc|/escala e final/soma do grupo <=1,001; RMS 2a metade <=1,5x 1a) + determinismo 3 reps + re-encode reproduzivel + NaN/Inf 0 + baseline reproduzido; KILL qualquer violacao",
+  "configs": [
+    {
+      "layers": 8,
+      "hidden": 128,
+      "mlp": 256,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "variantes": {
+        "baseline_rint_g16": {
+          "payload_bytes": 1310720,
+          "codigos_bytes": 1048576,
+          "metadado_bytes": 262144,
+          "resident_budget_bytes": 208896,
+          "acumulador_fp16_bytes": 0,
+          "peak_slots": 2,
+          "rms_rel": 0.011159435845911503,
+          "max_abs_err": 0.09607529640197754,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02111,
+          "manifesto_reproduzivel": null,
+          "encode_stats": {
+            "stochastic_seed": null,
+            "acumulador_bytes": 0,
+            "max_abs_acc_sobre_escala": 0.0,
+            "max_abs_acc_final_sobre_escala": 0.0,
+            "rms_acc_sobre_escala_1a_metade": 0.0,
+            "rms_acc_sobre_escala_2a_metade": 0.0
+          }
+        },
+        "sr_sem_feedback": {
+          "payload_bytes": 1310720,
+          "codigos_bytes": 1048576,
+          "metadado_bytes": 262144,
+          "resident_budget_bytes": 208896,
+          "acumulador_fp16_bytes": 1024,
+          "peak_slots": 2,
+          "rms_rel": 0.01600998267531395,
+          "max_abs_err": 0.12425422668457031,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.0166,
+          "manifesto_reproduzivel": null,
+          "encode_stats": {
+            "stochastic_seed": 20261227,
+            "acumulador_bytes": 1024,
+            "max_abs_acc_sobre_escala": 0.9996289014816284,
+            "max_abs_acc_final_sobre_escala": 0.9960679411888123,
+            "rms_acc_sobre_escala_1a_metade": 0.3948478472766396,
+            "rms_acc_sobre_escala_2a_metade": 0.3953320008442534
+          }
+        },
+        "sr_com_feedback": {
+          "payload_bytes": 1310720,
+          "codigos_bytes": 1048576,
+          "metadado_bytes": 262144,
+          "resident_budget_bytes": 208896,
+          "acumulador_fp16_bytes": 1024,
+          "peak_slots": 2,
+          "rms_rel": 0.024682020768523216,
+          "max_abs_err": 0.15767449140548706,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.01761,
+          "manifesto_reproduzivel": true,
+          "encode_stats": {
+            "stochastic_seed": 20261227,
+            "acumulador_bytes": 1024,
+            "max_abs_acc_sobre_escala": 0.9984555244445801,
+            "max_abs_acc_final_sobre_escala": 0.9969698190689087,
+            "rms_acc_sobre_escala_1a_metade": 0.40633881858424375,
+            "rms_acc_sobre_escala_2a_metade": 0.40817036526500894
+          }
+        }
+      },
+      "payload_vs_baseline_pct": 0.0,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload_adicional<=2%": true,
+        "payload_igual_controle_e_baseline": true,
+        "sem_acumulo_max_acc/escala<=1.001": true,
+        "sem_acumulo_final_e_soma_grupo<=1.001": true,
+        "sem_acumulo_2a_metade<=1.5x_1a": true,
+        "determinismo_3x_bitwise": true,
+        "reencode_reproduzivel": true,
+        "zero_nan_inf": true,
+        "residente+acumulador<payload": true,
+        "baseline_rint_reproduzido": true,
+        "peak_slots==2": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 4,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "variantes": {
+        "baseline_rint_g16": {
+          "payload_bytes": 2621440,
+          "codigos_bytes": 2097152,
+          "metadado_bytes": 524288,
+          "resident_budget_bytes": 368640,
+          "acumulador_fp16_bytes": 0,
+          "peak_slots": 2,
+          "rms_rel": 0.010742325335741043,
+          "max_abs_err": 0.05236470699310303,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02851,
+          "manifesto_reproduzivel": null,
+          "encode_stats": {
+            "stochastic_seed": null,
+            "acumulador_bytes": 0,
+            "max_abs_acc_sobre_escala": 0.0,
+            "max_abs_acc_final_sobre_escala": 0.0,
+            "rms_acc_sobre_escala_1a_metade": 0.0,
+            "rms_acc_sobre_escala_2a_metade": 0.0
+          }
+        },
+        "sr_sem_feedback": {
+          "payload_bytes": 2621440,
+          "codigos_bytes": 2097152,
+          "metadado_bytes": 524288,
+          "resident_budget_bytes": 368640,
+          "acumulador_fp16_bytes": 2048,
+          "peak_slots": 2,
+          "rms_rel": 0.015909859910607338,
+          "max_abs_err": 0.09647864103317261,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.0275,
+          "manifesto_reproduzivel": null,
+          "encode_stats": {
+            "stochastic_seed": 20261227,
+            "acumulador_bytes": 2048,
+            "max_abs_acc_sobre_escala": 0.9996927380561829,
+            "max_abs_acc_final_sobre_escala": 0.9982097148895264,
+            "rms_acc_sobre_escala_1a_metade": 0.39545892045142356,
+            "rms_acc_sobre_escala_2a_metade": 0.3953403835610242
+          }
+        },
+        "sr_com_feedback": {
+          "payload_bytes": 2621440,
+          "codigos_bytes": 2097152,
+          "metadado_bytes": 524288,
+          "resident_budget_bytes": 368640,
+          "acumulador_fp16_bytes": 2048,
+          "peak_slots": 2,
+          "rms_rel": 0.021382592618465424,
+          "max_abs_err": 0.13438689708709717,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02729,
+          "manifesto_reproduzivel": true,
+          "encode_stats": {
+            "stochastic_seed": 20261227,
+            "acumulador_bytes": 2048,
+            "max_abs_acc_sobre_escala": 0.9993016123771667,
+            "max_abs_acc_final_sobre_escala": 0.9987105131149292,
+            "rms_acc_sobre_escala_1a_metade": 0.4069935596835795,
+            "rms_acc_sobre_escala_2a_metade": 0.4079852236556167
+          }
+        }
+      },
+      "payload_vs_baseline_pct": 0.0,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload_adicional<=2%": true,
+        "payload_igual_controle_e_baseline": true,
+        "sem_acumulo_max_acc/escala<=1.001": true,
+        "sem_acumulo_final_e_soma_grupo<=1.001": true,
+        "sem_acumulo_2a_metade<=1.5x_1a": true,
+        "determinismo_3x_bitwise": true,
+        "reencode_reproduzivel": true,
+        "zero_nan_inf": true,
+        "residente+acumulador<payload": true,
+        "baseline_rint_reproduzido": true,
+        "peak_slots==2": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 8,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "variantes": {
+        "baseline_rint_g16": {
+          "payload_bytes": 5242880,
+          "codigos_bytes": 4194304,
+          "metadado_bytes": 1048576,
+          "resident_budget_bytes": 413696,
+          "acumulador_fp16_bytes": 0,
+          "peak_slots": 2,
+          "rms_rel": 0.012218806892633438,
+          "max_abs_err": 0.09801402688026428,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.06325,
+          "manifesto_reproduzivel": null,
+          "encode_stats": {
+            "stochastic_seed": null,
+            "acumulador_bytes": 0,
+            "max_abs_acc_sobre_escala": 0.0,
+            "max_abs_acc_final_sobre_escala": 0.0,
+            "rms_acc_sobre_escala_1a_metade": 0.0,
+            "rms_acc_sobre_escala_2a_metade": 0.0
+          }
+        },
+        "sr_sem_feedback": {
+          "payload_bytes": 5242880,
+          "codigos_bytes": 4194304,
+          "metadado_bytes": 1048576,
+          "resident_budget_bytes": 413696,
+          "acumulador_fp16_bytes": 2048,
+          "peak_slots": 2,
+          "rms_rel": 0.01955447345972061,
+          "max_abs_err": 0.14581722021102905,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.06745,
+          "manifesto_reproduzivel": null,
+          "encode_stats": {
+            "stochastic_seed": 20261227,
+            "acumulador_bytes": 2048,
+            "max_abs_acc_sobre_escala": 0.9996927380561829,
+            "max_abs_acc_final_sobre_escala": 0.9993889927864075,
+            "rms_acc_sobre_escala_1a_metade": 0.3954417751033851,
+            "rms_acc_sobre_escala_2a_metade": 0.3951744231026833
+          }
+        },
+        "sr_com_feedback": {
+          "payload_bytes": 5242880,
+          "codigos_bytes": 4194304,
+          "metadado_bytes": 1048576,
+          "resident_budget_bytes": 413696,
+          "acumulador_fp16_bytes": 2048,
+          "peak_slots": 2,
+          "rms_rel": 0.026517463847994804,
+          "max_abs_err": 0.1965479850769043,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.06512,
+          "manifesto_reproduzivel": true,
+          "encode_stats": {
+            "stochastic_seed": 20261227,
+            "acumulador_bytes": 2048,
+            "max_abs_acc_sobre_escala": 0.9993016123771667,
+            "max_abs_acc_final_sobre_escala": 0.9987105131149292,
+            "rms_acc_sobre_escala_1a_metade": 0.40670269758095207,
+            "rms_acc_sobre_escala_2a_metade": 0.4081547568731768
+          }
+        }
+      },
+      "payload_vs_baseline_pct": 0.0,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload_adicional<=2%": true,
+        "payload_igual_controle_e_baseline": true,
+        "sem_acumulo_max_acc/escala<=1.001": true,
+        "sem_acumulo_final_e_soma_grupo<=1.001": true,
+        "sem_acumulo_2a_metade<=1.5x_1a": true,
+        "determinismo_3x_bitwise": true,
+        "reencode_reproduzivel": true,
+        "zero_nan_inf": true,
+        "residente+acumulador<payload": true,
+        "baseline_rint_reproduzido": true,
+        "peak_slots==2": true
+      },
+      "verdict": "KILL"
+    }
+  ]
+}

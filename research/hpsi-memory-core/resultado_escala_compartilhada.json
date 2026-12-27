@@ -1,0 +1,178 @@
+{
+  "verdict": "KILL",
+  "escopo": "local/sintetico, sem gate",
+  "pre_registro": "u FP32/bloco=(max_bloco-min_bloco)/(255*254) (4 B/bloco); por grupo g16 2 B: k uint8 (s=k*u, k=clip(ceil((max_g-min_g)/(255*u)),1,255)) + zp uint8 (clip(floor(-min_g/s),0,255)); min nao guardado, min_implicito=-zp*s; codigo uint8 clip(rint(W/s)+zp,0,255); dequant (codigo-zp)*s; layout codigos+k+zp+u; metadado/bloco 2*rows*ng+4 B < baseline 4*rows*ng B",
+  "baseline": "simetrico absmax/127 group16, escala FP32 4 B/grupo, reproduzido vs resultado_assimetrico_g32.json (tol 1e-9)",
+  "protocolo": "heads4, mlp=2*hidden, block_rows32, seed23, seq16, batch1, 3 reps+warmup, referencia FP32, variavel unica, resto congelado, sem varredura",
+  "criterio": "PASS RMS<=1% simultaneo 8x128+4x256+8x256 + payload <=baseline+2% + metadado<baseline + determinismo 3x + NaN/Inf 0 + manifesto reproduzivel + baseline reproduzido; KILL qualquer violacao",
+  "configs": [
+    {
+      "layers": 8,
+      "hidden": 128,
+      "mlp": 256,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "variantes": {
+        "baseline_simetrico_g16": {
+          "group": 16,
+          "shared_zp": false,
+          "payload_bytes": 1310720,
+          "codigos_bytes": 1048576,
+          "metadado_bytes": 262144,
+          "resident_budget_bytes": 208896,
+          "peak_slots": 2,
+          "rms_rel": 0.011159435845911503,
+          "max_abs_err": 0.09607529640197754,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02121,
+          "manifesto_reproduzivel": null
+        },
+        "escala_compartilhada_min_implicito": {
+          "group": 16,
+          "shared_zp": true,
+          "payload_bytes": 1180544,
+          "codigos_bytes": 1048576,
+          "metadado_bytes": 131968,
+          "resident_budget_bytes": 206856,
+          "peak_slots": 2,
+          "rms_rel": 0.01201640721410513,
+          "max_abs_err": 0.07612526416778564,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02301,
+          "manifesto_reproduzivel": true
+        }
+      },
+      "payload_vs_baseline_pct": -9.9316,
+      "metadado_vs_baseline_pct": -49.6582,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload<=baseline+2%": true,
+        "metadado<baseline": true,
+        "determinismo_3x_bitwise": true,
+        "zero_nan_inf": true,
+        "residente<payload": true,
+        "manifesto_reproduzivel": true,
+        "baseline_g16_reproduzido": true,
+        "peak_slots==2": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 4,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "variantes": {
+        "baseline_simetrico_g16": {
+          "group": 16,
+          "shared_zp": false,
+          "payload_bytes": 2621440,
+          "codigos_bytes": 2097152,
+          "metadado_bytes": 524288,
+          "resident_budget_bytes": 368640,
+          "peak_slots": 2,
+          "rms_rel": 0.010742325335741043,
+          "max_abs_err": 0.05236470699310303,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.02919,
+          "manifesto_reproduzivel": null
+        },
+        "escala_compartilhada_min_implicito": {
+          "group": 16,
+          "shared_zp": true,
+          "payload_bytes": 2360192,
+          "codigos_bytes": 2097152,
+          "metadado_bytes": 263040,
+          "resident_budget_bytes": 364552,
+          "peak_slots": 2,
+          "rms_rel": 0.01176261156797409,
+          "max_abs_err": 0.0665525496006012,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.03501,
+          "manifesto_reproduzivel": true
+        }
+      },
+      "payload_vs_baseline_pct": -9.9658,
+      "metadado_vs_baseline_pct": -49.8291,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload<=baseline+2%": true,
+        "metadado<baseline": true,
+        "determinismo_3x_bitwise": true,
+        "zero_nan_inf": true,
+        "residente<payload": true,
+        "manifesto_reproduzivel": true,
+        "baseline_g16_reproduzido": true,
+        "peak_slots==2": true
+      },
+      "verdict": "KILL"
+    },
+    {
+      "layers": 8,
+      "hidden": 256,
+      "mlp": 512,
+      "heads": 4,
+      "seq": 16,
+      "reps": 3,
+      "variantes": {
+        "baseline_simetrico_g16": {
+          "group": 16,
+          "shared_zp": false,
+          "payload_bytes": 5242880,
+          "codigos_bytes": 4194304,
+          "metadado_bytes": 1048576,
+          "resident_budget_bytes": 413696,
+          "peak_slots": 2,
+          "rms_rel": 0.012218806892633438,
+          "max_abs_err": 0.09801402688026428,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.055,
+          "manifesto_reproduzivel": null
+        },
+        "escala_compartilhada_min_implicito": {
+          "group": 16,
+          "shared_zp": true,
+          "payload_bytes": 4720384,
+          "codigos_bytes": 4194304,
+          "metadado_bytes": 526080,
+          "resident_budget_bytes": 409608,
+          "peak_slots": 2,
+          "rms_rel": 0.01438898965716362,
+          "max_abs_err": 0.08956670761108398,
+          "nan": 0,
+          "inf": 0,
+          "hashes_unicos": 1,
+          "latency_median_s": 0.0604,
+          "manifesto_reproduzivel": true
+        }
+      },
+      "payload_vs_baseline_pct": -9.9658,
+      "metadado_vs_baseline_pct": -49.8291,
+      "checks": {
+        "rms_rel<=0.01": false,
+        "payload<=baseline+2%": true,
+        "metadado<baseline": true,
+        "determinismo_3x_bitwise": true,
+        "zero_nan_inf": true,
+        "residente<payload": true,
+        "manifesto_reproduzivel": true,
+        "baseline_g16_reproduzido": true,
+        "peak_slots==2": true
+      },
+      "verdict": "KILL"
+    }
+  ]
+}

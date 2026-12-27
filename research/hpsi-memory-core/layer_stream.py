@@ -10,7 +10,8 @@ output RMS relative error <= 1% vs FP16, peak resident <= budget.
 from __future__ import annotations
 import math, struct, time
 from memory_core import MemoryCore
-from universal_format import UniversalSource, write_universal
+from universal_format import (UniversalSource, resolve_generation,
+                              write_universal)
 from weights_stream import DTYPES, SafetensorsSource
 
 TOLERANCE_RMS_REL = 0.01
@@ -213,7 +214,7 @@ def run_layer(safetensors_path, out_dir, *, layer=0, budget=256 << 10,
     source_bytes = sum(src.tensors[n]["data_offsets"][1] -
                        src.tensors[n]["data_offsets"][0] for n in names)
     total = manifest["payload_bytes"] + len(open(
-        f"{out_dir}/manifest.json", "rb").read())
+        resolve_generation(out_dir) / "manifest.json", "rb").read())
     tel = q8.core.telemetry.snapshot()
     return {"layer": layer, "tensors": names, "seq": seq, "hidden": 1024,
             "heads": heads, "rotary_dim": rotary_dim,
@@ -230,3 +231,45 @@ def run_layer(safetensors_path, out_dir, *, layer=0, budget=256 << 10,
             "gate_claim": None, **tel,
             "fp16_peak_resident_bytes":
                 ref.core.telemetry.snapshot()["peak_resident_bytes"]}
+
+def _rms_rel(y, y_ref):
+    flat=[v for r in y for v in r]; ref=[v for r in y_ref for v in r]
+    rms=math.sqrt(sum((a-b)**2 for a,b in zip(flat,ref))/len(flat))
+    rr=math.sqrt(sum(b*b for b in ref)/len(ref)) or 1.0
+    cos=sum(a*b for a,b in zip(flat,ref))/((math.sqrt(sum(a*a for a in flat))*math.sqrt(sum(b*b for b in ref))) or 1.0)
+    return rms/rr, max(abs(a-b) for a,b in zip(flat,ref)), cos
+
+def run_layers(items, *, budget=256<<10, seq=4, heads=16, rotary_dim=16, hidden=1024):
+    """Chain multiple complete layers. items: [(safetensors_path, out_dir, layer)].
+    Each backend feeds its own output to next layer (error accumulation measured).
+    PASS predefined: final RMS rel <=1% and peak resident <=budget both backends."""
+    xs_ref=deterministic_input(seq,hidden); xs_q=deterministic_input(seq,hidden)
+    per=[]; tel_q=None; tel_ref=None; hashes=[]
+    for path,out_dir,layer in items:
+        prefix=f"gpt_neox.layers.{layer}"
+        src=SafetensorsSource(path,chunk_bytes=budget)
+        names=sorted(n for n in src.tensors if n.startswith(prefix+".") and not n.endswith(("attention.bias","masked_bias")))
+        if len(names)!=13: raise ValueError(f"layer {layer} tensors {len(names)}!=13")
+        t0=time.perf_counter(); manifest=write_universal(path,out_dir,tensors=names,chunk_bytes=budget); write_s=time.perf_counter()-t0
+        ref=FP16Backend(path,budget); t0=time.perf_counter()
+        xs_ref=layer_forward(ref,prefix,xs_ref,heads=heads,rotary_dim=rotary_dim); fp_s=time.perf_counter()-t0
+        q8=Q8Backend(out_dir,budget); t0=time.perf_counter()
+        xs_q=layer_forward(q8,prefix,xs_q,heads=heads,rotary_dim=rotary_dim); q_s=time.perf_counter()-t0
+        rms,mx,cos=_rms_rel(xs_q,xs_ref)
+        tel_q=q8.core.telemetry.snapshot(); tel_ref=ref.core.telemetry.snapshot()
+        hashes.append({"layer":layer,"payload_sha256":manifest["payload_sha256"],"manifest_sha256":manifest["manifest_sha256"]})
+        per.append({"layer":layer,"rms_rel_err":rms,"max_abs_err":mx,"cosine":cos,
+                    "write_s":round(write_s,6),"fp16_s":round(fp_s,6),"q8_s":round(q_s,6),
+                    "peak_resident_bytes":tel_q["peak_resident_bytes"],
+                    "fp16_peak_resident_bytes":tel_ref["peak_resident_bytes"],
+                    "evictions":tel_q["evictions"],"bytes_read":tel_q["bytes_read"]})
+    rms,mx,cos=_rms_rel(xs_q,xs_ref)
+    return {"layers":[i[2] for i in items],"seq":seq,"hidden":hidden,"budget_bytes":budget,
+            "per_layer":per,"final_rms_rel_err":rms,"final_max_abs_err":mx,"final_cosine":cos,
+            "tolerance_rms_rel":TOLERANCE_RMS_REL,
+            "within_tolerance":rms<=TOLERANCE_RMS_REL and all(p["peak_resident_bytes"]<=budget and p["fp16_peak_resident_bytes"]<=budget for p in per),
+            "hashes":hashes,"gate_claim":None,
+            "rss_max_bytes":tel_q["rss_max_bytes"],"page_faults_minor":tel_q["page_faults_minor"],
+            "page_faults_major":tel_q["page_faults_major"],"io_blocked_s":tel_q["io_blocked_s"],
+            "latency_p50_s":tel_q["latency_p50_s"],"latency_p95_s":tel_q["latency_p95_s"],
+            "note":"chained complete Pythia layers, each backend feeds own output; predefined final RMS<=1%"}
