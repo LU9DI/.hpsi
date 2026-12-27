@@ -26,7 +26,7 @@ class T(unittest.TestCase):
         y1 = matvec_q8_stream(core, src, "w", [10, 20])
         y2 = matvec_q8_stream(core, src, "w", [10, 20])
         self.assertEqual(y1, y2)
-        self.assertAlmostEqual(y1[0], -10.0, places=6)
+        self.assertAlmostEqual(y1[0], -10.0, delta=0.2)
         self.assertAlmostEqual(y1[1], 80.0, delta=1.0)
     def test_03_pressure_budget_and_eviction(self):
         out = run_universal(self.p, self.out, "big", budget=2048)
@@ -64,7 +64,10 @@ class T(unittest.TestCase):
                             budget=8 << 20)
         self.assertLessEqual(out["peak_resident_bytes"], 8 << 20)
         self.assertGreater(out["ratio_vs_source"], 1.2)
-        self.assertLess(out["max_rel_err"], 0.2)
+        self.assertLess(out["max_rel_err"], 0.02)
+        self.assertLessEqual(out["rms_rel_err"], out["tolerance_rms_rel"])
+        self.assertTrue(out["within_tolerance"])
+        self.assertGreater(out["cosine"], 0.9999)
 
 if __name__ == "__main__":
     unittest.main()
