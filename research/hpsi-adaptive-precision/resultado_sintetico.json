@@ -1,0 +1,10 @@
+{
+ "PASS": true,
+ "balanced_x": 3.5501,
+ "protegidos": 191,
+ "perfis_x": {
+  "compact": 3.7621,
+  "balanced": 3.5501,
+  "accuracy": 3.5
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "pass": true,
+ "orcamento_global": {
+  "compressao": 3.550061543361304,
+  "dano_uniforme": 239.86265695028976,
+  "dano_controlado": 116.53096337931923
+ },
+ "residual": {
+  "erro_int4": 7.396086007372989,
+  "erro_com_residual": 7.175965392000306
+ },
+ "residual_bytes_down_rank16": {
+  "int4": 37601280,
+  "int4+residual": 38207488,
+  "int8": 72990720,
+  "residual_mais_barato_que_int8": true
+ },
+ "formato_bytes_336_blocos": 21504,
+ "cache": {
+  "capacidade_blocos": 10,
+  "hit_rate": 0.0,
+  "aviso": "modelo denso reutiliza quase tudo: cache s\u00f3 vale se hit_rate alto sem duplicar mem\u00f3ria"
+ },
+ "autotuning": {
+  "cpu": "x86_64",
+  "simd": [
+   "avx512",
+   "avx2",
+   "avx"
+  ],
+  "ram_gb": 8.4,
+  "nucleos": 4,
+  "estrategia": "kernel CPU SIMD + dequant em blocos",
+  "gpu_obrigatoria": false
+ },
+ "nota": "sint\u00e9tico CPU; nenhum mecanismo aprovado sem ganho medido Qwen14B"
+}

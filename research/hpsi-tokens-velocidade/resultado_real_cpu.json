@@ -1,0 +1,11 @@
+{
+ "hardware": "x86_64 CPU VM 4 cores",
+ "memoria_max_mb": 328.0,
+ "decode_matvec_fp16_ms": 172.91,
+ "decode_matvec_int4_dequant_ms": 59.15,
+ "embedding_direto_ms": 0.173,
+ "embedding_dedup_ms": 0.19,
+ "kv_copia_prefixo_ms": 1.19,
+ "kv_compartilhado_view_ms": 0.0003,
+ "nota": "operacoes reais CPU; NAO e tokens/s de modelo; int4 naive dequant nao e kernel fundido"
+}

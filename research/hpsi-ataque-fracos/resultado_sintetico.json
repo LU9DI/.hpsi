@@ -1,0 +1,66 @@
+{
+ "uniforme_x": 3.7641135393264147,
+ "b1_x": 3.5567917153375297,
+ "S0_CAL": {
+  "x": 3.7620636150639446,
+  "bytes": 7852091392,
+  "margem_gate": 587927844,
+  "margem_alvo": 469054334
+ },
+ "S1_DOWN5": {
+  "x": 3.5527197509131274,
+  "bytes": 8314775552,
+  "margem_gate": 125243684,
+  "margem_alvo": 6370174
+ },
+ "S2_BORDAS": {
+  "x": 3.5605776762168446,
+  "bytes": 8296425472,
+  "margem_gate": 143593764,
+  "margem_alvo": 24720254
+ },
+ "S3_EMBED_LM": {
+  "x": 3.5534199409777765,
+  "bytes": 8313137152,
+  "margem_gate": 126882084,
+  "margem_alvo": 8008574
+ },
+ "S4_GRUPO64": {
+  "x": 3.5532098549806386,
+  "bytes": 8313628672,
+  "margem_gate": 126390564,
+  "margem_alvo": 7517054
+ },
+ "S5_PATCH": {
+  "x": 3.565186645152743,
+  "bytes": 8285700096,
+  "margem_gate": 154319140,
+  "margem_alvo": 35445630
+ },
+ "gemini_literal_x": 3.5016604157800555,
+ "gemini_literal_margem_gate": 4002084,
+ "gemini_down5_x": 3.3338335826875665,
+ "cal_split": [
+  224,
+  32
+ ],
+ "proxy_ataque": 0.008724359979273143,
+ "proxy_sem_actorder_clip": 0.009664258852293568,
+ "proxy_razao_ataque": 0.902744857377515,
+ "clip_mse_razao": 0.8906676065366538,
+ "proxy_patch16": 0.004513941135025497,
+ "patch_melhora_frac": 0.4826048964337244,
+ "paridade_kernel_ok": true,
+ "estimativas": {
+  "tokens_cal": 524288,
+  "fwd_cal_pflop": 15.487502819262463,
+  "hessiano_completo_pflop": 17.535011439771647,
+  "hessiano_subconjunto_pflop": 4.383752859942912,
+  "eval_4_janelas_tflop": 483.984463101952,
+  "min_fwd_cal_t4_25tflops": 10.325001879508308,
+  "min_hessiano_completo_t4": 11.690007626514433,
+  "min_hessiano_subconjunto_t4": 2.922501906628608,
+  "nota": "loops GPTQ/CD em Python e I/O de shards dominam o relogio real; tetos por etapa sao o kill, nao a estimativa"
+ },
+ "status": "PASS_SINTETICO"
+}

@@ -1,0 +1,48 @@
+{
+ "params_total": 14770033664,
+ "uniforme_int4g128_bytes": 7847815168,
+ "uniforme_int4g128_x": 3.7641135393264147,
+ "b1_bytes": 8305256448,
+ "b1_x": 3.5567917153375297,
+ "b1_bpw_total": 4.498436029021633,
+ "b1_margem_bytes_vs_gate": 134762788,
+ "sens_x": 3.5502083404609754,
+ "sens_down_l0": [
+  8,
+  128
+ ],
+ "sens_gate_l20": [
+  4,
+  128
+ ],
+ "dano_ausente_aborta": true,
+ "pack_int3_bytes_linha": 1920,
+ "pack_int4_bytes_linha": 2560,
+ "pack_int6_bytes_linha": 3840,
+ "pack_int8_bytes_linha": 5120,
+ "proxy_int3g128": {
+  "rtn": 0.04601589012857409,
+  "gptq_cd": 0.041003910104521486,
+  "razao": 0.8910815370506033
+ },
+ "proxy_int4g128": {
+  "rtn": 0.009755040279482579,
+  "gptq_cd": 0.008678383277110424,
+  "razao": 0.8896306963860879
+ },
+ "proxy_int6g128": {
+  "rtn": 0.0005634163995000371,
+  "gptq_cd": 0.0005014655199097436,
+  "razao": 0.8900442378935592
+ },
+ "proxy_int4g32": {
+  "rtn": 0.006414824435070199,
+  "gptq_cd": 0.005728797665235021,
+  "razao": 0.8930560334458053
+ },
+ "h_diag_max_sobre_media": 33.32469504742604,
+ "h_rank_efetivo": 30.812335152162657,
+ "drift_ruido_rel_l2": 0.09993625985795199,
+ "triagem_ok": true,
+ "status": "PASS_SINTETICO"
+}
