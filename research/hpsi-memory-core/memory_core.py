@@ -173,9 +173,16 @@ class MemoryCore:
                 with lock: busy[0] += time.perf_counter() - t0
         def producer():
             with ThreadPoolExecutor(max_workers=workers) as ex:
-                futs = [ex.submit(load, bid) for bid in ids]
-                for fut in futs:
-                    item = fut.result()
+                # Bounded submission window: submitting all loads eagerly
+                # materializes the whole stream in futures (RSS blow-up
+                # measured on real weights: 928MiB at 8MiB budget).
+                window = max(1, prefetch) + workers
+                futs = {}
+                nxt = 0
+                for idx in range(len(ids)):
+                    while nxt < len(ids) and nxt < idx + window:
+                        futs[nxt] = ex.submit(load, ids[nxt]); nxt += 1
+                    item = futs.pop(idx).result()
                     while not stop.is_set():
                         try: q.put(item, timeout=.05); break
                         except queue.Full: continue
