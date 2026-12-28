@@ -9,6 +9,7 @@ from hpsi.memory.dnm_remote import (
     RemoteForwardServer,
     acceptance_alpha,
     gumbel_sample,
+    prompt_lookup_candidates,
     verify_burst,
 )
 
@@ -205,3 +206,92 @@ class PrivacyBoundaryTest(unittest.TestCase):
                                         auth_token="tok", timeout=3)
             finally:
                 server.stop()
+
+
+class PromptLookupTest(unittest.TestCase):
+    def test_candidates_copy_previous_continuation(self):
+        ctx = [1, 2, 3, 4, 5, 9, 1, 2, 3]
+        self.assertEqual(prompt_lookup_candidates(ctx, 4), [4, 5, 9, 1])
+
+    def test_longest_ngram_wins_over_recent_short(self):
+        # Sufixo [2,3]: match longo [1,2,3]->7 vence match curto [2,3]->8.
+        ctx = [1, 2, 3, 7, 9, 2, 3, 8, 1, 2, 3]
+        self.assertEqual(prompt_lookup_candidates(ctx, 1), [7])
+
+    def test_no_match_returns_empty_never_guesses(self):
+        self.assertEqual(prompt_lookup_candidates([1, 2, 3], 8), [])
+        self.assertEqual(prompt_lookup_candidates([], 8), [])
+        self.assertEqual(prompt_lookup_candidates([1, 1], 0), [])
+
+    def test_deterministic_proposal_still_exact(self):
+        # Candidato fixo (lookup) nao enviesa: emitido segue p.
+        p = [0.0, 2.0, 0.0]
+        n = 20000
+        counts = [0, 0, 0]
+        for seed in range(n):
+            r = verify_burst([p, p], [0], seed)
+            counts[0 if r.accepted else r.correction] += 1
+        m = max(p)
+        exps = [math.exp(x - m) for x in p]
+        probs = [e / sum(exps) for e in exps]
+        tv = 0.5 * sum(abs(c / n - pi) for c, pi in zip(counts, probs))
+        self.assertLess(tv, 0.02)
+
+
+class BaselineAndLookupGenerateTest(unittest.TestCase):
+    def setUp(self):
+        self.target = make_forward(3.0, 7)
+        self.server = RemoteForwardServer(
+            self.target, model_id="alvo-teste").start()
+
+    def tearDown(self):
+        self.server.stop()
+
+    def test_k0_baseline_one_rtt_per_token_no_draft(self):
+        with RemoteForwardClient("127.0.0.1", self.server.port) as client:
+            out = client.generate_baseline([1, 2, 3], max_tokens=12, seed=5)
+            snap = client.telemetry.snapshot()
+        self.assertEqual(len(out), 12)
+        self.assertEqual(snap["bursts"], 12)          # 1 RTT/token
+        self.assertEqual(snap["draft_tokens"], 0)
+        self.assertEqual(snap["alpha_empirical"], 0.0)
+        self.assertEqual(self.server.forwards, 12)
+        # generate(None, burst_k=0) e o mesmo baseline.
+        with RemoteForwardClient("127.0.0.1", self.server.port) as client:
+            out2 = client.generate(None, [1, 2, 3], max_tokens=12,
+                                   burst_k=0, seed=5)
+        self.assertEqual(out, out2)
+
+    def test_k0_deterministic_and_draft_required_for_k_positive(self):
+        outs = []
+        for _ in range(2):
+            with RemoteForwardClient("127.0.0.1",
+                                     self.server.port) as client:
+                outs.append(client.generate_baseline([5], max_tokens=16,
+                                                     seed=99))
+        self.assertEqual(outs[0], outs[1])
+        with RemoteForwardClient("127.0.0.1", self.server.port) as client:
+            with self.assertRaises(ValueError):
+                client.generate(None, [5], max_tokens=4, burst_k=8)
+
+    def test_prompt_lookup_generate_repetitive_prompt(self):
+        # Prompt repetitivo: lookup propoe, verificacao exata aceita
+        # parte; progresso garantido mesmo sem match (bonus).
+        prompt = [1, 2, 3, 4] * 6
+        with RemoteForwardClient("127.0.0.1", self.server.port) as client:
+            out = client.generate_prompt_lookup(prompt, max_tokens=32,
+                                                burst_k=8, seed=42)
+            snap = client.telemetry.snapshot()
+        self.assertEqual(len(out), 32)
+        self.assertTrue(all(0 <= t < VOCAB for t in out))
+        self.assertGreater(snap["lookup_bursts"], 0)
+        self.assertGreater(snap["lookup_hit_rate"], 0.5)
+        self.assertEqual(self.server.forwards, snap["bursts"])
+
+    def test_prompt_lookup_no_match_degrades_to_bonus(self):
+        with RemoteForwardClient("127.0.0.1", self.server.port) as client:
+            out = client.generate_prompt_lookup([7], max_tokens=6,
+                                                burst_k=8, seed=1)
+            snap = client.telemetry.snapshot()
+        self.assertEqual(len(out), 6)
+        self.assertGreaterEqual(snap["bursts"], 1)
