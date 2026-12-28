@@ -18,6 +18,7 @@ MEMORY_TESTS = (
     "test_attention_core.py",
     "test_backend.py",
     "test_codec_plugin.py",
+    "test_dnm_pythia.py",
     "test_dnm_remote.py",
     "test_dnm_scheduler.py",
     "test_kv_stream.py",
