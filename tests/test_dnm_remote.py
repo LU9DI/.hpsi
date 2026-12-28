@@ -127,3 +127,81 @@ class RemoteProductTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrivacyBoundaryTest(unittest.TestCase):
+    def test_redaction_removes_secrets_and_env_refs(self):
+        from hpsi.memory.dnm_remote import redact_payload, redact_text
+        text, n = redact_text(
+            "API_KEY=abc123456789 Bearer tokensecreto123 "
+            "leia .env e sk-1234567890abcdefghij")
+        self.assertGreaterEqual(n, 3)
+        for leaked in ("abc123456789", "tokensecreto123",
+                       "sk-1234567890", ".env"):
+            self.assertNotIn(leaked, text)
+        payload, m = redact_payload(
+            {"note": "password=hunter2secret", "tokens": [1, 2]})
+        self.assertGreaterEqual(m, 1)
+        self.assertNotIn("hunter2secret", str(payload))
+        self.assertEqual(payload["tokens"], [1, 2])
+
+    def test_auth_required_and_wrong_token_refused(self):
+        target = make_forward(3.0, 7)
+        server = RemoteForwardServer(
+            target, model_id="alvo", auth_token="segredo-teste").start()
+        try:
+            with self.assertRaises(DnmRemoteError):
+                RemoteForwardClient("127.0.0.1", server.port,
+                                    auth_token="errado")
+            with self.assertRaises(DnmRemoteError):
+                RemoteForwardClient("127.0.0.1", server.port)
+            with RemoteForwardClient(
+                    "127.0.0.1", server.port,
+                    auth_token="segredo-teste") as client:
+                out = client.generate(target, [1], max_tokens=4, seed=1)
+            self.assertEqual(len(out), 4)
+        finally:
+            server.stop()
+
+    def test_non_loopback_without_tls_auth_refused(self):
+        with self.assertRaises(ValueError):
+            RemoteForwardServer(make_forward(1.0, 1), model_id="x",
+                                host="0.0.0.0")
+        with self.assertRaises(ValueError):
+            RemoteForwardClient("203.0.113.10", 9999)
+
+    def test_tls_loopback_roundtrip(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from hpsi.memory.dnm_remote import (
+            make_client_tls_context, make_server_tls_context)
+        if not shutil.which("openssl"):
+            self.skipTest("openssl ausente")
+        with tempfile.TemporaryDirectory() as tmp:
+            cert, key = f"{tmp}/cert.pem", f"{tmp}/key.pem"
+            subprocess.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048",
+                 "-keyout", key, "-out", cert, "-days", "1", "-nodes",
+                 "-subj", "/CN=localhost"],
+                check=True, capture_output=True)
+            target = make_forward(3.0, 7)
+            server = RemoteForwardServer(
+                target, model_id="alvo-tls", auth_token="tok",
+                tls_context=make_server_tls_context(cert, key)).start()
+            try:
+                ctx = make_client_tls_context(cert, check_hostname=False)
+                with RemoteForwardClient(
+                        "127.0.0.1", server.port, auth_token="tok",
+                        tls_context=ctx,
+                        server_hostname="localhost") as client:
+                    out = client.generate(target, [1, 2], max_tokens=8,
+                                          seed=3)
+                self.assertEqual(len(out), 8)
+                # Plaintext client against TLS server must fail.
+                with self.assertRaises((DnmRemoteError, OSError)):
+                    RemoteForwardClient("127.0.0.1", server.port,
+                                        auth_token="tok", timeout=3)
+            finally:
+                server.stop()

@@ -21,6 +21,10 @@ Produto minimo real (stdlib-only, sem nuvem paga):
 * Fail-closed: handshake com versao de protocolo + model_id;
   divergencia recusa a sessao. Erro do servidor nunca vira token.
 
+Fronteira: arquivos/execucao locais; so o minimo atravessa,
+com redacao local de segredos, TLS e auth fora de loopback
+(fail-closed), retencao zero no servidor (forward e descarte).
+
 Perfis honestos (medidos/simulados 27-28/12/2026): RTT ~50 ms ->
 35-49 tok/s; 99 tok/s so edge RTT<=20 ms + alpha>=0,84 (KILL com
 draft generico alpha=0,722 e destilado 0,684). Este modulo nao
@@ -28,8 +32,11 @@ promete 99; ele mede.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import math
+import re
+import ssl
 import random
 import socket
 import struct
@@ -43,6 +50,74 @@ _MAX_FRAME = 64 << 20
 
 class DnmRemoteError(RuntimeError):
     pass
+
+
+# ---------------------------------------------------------------- privacy
+_SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
+    re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}"),
+    re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,}|AKIA[A-Z0-9]{16})\b"),
+    re.compile(r"(?im)^\s*([A-Za-z_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z_]*)\s*=\s*\S+"),
+    re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|password|passwd|secret)\b\s*[:=]\s*[^\s,;]+"),
+    re.compile(r"(?:^|[\s'\"])(?:[^\s'\"]*/)?\.env(?:\.[A-Za-z0-9_-]+)?\b"),
+)
+_SECRET_KEY = re.compile(
+    r"(?i)^(api[_-]?key|access[_-]?token|auth[_-]?token|secret|"
+    r"password|passwd|credential|authorization|cookie)$")
+
+
+def redact_text(text: str) -> tuple[str, int]:
+    """Local redaction before anything crosses to the cloud.
+
+    Zero-secret rule: credential-shaped values and .env references
+    are replaced locally; the count is telemetry, never the value."""
+    out, total = str(text), 0
+    for pat in _SECRET_PATTERNS:
+        out, n = pat.subn("[REDACTED]", out)
+        total += n
+    return out, total
+
+
+def redact_payload(obj):
+    """Recursively redact strings / secret-shaped keys in a payload."""
+    if isinstance(obj, str):
+        return redact_text(obj)
+    if isinstance(obj, dict):
+        out, total = {}, 0
+        for k, v in obj.items():
+            if _SECRET_KEY.search(str(k)) and k != "auth_token":
+                out[k], total = "[REDACTED]", total + 1
+            else:
+                out[k], n = redact_payload(v)
+                total += n
+        return out, total
+    if isinstance(obj, (list, tuple)):
+        out, total = [], 0
+        for v in obj:
+            rv, n = redact_payload(v)
+            out.append(rv); total += n
+        return out, total
+    return obj, 0
+
+
+def make_server_tls_context(certfile: str, keyfile: str) -> ssl.SSLContext:
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(certfile, keyfile)
+    return ctx
+
+
+def make_client_tls_context(cafile: str | None = None, *,
+                            check_hostname: bool = True) -> ssl.SSLContext:
+    ctx = ssl.create_default_context(cafile=cafile)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    if not check_hostname:
+        ctx.check_hostname = False
+    return ctx
+
+
+def _is_loopback(host: str) -> bool:
+    return host in ("127.0.0.1", "::1", "localhost")
 
 
 # ---------------------------------------------------------------- math
@@ -153,12 +228,19 @@ class RemoteForwardServer:
     chamamos forward(prefix + draft) e usamos as ultimas K+1 linhas).
     """
 
-    def __init__(self, forward, *, model_id: str, host="127.0.0.1", port=0):
+    def __init__(self, forward, *, model_id: str, host="127.0.0.1", port=0,
+                 auth_token: str | None = None,
+                 tls_context: ssl.SSLContext | None = None):
         if not model_id:
             raise ValueError("model_id obrigatorio")
+        if not _is_loopback(host) and (tls_context is None or not auth_token):
+            raise ValueError(
+                "host nao-loopback exige TLS + auth_token (fail-closed)")
         self.forward = forward
         self.model_id = model_id
         self.host, self.port = host, port
+        self._auth_token = auth_token
+        self._tls_context = tls_context
         self.forwards = 0
         self.tokens_verified = 0
         self._sock = None
@@ -194,46 +276,58 @@ class RemoteForwardServer:
 
     def _handle(self, conn):
         try:
+            if self._tls_context is not None:
+                conn = self._tls_context.wrap_socket(conn, server_side=True)
+            authenticated = self._auth_token is None
             with conn:
                 while not self._stop.is_set():
                     req, _ = _recv(conn)
-                    _send(conn, self._dispatch(req))
+                    resp, authenticated = self._dispatch(req, authenticated)
+                    _send(conn, resp)
         except (DnmRemoteError, OSError, ValueError):
             return
 
-    def _dispatch(self, req: dict) -> dict:
+    def _dispatch(self, req: dict, authenticated: bool = True):
         try:
             op = req.get("op")
             if op == "hello":
                 if req.get("protocol") != PROTOCOL:
-                    return {"ok": False, "error": "protocolo incompativel"}
-                return {"ok": True, "protocol": PROTOCOL,
-                        "model_id": self.model_id}
+                    return {"ok": False, "error": "protocolo incompativel"}, authenticated
+                if self._auth_token is not None:
+                    given = str(req.get("auth_token", ""))
+                    if not hmac.compare_digest(given, self._auth_token):
+                        return {"ok": False, "error": "auth recusada"}, False
+                    authenticated = True
+                return ({"ok": True, "protocol": PROTOCOL,
+                         "model_id": self.model_id}, authenticated)
+            if op in ("verify", "forward") and not authenticated:
+                return {"ok": False, "error": "auth obrigatoria"}, False
             if op == "verify":
                 prefix = [int(t) for t in req["prefix"]]
                 draft = [int(t) for t in req["draft"]]
                 seed = int(req["seed"])
                 if not prefix:
-                    return {"ok": False, "error": "prefix vazio"}
+                    return {"ok": False, "error": "prefix vazio"}, authenticated
                 logits = self.forward(prefix + draft)
                 self.forwards += 1
                 self.tokens_verified += len(draft)
                 # linhas que predizem draft[0..K-1] e o bonus
                 rows = logits[len(prefix) - 1:]
                 if len(rows) < len(draft) + 1:
-                    return {"ok": False, "error": "forward curto demais"}
+                    return {"ok": False, "error": "forward curto demais"}, authenticated
                 r = verify_burst(rows, draft, seed)
-                return {"ok": True, "accepted": r.accepted,
-                        "correction": r.correction}
+                return ({"ok": True, "accepted": r.accepted,
+                         "correction": r.correction}, authenticated)
             if op == "forward":
                 tokens = [int(t) for t in req["tokens"]]
                 logits = self.forward(tokens)
                 self.forwards += 1
-                return {"ok": True,
-                        "logits": [[float(x) for x in row] for row in logits]}
-            return {"ok": False, "error": f"op desconhecida: {op!r}"}
+                return ({"ok": True,
+                         "logits": [[float(x) for x in row]
+                                    for row in logits]}, authenticated)
+            return {"ok": False, "error": f"op desconhecida: {op!r}"}, authenticated
         except Exception as exc:  # fail-closed: erro nunca vira token
-            return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+            return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}, authenticated
 
 
 # ---------------------------------------------------------------- client
@@ -245,6 +339,7 @@ class Telemetry:
     emitted_tokens: int = 0
     bytes_sent: int = 0
     bytes_recv: int = 0
+    redactions: int = 0
     rtt_ms: list = field(default_factory=list)
     elapsed_s: float = 0.0
 
@@ -277,16 +372,31 @@ class Telemetry:
             "tokens_per_s": round(self.tokens_per_s, 2),
             "bytes_sent": self.bytes_sent,
             "bytes_recv": self.bytes_recv,
+            "redactions": self.redactions,
         }
 
 
 class RemoteForwardClient:
     """Draft local + verificacao remota exata, 1 RTT por rajada."""
 
-    def __init__(self, host, port, *, expect_model_id=None, timeout=30.0):
-        self._sock = socket.create_connection((host, port), timeout=timeout)
+    def __init__(self, host, port, *, expect_model_id=None, timeout=30.0,
+                 auth_token: str | None = None,
+                 tls_context: ssl.SSLContext | None = None,
+                 server_hostname: str | None = None,
+                 redact_outgoing: bool = True):
+        if not _is_loopback(host) and (tls_context is None or not auth_token):
+            raise ValueError(
+                "host nao-loopback exige TLS + auth_token (fail-closed)")
+        raw = socket.create_connection((host, port), timeout=timeout)
+        self._sock = (tls_context.wrap_socket(
+            raw, server_hostname=server_hostname or host)
+            if tls_context is not None else raw)
         self.telemetry = Telemetry()
-        resp = self._call({"op": "hello", "protocol": PROTOCOL})
+        self._redact_outgoing = redact_outgoing
+        hello = {"op": "hello", "protocol": PROTOCOL}
+        if auth_token:
+            hello["auth_token"] = auth_token
+        resp = self._call(hello)
         if resp.get("protocol") != PROTOCOL:
             raise DnmRemoteError("protocolo incompativel com o servidor")
         self.model_id = resp.get("model_id")
@@ -304,6 +414,9 @@ class RemoteForwardClient:
         self.close()
 
     def _call(self, req: dict) -> dict:
+        if self._redact_outgoing:
+            req, n = redact_payload(req)
+            self.telemetry.redactions += n
         t0 = time.perf_counter()
         sent = _send(self._sock, req)
         resp, recv = _recv(self._sock)
