@@ -121,3 +121,64 @@ Teste isolado de latência/tok/s, custo zero, fora do caminho crítico:
 GPT e Gemini, consultados com a ideia descrita didaticamente, convergiram:
 híbrido viável, gargalo é latência de rede, local rascunha/recupera/cacheia e
 nuvem valida/processa experts em lote, compressão moderada (4–8 bits) na nuvem.
+
+## 10. Componentes que fazem sentido (e como se encaixam)
+
+### 10.1 DNM Fabric — tecido de transporte/endereçamento
+Camada única que esconde *onde* cada bloco/expert está (L1 local, L2 GPU remota,
+L3 storage multi-cloud). Contrato mínimo:
+- Endereço por conteúdo: `block_id = sha256(conteúdo)`, manifesto com
+  `prev_sha256` (hash-chain) e metadados (tamanho, codec, réplicas, custo).
+- Operações: `resolve(block_id) -> réplicas ordenadas por latência/custo`,
+  `fetch(block_id, deadline)`, `pin/unpin`, `prefetch(block_ids, confiança)`.
+- Fail-closed: hash divergente = bloco recusado, tenta próxima réplica;
+  nenhuma réplica válida = erro explícito, nunca dado inventado.
+- Transporte agnóstico (HTTP/2, QUIC, objeto S3-compatível): Fabric decide
+  rota, não amarra a um provedor.
+
+### 10.2 Scheduler preditivo
+- Entradas: roteamento MoE atual, hidden state L-2, histórico de acesso,
+  orçamento de banda/latência restante no token.
+- Saídas: lista de prefetch com probabilidade, decisão de lote entre sessões
+  e escolha de onde executar (local, GPU remota, draft+validação).
+- Regra: prefetch só se `P(uso) × latência_evitada > custo_banda + custo_cache`;
+  previsão errada nunca bloqueia inferência.
+- Evidência própria: preditor linear L-2→L recall@8 73,75% (camada 8) /
+  66,09% (camada 4) no OLMoE — scheduler nasce com sinal real, não chute.
+
+### 10.3 Cache em três níveis com política aprendida
+- L1 local (RAM/VRAM): experts quentes + KV da sessão; orçamento rígido em
+  bytes, eviction LRU ponderada por custo de refetch.
+- L2 GPU remota: experts frequentes residentes, compartilhados entre sessões.
+- L3 storage comprimido: experts frios, réplicas e recuperação.
+- Expert Residency Manager promove/rebaixa entre níveis por frequência,
+  co-ocorrência e custo medido — não por regra fixa.
+
+### 10.4 Prefetch especulativo
+- Antecipar experts da camada L a partir de L-2 enquanto L-1 computa
+  (sobreposição I/O × compute).
+- Janela limitada e cancelável: prefetch que perde o deadline é descartado,
+  não vira fila que atrasa o caminho crítico.
+- Métrica de aceite: recall@k do preditor e fração de stalls evitados;
+  sem ganho medido, prefetch desliga (fail-safe).
+
+### 10.5 Orçamento (budget) explícito por token/sessão
+- Orçamentos separados e somáveis: bytes locais residentes, bytes buscados
+  por token, RTT máximo tolerado, custo monetário por token.
+- Admission control: se o orçamento estoura, degrada de forma declarada
+  (draft local, expert substituto, fila) — nunca estoura memória em silêncio.
+- É o orçamento que transforma "20–30× menos memória local" em número
+  auditável: residente local medido ÷ modelo total.
+
+### 10.6 Telemetria obrigatória
+- Latência p50/p95/p99 por token e por fetch; tok/s efetivo.
+- Bytes/token buscados, hit-rate L1/L2/L3, recall do prefetch, stalls de rede.
+- Custo/token e privacidade: o que saiu da máquina, para onde, quanto custou.
+- Sem telemetria, nenhuma afirmação de ganho é aceita (regra do projeto:
+  CI verde e número medido antes de merge/claim).
+
+### 10.7 O que fica fora (não faz sentido agora)
+- Fatiar cada expert entre provedores sem critério (latência/custo explodem).
+- Compressão extrema na nuvem como meta (memória lá é barata; RTT é caro).
+- Chamada remota por token/camada em rede densa (latência proibitiva).
+- Resumo substituindo peso/conhecimento original (resumo é índice).
