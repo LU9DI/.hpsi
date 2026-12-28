@@ -17,6 +17,7 @@ _SUBMODULES = (
     "backend",
     "codec_plugin",
     "config",
+    "dnm",
     "execution_core",
     "kv_stream",
     "layer_stream",
