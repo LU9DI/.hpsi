@@ -29,6 +29,18 @@ Perfis honestos (medidos/simulados 27-28/12/2026): RTT ~50 ms ->
 35-49 tok/s; 99 tok/s so edge RTT<=20 ms + alpha>=0,84 (KILL com
 draft generico alpha=0,722 e destilado 0,684). Este modulo nao
 promete 99; ele mede.
+
+Geradores de candidatos (mesma verificacao exata remota):
+* draft neural local (``generate``): amostra K com Gumbel(seed).
+* Prompt Lookup / N-gram (``generate_prompt_lookup``): zero
+  treino, CPU, copia a continuacao de uma ocorrencia anterior do
+  sufixo do contexto. Proposta deterministica nao quebra a
+  exatidao: o token emitido e sempre argmax(log p + g) do alvo;
+  o candidato so decide se houve acerto (aceito) ou correcao.
+* Baseline zero-draft K=0 (``generate_baseline`` ou
+  ``generate(None, ..., burst_k=0)``): sem draft, 1 RTT por
+  token, alvo direto. Regua obrigatoria: draft/lookup so vale
+  se ganhar do K=0 em tok/s liquido no mesmo alvo/RTT.
 """
 from __future__ import annotations
 
@@ -190,6 +202,35 @@ def verify_burst(target_logits, draft_tokens, seed: int) -> VerifyResult:
     return VerifyResult(len(draft), bonus, 0.0)
 
 
+def prompt_lookup_candidates(context, k: int, *, max_ngram: int = 10,
+                             min_ngram: int = 1) -> list:
+    """Prompt Lookup: candidatos K sem treino, so CPU/N-gram.
+
+    Procura a ocorrencia anterior mais recente do sufixo do
+    contexto (do maior N-gram para o menor) e propoe os tokens
+    que a seguiam, ate ``k``. Sem ocorrencia com continuacao,
+    devolve [] -- a rajada vira K=0 naquela rodada (so o bonus
+    exato do alvo), nunca um chute. A proposta e deterministica;
+    a exatidao vem da verificacao remota (Gumbel compartilhado),
+    nao do gerador de candidatos.
+    """
+    ctx = list(context)
+    if k <= 0 or not ctx:
+        return []
+    if max_ngram < 1 or min_ngram < 1 or min_ngram > max_ngram:
+        raise ValueError("min_ngram/max_ngram invalidos")
+    for n in range(min(max_ngram, len(ctx)), min_ngram - 1, -1):
+        suffix = ctx[-n:]
+        # ocorrencia anterior: comeca antes do sufixo e tem
+        # pelo menos 1 token de continuacao apos o match.
+        for start in range(len(ctx) - n - 1, -1, -1):
+            if ctx[start:start + n] == suffix:
+                cont = ctx[start + n:start + n + k]
+                if cont:
+                    return list(cont)
+    return []
+
+
 # ---------------------------------------------------------------- wire
 def _send(sock: socket.socket, obj: dict) -> int:
     data = json.dumps(obj, separators=(",", ":")).encode()
@@ -340,6 +381,8 @@ class Telemetry:
     bytes_sent: int = 0
     bytes_recv: int = 0
     redactions: int = 0
+    lookup_bursts: int = 0   # rajadas propostas via Prompt Lookup
+    lookup_hits: int = 0     # rajadas lookup com >=1 candidato
     rtt_ms: list = field(default_factory=list)
     elapsed_s: float = 0.0
 
@@ -373,6 +416,10 @@ class Telemetry:
             "bytes_sent": self.bytes_sent,
             "bytes_recv": self.bytes_recv,
             "redactions": self.redactions,
+            "lookup_bursts": self.lookup_bursts,
+            "lookup_hits": self.lookup_hits,
+            "lookup_hit_rate": (round(self.lookup_hits / self.lookup_bursts, 4)
+                                if self.lookup_bursts else 0.0),
         }
 
 
@@ -440,17 +487,16 @@ class RemoteForwardClient:
         tel.emitted_tokens += resp["accepted"] + 1
         return VerifyResult(resp["accepted"], resp["correction"], 0.0)
 
-    def generate(self, draft_forward, prompt, *, max_tokens: int,
-                 burst_k: int = 8, seed: int = 0) -> list:
-        """Gera ate ``max_tokens`` novos tokens.
+    def _generate(self, prompt, *, max_tokens: int, burst_k: int,
+                  seed: int, proposer) -> list:
+        """Loop comum: proposer(context, k, burst_seed) -> draft.
 
-        ``draft_forward(tokens) -> logits`` e o modelo local pequeno
-        (mesma convencao causal). Cada rajada: draft amostra K tokens
-        com Gumbel(seed, posicao), servidor verifica com o mesmo
-        ruido; aceitos + 1 correcao/bonus entram no contexto.
+        A verificacao remota exata e identica para qualquer
+        gerador (draft neural, Prompt Lookup ou K=0 vazio):
+        aceitos + 1 correcao/bonus por rajada, 1 RTT por rajada.
         """
-        if max_tokens <= 0 or burst_k <= 0:
-            raise ValueError("max_tokens/burst_k devem ser > 0")
+        if max_tokens <= 0 or burst_k < 0:
+            raise ValueError("max_tokens > 0 e burst_k >= 0")
         context = list(prompt)
         if not context:
             raise ValueError("prompt vazio")
@@ -460,15 +506,81 @@ class RemoteForwardClient:
         while len(out) < max_tokens:
             k = min(burst_k, max_tokens - len(out))
             burst_seed = rng.randrange(1 << 62)
-            draft, draft_ctx = [], list(context)
-            for i in range(k):
-                logits = draft_forward(draft_ctx)
-                tok = gumbel_sample(logits[-1], burst_seed, i)
-                draft.append(tok)
-                draft_ctx.append(tok)
+            draft = proposer(list(context), k, burst_seed)
+            if len(draft) > k:
+                raise DnmRemoteError("proposer devolveu candidatos > K")
             r = self.verify(context, draft, burst_seed)
             emitted = draft[:r.accepted] + [r.correction]
             context += emitted
             out += emitted
         self.telemetry.elapsed_s += time.perf_counter() - t0
         return out[:max_tokens]
+
+    def generate(self, draft_forward, prompt, *, max_tokens: int,
+                 burst_k: int = 8, seed: int = 0) -> list:
+        """Gera ate ``max_tokens`` novos tokens com draft neural.
+
+        ``draft_forward(tokens) -> logits`` e o modelo local pequeno
+        (mesma convencao causal). Cada rajada: draft amostra K tokens
+        com Gumbel(seed, posicao), servidor verifica com o mesmo
+        ruido; aceitos + 1 correcao/bonus entram no contexto.
+
+        ``burst_k=0`` e o baseline zero-draft: ``draft_forward``
+        pode ser None, nenhum candidato e proposto e cada token
+        custa 1 RTT (alvo direto, exato). E a regua contra a qual
+        draft/lookup precisam provar ganho liquido.
+        """
+        if burst_k == 0:
+            return self._generate(prompt, max_tokens=max_tokens,
+                                  burst_k=0, seed=seed,
+                                  proposer=lambda ctx, k, s: [])
+        if draft_forward is None:
+            raise ValueError("draft_forward obrigatorio com burst_k > 0")
+
+        def propose(context, k, burst_seed):
+            draft, draft_ctx = [], list(context)
+            for i in range(k):
+                logits = draft_forward(draft_ctx)
+                tok = gumbel_sample(logits[-1], burst_seed, i)
+                draft.append(tok)
+                draft_ctx.append(tok)
+            return draft
+
+        return self._generate(prompt, max_tokens=max_tokens,
+                              burst_k=burst_k, seed=seed, proposer=propose)
+
+    def generate_baseline(self, prompt, *, max_tokens: int,
+                          seed: int = 0) -> list:
+        """Baseline K=0: alvo remoto direto, sem draft/lookup.
+
+        Mede o tok/s que qualquer gerador de candidatos precisa
+        superar no mesmo alvo/RTT (prefix caching e otimizacao do
+        servidor; aqui o cliente manda o prefixo a cada token)."""
+        return self.generate(None, prompt, max_tokens=max_tokens,
+                             burst_k=0, seed=seed)
+
+    def generate_prompt_lookup(self, prompt, *, max_tokens: int,
+                               burst_k: int = 8, seed: int = 0,
+                               max_ngram: int = 10,
+                               min_ngram: int = 1) -> list:
+        """Prompt Lookup local (zero treino, CPU) + verificacao exata.
+
+        Candidatos vem de ``prompt_lookup_candidates`` sobre
+        prompt+gerado; rajada sem match degrada para K=0 naquela
+        rodada. Telemetria registra hit-rate do lookup alem de
+        alpha/tok/s, para comparar com draft neural e baseline.
+        """
+        if burst_k <= 0:
+            raise ValueError("burst_k deve ser > 0 no Prompt Lookup")
+
+        def propose(context, k, burst_seed):
+            draft = prompt_lookup_candidates(
+                context, k, max_ngram=max_ngram, min_ngram=min_ngram)
+            tel = self.telemetry
+            tel.lookup_bursts += 1
+            if draft:
+                tel.lookup_hits += 1
+            return draft
+
+        return self._generate(prompt, max_tokens=max_tokens,
+                              burst_k=burst_k, seed=seed, proposer=propose)
