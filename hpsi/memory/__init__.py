@@ -18,6 +18,7 @@ _SUBMODULES = (
     "codec_plugin",
     "config",
     "dnm",
+    "dnm_remote",
     "execution_core",
     "kv_stream",
     "layer_stream",
