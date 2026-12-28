@@ -182,3 +182,32 @@ L3 storage multi-cloud). Contrato mínimo:
 - Compressão extrema na nuvem como meta (memória lá é barata; RTT é caro).
 - Chamada remota por token/camada em rede densa (latência proibitiva).
 - Resumo substituindo peso/conhecimento original (resumo é índice).
+
+## 11. Mapa de execução P0–P4 (ordem, sem pular etapa)
+
+| Fase | Entrega | Critério de saída medido |
+|---|---|---|
+| **P0 — Contratos** | Fabric (endereço por hash, manifesto `prev_sha256`, `resolve/fetch/pin/prefetch`), orçamento por token, telemetria mínima | Contrato testado fail-closed; nenhum claim de ganho |
+| **P1 — Residency local** | Expert Residency Manager + cache L1 sob orçamento rígido, eviction por custo de refetch | Residente ≤ orçamento sempre; hit-rate e bytes/token medidos |
+| **P2 — Scheduler/prefetch** | Preditor L-2→L, prefetch cancelável com deadline, lote entre sessões | recall@k e stalls evitados medidos; sem ganho, desliga |
+| **P3 — Remoto em lote** | Experts quentes residentes em GPU remota, draft local + validação em lote (speculative), L2 compartilhado | tok/s com RTT realista ≥ uso prático; custo/token medido |
+| **P4 — Multi-cloud/KV** | L3 frio distribuído, failover, KV Memory Engine independente, fallback offline parcial | Failover sem corrupção (hash-chain), KV sob orçamento próprio |
+
+Regra: fase só avança com critério da anterior medido. KILL em qualquer fase
+volta para desenho, não escala.
+
+## 12. Segurança, custo e KV (não são opcionais)
+
+- **Segurança/privacidade:** blocos endereçados por hash e verificados antes do
+  uso; criptografia em trânsito e em repouso; réplica adulterada é recusada
+  (fail-closed). Declarar o que sai da máquina: prompts/embeddings que vão à
+  nuvem são dado do usuário — minimização, retenção zero quando possível e
+  modo local-only para conteúdo sensível.
+- **Custo:** custo/token = banda + GPU remota + storage, medido por sessão e
+  limitado por orçamento; prefetch errado custa banda e entra na conta.
+  Sem custo/token conhecido, não há produto, só demonstração.
+- **KV cache:** memória de contexto é separada dos pesos: orçamento próprio,
+  quantização KV 3–4 bits (linha KIVI/TurboQuant) e prefix caching só com
+  medição de qualidade; KV resumido perde detalhe exato — declarar a perda.
+- **Fabric como fronteira:** todo acesso remoto passa pelo Fabric (rota,
+  deadline, verificação, telemetria); nenhum componente busca bloco por fora.
