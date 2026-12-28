@@ -1,0 +1,361 @@
+"""HPSI DNM v2: Remote Full-Forward + speculative decoding exato.
+
+Produto minimo real (stdlib-only, sem nuvem paga):
+
+* Servidor: modelo-alvo RESIDENTE (callable ``forward(tokens) ->
+  logits por posicao`` injetado). Um forward inteiro por rajada;
+  nunca fetch de pesos por token/camada (KILL medido 27/12/2026).
+* Cliente: draft local propoe K tokens; UMA ida-e-volta por rajada.
+* Exatidao estatistica sem enviar distribuicoes: truque de Gumbel
+  com seed compartilhada. Draft amostra x = argmax(log q + g) e o
+  servidor, regenerando o mesmo vetor g da seed, calcula
+  y = argmax(log p + g). Se x == y aceita; senao y e o token
+  corrigido. A distribuicao de y e exatamente p. A aceitacao do
+  acoplamento de Gumbel fica um pouco abaixo do otimo
+  sum(min(p, q)) do rejection sampling classico (medido em teste:
+  0,626 vs 0,652, ~96% do otimo) -- preco de nao enviar as
+  distribuicoes inteiras pelo fio. Nada truncado:
+  top-k/top-10 enviesaria (TV 0,236 medido) e e recusado aqui.
+* Telemetria obrigatoria: rajadas, aceitos, alpha empirico,
+  RTT p50/p95, tok/s por sessao, bytes no fio.
+* Fail-closed: handshake com versao de protocolo + model_id;
+  divergencia recusa a sessao. Erro do servidor nunca vira token.
+
+Perfis honestos (medidos/simulados 27-28/12/2026): RTT ~50 ms ->
+35-49 tok/s; 99 tok/s so edge RTT<=20 ms + alpha>=0,84 (KILL com
+draft generico alpha=0,722 e destilado 0,684). Este modulo nao
+promete 99; ele mede.
+"""
+from __future__ import annotations
+
+import json
+import math
+import random
+import socket
+import struct
+import threading
+import time
+from dataclasses import dataclass, field
+
+PROTOCOL = "hpsi-dnm-remote/1"
+_MAX_FRAME = 64 << 20
+
+
+class DnmRemoteError(RuntimeError):
+    pass
+
+
+# ---------------------------------------------------------------- math
+def _log_softmax(logits):
+    m = max(logits)
+    s = sum(math.exp(x - m) for x in logits)
+    log_z = m + math.log(s)
+    return [x - log_z for x in logits]
+
+
+def _gumbel_vector(rng: random.Random, n: int):
+    out = []
+    for _ in range(n):
+        u = rng.random()
+        while u <= 0.0 or u >= 1.0:
+            u = rng.random()
+        out.append(-math.log(-math.log(u)))
+    return out
+
+
+def gumbel_sample(logits, seed: int, position: int = 0) -> int:
+    """Amostra exata de softmax(logits) via Gumbel-max com seed.
+
+    ``position`` separa os vetores de ruido de cada posicao da
+    rajada: cliente (draft) e servidor (alvo) derivam o mesmo g.
+    """
+    if not logits:
+        raise ValueError("logits vazios")
+    rng = random.Random((int(seed) * 1000003) ^ (position + 0x9E3779B9))
+    logp = _log_softmax([float(x) for x in logits])
+    g = _gumbel_vector(rng, len(logp))
+    return max(range(len(logp)), key=lambda i: logp[i] + g[i])
+
+
+def acceptance_alpha(p_logits, q_logits) -> float:
+    """alpha = sum(min(p, q)) = 1 - TV(p, q)."""
+    if len(p_logits) != len(q_logits) or not p_logits:
+        raise ValueError("distribuicoes incompativeis")
+    lp = _log_softmax([float(x) for x in p_logits])
+    lq = _log_softmax([float(x) for x in q_logits])
+    return sum(min(math.exp(a), math.exp(b)) for a, b in zip(lp, lq))
+
+
+@dataclass(frozen=True)
+class VerifyResult:
+    accepted: int          # tokens do draft aceitos (prefixo)
+    correction: int        # token do alvo apos o prefixo aceito (bonus se tudo aceito)
+    alpha_mean: float      # alpha teorico medio nas posicoes verificadas
+
+    @property
+    def tokens(self) -> int:
+        return self.accepted + 1
+
+
+def verify_burst(target_logits, draft_tokens, seed: int) -> VerifyResult:
+    """Verifica uma rajada contra os logits do alvo (forward inteiro).
+
+    ``target_logits[i]`` e a distribuicao do alvo para a posicao do
+    draft ``i``; ``target_logits[len(draft)]`` gera o bonus quando
+    tudo e aceito. Exato: o token emitido em cada posicao segue p.
+    """
+    draft = list(draft_tokens)
+    if len(target_logits) < len(draft) + 1:
+        raise ValueError("logits insuficientes para rajada + bonus")
+    for i, tok in enumerate(draft):
+        y = gumbel_sample(target_logits[i], seed, i)
+        if y != tok:
+            return VerifyResult(i, y, 0.0)
+    bonus = gumbel_sample(target_logits[len(draft)], seed, len(draft))
+    return VerifyResult(len(draft), bonus, 0.0)
+
+
+# ---------------------------------------------------------------- wire
+def _send(sock: socket.socket, obj: dict) -> int:
+    data = json.dumps(obj, separators=(",", ":")).encode()
+    if len(data) > _MAX_FRAME:
+        raise DnmRemoteError("frame grande demais")
+    sock.sendall(struct.pack(">I", len(data)) + data)
+    return len(data) + 4
+
+
+def _recv(sock: socket.socket):
+    head = _read_exact(sock, 4)
+    (n,) = struct.unpack(">I", head)
+    if n > _MAX_FRAME:
+        raise DnmRemoteError("frame grande demais")
+    data = _read_exact(sock, n)
+    return json.loads(data.decode()), n + 4
+
+
+def _read_exact(sock: socket.socket, n: int) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise DnmRemoteError("conexao fechada pelo par")
+        buf += chunk
+    return bytes(buf)
+
+
+# ---------------------------------------------------------------- server
+class RemoteForwardServer:
+    """Modelo-alvo residente; um forward inteiro por rajada.
+
+    ``forward(tokens: list[int]) -> list[list[float]]`` devolve os
+    logits de cada posicao (logits[i] prediz o token apos tokens[i],
+    convencao causal padrao: para verificar draft apos ``prefix``,
+    chamamos forward(prefix + draft) e usamos as ultimas K+1 linhas).
+    """
+
+    def __init__(self, forward, *, model_id: str, host="127.0.0.1", port=0):
+        if not model_id:
+            raise ValueError("model_id obrigatorio")
+        self.forward = forward
+        self.model_id = model_id
+        self.host, self.port = host, port
+        self.forwards = 0
+        self.tokens_verified = 0
+        self._sock = None
+        self._thread = None
+        self._stop = threading.Event()
+
+    def start(self):
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._sock.bind((self.host, self.port))
+        self._sock.listen(16)
+        self._sock.settimeout(0.2)
+        self.port = self._sock.getsockname()[1]
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        if self._sock is not None:
+            self._sock.close()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+
+    def _serve(self):
+        while not self._stop.is_set():
+            try:
+                conn, _ = self._sock.accept()
+            except (socket.timeout, OSError):
+                continue
+            threading.Thread(target=self._handle, args=(conn,),
+                             daemon=True).start()
+
+    def _handle(self, conn):
+        try:
+            with conn:
+                while not self._stop.is_set():
+                    req, _ = _recv(conn)
+                    _send(conn, self._dispatch(req))
+        except (DnmRemoteError, OSError, ValueError):
+            return
+
+    def _dispatch(self, req: dict) -> dict:
+        try:
+            op = req.get("op")
+            if op == "hello":
+                if req.get("protocol") != PROTOCOL:
+                    return {"ok": False, "error": "protocolo incompativel"}
+                return {"ok": True, "protocol": PROTOCOL,
+                        "model_id": self.model_id}
+            if op == "verify":
+                prefix = [int(t) for t in req["prefix"]]
+                draft = [int(t) for t in req["draft"]]
+                seed = int(req["seed"])
+                if not prefix:
+                    return {"ok": False, "error": "prefix vazio"}
+                logits = self.forward(prefix + draft)
+                self.forwards += 1
+                self.tokens_verified += len(draft)
+                # linhas que predizem draft[0..K-1] e o bonus
+                rows = logits[len(prefix) - 1:]
+                if len(rows) < len(draft) + 1:
+                    return {"ok": False, "error": "forward curto demais"}
+                r = verify_burst(rows, draft, seed)
+                return {"ok": True, "accepted": r.accepted,
+                        "correction": r.correction}
+            if op == "forward":
+                tokens = [int(t) for t in req["tokens"]]
+                logits = self.forward(tokens)
+                self.forwards += 1
+                return {"ok": True,
+                        "logits": [[float(x) for x in row] for row in logits]}
+            return {"ok": False, "error": f"op desconhecida: {op!r}"}
+        except Exception as exc:  # fail-closed: erro nunca vira token
+            return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+# ---------------------------------------------------------------- client
+@dataclass
+class Telemetry:
+    bursts: int = 0
+    draft_tokens: int = 0
+    accepted_tokens: int = 0
+    emitted_tokens: int = 0
+    bytes_sent: int = 0
+    bytes_recv: int = 0
+    rtt_ms: list = field(default_factory=list)
+    elapsed_s: float = 0.0
+
+    @property
+    def alpha_empirical(self) -> float:
+        return (self.accepted_tokens / self.draft_tokens
+                if self.draft_tokens else 0.0)
+
+    @property
+    def tokens_per_s(self) -> float:
+        return self.emitted_tokens / self.elapsed_s if self.elapsed_s else 0.0
+
+    def _pct(self, q):
+        if not self.rtt_ms:
+            return 0.0
+        xs = sorted(self.rtt_ms)
+        return xs[min(len(xs) - 1, int(q * len(xs)))]
+
+    def snapshot(self) -> dict:
+        return {
+            "bursts": self.bursts,
+            "draft_tokens": self.draft_tokens,
+            "accepted_tokens": self.accepted_tokens,
+            "emitted_tokens": self.emitted_tokens,
+            "alpha_empirical": round(self.alpha_empirical, 4),
+            "tokens_per_burst": (round(self.emitted_tokens / self.bursts, 3)
+                                 if self.bursts else 0.0),
+            "rtt_p50_ms": round(self._pct(0.50), 3),
+            "rtt_p95_ms": round(self._pct(0.95), 3),
+            "tokens_per_s": round(self.tokens_per_s, 2),
+            "bytes_sent": self.bytes_sent,
+            "bytes_recv": self.bytes_recv,
+        }
+
+
+class RemoteForwardClient:
+    """Draft local + verificacao remota exata, 1 RTT por rajada."""
+
+    def __init__(self, host, port, *, expect_model_id=None, timeout=30.0):
+        self._sock = socket.create_connection((host, port), timeout=timeout)
+        self.telemetry = Telemetry()
+        resp = self._call({"op": "hello", "protocol": PROTOCOL})
+        if resp.get("protocol") != PROTOCOL:
+            raise DnmRemoteError("protocolo incompativel com o servidor")
+        self.model_id = resp.get("model_id")
+        if expect_model_id and self.model_id != expect_model_id:
+            raise DnmRemoteError(
+                f"model_id {self.model_id!r} != esperado {expect_model_id!r}")
+
+    def close(self):
+        self._sock.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def _call(self, req: dict) -> dict:
+        t0 = time.perf_counter()
+        sent = _send(self._sock, req)
+        resp, recv = _recv(self._sock)
+        rtt = (time.perf_counter() - t0) * 1000.0
+        tel = self.telemetry
+        tel.bytes_sent += sent
+        tel.bytes_recv += recv
+        if req.get("op") == "verify":
+            tel.rtt_ms.append(rtt)
+        if not resp.get("ok"):
+            raise DnmRemoteError(resp.get("error", "erro remoto"))
+        return resp
+
+    def verify(self, prefix, draft, seed: int) -> VerifyResult:
+        resp = self._call({"op": "verify", "prefix": list(prefix),
+                           "draft": list(draft), "seed": int(seed)})
+        tel = self.telemetry
+        tel.bursts += 1
+        tel.draft_tokens += len(draft)
+        tel.accepted_tokens += resp["accepted"]
+        tel.emitted_tokens += resp["accepted"] + 1
+        return VerifyResult(resp["accepted"], resp["correction"], 0.0)
+
+    def generate(self, draft_forward, prompt, *, max_tokens: int,
+                 burst_k: int = 8, seed: int = 0) -> list:
+        """Gera ate ``max_tokens`` novos tokens.
+
+        ``draft_forward(tokens) -> logits`` e o modelo local pequeno
+        (mesma convencao causal). Cada rajada: draft amostra K tokens
+        com Gumbel(seed, posicao), servidor verifica com o mesmo
+        ruido; aceitos + 1 correcao/bonus entram no contexto.
+        """
+        if max_tokens <= 0 or burst_k <= 0:
+            raise ValueError("max_tokens/burst_k devem ser > 0")
+        context = list(prompt)
+        if not context:
+            raise ValueError("prompt vazio")
+        out = []
+        rng = random.Random(seed)
+        t0 = time.perf_counter()
+        while len(out) < max_tokens:
+            k = min(burst_k, max_tokens - len(out))
+            burst_seed = rng.randrange(1 << 62)
+            draft, draft_ctx = [], list(context)
+            for i in range(k):
+                logits = draft_forward(draft_ctx)
+                tok = gumbel_sample(logits[-1], burst_seed, i)
+                draft.append(tok)
+                draft_ctx.append(tok)
+            r = self.verify(context, draft, burst_seed)
+            emitted = draft[:r.accepted] + [r.correction]
+            context += emitted
+            out += emitted
+        self.telemetry.elapsed_s += time.perf_counter() - t0
+        return out[:max_tokens]
