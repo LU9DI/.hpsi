@@ -7,6 +7,9 @@ from hpsi.memory.dnm_remote import (
     DnmRemoteError,
     RemoteForwardClient,
     RemoteForwardServer,
+    DEFAULT_PROPOSER,
+    DRAFT_NEURAL_FROZEN,
+    MEASURED_TOK_S,
     acceptance_alpha,
     gumbel_sample,
     prompt_lookup_candidates,
@@ -88,7 +91,7 @@ class RemoteProductTest(unittest.TestCase):
         with RemoteForwardClient("127.0.0.1", self.server.port,
                                  expect_model_id="alvo-teste") as client:
             out = client.generate(self.draft, [1, 2, 3], max_tokens=40,
-                                  burst_k=8, seed=42)
+                                  burst_k=8, seed=42, allow_frozen_draft=True)
             snap = client.telemetry.snapshot()
         self.assertEqual(len(out), 40)
         self.assertTrue(all(0 <= t < VOCAB for t in out))
@@ -111,7 +114,7 @@ class RemoteProductTest(unittest.TestCase):
         try:
             with RemoteForwardClient("127.0.0.1", server.port) as client:
                 with self.assertRaises(DnmRemoteError):
-                    client.generate(self.draft, [1], max_tokens=4, seed=1)
+                    client.generate(self.draft, [1], max_tokens=4, seed=1, allow_frozen_draft=True)
         finally:
             server.stop()
 
@@ -122,7 +125,7 @@ class RemoteProductTest(unittest.TestCase):
                                      self.server.port) as client:
                 outs.append(client.generate(self.draft, [5, 6],
                                             max_tokens=24, burst_k=4,
-                                            seed=99))
+                                            seed=99, allow_frozen_draft=True))
         self.assertEqual(outs[0], outs[1])
 
 
@@ -159,7 +162,7 @@ class PrivacyBoundaryTest(unittest.TestCase):
             with RemoteForwardClient(
                     "127.0.0.1", server.port,
                     auth_token="segredo-teste") as client:
-                out = client.generate(target, [1], max_tokens=4, seed=1)
+                out = client.generate(target, [1], max_tokens=4, seed=1, allow_frozen_draft=True)
             self.assertEqual(len(out), 4)
         finally:
             server.stop()
@@ -198,7 +201,7 @@ class PrivacyBoundaryTest(unittest.TestCase):
                         tls_context=ctx,
                         server_hostname="localhost") as client:
                     out = client.generate(target, [1, 2], max_tokens=8,
-                                          seed=3)
+                                          seed=3, allow_frozen_draft=True)
                 self.assertEqual(len(out), 8)
                 # Plaintext client against TLS server must fail.
                 with self.assertRaises((DnmRemoteError, OSError)):
@@ -295,3 +298,47 @@ class BaselineAndLookupGenerateTest(unittest.TestCase):
             snap = client.telemetry.snapshot()
         self.assertEqual(len(out), 6)
         self.assertGreaterEqual(snap["bursts"], 1)
+
+
+class DefaultProposerFrozenDraftTest(unittest.TestCase):
+    """Lookup padrao; draft neural congelado (KILL medido)."""
+
+    def setUp(self):
+        self.target = make_forward(3.0, 7)
+        self.server = RemoteForwardServer(
+            self.target, model_id="alvo-teste").start()
+
+    def tearDown(self):
+        self.server.stop()
+
+    def test_default_proposer_is_prompt_lookup(self):
+        self.assertEqual(DEFAULT_PROPOSER, "prompt_lookup")
+        self.assertTrue(DRAFT_NEURAL_FROZEN)
+        self.assertGreater(MEASURED_TOK_S["prompt_lookup_k5"],
+                           MEASURED_TOK_S["k0"])
+        self.assertLess(MEASURED_TOK_S["draft_neural_k4"],
+                        MEASURED_TOK_S["k0"])
+        prompt = [1, 2, 3, 4] * 6
+        with RemoteForwardClient("127.0.0.1", self.server.port) as c:
+            out = c.generate_default(prompt, max_tokens=24, seed=42)
+            snap = c.telemetry.snapshot()
+        with RemoteForwardClient("127.0.0.1", self.server.port) as c:
+            expected = c.generate_prompt_lookup(
+                prompt, max_tokens=24, burst_k=5, seed=42)
+        self.assertEqual(out, expected)
+        self.assertGreater(snap["lookup_bursts"], 0)
+
+    def test_draft_neural_frozen_without_explicit_opt_in(self):
+        draft = make_forward(3.0, 11)
+        with RemoteForwardClient("127.0.0.1", self.server.port) as c:
+            with self.assertRaises(DnmRemoteError):
+                c.generate(draft, [1, 2, 3], max_tokens=4, seed=1)
+            # K=0 nao e afetado pelo congelamento.
+            self.assertEqual(
+                len(c.generate_baseline([1, 2, 3], max_tokens=4,
+                                        seed=1)), 4)
+            # Opt-in explicito reabre o mecanismo (ex.: isolar
+            # tempo/rajada vs alpha por posicao).
+            self.assertEqual(
+                len(c.generate(draft, [1, 2, 3], max_tokens=4,
+                               seed=1, allow_frozen_draft=True)), 4)

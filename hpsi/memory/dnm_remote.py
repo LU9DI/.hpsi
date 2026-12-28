@@ -31,16 +31,23 @@ draft generico alpha=0,722 e destilado 0,684). Este modulo nao
 promete 99; ele mede.
 
 Geradores de candidatos (mesma verificacao exata remota):
-* draft neural local (``generate``): amostra K com Gumbel(seed).
-* Prompt Lookup / N-gram (``generate_prompt_lookup``): zero
-  treino, CPU, copia a continuacao de uma ocorrencia anterior do
-  sufixo do contexto. Proposta deterministica nao quebra a
-  exatidao: o token emitido e sempre argmax(log p + g) do alvo;
-  o candidato so decide se houve acerto (aceito) ou correcao.
+* PADRAO: Prompt Lookup / N-gram (``generate_default`` /
+  ``generate_prompt_lookup``): zero treino, CPU, sem VRAM, copia
+  a continuacao de uma ocorrencia anterior do sufixo do
+  contexto. Proposta deterministica nao quebra a exatidao: o
+  token emitido e sempre argmax(log p + g) do alvo; o candidato
+  so decide se houve acerto (aceito) ou correcao.
 * Baseline zero-draft K=0 (``generate_baseline`` ou
   ``generate(None, ..., burst_k=0)``): sem draft, 1 RTT por
-  token, alvo direto. Regua obrigatoria: draft/lookup so vale
-  se ganhar do K=0 em tok/s liquido no mesmo alvo/RTT.
+  token, alvo direto. Regua obrigatoria: qualquer proposer so
+  vale se ganhar do K=0 em tok/s liquido no mesmo alvo/RTT.
+* Draft neural local (``generate``): CONGELADO (KILL medido
+  28/12/2026, Kaggle T4x2, Qwen3-1.7B -> Qwen3-8B FP16, mesma
+  regua/prompts): K=0 12,55 tok/s, Prompt Lookup K=5 16,63
+  tok/s (1,325x), draft neural K=4 11,91 tok/s (0,949x do K=0,
+  -28,4% vs lookup). So volta com opt-in explicito
+  (``allow_frozen_draft=True``) e apos isolar tempo por rajada
+  vs alpha por posicao; sem isso, recusado fail-closed.
 """
 from __future__ import annotations
 
@@ -57,6 +64,12 @@ import time
 from dataclasses import dataclass, field
 
 PROTOCOL = "hpsi-dnm-remote/1"
+DEFAULT_PROPOSER = "prompt_lookup"
+DRAFT_NEURAL_FROZEN = True
+# Evidencia do congelamento (28/12/2026, Kaggle T4x2,
+# Qwen3-1.7B -> Qwen3-8B FP16, 3 prompts x 96, greedy exato):
+MEASURED_TOK_S = {"k0": 12.55, "prompt_lookup_k5": 16.63,
+                  "draft_neural_k4": 11.91}
 _MAX_FRAME = 64 << 20
 
 
@@ -517,8 +530,16 @@ class RemoteForwardClient:
         return out[:max_tokens]
 
     def generate(self, draft_forward, prompt, *, max_tokens: int,
-                 burst_k: int = 8, seed: int = 0) -> list:
+                 burst_k: int = 8, seed: int = 0,
+                 allow_frozen_draft: bool = False) -> list:
         """Gera ate ``max_tokens`` novos tokens com draft neural.
+
+        CONGELADO: o draft neural atual perdeu ate para o K=0
+        (11,91 vs 12,55 tok/s; lookup 16,63). Sem
+        ``allow_frozen_draft=True`` explicito, recusa -- o
+        proposer padrao e Prompt Lookup (``generate_default``).
+        Reabrir exige isolar tempo por rajada vs alpha por
+        posicao e ganhar do K=0/lookup na mesma regua.
 
         ``draft_forward(tokens) -> logits`` e o modelo local pequeno
         (mesma convencao causal). Cada rajada: draft amostra K tokens
@@ -536,6 +557,12 @@ class RemoteForwardClient:
                                   proposer=lambda ctx, k, s: [])
         if draft_forward is None:
             raise ValueError("draft_forward obrigatorio com burst_k > 0")
+        if DRAFT_NEURAL_FROZEN and not allow_frozen_draft:
+            raise DnmRemoteError(
+                "draft neural congelado (KILL medido: 11,91 tok/s "
+                "< K=0 12,55 < lookup 16,63); use generate_default "
+                "(Prompt Lookup) ou allow_frozen_draft=True apos "
+                "isolar tempo/rajada vs alpha por posicao")
 
         def propose(context, k, burst_seed):
             draft, draft_ctx = [], list(context)
@@ -584,3 +611,18 @@ class RemoteForwardClient:
 
         return self._generate(prompt, max_tokens=max_tokens,
                               burst_k=burst_k, seed=seed, proposer=propose)
+
+    def generate_default(self, prompt, *, max_tokens: int,
+                         burst_k: int = 5, seed: int = 0,
+                         max_ngram: int = 10,
+                         min_ngram: int = 1) -> list:
+        """Proposer padrao: Prompt Lookup (K=5, config medida).
+
+        Medido 28/12/2026: 16,63 tok/s = 1,325x o K=0 (12,55),
+        zero treino/VRAM. Draft neural segue congelado; K=0
+        (``generate_baseline``) segue a regua de comparacao.
+        """
+        assert DEFAULT_PROPOSER == "prompt_lookup"
+        return self.generate_prompt_lookup(
+            prompt, max_tokens=max_tokens, burst_k=burst_k,
+            seed=seed, max_ngram=max_ngram, min_ngram=min_ngram)

@@ -244,9 +244,12 @@ def benchmark(draft_dir, target_dir, prompt_tokens, *,
                     "127.0.0.1", server.port,
                     expect_model_id=target.model_id) as client:
                 t0 = time.perf_counter()
+                # Benchmark explicito do draft (congelado como
+                # proposer padrao): opt-in consciente.
                 out = client.generate(draft, prompt_tokens,
                                       max_tokens=max_tokens,
-                                      burst_k=burst_k, seed=seed)
+                                      burst_k=burst_k, seed=seed,
+                                      allow_frozen_draft=True)
                 wall = time.perf_counter() - t0
                 tel = client.telemetry.snapshot()
         finally:
