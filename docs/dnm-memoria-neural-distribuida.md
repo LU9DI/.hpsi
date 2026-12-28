@@ -1,0 +1,123 @@
+# HPSI DNM — Memória Neural Distribuída (Distributed Neural Memory)
+
+> Ideia registrada em 27/12/2026. Documento didático: explica a ideia, o que ela
+> resolve, o que ela **não** resolve, como otimizar e como testar sem ilusão.
+
+## 1. A ideia em uma frase
+
+Manter no computador do usuário só o **resumo operacional + índice + cache do que
+é usado toda hora**, e guardar o restante (experts raros, conhecimento de longo
+prazo, blocos comprimidos) **distribuído em nuvens**, recuperado sob demanda com
+prefetch. Local fica 20–30× (ou mais) menor; o total não some, ele muda de lugar.
+
+Analogia: uma biblioteca gigante. Você não leva a biblioteca inteira na mochila;
+leva o catálogo, um resumo de cada estante e os livros que usa todo dia. Quando
+precisa de um livro raro, pede e ele chega. Se o pedido demorar, você espera —
+esse é o gargalo central da ideia.
+
+## 2. O que ela resolve e o que não resolve (honestidade)
+
+| Objetivo | DNM resolve? |
+|---|---|
+| Memória/VRAM **local** 20–30× menor | Sim, se o cache acertar e a rede entregar |
+| Memória **total** (local + nuvem) 20–30× menor sem perda | **Não.** Dividir em nuvens espalha, não apaga informação |
+| Compressão de pesos 20–30× com perda ≤5% | **Não provado por ninguém** (0,53–0,80 bpw); teto prático PTQ ~4–8× |
+| Rodar modelo MoE gigante num PC comum | Sim, se tok/s fechar (latência é o juiz) |
+| Funcionar 100% offline | Não; só fallback parcial com experts essenciais locais |
+
+Regra permanente do projeto: **métricas de compressão (pesos/disco) são separadas
+de métricas de VRAM ativa (MoE/streaming)**. DNM é ganho de VRAM/memória local,
+não compressão milagrosa.
+
+## 3. Arquitetura em 4 níveis
+
+### Nível 1 — Local (baixa latência)
+- Modelo draft pequeno (rascunho rápido, speculative decoding).
+- RAG/índice semântico e memória de sessão.
+- Cache L1 de experts populares.
+- Roteador/scheduler: decide o que fica, o que busca, o que antecipa.
+- Experts essenciais para fallback offline parcial.
+
+### Nível 2 — Edge / Cloud GPU (experts quentes)
+- Experts frequentes **residentes em GPU remota**, executados lá.
+- Agrupamento de requisições de várias sessões que usam o mesmo expert.
+- Prefetch preditivo e cache L2 compartilhado entre sessões.
+
+### Nível 3 — Cloud storage (experts frios)
+- Experts pouco usados, blocos comprimidos endereçados por conteúdo (hash).
+- Checkpoints, versões, replicação e recuperação.
+- Cache L3: armazenamento comprimido distribuído entre provedores.
+
+### Nível 4 — Recuperação/resiliência
+- Fallback local, failover entre provedores, verificação de integridade
+  (hash-chain `prev_sha256`, checksums por bloco).
+
+## 4. Peça central: Expert Residency Manager
+
+Sem ele, DNM vira "download lento". Ele aprende continuamente:
+- quais experts são mais usados e quais aparecem juntos;
+- quais pré-carregar, quais manter em GPU, quais descarregar;
+- onde cada expert deve residir para minimizar custo + latência.
+
+## 5. Otimizações (o que fazer e o que evitar)
+
+1. **Nunca buscar expert na nuvem a cada token.** Geração é sequencial
+   (token depende do anterior); chamada remota por token/camada destrói tok/s.
+   Experts quentes ficam residentes na GPU remota; executa-se sequência lá.
+2. **Lote certo:** agrupar requisições de **múltiplas sessões** no mesmo expert,
+   não esperar 8–16 tokens futuros de uma sequência só (eles dependem entre si).
+   Speculative decoding local (draft propõe, nuvem valida em lote) é o caminho.
+3. **Três caches:** L1 local, L2 GPU remota, L3 storage comprimido.
+4. **Prefetch com confiança:** só antecipar quando probabilidade × benefício
+   justificar o custo; erro de previsão nunca bloqueia a inferência.
+   (Evidência própria: preditor linear L-2→L no OLMoE deu recall@8 73,75% na
+   camada 8 e 66,09% na camada 4 — sinal real, dependente de camada.)
+5. **Multi-cloud inteligente:** réplicas dos quentes, distribuição dos frios,
+   roteamento por latência/custo/disponibilidade. Não fatiar cada expert entre
+   provedores sem critério.
+6. **Compressão orientada à execução:** INT8/INT4, low-rank, codebooks e
+   resíduos onde valerem; compressão extrema na nuvem é elo fraco (lá memória é
+   barata; caro é RTT e perda de qualidade). Resumo local + compressão máxima
+   acumulam erro e apagam detalhe exato.
+7. **Resumo hierárquico:** resumo global → resumos por domínio → blocos
+   originais. Resumo é **índice**, nunca substituto do conhecimento/peso.
+8. **Medir custo/token e privacidade** desde o início; sem isso o produto quebra
+   mesmo se a técnica funcionar.
+
+## 6. Dois tipos de "memória" que não se confundem
+
+- **Conhecimento/contexto:** pode ser resumido, indexado e recuperado (RAG).
+- **Pesos do modelo:** não podem ser substituídos por resumo sem mudar o
+  comportamento da rede; precisam ser carregados ou executados em representação
+  comprimida. Em MoE, experts raros remotos são plausíveis; em rede densa,
+  buscar pesos por camada na nuvem gera latência proibitiva.
+
+## 7. Ordem de construção no HPSI
+
+1. Memory Runtime (integridade, cache, streaming, recuperação) — em curso.
+2. Expert Residency Manager.
+3. Distributed Expert Runtime (execução remota eficiente).
+4. Predictive Scheduler (batching + prefetch).
+5. Compression Engine (adaptativo, plugin opcional, fora do caminho crítico).
+6. Multi-cloud Resilience (replicação, failover, fallback).
+7. KV Memory Engine (contexto independente).
+
+Antes de experimento: contratos de memória, modelo de distribuição, orçamento
+de banda e política de recuperação.
+
+## 8. Como testar (sem ilusão)
+
+Teste isolado de latência/tok/s, custo zero, fora do caminho crítico:
+- Simular RTT de rede (ex.: 20/50/100 ms) e banda limitada sobre experts
+  servidos remotamente (loopback com atraso injetado), medindo tok/s efetivo
+  com e sem prefetch, com e sem lote/speculative.
+- Critério: se tok/s com RTT realista cair abaixo do uso prático, a ideia volta
+  para desenho (mais cache local / mais execução remota), sem escalar.
+- Qualidade (perda ≤5%) só se mede com modelo real e PPL; latência primeiro,
+  porque é o gargalo que mata ou salva a arquitetura.
+
+## 9. Consenso externo registrado (27/12/2026)
+
+GPT e Gemini, consultados com a ideia descrita didaticamente, convergiram:
+híbrido viável, gargalo é latência de rede, local rascunha/recupera/cacheia e
+nuvem valida/processa experts em lote, compressão moderada (4–8 bits) na nuvem.
