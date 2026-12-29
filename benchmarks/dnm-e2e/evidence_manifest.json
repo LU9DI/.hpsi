@@ -1,6 +1,73 @@
 {
   "schema": "evidence_manifest/v1",
   "verdict": "PASS_E2E_COMBINADO",
+  "reguas_separadas": [
+    {
+      "id": "grep_dedup_multiturno",
+      "baseline": "grep -w -C3 + leitura de janela fixa +-40 linhas da definicao, 1 round-trip por simbolo/dependencia, com dedup exato de intervalo ja servido na sessao (sobreposicao parcial conta); sessao multi-turno de 40 tarefas, tokens acumulados servidos",
+      "evidence_class": "measured_local_multiturn_session",
+      "numeros": {
+        "hpsi": {
+          "baseline_tokens_acumulados": 165084,
+          "contexto_tokens_acumulados": 26737,
+          "reducao_pct": 83.8,
+          "recall_contexto_pct": 100.0,
+          "recall_baseline_pct": 88.4
+        },
+        "aurix": {
+          "baseline_tokens_acumulados": 361094,
+          "contexto_tokens_acumulados": 48955,
+          "reducao_pct": 86.4,
+          "recall_contexto_pct": 100.0,
+          "recall_baseline_pct": 75.5
+        }
+      },
+      "extrapolation": {
+        "allowed": false,
+        "motivo": "regua conservadora medida nesta sessao/repos; nao converter para arquivo inteiro nem projetar para outros repos/tarefas sem nova medicao"
+      }
+    },
+    {
+      "id": "arquivo_inteiro_contexto_colado_e2e",
+      "baseline": "arquivo/contexto grande colado inteiro na entrada (3 prompts agregados codigo+repetitivo+prosa) vs estado estruturado+trecho exato; tempo total modelado declarado (prefill 2000 tok/s declarado, tok/s especulativo medido Kaggle Qwen3-8B Q4_K_M fixo K=5)",
+      "evidence_class": "modeled_combination_of_measured_inputs",
+      "numeros": {
+        "entrada_baseline_tokens": 21731,
+        "entrada_contexto_tokens": 88,
+        "delta_entrada_pct": -99.6,
+        "saida_baseline_tokens": 288,
+        "saida_contexto_tokens": 216,
+        "delta_saida_pct": -25.0
+      },
+      "extrapolation": {
+        "allowed": false,
+        "motivo": "-99,6% vale so nesta regua de contexto colado inteiro e neste agregado modelado; nao e a reducao vs grep+dedup (-83,8%) nem promessa para entrada ja enxuta"
+      }
+    },
+    {
+      "id": "arquivo_inteiro_pacote_fixo_ab_cli_rodada2",
+      "baseline": "pacote fixo grande cobrado integral por tarefa (README.md + docs/*.md topo + hpsi/memory/*.py, 42 arquivos) vs 1 query da CLI de contexto por tarefa (+expansao pre-declarada contada); 3 tarefas pareadas, chars e a metrica do gate",
+      "evidence_class": "measured_local_paired_ab_cli",
+      "numeros": {
+        "baseline_chars_por_tarefa": 423642,
+        "total_3_tarefas_baseline_chars": 1270926,
+        "total_3_tarefas_cli_com_expansao_chars": 22128,
+        "economia_total_pct": 98.26,
+        "recall_cli_pos_expansao_pct": 100.0,
+        "veredito_gate": "PASS"
+      },
+      "extrapolation": {
+        "allowed": false,
+        "motivo": "magnitude depende do tamanho do pacote baseline escolhido (n=3 tarefas, 1 repo, 1 commit); nao misturar com grep_dedup_multiturno nem com arquivo_inteiro_contexto_colado_e2e"
+      }
+    }
+  ],
+  "extrapolation": {
+    "allowed": false,
+    "motivo": "cada numero vale apenas na sua regua+evidence_class; proibido extrapolar/misturar reguas sem nova medicao"
+  },
+  "agregado_regua": "arquivo_inteiro_contexto_colado_e2e",
+  "agregado_evidence_class": "modeled_combination_of_measured_inputs",
   "gate": {
     "combinado_entrada_reducao_min_pct": 60.0,
     "combinado_tempo_rtt50_menor_baseline": true,
@@ -132,6 +199,7 @@
     "combinacao deterministica de numeros medidos 29/12/2026 (contexto multiturno + RTT Kaggle); sem nova corrida GPU/Kaggle; tempo total modelado declarado",
     "prosa tok/s proxy do agregado codigo+repetitivo",
     "prefill declarado, nao medido; sensibilidade no JSON",
-    "equivalencia empirica, nunca garantia bit a bit"
+    "equivalencia empirica, nunca garantia bit a bit",
+    "correcao auditor 29/12/2026: reguas separadas e rotuladas (grep_dedup_multiturno -83,8% medido vs arquivo_inteiro_contexto_colado_e2e -99,6% modelado vs arquivo_inteiro_pacote_fixo_ab_cli_rodada2 -98,26% medido); nenhum numero medido alterado; extrapolation.allowed=false"
   ]
 }
