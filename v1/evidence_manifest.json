@@ -1,1 +1,64 @@
-{"schema":"evidence_manifest/v1","extrapolation":{"allowed":false},"medido":[{"claim":"Qwen3-8B especulativo fixo RTT20 26,83 vs K0 23,41 tok/s; RTT50 17,57 vs 13,35","evidence_class":"hardware_real"},{"claim":"CLI contexto v3 9/9 recall 100%, economia 68-98% por grupo, regua grep_dedup","evidence_class":"repo_real"},{"claim":"Otimizador memoria repo real: fato velho servido false, 30 invalidados, recall vigentes 100% amostra 20","evidence_class":"repo_real_edicoes_reais"}],"sintetico_modelado":[{"claim":"scale-free 1TB logico no budget, 1000/1000 corrupcoes rejeitadas","evidence_class":"sintetico"},{"claim":"E2E combinado -62% RTT50","evidence_class":"projecao"},{"claim":"Otimizador memoria sintetico economia 97,94%","evidence_class":"sintetico"}],"aberto":["PT-EN discovery 5-10% fraco","100B+ nao medido","TPU Kaggle identidade nao verificada","alpha nao extrapola de escala pequena"]}
+{
+  "schema": "evidence_manifest/v1",
+  "extrapolation": {
+    "allowed": false
+  },
+  "medido": [
+    {
+      "claim": "Qwen3-8B especulativo fixo RTT20 26,83 vs K0 23,41 tok/s; RTT50 17,57 vs 13,35",
+      "evidence_class": "hardware_real"
+    },
+    {
+      "claim": "CLI contexto v3 9/9 recall 100%, economia 68-98% por grupo, regua grep_dedup",
+      "evidence_class": "repo_real"
+    },
+    {
+      "claim": "Otimizador memoria frescor repo1: fato velho servido false, 30 invalidados, recall vigentes 100% amostra 20, economia 99,45%",
+      "evidence_class": "repo_real_edicoes_reais",
+      "repo": "LU9DI/.hpsi",
+      "commit_base": "fbb676e7742abc56da12aac4c730599fca0b518b",
+      "baseline": "despejar todos fatos reais vigentes (69575 tokens) vs retrieval orcamento 400 tokens (383 tokens contexto)",
+      "tokens_baseline": 69575,
+      "tokens_contexto": 383,
+      "orcamento_tokens": 400,
+      "economia": 0.9945,
+      "fatos_registrados": 3602,
+      "invalidados": 30,
+      "fato_velho_servido": false
+    },
+    {
+      "claim": "Otimizador memoria frescor repo2: fato velho servido false, 653 invalidados, recall vigentes 100% amostra 20, economia 99,90%",
+      "evidence_class": "repo_real_edicoes_reais_segundo_repo",
+      "repo": "akitaonrails/ai-memory",
+      "commit_base": "02f0ebda1b2eac1d5c7352596650462abe85de8b",
+      "baseline": "despejar todos fatos reais vigentes (408013 tokens) vs retrieval orcamento 400 tokens (389 tokens contexto); NAO e grep_dedup nem arquivo inteiro",
+      "tokens_baseline": 408013,
+      "tokens_contexto": 389,
+      "orcamento_tokens": 400,
+      "economia": 0.999,
+      "fatos_registrados": 15775,
+      "invalidados": 653,
+      "fato_velho_servido": false
+    }
+  ],
+  "sintetico_modelado": [
+    {
+      "claim": "scale-free 1TB logico no budget, 1000/1000 corrupcoes rejeitadas",
+      "evidence_class": "sintetico"
+    },
+    {
+      "claim": "E2E combinado -62% RTT50",
+      "evidence_class": "projecao"
+    },
+    {
+      "claim": "Otimizador memoria sintetico economia 97,94%",
+      "evidence_class": "sintetico"
+    }
+  ],
+  "aberto": [
+    "PT-EN discovery 5-10% fraco",
+    "100B+ nao medido",
+    "TPU Kaggle identidade nao verificada",
+    "alpha nao extrapola de escala pequena"
+  ]
+}
