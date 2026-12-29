@@ -468,13 +468,15 @@ def main():
     a = ap.parse_args()
     if a.smoke:
         return smoke(a.out)
-    modelo, origem = baixar_modelo(a.model)
+    # Import ANTES do download: sem llama_cpp, abortar em segundos
+    # em vez de baixar ~5 GB para descobrir depois (bug 29/12/2026).
     try:
         from llama_cpp import Llama
     except ImportError:
         print("ERRO: llama-cpp-python nao instalado. Instale a wheel "
               "CUDA da sua placa ou rode --smoke.", file=sys.stderr)
         return 2
+    modelo, origem = baixar_modelo(a.model)
     kwargs = dict(model_path=str(modelo), n_gpu_layers=-1, n_ctx=4096,
                   n_batch=512, logits_all=True, verbose=False, seed=42)
     try:

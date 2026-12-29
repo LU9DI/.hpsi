@@ -50,7 +50,7 @@ def plan(**over):
         "max_open_shards": 1,
         "resumable_checkpoint": True,
         "thresholds": {
-            "min_compression_ratio": 3.40,
+            "min_compression_ratio": 3.50,
             "max_ppl_degradation": 0.05,
             "rss_budget_bytes": 2000,
             "latency_budget_ms_per_token": 100.0,
@@ -67,7 +67,7 @@ def plan(**over):
 def manifest():
     return {
         "schema": EVIDENCE_SCHEMA,
-        "compression_ratio": 3.40,
+        "compression_ratio": 3.50,
         "ppl_degradation": 0.05,
         "cost": 0.0,
         "held_out": True,
@@ -210,7 +210,8 @@ class TestQwenRunnerPreflight(unittest.TestCase):
         out = subprocess.run([sys.executable, str(tool), "--template",
                               "--mode", "kaggle"],
                              capture_output=True, text=True, timeout=60)
-        self.assertEqual(out.returncode, 0, out.stderr)
+        # Template e BLOCKED por desenho: exit != 0 (regressao 29/12/2026)
+        self.assertEqual(out.returncode, 2, out.stderr)
         template = json.loads(out.stdout)
         self.assertEqual(template["mode"], "kaggle")
         with tempfile.TemporaryDirectory() as tmp:

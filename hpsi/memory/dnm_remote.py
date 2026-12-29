@@ -215,9 +215,16 @@ def verify_burst(target_logits, draft_tokens, seed: int) -> VerifyResult:
     return VerifyResult(len(draft), bonus, 0.0)
 
 
+# Default seguro: esquecer stop_tokens NAO desliga o filtro.
+# IDs Qwen chatml medidos no bug 28/12/2026 (<|im_end|>, <|endoftext|>).
+# Outro tokenizador: passe stop_tokens explicito; () explicito desliga
+# de forma intencional e auditavel no chamador.
+DEFAULT_STOP_TOKENS = frozenset({151643, 151645})
+
+
 def prompt_lookup_candidates(context, k: int, *, max_ngram: int = 10,
                              min_ngram: int = 1,
-                             stop_tokens=()) -> list:
+                             stop_tokens=None) -> list:
     """Prompt Lookup: candidatos K sem treino, so CPU/N-gram.
 
     Procura a ocorrencia anterior mais recente do sufixo do
@@ -236,6 +243,8 @@ def prompt_lookup_candidates(context, k: int, *, max_ngram: int = 10,
     28/12/2026 no llama.cpp ngram-simple: token divergente era
     151643 com abs_diff de logprob 19,4 vs K=0).
     """
+    if stop_tokens is None:
+        stop_tokens = DEFAULT_STOP_TOKENS
     ctx = list(context)
     if k <= 0 or not ctx:
         return []
@@ -606,7 +615,7 @@ class RemoteForwardClient:
                                burst_k: int = 8, seed: int = 0,
                                max_ngram: int = 10,
                                min_ngram: int = 1,
-                               stop_tokens=()) -> list:
+                               stop_tokens=None) -> list:
         """Prompt Lookup local (zero treino, CPU) + verificacao exata.
 
         Candidatos vem de ``prompt_lookup_candidates`` sobre
@@ -634,7 +643,7 @@ class RemoteForwardClient:
                          burst_k: int = 5, seed: int = 0,
                          max_ngram: int = 10,
                          min_ngram: int = 1,
-                         stop_tokens=()) -> list:
+                         stop_tokens=None) -> list:
         """Proposer padrao: Prompt Lookup (K=5, config medida).
 
         Medido 28/12/2026: 16,63 tok/s = 1,325x o K=0 (12,55),

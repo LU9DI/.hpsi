@@ -28,7 +28,7 @@ fail-closed and it only ever authorizes a dry run:
   and the resident upper bound (largest shard + declared workspace)
   inside the declared RSS budget;
 - thresholds are pre-registered and never relaxed below policy:
-  honest compression **>= 3.40x**, PPL degradation **<= +5%**, plus
+  honest compression **>= 3.50x**, PPL degradation **<= +5%**, plus
   declared RSS and latency (ms/token) budgets fixed before measuring;
 - the held-out protocol (id, disjoint from calibration, token count)
   must be declared before any measurement.

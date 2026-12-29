@@ -33,7 +33,7 @@ EXTERNAL_CODE_CONTRIBUTIONS_OPEN = False
 ACCEPTED_EXTERNAL_INPUT = ("bug_report", "idea")
 
 # --- FINAL_GO thresholds (pre-registered, do not relax post hoc) ----------
-MIN_COMPRESSION_RATIO = 3.40          # honest whole-model, incl. overhead
+MIN_COMPRESSION_RATIO = 3.50          # honest whole-model, incl. overhead
 MAX_PPL_DEGRADATION = 0.05            # +5% perplexity vs. reference
 MAX_MEASUREMENT_COST = 0.0            # zero paid compute / zero spend
 
@@ -109,7 +109,7 @@ def evaluate_final_go(measurement: Measurement | None) -> Verdict:
 # (stop, pivot, or restart under a new pre-registration).  Thresholds are
 # never relaxed after seeing results to escape a trigger.
 KILL_CRITERIA = (
-    "held-out measurement misses compression >= 3.40x at PPL <= +5% "
+    "held-out measurement misses compression >= 3.50x at PPL <= +5% "
     "under the pre-registered protocol",
     "meeting the thresholds requires paid compute or any spend > 0",
     "legal validation rejects the dual-license model or third-party "

@@ -233,6 +233,13 @@ class PromptLookupTest(unittest.TestCase):
         ctx = [10, 20, 7, 151643, 30, 10, 20]
         self.assertEqual(
             prompt_lookup_candidates(ctx, 4, stop_tokens={151643}), [7])
+        # Regressao 29/12/2026: esquecer stop_tokens NAO desliga o
+        # filtro (default seguro DEFAULT_STOP_TOKENS).
+        self.assertEqual(prompt_lookup_candidates(
+            [10, 20, 151643, 30, 10, 20], 4), [])
+        self.assertEqual(prompt_lookup_candidates(ctx, 4), [7])
+        self.assertEqual(prompt_lookup_candidates(
+            [10, 20, 151645, 30, 10, 20], 4), [])
 
     def test_deterministic_proposal_still_exact(self):
         # Candidato fixo (lookup) nao enviesa: emitido segue p.

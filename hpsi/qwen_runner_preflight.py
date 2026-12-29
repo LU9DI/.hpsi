@@ -14,7 +14,7 @@ Kaggle).  It validates a declared plan and nothing else:
   checked against the official source before any download, which this
   runner does not perform;
 - thresholds are pre-registered and cannot be relaxed below policy:
-  honest compression >= 3.40x, PPL degradation <= +5%, plus declared
+  honest compression >= 3.50x, PPL degradation <= +5%, plus declared
   RSS and latency budgets, with the shard-a-shard resident upper bound
   (largest shard + workspace, one shard open) inside the RSS budget;
 - ``evidence_manifest/v1`` (PR #178) stays the hard gate for claims:
