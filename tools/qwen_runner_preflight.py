@@ -34,8 +34,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.template:
+        # Template e BLOCKED por desenho (nada verificado): imprimir
+        # o plano nao e aprovacao. Exit 2, como qualquer BLOCKED,
+        # para script nao confundir template com READY_DRY_RUN.
         print(json.dumps(default_plan(args.mode), indent=2, sort_keys=True))
-        return 0
+        return 2
     if not args.plan:
         parser.error("a plan JSON file is required (or --template)")
     try:

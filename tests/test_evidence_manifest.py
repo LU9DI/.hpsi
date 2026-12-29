@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def manifest(**over):
     base = {
         "schema": SCHEMA,
-        "compression_ratio": 3.40,
+        "compression_ratio": 3.50,
         "ppl_degradation": 0.05,
         "cost": 0.0,
         "held_out": True,

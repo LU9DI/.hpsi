@@ -689,7 +689,7 @@ its own license, with notices preserved.
 
 External code contributions are closed; only bug reports and ideas
 are accepted (see `CONTRIBUTING.md`). Full policy, the pre-registered
-FINAL_GO thresholds (compression >= 3.40x, PPL <= +5%, zero cost,
+FINAL_GO thresholds (compression >= 3.50x, PPL <= +5%, zero cost,
 fail-closed without measurement), and the kill criteria are in
 `docs/licensing-and-final-go.md` and enforced by
 `hpsi/release_policy.py`.

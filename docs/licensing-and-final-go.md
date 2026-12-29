@@ -39,7 +39,7 @@ pull requests; they will not be merged.
 `FINAL_GO` stays **BLOCKED** until a complete, reproducible,
 held-out measurement is recorded that meets **all** of:
 
-- honest whole-model compression **>= 3.40x** (all overhead and
+- honest whole-model compression **>= 3.50x** (all overhead and
   provenance bytes included);
 - perplexity degradation **<= +5%** versus the reference;
 - **zero cost**: no paid compute, no spend;
@@ -58,7 +58,7 @@ Any one of these kills the `FINAL_GO`/release claim for this line of
 work (stop, pivot, or restart under a new pre-registration):
 
 1. A held-out measurement under the pre-registered protocol misses
-   compression >= 3.40x at PPL <= +5%.
+   compression >= 3.50x at PPL <= +5%.
 2. Meeting the thresholds requires paid compute or any spend > 0.
 3. Legal validation rejects the dual-license model, or third-party
    rights (Qwen2.5-7B Apache-2.0 weights, dependencies) cannot be

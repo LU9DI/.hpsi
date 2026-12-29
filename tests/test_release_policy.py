@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def passing(**kw):
     base = dict(
-        compression_ratio=3.40,
+        compression_ratio=3.50,
         ppl_degradation=0.05,
         cost=0.0,
         reproducible=True,
@@ -36,7 +36,7 @@ def passing(**kw):
 
 class TestFinalGoGate(unittest.TestCase):
     def test_thresholds_are_preregistered_values(self):
-        self.assertEqual(MIN_COMPRESSION_RATIO, 3.40)
+        self.assertEqual(MIN_COMPRESSION_RATIO, 3.50)
         self.assertEqual(MAX_PPL_DEGRADATION, 0.05)
 
     def test_no_measurement_is_blocked(self):
@@ -50,7 +50,10 @@ class TestFinalGoGate(unittest.TestCase):
         self.assertNotIn("APPROVED", verdict.state.replace("ELIGIBLE", ""))
 
     def test_below_compression_blocked(self):
-        self.assertTrue(evaluate_final_go(passing(compression_ratio=3.399)).blocked)
+        self.assertTrue(evaluate_final_go(passing(compression_ratio=3.499)).blocked)
+        # Regressao 29/12/2026: 3.45 passava no gate divergente 3.40;
+        # gate unico e o mais estrito, 3.50.
+        self.assertTrue(evaluate_final_go(passing(compression_ratio=3.45)).blocked)
 
     def test_above_ppl_blocked(self):
         self.assertTrue(evaluate_final_go(passing(ppl_degradation=0.050001)).blocked)
@@ -113,7 +116,7 @@ class TestLicensingPolicy(unittest.TestCase):
             "paid commercial license",
             "pending legal validation",
             "Qwen2.5-7B weights remain under Apache-2.0",
-            ">= 3.40x",
+            ">= 3.50x",
             "<= +5%",
             "zero cost",
             "Kill criteria",
