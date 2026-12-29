@@ -23,6 +23,7 @@ MAGIC = _CFG.magic
 VERSION = _CFG.version
 SUPPORTED_VERSIONS = _CFG.supported_versions
 GROUP = _CFG.group
+MAX_MANIFEST_BYTES=64<<20; MAX_BLOCKS=1000000; MAX_TENSORS=100000; MAX_BLOCK_IDS=1000000
 
 def _canon(obj) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
@@ -196,8 +197,20 @@ class UniversalSource:
     def __init__(self, directory):
         self.root = Path(directory)
         self.dir = resolve_generation(directory)
-        raw = (self.dir / "manifest.json").read_bytes()
-        m = json.loads(raw)
+        manifest_path=self.dir / "manifest.json"
+        if manifest_path.stat().st_size>MAX_MANIFEST_BYTES: raise IntegrityError("manifest too large")
+        raw = manifest_path.read_bytes()
+        if len(raw)>MAX_MANIFEST_BYTES: raise IntegrityError("manifest too large")
+        def _strict(pairs):
+            out={}
+            for k,v in pairs:
+                if k in out: raise ValueError("duplicate manifest key")
+                out[k]=v
+            return out
+        m = json.loads(raw, object_pairs_hook=_strict)
+        if not isinstance(m,dict) or not isinstance(m.get("blocks"),list) or not isinstance(m.get("tensors"),dict): raise IntegrityError("manifest structure invalid")
+        if len(m["blocks"])>MAX_BLOCKS or len(m["tensors"])>MAX_TENSORS: raise IntegrityError("manifest collections too large")
+        if not isinstance(m.get("payload_bytes"),int) or isinstance(m.get("payload_bytes"),bool) or m["payload_bytes"]<0: raise IntegrityError("payload_bytes invalid")
         if m.get("magic") != MAGIC:
             raise ValueError("bad magic")
         if m.get("version") not in SUPPORTED_VERSIONS:
@@ -224,7 +237,9 @@ class UniversalSource:
         if h.hexdigest() != m["payload_sha256"]:
             raise IntegrityError("payload hash mismatch")
         self.blocks = []; pos = 0
-        for b in m["blocks"]:
+        for idx,b in enumerate(m["blocks"]):
+            if not isinstance(b,dict) or b.get("block_id")!=idx or not isinstance(b.get("offset"),int) or not isinstance(b.get("length"),int) or not isinstance(b.get("crc32"),int) or not isinstance(b.get("sha256"),str) or len(b["sha256"])!=64:
+                raise IntegrityError("block entry invalid")
             if b["offset"] != pos or b["length"] <= 0:
                 raise IntegrityError("blocks not contiguous")
             pos += b["length"]
@@ -233,6 +248,9 @@ class UniversalSource:
         if pos != m["payload_bytes"]:
             raise IntegrityError("blocks do not cover payload")
         for name, t in m["tensors"].items():
+            if not isinstance(t,dict) or not isinstance(t.get("block_ids"),list) or len(t["block_ids"])>MAX_BLOCK_IDS or any(not isinstance(i,int) or isinstance(i,bool) for i in t["block_ids"]): raise IntegrityError(f"tensor {name} block_ids invalid")
+            if any(not isinstance(t.get(k),int) or isinstance(t.get(k),bool) or t[k]<=0 for k in ("rows","cols","group")): raise IntegrityError(f"tensor {name} dimensions invalid")
+            if t["rows"]*t["cols"]>MAX_BLOCK_IDS*64: raise IntegrityError(f"tensor {name} too large")
             if any(i < 0 or i >= len(self.blocks) for i in t["block_ids"]):
                 raise IntegrityError(f"tensor {name} block ref out of range")
             per_row = -(-t["cols"] // t["group"])
@@ -353,7 +371,9 @@ def verify_generation_chain(directory, *, max_generations=10000):
         if len(chain) >= max_generations:
             raise IntegrityError("generation chain too long")
         try:
-            manifest = json.loads((current / "manifest.json").read_bytes())
+            mp=current / "manifest.json"
+            if mp.stat().st_size>MAX_MANIFEST_BYTES: raise IntegrityError("manifest too large")
+            manifest = json.loads(mp.read_bytes())
         except (OSError, ValueError) as exc:
             raise IntegrityError(f"unreadable manifest in {current}: {exc}") from exc
         claimed = manifest.get("manifest_sha256")
