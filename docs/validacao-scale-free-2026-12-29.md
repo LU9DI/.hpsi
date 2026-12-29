@@ -6,3 +6,8 @@ Veredito: PASS_SCALE_FREE. Gates pré-registrados no topo de validacao.py.
 - G4 reuso rotulado 29/12: contexto -83,8% recall 100% (modelo pequeno), RTT50 17,57 vs 13,35 tok/s (hardware real), E2E combinado -62% (projeção/modelado).
 Origem de cada número no evidence_manifest.json: sintetico|modelo_pequeno|hardware_real|projecao.
 NÃO prova: desempenho 70B+ real, qualidade compressão em escala, compatibilidade universal, throughput E2E grande, representatividade de traces MoE reais.
+## Rodada Gemini 1 (gates endurecidos)
+- Manifesto fail-closed: 4/4 inválidos rejeitados (schema/origem ausente/origem inventada/nao_prova vazio).
+- RSS físico budget 64MiB: delta ~47MiB (≤ budget+25%), SIGKILL durante escrita: manifesto íntegro versão preservada.
+- MoE custo bytes ponderados, seletor shadow adaptativo (LRU/LFU/ARC/admissão, janela 2000, transição física paga): zipf +5,2%, bursty +23,8%, adversarial +88,0% vs melhor LRU/LFU; uniforme -0,4% e localizado -0,5% (sem ganho, declarado). Belady só referência.
+- Especulativo vocab pequeno: só correção estatística (60k/cenário), sem extrapolar throughput.

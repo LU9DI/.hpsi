@@ -5,7 +5,10 @@
     "G1": true,
     "G2": true,
     "G3": true,
-    "G4": true
+    "G4": true,
+    "G5_manifesto_fail_closed": true,
+    "G6_rss_sigkill": true,
+    "G7_moe_ponderado_3familias": true
   },
   "numeros": {
     "g1_blocos_logicos_1tb": {
@@ -116,6 +119,99 @@
     "g4_e2e_combinado_rtt50": {
       "valor": "12.34s vs 32.44s (-62%)",
       "origem": "projecao"
+    },
+    "g5_manifesto_fail_closed_rejeitados_de_4": {
+      "valor": 4,
+      "origem": "sintetico"
+    },
+    "g6_sigkill_manifesto_versao_integra": {
+      "valor": 183,
+      "origem": "sintetico"
+    },
+    "g6_rss_delta_mib_budget64": {
+      "valor": 47.2,
+      "origem": "hardware_real"
+    },
+    "g6_rss_overhead_pct_sobre_budget": {
+      "valor": -26.3,
+      "origem": "hardware_real"
+    },
+    "g7_moe_custo_bytes_ponderados_cap64": {
+      "valor": {
+        "uniforme": {
+          "lru": 699483,
+          "lfu": 700073,
+          "wtinylfu": 700546,
+          "ganho_vs_melhor_pct": -0.2
+        },
+        "zipf": {
+          "lru": 368324,
+          "lfu": 272501,
+          "wtinylfu": 299920,
+          "ganho_vs_melhor_pct": -10.1
+        },
+        "bursty": {
+          "lru": 227950,
+          "lfu": 528112,
+          "wtinylfu": 551535,
+          "ganho_vs_melhor_pct": -142.0
+        },
+        "localizado": {
+          "lru": 100241,
+          "lfu": 527139,
+          "wtinylfu": 466027,
+          "ganho_vs_melhor_pct": -364.9
+        },
+        "adversarial": {
+          "lru": 847058,
+          "lfu": 847058,
+          "wtinylfu": 282384,
+          "ganho_vs_melhor_pct": 66.7
+        }
+      },
+      "origem": "sintetico"
+    },
+    "g7_familias_vencendo_lru_lfu_mais5pct": {
+      "valor": 1,
+      "origem": "sintetico"
+    },
+    "g3_nota": {
+      "valor": "correcao estatistica apenas, sem extrapolar throughput",
+      "origem": "sintetico"
+    },
+    "g7b_moe_seletor_shadow_janela2000": {
+      "valor": {
+        "uniforme": {
+          "seletor": 702200,
+          "switches": 69,
+          "ganho_vs_melhor_pct": -0.4
+        },
+        "zipf": {
+          "seletor": 258406,
+          "switches": 1,
+          "ganho_vs_melhor_pct": 5.2
+        },
+        "bursty": {
+          "seletor": 173726,
+          "switches": 9,
+          "ganho_vs_melhor_pct": 23.8
+        },
+        "localizado": {
+          "seletor": 100709,
+          "switches": 5,
+          "ganho_vs_melhor_pct": -0.5
+        },
+        "adversarial": {
+          "seletor": 101660,
+          "switches": 1,
+          "ganho_vs_melhor_pct": 88.0
+        }
+      },
+      "origem": "sintetico"
+    },
+    "g7b_familias_vencendo_mais5pct": {
+      "valor": 3,
+      "origem": "sintetico"
     }
   },
   "nao_prova": [
