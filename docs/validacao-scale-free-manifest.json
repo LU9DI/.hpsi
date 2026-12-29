@@ -1,0 +1,128 @@
+{
+  "schema": "evidence_manifest/v1",
+  "verdict": "PASS_SCALE_FREE",
+  "gates": {
+    "G1": true,
+    "G2": true,
+    "G3": true,
+    "G4": true
+  },
+  "numeros": {
+    "g1_blocos_logicos_1tb": {
+      "valor": 65536,
+      "origem": "sintetico"
+    },
+    "g1_pico_residente_blocos": {
+      "valor": 16,
+      "origem": "sintetico"
+    },
+    "g1_budget_blocos": {
+      "valor": 16,
+      "origem": "sintetico"
+    },
+    "g1_residente_max_mib": {
+      "valor": 256,
+      "origem": "sintetico"
+    },
+    "g1_fetch_concorrente_mesmo_bloco": {
+      "valor": 1,
+      "origem": "sintetico"
+    },
+    "g1_corrupcao_rejeitada_de_1000": {
+      "valor": 1000,
+      "origem": "sintetico"
+    },
+    "g1_bloco_maior_budget": {
+      "valor": "fail_closed",
+      "origem": "sintetico"
+    },
+    "g1_crash_recovery_versao_preservada": {
+      "valor": 1,
+      "origem": "sintetico"
+    },
+    "g1_recovery_apos_rename": {
+      "valor": 2,
+      "origem": "sintetico"
+    },
+    "g2_moe_hit_rate_cache16_128experts_200k": {
+      "valor": {
+        "uniforme": {
+          "lru": 0.1252,
+          "lfu": 0.1245,
+          "belady": 0.4097
+        },
+        "zipf": {
+          "lru": 0.5517,
+          "lfu": 0.6776,
+          "belady": 0.7351
+        },
+        "bursty": {
+          "lru": 0.7655,
+          "lfu": 0.3255,
+          "belady": 0.9
+        },
+        "localizado": {
+          "lru": 0.8747,
+          "lfu": 0.252,
+          "belady": 0.9018
+        },
+        "adversarial": {
+          "lru": 0.0,
+          "lfu": 0.0,
+          "belady": 0.9374
+        }
+      },
+      "origem": "sintetico"
+    },
+    "g3_especulativo_vocab32_60k_cada": {
+      "valor": {
+        "alta": {
+          "tv_empirica": 0.007,
+          "aceitacao": 0.8491,
+          "chi2": 20.4,
+          "df": 31
+        },
+        "baixa": {
+          "tv_empirica": 0.0074,
+          "aceitacao": 0.3423,
+          "chi2": 33.6,
+          "df": 31
+        },
+        "identica": {
+          "tv_empirica": 0.0077,
+          "aceitacao": 1.0,
+          "chi2": 31.3,
+          "df": 31
+        }
+      },
+      "origem": "sintetico"
+    },
+    "g3_greedy_paridade_prefixo_de_10000": {
+      "valor": 10000,
+      "origem": "sintetico"
+    },
+    "g4_contexto_reducao_vs_grep_dedup_pct": {
+      "valor": 83.8,
+      "origem": "modelo_pequeno"
+    },
+    "g4_contexto_recall_dependencia_pct": {
+      "valor": 100,
+      "origem": "modelo_pequeno"
+    },
+    "g4_especulativo_rtt50_toks_fixo_vs_k0": {
+      "valor": "17.57 vs 13.35",
+      "origem": "hardware_real"
+    },
+    "g4_e2e_combinado_rtt50": {
+      "valor": "12.34s vs 32.44s (-62%)",
+      "origem": "projecao"
+    }
+  },
+  "nao_prova": [
+    "desempenho GPU/TPU real em 70B+",
+    "qualidade compressao em escala",
+    "compatibilidade toda arquitetura",
+    "throughput end-to-end modelo grande",
+    "representatividade traces MoE reais"
+  ]
+}
