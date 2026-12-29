@@ -1,0 +1,421 @@
+{
+  "schema": "evidence_manifest/v1",
+  "verdict": "PASS_SCALE_FREE",
+  "gates": {
+    "G1": true,
+    "G2": true,
+    "G3": true,
+    "G4": true,
+    "G5_manifesto_fail_closed": true,
+    "G6_rss_sigkill": true,
+    "G7_moe_ponderado_3familias": true,
+    "GPT_oraculo_10k_100falhas": true,
+    "GPT_io_fisico": true,
+    "GPT_g2_1M_10kseq": true
+  },
+  "numeros": {
+    "g1_blocos_logicos_1tb": {
+      "valor": 65536,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g1_pico_residente_blocos": {
+      "valor": 16,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g1_budget_blocos": {
+      "valor": 16,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g1_residente_max_mib": {
+      "valor": 256,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g1_fetch_concorrente_mesmo_bloco": {
+      "valor": 1,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g1_corrupcao_rejeitada_de_1000": {
+      "valor": 1000,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g1_bloco_maior_budget": {
+      "valor": "fail_closed",
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g1_crash_recovery_versao_preservada": {
+      "valor": 1,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g1_recovery_apos_rename": {
+      "valor": 2,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g2_moe_hit_rate_cache16_128experts_200k": {
+      "valor": {
+        "uniforme": {
+          "lru": 0.1252,
+          "lfu": 0.1245,
+          "belady": 0.4097
+        },
+        "zipf": {
+          "lru": 0.5517,
+          "lfu": 0.6776,
+          "belady": 0.7351
+        },
+        "bursty": {
+          "lru": 0.7655,
+          "lfu": 0.3255,
+          "belady": 0.9
+        },
+        "localizado": {
+          "lru": 0.8747,
+          "lfu": 0.252,
+          "belady": 0.9018
+        },
+        "adversarial": {
+          "lru": 0.0,
+          "lfu": 0.0,
+          "belady": 0.9374
+        }
+      },
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g3_especulativo_vocab32_60k_cada": {
+      "valor": {
+        "alta": {
+          "tv_empirica": 0.007,
+          "aceitacao": 0.8491,
+          "chi2": 20.4,
+          "df": 31
+        },
+        "baixa": {
+          "tv_empirica": 0.0074,
+          "aceitacao": 0.3423,
+          "chi2": 33.6,
+          "df": 31
+        },
+        "identica": {
+          "tv_empirica": 0.0077,
+          "aceitacao": 1.0,
+          "chi2": 31.3,
+          "df": 31
+        }
+      },
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g3_greedy_paridade_prefixo_de_10000": {
+      "valor": 10000,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g4_contexto_reducao_vs_grep_dedup_pct": {
+      "valor": 83.8,
+      "origem": "modelo_pequeno",
+      "evidence_class": "modelo_pequeno",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g4_contexto_recall_dependencia_pct": {
+      "valor": 100,
+      "origem": "modelo_pequeno",
+      "evidence_class": "modelo_pequeno",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g4_especulativo_rtt50_toks_fixo_vs_k0": {
+      "valor": "17.57 vs 13.35",
+      "origem": "hardware_real",
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g4_e2e_combinado_rtt50": {
+      "valor": "12.34s vs 32.44s (-62%)",
+      "origem": "projecao",
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g5_manifesto_fail_closed_rejeitados_de_4": {
+      "valor": 4,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g6_sigkill_manifesto_versao_integra": {
+      "valor": 178,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g6_rss_delta_mib_budget64": {
+      "valor": 47.2,
+      "origem": "hardware_real",
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g6_rss_overhead_pct_sobre_budget": {
+      "valor": -26.2,
+      "origem": "hardware_real",
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g7_moe_custo_bytes_ponderados_cap64": {
+      "valor": {
+        "uniforme": {
+          "lru": 699483,
+          "lfu": 700073,
+          "wtinylfu": 700546,
+          "ganho_vs_melhor_pct": -0.2
+        },
+        "zipf": {
+          "lru": 368324,
+          "lfu": 272501,
+          "wtinylfu": 299920,
+          "ganho_vs_melhor_pct": -10.1
+        },
+        "bursty": {
+          "lru": 227950,
+          "lfu": 528112,
+          "wtinylfu": 551535,
+          "ganho_vs_melhor_pct": -142.0
+        },
+        "localizado": {
+          "lru": 100241,
+          "lfu": 527139,
+          "wtinylfu": 466027,
+          "ganho_vs_melhor_pct": -364.9
+        },
+        "adversarial": {
+          "lru": 847058,
+          "lfu": 847058,
+          "wtinylfu": 282384,
+          "ganho_vs_melhor_pct": 66.7
+        }
+      },
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g7_familias_vencendo_lru_lfu_mais5pct": {
+      "valor": 1,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g3_nota": {
+      "valor": "correcao estatistica apenas, sem extrapolar throughput",
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g7b_moe_seletor_shadow_janela2000": {
+      "valor": {
+        "uniforme": {
+          "seletor": 702200,
+          "switches": 69,
+          "ganho_vs_melhor_pct": -0.4
+        },
+        "zipf": {
+          "seletor": 258406,
+          "switches": 1,
+          "ganho_vs_melhor_pct": 5.2
+        },
+        "bursty": {
+          "seletor": 173726,
+          "switches": 9,
+          "ganho_vs_melhor_pct": 23.8
+        },
+        "localizado": {
+          "seletor": 100709,
+          "switches": 5,
+          "ganho_vs_melhor_pct": -0.5
+        },
+        "adversarial": {
+          "seletor": 101660,
+          "switches": 1,
+          "ganho_vs_melhor_pct": 88.0
+        }
+      },
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "g7b_familias_vencendo_mais5pct": {
+      "valor": 3,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_oraculo_10k_ops_hits_impl_vs_ref": {
+      "valor": [
+        339,
+        339
+      ],
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_oraculo_residente_igual": {
+      "valor": true,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_falhas_injetadas": {
+      "valor": 100,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_falhas_aceitas_indevidamente": {
+      "valor": 0,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_io_write_mib": {
+      "valor": 0.0,
+      "origem": "hardware_real",
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_io_read_mib": {
+      "valor": 0.0,
+      "origem": "hardware_real",
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_io_write_mib_s": {
+      "valor": 1296.5,
+      "origem": "hardware_real",
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_io_read_mib_s": {
+      "valor": 1755.8,
+      "origem": "hardware_real",
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_io_integridade": {
+      "valor": true,
+      "origem": "hardware_real",
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_g2_eventos_traces_total": {
+      "valor": 1000000,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "gpt_streaming_10k_sequencias_equivalentes": {
+      "valor": 10000,
+      "origem": "sintetico",
+      "evidence_class": "sintetico",
+      "extrapolation": {
+        "allowed": false
+      }
+    }
+  },
+  "nao_prova": [
+    "desempenho GPU/TPU real em 70B+",
+    "qualidade compressao em escala",
+    "compatibilidade toda arquitetura",
+    "throughput end-to-end modelo grande",
+    "representatividade traces MoE reais"
+  ],
+  "extrapolation": {
+    "allowed": false
+  }
+}
