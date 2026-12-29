@@ -11,3 +11,9 @@ NÃO prova: desempenho 70B+ real, qualidade compressão em escala, compatibilida
 - RSS físico budget 64MiB: delta ~47MiB (≤ budget+25%), SIGKILL durante escrita: manifesto íntegro versão preservada.
 - MoE custo bytes ponderados, seletor shadow adaptativo (LRU/LFU/ARC/admissão, janela 2000, transição física paga): zipf +5,2%, bursty +23,8%, adversarial +88,0% vs melhor LRU/LFU; uniforme -0,4% e localizado -0,5% (sem ganho, declarado). Belady só referência.
 - Especulativo vocab pequeno: só correção estatística (60k/cenário), sem extrapolar throughput.
+## Rodada GPT 1 (cortes, sem simulador universal)
+- Oráculo independente: 10k ops, hits implementação=referência=339, conjunto residente idêntico.
+- 100 falhas injetadas (40 corrupção/30 oversize/30 fonte ausente): 0 aceitas indevidamente.
+- IO físico 64MiB: write/read medidos via /proc/self/io, integridade SHA-256 OK (MiB/s no manifesto, hardware_real).
+- G2: 1M eventos de traces no total, 10k sequências streaming equivalentes à referência.
+- Manifesto: evidence_class por número + extrapolation.allowed=false (topo e por número), validador fail-closed.
