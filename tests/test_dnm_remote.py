@@ -225,6 +225,14 @@ class PromptLookupTest(unittest.TestCase):
         self.assertEqual(prompt_lookup_candidates([1, 2, 3], 8), [])
         self.assertEqual(prompt_lookup_candidates([], 8), [])
         self.assertEqual(prompt_lookup_candidates([1, 1], 0), [])
+        # EOS do template nunca e proposto (bug llama.cpp 28/12/2026:
+        # lookup copiou <|im_end|>=151643 do chatml e divergiu do K=0)
+        ctx = [10, 20, 151643, 30, 10, 20]
+        self.assertEqual(
+            prompt_lookup_candidates(ctx, 4, stop_tokens={151643}), [])
+        ctx = [10, 20, 7, 151643, 30, 10, 20]
+        self.assertEqual(
+            prompt_lookup_candidates(ctx, 4, stop_tokens={151643}), [7])
 
     def test_deterministic_proposal_still_exact(self):
         # Candidato fixo (lookup) nao enviesa: emitido segue p.
