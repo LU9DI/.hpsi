@@ -2,7 +2,7 @@
   "schema": "evidence_manifest/v1",
   "experimento": "hpsi-predicao-selada-kaggle-corrida-curta",
   "data": "2026-12-29",
-  "timestamp_selo_utc": "2026-12-29T22:18:46.922851+00:00",
+  "timestamp_selo_utc": "2026-12-29T22:25:16.731987+00:00",
   "verdict": "PREDICAO_SELADA_NAO_MEDIDA",
   "hipotese": "combinado (contexto minimo + fixo K5) vence baseline em todo RTT; especulativo isolado so se paga com RTT>=20ms e perde em RTT0; equivalencia empirica de ids, nunca garantia bit a bit",
   "gate_pre_registrado": {
@@ -13,7 +13,7 @@
     "tempo_combinado_e_baseline_dentro_pct_predito": 35.0,
     "so_especulativo_rtt50_ratio_tok_s_min": 1.1,
     "so_especulativo_rtt0_ratio_tok_s_max_predicao_negativa": 1.05,
-    "so_contexto_entrada_real_reducao_min_pct": 90.0,
+    "so_contexto_entrada_real_reducao_min_pct_regua_A": 90.0,
     "so_contexto_rtt50_tempo_menor_baseline": true
   },
   "vereditos_possiveis": [
@@ -21,7 +21,14 @@
     "FAIL_KILL_PREDICAO",
     "ABORT_CEDO_BUDGET"
   ],
+  "reguas": {
+    "A_arquivo_inteiro_colado": "baseline=contexto grande colado inteiro (proxy sintetico); entrada 5676 vs minimo 81 aprox = -98,5%; unica regua de entrada/tempo/delta desta predicao",
+    "B_grep_dedup": "contexto multi-turno -83,8% vs grep+dedup recall 100%, medido a parte; NAO entra na conta de tempo; nunca misturar com a regua A",
+    "C_decode_por_rajada": "tok/s ancoras 29/12 codigo+repetitivo, 1 RTT/rajada",
+    "D_tempo_total_por_rajada": "prefill declarado 2000 tok/s (entrada regua A) + decode regua C"
+  },
   "orcamento": {
+    "regua": "minutos_gpu_efetiva_kaggle",
     "esperado_min_gpu_efetiva": 5,
     "teto_duro_min": 20,
     "timeout_celula_s": 1500,
@@ -30,9 +37,9 @@
   "commit_privado_hpsi_core_private": "e981df21613773c2e61dbd400c16cfb99bdc3c29",
   "commit_publico_hpsi": "52600ca7bbd3edc8db5b67d1090bfa58c2c37fdb",
   "arquivos_sha256": {
-    "corrida_kaggle.py": "d933c2f16b3627c036162f912e425cead2ded20abbb8d2d6bf7d6984e0ba72a1",
-    "hpsi-predicao-selada-kaggle.ipynb": "79bb01d9deb8ab98380bfc321487bdffb3a0b3ccd7e8af33705f5dcf12881ff1",
-    "PREDICAO_SELADA.md": "3d753e79a799ba5c1bd13248b58e66704b0173edb99e9994a0c8b2432ed892bf",
+    "corrida_kaggle.py": "0344a78d267ef8c5e519fe35133adc8997e7a3f1e4d84be6502c879af48a79f1",
+    "hpsi-predicao-selada-kaggle.ipynb": "94f706cd2cc8576673405b9fc56a6c4a9b51e999843b4fb20418038ce7c4d85f",
+    "PREDICAO_SELADA.md": "8191edd0abaa431c5985cb7057f0b5cf57a23f7e059c38fe2c9a7432ca875678",
     "preflight_resultado.txt": "de6b3318ca50294971ba1bb1ef27054eaabe3caec7eb1e85309ab22d80efcabb"
   },
   "preflight_local": "PASS  sem pip -q/-qq/--quiet (erro visivel)\nPASS  wheel pre-compilada ou -v na instalacao do llama-cpp-python\nPASS  CMAKE_LIBRARY_PATH no fallback fonte (CUDA13 sem stub)\nPASS  assert gpu_offload (nao medir CPU disfarcado)\nPASS  probe fail-closed antes de medir\nPASS  veredito pre-registrado PASS_*/FAIL_* junto de verdict\nPASS  Prompt Lookup filtra stop tokens (EOS/im_end)\nPASS  igualdade de saida vs K0/native checada antes do veredito\n\nPREFLIGHT PASS - pode gastar cota",
@@ -53,6 +60,7 @@
         }
       },
       "evidence_class": "hardware_real",
+      "regua": "C_decode_por_rajada",
       "extrapolation": {
         "allowed": false
       }
@@ -60,6 +68,7 @@
     "contexto_reducao_vs_grep_dedup_pct": {
       "valor": 83.8,
       "evidence_class": "modelo_pequeno",
+      "regua": "B_grep_dedup (nao entra na conta de tempo; nunca misturar com regua A)",
       "extrapolation": {
         "allowed": false
       }
@@ -67,6 +76,7 @@
     "contexto_recall_pct": {
       "valor": 100.0,
       "evidence_class": "modelo_pequeno",
+      "regua": "B_grep_dedup",
       "extrapolation": {
         "allowed": false
       }
@@ -74,6 +84,7 @@
     "prefill_tok_s_declarado": {
       "valor": 2000.0,
       "evidence_class": "projecao",
+      "regua": "D_tempo_total_por_rajada",
       "extrapolation": {
         "allowed": false
       }
@@ -84,6 +95,28 @@
         "minimo": 81
       },
       "evidence_class": "projecao",
+      "regua": "A_arquivo_inteiro_colado",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "entrada_reducao_pct": {
+      "valor": -98.5,
+      "evidence_class": "projecao",
+      "regua": "A_arquivo_inteiro_colado (nao e grep_dedup)",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "saida_agregada_tokens": {
+      "valor": {
+        "baseline": 288,
+        "so_contexto": 216,
+        "so_especulativo": 288,
+        "combinado": 216
+      },
+      "evidence_class": "projecao",
+      "regua": "tokens_saida_forcados",
       "extrapolation": {
         "allowed": false
       }
@@ -110,6 +143,7 @@
         }
       },
       "evidence_class": "projecao",
+      "regua": "D_tempo_total_por_rajada_entrada_regua_A",
       "extrapolation": {
         "allowed": false
       }
@@ -133,6 +167,7 @@
         }
       },
       "evidence_class": "projecao",
+      "regua": "D_tempo_total_por_rajada_entrada_regua_A",
       "extrapolation": {
         "allowed": false
       }
@@ -144,6 +179,7 @@
         "50": 1.979
       },
       "evidence_class": "projecao",
+      "regua": "D_tempo_total_por_rajada_entrada_regua_A",
       "extrapolation": {
         "allowed": false
       }
@@ -155,6 +191,7 @@
         "50": 1.316
       },
       "evidence_class": "projecao",
+      "regua": "C_decode_por_rajada",
       "extrapolation": {
         "allowed": false
       }
@@ -175,5 +212,5 @@
   "dense_bytes_materialized": 0,
   "dirty": true,
   "dirty_nota": "harness novo; commits acima sao a base exata sobre a qual a predicao foi selada",
-  "selo_sha256_conteudo_canonico": "6cd4873d1e07024e8d6de0e34f5de92c00bad55bd75b2fec5db45605131ae359"
+  "selo_sha256_conteudo_canonico": "8689c912efed21d3f1974c4ab1ffc9aa01b0220e5aef4eaddf236b2e57a45211"
 }

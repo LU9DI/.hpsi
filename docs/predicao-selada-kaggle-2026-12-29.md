@@ -17,20 +17,37 @@ RTT 0 ele perde (predição negativa registrada). Equivalência de ids
 fixo×K0 é empírica observada nestes prompts/backend, nunca garantia
 bit a bit.
 
-Âncoras medidas 29/12/2026 (Qwen3-8B Q4_K_M, T4, agregado
-código+repetitivo, contabilidade por rajada): RTT0 K0 38,33 × fixo
-33,22 tok/s; RTT20 23,41 × 26,83; RTT50 13,35 × 17,57. Contexto
-multi-turno medido à parte: −83,8% vs grep+dedup, recall 100%.
-Prefill da predição: 2.000 tok/s declarado (corrida mede). Prosa:
-tok/s = proxy do agregado, rotulado.
+## Réguas — separadas, nunca misturar (correção do auditor)
+
+Cada número abaixo carrega a régua nomeada; número de uma régua
+nunca entra na conta de outra:
+
+- **Régua A — arquivo inteiro colado**: baseline desta corrida =
+  contexto grande colado inteiro (proxy sintético de arquivo
+  inteiro). Entrada, tempo, deltas e o gate de redução de entrada
+  são calculados **só** nesta régua.
+- **Régua B — grep+dedup**: contexto multi-turno medido à parte em
+  29/12/2026, −83,8% vs grep+dedup com recall 100%. É âncora de
+  qualidade/recall apenas; **não entra em nenhuma conta de tempo**
+  desta predição e não é comparável ao −98,5% da régua A.
+- **Régua C — decode por rajada**: tok/s âncora (1 RTT/rajada).
+- **Régua D — tempo total por rajada**: prefill declarado + decode
+  da régua C, com entrada da régua A.
+
+Âncoras (régua C, Qwen3-8B Q4_K_M, T4, agregado código+repetitivo,
+29/12/2026): RTT0 K0 38,33 × fixo 33,22 tok/s; RTT20 23,41 × 26,83;
+RTT50 13,35 × 17,57. Prefill (régua D): 2.000 tok/s declarado
+(corrida mede). Prosa: tok/s = proxy do agregado da régua C,
+rotulado.
 
 ## Desenho da corrida (36 gerações)
 
 4 modos × RTT 0/20/50 ms × prompts código+repetitivo+prosa, greedy,
 saída 96 tok/prompt (código mínimo 24 = diff cirúrgico declarado,
-proxy conservador). Entrada aproximada agregada: grande 5.676 tok,
-mínimo 81 tok (−98,5% nesta régua de contexto colado; a régua
-conservadora medida vs grep+dedup é −83,8%). Qualidade/recall não
+proxy conservador; régua: tokens de saída forçados). Entrada
+aproximada agregada (régua A): grande 5.676 tok, mínimo 81 tok =
+−98,5% **na régua A** — não confundir com os −83,8% da régua B
+(grep+dedup), que não participam desta conta. Qualidade/recall não
 medidos nesta corrida. RTT = sleep injetado por eval: projeção
 rotulada, não RTT real. Duas contabilidades sempre: por eval_call
 (parede, verificação no cliente) e por rajada (1 RTT/rajada,
@@ -41,7 +58,7 @@ verificação no servidor DNM); gate usa por rajada + prefill medido.
 - só_especulativo = fixo K=5 + entrada grande (delta isolado)
 - combinado = fixo K=5 + entrada mínima
 
-## Números previstos — tempo total por rajada (s), agregado 3 prompts
+## Números previstos — tempo total (régua D, s), agregado 3 prompts, entrada régua A
 
 | RTT | baseline | só_contexto | só_especulativo | combinado | combinado vs base |
 |---|---|---|---|---|---|
@@ -49,8 +66,8 @@ verificação no servidor DNM); gate usa por rajada + prefill medido.
 | 20 ms | 15,140 | 9,267 (−38,8%) | 13,572 (−10,4%) | 8,091 | −46,6% (1,87×) |
 | 50 ms | 24,411 | 16,220 (−33,6%) | 19,230 (−21,2%) | 12,334 | −49,5% (1,98×) |
 
-Ratio tok/s decode fixo/K0 previsto: RTT0 0,867 (perde), RTT20
-1,146, RTT50 1,316. Equivalência empírica de ids prevista: sim,
+Ratio tok/s decode fixo/K0 previsto (régua C): RTT0 0,867 (perde),
+RTT20 1,146, RTT50 1,316. Equivalência empírica de ids prevista: sim,
 todos prompts/entradas/RTTs, nenhum stop emitido.
 
 ## Gate pré-registrado PASS/KILL
@@ -67,7 +84,7 @@ todos prompts/entradas/RTTs, nenhum stop emitido.
 5. só_especulativo RTT50 ratio tok/s ≥1,10 (previsto 1,316);
 6. só_especulativo RTT0 ratio tok/s ≤1,05 (predição negativa:
    previsto 0,867 — se vencer folgado, a predição estava errada);
-7. só_contexto: entrada real (tokenizer) −≥90% e tempo RTT50 <
+7. só_contexto: entrada real (tokenizer, régua A) −≥90% e tempo RTT50 (régua D) <
    baseline.
 
 `ABORT_CEDO_BUDGET`/`ERRO` com checkpoint não é PASS nem KILL de
@@ -75,9 +92,10 @@ hipótese: é trava, causa gravada, não repetir sem corrigir local.
 
 ## Orçamento
 
-Esperado ~5 min de GPU efetiva (36 gerações ≈3.024 tok de saída +
-sleep + prefill ≈17,7k tok + download GGUF ~41 s + pip/load ~40 s,
-pelas âncoras de 29/12). **Teto duro: 20 min** (`--budget-min 20`,
+Esperado ~5 min de GPU efetiva (régua: minutos de GPU Kaggle; 36
+gerações ≈3.024 tok de saída forçados + sleep + prefill ≈17,7k tok
+da régua A + download GGUF ~41 s + pip/load ~40 s, pelas âncoras de
+29/12). **Teto duro: 20 min** (`--budget-min 20`,
 abort cedo com checkpoint antes de nova geração) e timeout de
 célula 1.500 s no notebook. Fila não conta cota; sessão GPU anterior
 encerrada antes de Save & Run All.
