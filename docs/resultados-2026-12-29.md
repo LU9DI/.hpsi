@@ -30,8 +30,16 @@ Runner reproduzível em um comando: `benchmarks/dnm-runner/`.
 
 ## Camada local de contexto/tokens (congelada)
 
-- Redução multi-turno contra grep com dedup próprio:
-  83,8% (repo HPSI) / 86,4% (repo Aurix), recall exata 100%.
+- Régua `grep_dedup_multiturno`
+  (`evidence_class=measured_local_multiturn_session`,
+  `extrapolation.allowed=false`): redução multi-turno contra grep com
+  dedup próprio: 83,8% (repo HPSI, 165.084 → 26.737 tokens) / 86,4%
+  (repo Aurix, 361.094 → 48.955), recall exata 100% vs 88,4%/75,5%.
+  Não confundir com `arquivo_inteiro_contexto_colado_e2e` (−99,6%,
+  entrada 21.731 → 88, modelado) nem com
+  `arquivo_inteiro_pacote_fixo_ab_cli_rodada2` (−98,26% chars, A/B CLI
+  rodada 2 PASS, recall 100%; `docs/ab-cli-contexto-rodada2-2026-12-29.md`).
+  Tabela das três réguas: `docs/resultados-e2e-2026-12-29.md`.
 - Discovery lexical: HPSI 100%, Aurix 85% (meta 92% não atingida).
 - PT→EN fraco (5–10%); grafo/PageRank morto por ganho zero.
 - Memória efetiva persistente com invalidação por hash da fonte.
