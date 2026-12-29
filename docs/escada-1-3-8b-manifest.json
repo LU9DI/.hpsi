@@ -1,0 +1,224 @@
+{
+  "schema": "evidence_manifest/v1",
+  "experimento": "hpsi-escada-1-3-8b-predicao-cega",
+  "data": "2026-12-29",
+  "verdict": "KILL_PROJECAO",
+  "evidence_class": "projecao",
+  "extrapolation": {
+    "allowed": false
+  },
+  "preflight_kaggle": "NAO_RODADO: cota divergente sem reconfirmacao no menu (571min 28/12 vs 22:46/30h 29/12), sem browser/Kaggle neste agente, local sem torch/llama_cpp e RAM livre ~0,35GiB. Zero cota gasta, zero download.",
+  "gates": {
+    "G1_err_k0_mediana<=0.15": true,
+    "G2_err_k5_mediana<=0.15": true,
+    "G3_err_alpha_mediana<=0.07": false,
+    "G4_err_tau_mediana<=0.20": true,
+    "G5_frac_sorteios_todos_gates>=0.60": false
+  },
+  "numeros": {
+    "k0_8b_tok_s": {
+      "valor": 13.35,
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "k5_8b_rtt50_tok_s": {
+      "valor": 17.57,
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "t_fwd8_derivado_ms_A1": {
+      "valor": 24.91,
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "tau8_derivado_vf1.15": {
+      "valor": 1.3817,
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "alpha8_derivado_vf1.15": {
+      "valor": 0.2766,
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "sensibilidade_vf_derivacao": {
+      "valor": {
+        "1.0": {
+          "tau": 1.3161,
+          "alpha": 0.2403
+        },
+        "1.15": {
+          "tau": 1.3817,
+          "alpha": 0.2766
+        },
+        "1.4": {
+          "tau": 1.4911,
+          "alpha": 0.3302
+        }
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "k0_predito_tok_s": {
+      "valor": {
+        "mediana": 13.1441,
+        "p10": 12.4747,
+        "p90": 13.7522
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "k5_predito_tok_s": {
+      "valor": {
+        "mediana": 19.2533,
+        "p10": 17.0119,
+        "p90": 22.0331
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "alpha8_predito": {
+      "valor": {
+        "mediana": 0.3534,
+        "p10": 0.2748,
+        "p90": 0.4317
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "tau8_predito": {
+      "valor": {
+        "mediana": 1.5436,
+        "p10": 1.3783,
+        "p90": 1.7482
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "erro_k0_rel": {
+      "valor": {
+        "mediana": 0.028,
+        "p10": 0.0052,
+        "p90": 0.0662
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "erro_k5_rel": {
+      "valor": {
+        "mediana": 0.1,
+        "p10": 0.0181,
+        "p90": 0.254
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "erro_alpha_abs": {
+      "valor": {
+        "mediana": 0.077,
+        "p10": 0.0149,
+        "p90": 0.1551
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "erro_tau_rel": {
+      "valor": {
+        "mediana": 0.1172,
+        "p10": 0.0206,
+        "p90": 0.2652
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "frac_sorteios_todos_gates": {
+      "valor": 0.4533,
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "sensibilidade_corr_prior_erro_k5": {
+      "valor": {
+        "bw_eff": 0.275,
+        "overhead": -0.122,
+        "q_naolinear": -0.092,
+        "vf_true": -0.004,
+        "a1_alpha": 0.648,
+        "slope_alpha": 0.271
+      },
+      "evidence_class": "projecao",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "cpu_local_scan_ms_16_48_128mb": {
+      "valor": [
+        9.004,
+        26.66,
+        71.795
+      ],
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "cpu_local_pred128_ms_fit_16_48": {
+      "valor": 70.8,
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "cpu_local_erro_pred128_rel": {
+      "valor": 0.0139,
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    },
+    "cpu_local_bw_scan_gb_s_128mb": {
+      "valor": 1.74,
+      "evidence_class": "hardware_real",
+      "extrapolation": {
+        "allowed": false
+      }
+    }
+  },
+  "nao_prova": [
+    "escada real 1/3/8B (degraus 1/3B sao simulados, priors declarados)",
+    "alpha/tau reais do 8B (derivados sob A1+vf=1,15, nao medidos)",
+    "extrapolacao para 30B/70B/1T (extrapolation.allowed=false)",
+    "qualidade/PPL, exatidao especulativa, RTT real de rede",
+    "cego epistemico (analista conhecia ancoras; cego e procedimental)"
+  ],
+  "proximo_passo_real": "Corrida Kaggle curta unica apos reconfirmar cota no menu: Qwen3 1.7B/4B/8B Q4 (ou 0.6/1.7/8) mesmo harness K0/K5, fit 2 menores, predicao selada antes de medir o 8B, abort cedo, orcamento <=30min GPU."
+}
