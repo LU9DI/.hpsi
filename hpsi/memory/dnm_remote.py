@@ -216,7 +216,8 @@ def verify_burst(target_logits, draft_tokens, seed: int) -> VerifyResult:
 
 
 def prompt_lookup_candidates(context, k: int, *, max_ngram: int = 10,
-                             min_ngram: int = 1) -> list:
+                             min_ngram: int = 1,
+                             stop_tokens=()) -> list:
     """Prompt Lookup: candidatos K sem treino, so CPU/N-gram.
 
     Procura a ocorrencia anterior mais recente do sufixo do
@@ -226,6 +227,14 @@ def prompt_lookup_candidates(context, k: int, *, max_ngram: int = 10,
     exato do alvo), nunca um chute. A proposta e deterministica;
     a exatidao vem da verificacao remota (Gumbel compartilhado),
     nao do gerador de candidatos.
+
+    ``stop_tokens``: tokens de parada (EOS/<|im_end|> etc.) nunca
+    sao propostos -- a continuacao e truncada antes deles. Sem
+    isso o lookup copia o EOS do template do prompt (ex.: o
+    <|im_end|> do chatml) e um servidor que trate EOG rascunhado
+    como fim aceita/encerra fora da verificacao (bug medido
+    28/12/2026 no llama.cpp ngram-simple: token divergente era
+    151643 com abs_diff de logprob 19,4 vs K=0).
     """
     ctx = list(context)
     if k <= 0 or not ctx:
@@ -239,8 +248,15 @@ def prompt_lookup_candidates(context, k: int, *, max_ngram: int = 10,
         for start in range(len(ctx) - n - 1, -1, -1):
             if ctx[start:start + n] == suffix:
                 cont = ctx[start + n:start + n + k]
+                if stop_tokens:
+                    cut = next((i for i, t in enumerate(cont)
+                                if t in stop_tokens), None)
+                    if cut is not None:
+                        cont = cont[:cut]
                 if cont:
                     return list(cont)
+                # continuacao so tinha stop token: tenta
+                # ocorrencia/N-gram menor em vez de propor EOS
     return []
 
 
@@ -589,7 +605,8 @@ class RemoteForwardClient:
     def generate_prompt_lookup(self, prompt, *, max_tokens: int,
                                burst_k: int = 8, seed: int = 0,
                                max_ngram: int = 10,
-                               min_ngram: int = 1) -> list:
+                               min_ngram: int = 1,
+                               stop_tokens=()) -> list:
         """Prompt Lookup local (zero treino, CPU) + verificacao exata.
 
         Candidatos vem de ``prompt_lookup_candidates`` sobre
@@ -602,7 +619,8 @@ class RemoteForwardClient:
 
         def propose(context, k, burst_seed):
             draft = prompt_lookup_candidates(
-                context, k, max_ngram=max_ngram, min_ngram=min_ngram)
+                context, k, max_ngram=max_ngram, min_ngram=min_ngram,
+                stop_tokens=stop_tokens)
             tel = self.telemetry
             tel.lookup_bursts += 1
             if draft:
@@ -615,7 +633,8 @@ class RemoteForwardClient:
     def generate_default(self, prompt, *, max_tokens: int,
                          burst_k: int = 5, seed: int = 0,
                          max_ngram: int = 10,
-                         min_ngram: int = 1) -> list:
+                         min_ngram: int = 1,
+                         stop_tokens=()) -> list:
         """Proposer padrao: Prompt Lookup (K=5, config medida).
 
         Medido 28/12/2026: 16,63 tok/s = 1,325x o K=0 (12,55),
@@ -625,4 +644,5 @@ class RemoteForwardClient:
         assert DEFAULT_PROPOSER == "prompt_lookup"
         return self.generate_prompt_lookup(
             prompt, max_tokens=max_tokens, burst_k=burst_k,
-            seed=seed, max_ngram=max_ngram, min_ngram=min_ngram)
+            seed=seed, max_ngram=max_ngram, min_ngram=min_ngram,
+            stop_tokens=stop_tokens)
