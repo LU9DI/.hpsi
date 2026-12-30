@@ -1,12 +1,15 @@
-# Security policy (alpha / research preview)
+# Security policy (v1.0.0 — PASS_WITH_RESTRICTIONS)
 
-HPSI is an alpha research preview, not a release. Gate G0 is
-approved within its stated scope only; that is not a general GO.
-Per PR #121 decisions recorded in
-`docs/decisions/2026-12-16-pr121-decisions.md`: R-2 is closed,
-OD-01 is ratified, and G9 is reopened — G9 is not approved or
-executed and there is no final GO; CI not green (Workflows
-permission missing). No security audit has been performed. See `docs/threat-model.md`.
+HPSI v1.0.0 is published under the verdict **PASS_WITH_RESTRICTIONS** from the pre-GPU validation battery. This is a scoped release status, not a general security certification or final GO.
+
+HPSI remains an alpha / research preview; the published release is scoped. Per PR #121 decisions recorded in `docs/decisions/2026-12-16-pr121-decisions.md`: R-2 is closed, OD-01 is ratified, and G9 is reopened — G9 is not approved or executed and there is no final GO; CI not green (Workflows permission missing) in that record. Gate G0 is approved within its stated scope only; that is not a general GO. No security audit has been performed. See `docs/threat-model.md`.
+
+## Known restrictions
+
+- **Bloco 1 (A/B CLI):** mode B reduced input tokens by 86.64% and estimated cost by 87.63% versus the fixed baseline, but first-step recall fell to 62.5% (Q3, Q5, Q6) and required three source-file expansions; recall after expansion was 100%.
+- **PR #229 benchmark:** `benchmark.py` still contains hardcoded local paths (`~/workspace/...`) and does not run unmodified; an equivalent harness on real repository files was used for validation.
+- **Public v1 proxy:** payloads are redacted, but the proxy does not forward `Authorization` or `X-Api-Key` headers, limiting use with authenticated upstreams.
+- **Security assurance:** continuous review, CI, and AI-assisted static review are in place; no security audit has been performed by an external third-party human reviewer. See `docs/threat-model.md`.
 
 ## Reporting a vulnerability
 
