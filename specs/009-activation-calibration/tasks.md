@@ -1,8 +1,8 @@
 # Feature 009 — Tasks
 
-- [x] T001 Spec própria (exigência do inventário) com protocolo honesto
-- [x] T002 Momentos diagonais + treino/encode ponderados no codec
-- [x] T003 Testes held-out/uniforme/determinismo/validação
-- [x] T004 Medição sintética registrada no converge
-- [ ] T005 Validação com ativações reais — bloqueado: sem modelo/
-      fixture real (G0); decisão do dono
+- [x] T001 Own spec (inventory requirement) with an honest protocol
+- [x] T002 Diagonal moments + weighted training/encode in the codec
+- [x] T003 Held-out/uniform/determinism/validation tests
+- [x] T004 Synthetic measurement recorded in converge
+- [ ] T005 Validation with real activations — blocked: no real model/
+      fixture (G0); owner's decision

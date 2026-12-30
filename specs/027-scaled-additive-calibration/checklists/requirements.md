@@ -1,10 +1,10 @@
 # Feature 027 — Requirements checklist
 
-- [x] Cada FR mapeia para código e teste ou campo do benchmark
-- [x] Calibração e avaliação em textos distintos; fixture com
-      tamanho+SHA-256 conferidos antes do uso; modelo fora do Git
-- [x] bpw conta códigos+codebooks+escalas (e packed+escalas no INT)
-- [x] Kernel sem denso instrumentado (KernelStats/tracemalloc)
-- [x] Resultado atrás do INT é reportável; G0 não aprovado sem
-      evidência de modelo pesado local com custo muito baixo
-- [x] Nenhum número teórico apresentado como medido
+- [x] Each FR maps to code and a test or benchmark field
+- [x] Calibration and evaluation on distinct texts; fixture with
+      size+SHA-256 checked before use; model outside Git
+- [x] bpw counts codes+codebooks+scales (and packed+scales for INT)
+- [x] Dense-free kernel instrumented (KernelStats/tracemalloc)
+- [x] A result behind INT is reportable; G0 not approved without
+      evidence of a heavy local model at very low cost
+- [x] No theoretical number presented as measured

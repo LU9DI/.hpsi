@@ -1,20 +1,20 @@
 # Feature 020 — Analyze
 
-- Constituição: computação direta inalterada (só o encoder muda);
-  medição rotulada sintética em pasta separada; guarda declarada só
-  onde há guarda (mesmo init, FR-002); entrada validada antes de
-  treinar; nenhum formato novo.
-- Não duplica: 014 é o multi-restart, 019 é o init nos treinadores;
-  nenhum compõe os dois — era o item aberto nomeado no converge da
-  019. Sem PR aberto no repositório nesta rodada.
-- Risco principal: os dois mecanismos atacam o mesmo ótimo local,
-  então o ganho pode ser subaditivo (k-means++ pode tornar os
-  restarts redundantes, ou os restarts apagarem o ganho do init);
-  tratado medindo também metade dos restarts, com defaults
-  inalterados.
-- Alternativas: init misto por restart (ex.: restart 0 Forgy,
-  demais k-means++) quebraria a leitura da guarda contra um único
-  baseline e fica como trabalho futuro se houver sinal; trocar
-  defaults sem evidência real, não. Seguem adiadas: lookup por
-  linhas (linhagem), integridade/descritor (D1–D5), 4-opt,
-  beam-joint por restart, k-means++ sob beam-joint/triple-joint.
+- Constitution: direct computation unchanged (only the encoder changes);
+  labeled synthetic measurement in a separate folder; a guard declared only
+  where there is a guard (same init, FR-002); input validated before
+  training; no new format.
+- Does not duplicate: 014 is multi-restart, 019 is init in the trainers;
+  neither composes the two — that was the open item named in 019's
+  converge. No open PR in the repository this round.
+- Main risk: the two mechanisms attack the same local optimum,
+  so the gain may be subadditive (k-means++ may make the
+  restarts redundant, or the restarts may erase the init gain);
+  handled by also measuring half the restarts, with defaults
+  unchanged.
+- Alternatives: mixed init per restart (e.g.: restart 0 Forgy,
+  the rest k-means++) would break the guard reading against a single
+  baseline and remains future work if there is a signal; changing
+  defaults without real evidence, no. Still deferred: row
+  lookup (lineage), integrity/descriptor (D1–D5), 4-opt,
+  beam-joint by restart, k-means++ under beam-joint/triple-joint.

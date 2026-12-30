@@ -1,7 +1,7 @@
 # Feature 060 — error_metrics relative norm overflow
 
-A norma de rel_diff elevava ao quadrado e overflowava para inf mesmo
-quando relative_l2 é representável (y ~1e308 contra ref ~1 dá
-~1,4e308, não inf). Agora rel_diff é escalado pelo próprio pico antes
-da norma; overflow após reescalar é a magnitude verdadeira.
-G0 segue não aprovado.
+The rel_diff norm squared its input and overflowed to inf even
+when relative_l2 is representable (y ~1e308 against ref ~1 gives
+~1,4e308, not inf). Now rel_diff is scaled by its own peak before
+the norm; overflow after rescaling is the true magnitude.
+G0 remains not approved.

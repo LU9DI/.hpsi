@@ -1,10 +1,10 @@
 # Feature 028 — Requirements checklist
 
-- [x] Cada FR mapeia para código e teste ou campo do benchmark
-- [x] Calibração/avaliação em textos distintos; fixture conferido;
-      modelo fora do Git
-- [x] bpw conta códigos+codebooks+escalas (packed+escalas no INT)
-- [x] Kernel sem denso inteiro instrumentado (stats/tracemalloc)
-- [x] Resultado atrás do INT é reportável; G0 não aprovado sem
-      evidência de modelo pesado local com custo muito baixo
-- [x] Nenhum número teórico apresentado como medido
+- [x] Each FR maps to code and a test or benchmark field
+- [x] Calibration/evaluation on distinct texts; fixture checked;
+      model outside Git
+- [x] bpw counts codes+codebooks+scales (packed+scales for INT)
+- [x] Whole-dense-free kernel instrumented (stats/tracemalloc)
+- [x] A result behind INT is reportable; G0 not approved without
+      evidence of a heavy local model at very low cost
+- [x] No theoretical number presented as measured

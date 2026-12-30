@@ -1,24 +1,24 @@
 # Feature 020 — Converge
 
-Implementado conforme spec: `init` em `train_additive_multirestart`
-repassado a todos os restarts (baseline incluído), plain e
-ponderado, validado antes de treinar. Default `init="forgy"`
-reproduz a Feature 014 exatamente (teste de igualdade; e o
-benchmark abaixo reproduz os MSE da 014: 1,7828e-4 / 1,5435e-5).
-A guarda compara contra o pipeline de 1 restart com o mesmo init.
-Representação, taxa e kernels inalterados; D-15 G0 intacto, sem
-fixture sintético como gate.
+Implemented as specified: `init` in `train_additive_multirestart`
+passed through to all restarts (baseline included), plain and
+weighted, validated before training. Default `init="forgy"`
+reproduces Feature 014 exactly (equality test; and the
+benchmark below reproduces 014's MSEs: 1,7828e-4 / 1,5435e-5).
+The guard compares against the 1-restart pipeline with the same init.
+Representation, rate, and kernels unchanged; D-15 G0 intact, with no
+synthetic fixture as a gate.
 
-Benchmark sintético registrado em
+Synthetic benchmark recorded in
 `benchmarks/results/feature020.md` (script
-`benchmarks/feature020.py`, pasta separada): matriz gaussiana
-i.i.d. `generate_matrix(512, 512, seed=7)`, treino
-`sample_size=16384, iterations=10`, beam 8, par 1 passe
-shortlist 16, batch held-out 64, tempos cumulativos de uma
-execução nesta VM compartilhada (ruidosos — ex.: 2 estágios Forgy
-mais lento que k-means++ não é efeito do init, é ruído):
+`benchmarks/feature020.py`, separate folder): i.i.d. Gaussian
+matrix `generate_matrix(512, 512, seed=7)`, training
+`sample_size=16384, iterations=10`, beam 8, pair 1 pass
+shortlist 16, held-out batch 64, cumulative times from one
+run on this shared VM (noisy — e.g.: 2-stage Forgy
+slower than k-means++ is not an init effect, it is noise):
 
-| Estágios | Pipeline | MSE de pesos | vs mr4 Forgy | Held-out rel. L2 | Encode s |
+| Stages | Pipeline | Weight MSE | vs mr4 Forgy | Held-out rel. L2 | Encode s |
 |---|---|---|---|---|---|
 | 2 | multi-restart 4, Forgy | 1,7828e-4 | — | 0,30182 | 42,5 |
 | 2 | multi-restart 4, k-means++ | 1,7799e-4 | −0,16% | 0,30311 | 34,0 |
@@ -27,38 +27,38 @@ mais lento que k-means++ não é efeito do init, é ruído):
 | 4 | multi-restart 4, k-means++ | 1,5100e-5 | −2,17% | 0,08830 | 59,5 |
 | 4 | multi-restart 2, k-means++ | 1,5100e-5 | −2,17% | 0,08830 | 47,9 |
 
-Mesmos bytes dentro de cada contagem de estágios (2,259
-bits/peso em 2; 4,509 em 4). Nos dois estágios, mr2 k-means++
-entrega exatamente o mesmo resultado que mr4 k-means++ (o
-vencedor estava entre os 2 primeiros restarts) por ~metade/~80%
-do tempo medido; e contra o 1-restart k-means++ da 019
-(1,7862e-4 / 1,5363e-5), os restarts ainda compram
-−0,35%/−1,71% — os mecanismos não se anulam neste sintético.
+Same bytes within each stage count (2,259
+bits/weight at 2; 4,509 at 4). At both stage counts, mr2 k-means++
+delivers exactly the same result as mr4 k-means++ (the
+winner was among the first 2 restarts) for ~half/~80% of the
+measured time; and against 019's 1-restart k-means++
+(1,7862e-4 / 1,5363e-5), the restarts still buy
+−0,35%/−1,71% — the mechanisms do not cancel each other out on this synthetic data.
 
-Leitura honesta: compor os dois ganha nos dois estágios em MSE
-de pesos (−0,16%/−2,17% sobre mr4 Forgy), com o ganho
-concentrado em 4 estágios; o held-out rel. L2 piora em 2
-estágios (0,30182 → 0,30311, batch 64, ruído plausível —
-reportado como está) e melhora em 4 (0,08860 → 0,08830). Que
-mr2 empate mr4 aqui é um fato desta seed, não uma regra: com
-outra seed o restart vencedor pode ser o 3º/4º. Não é troca de
-default de init nem de restarts; é opção de encoder guardada
-contra o mesmo init. Pesos reais estruturados podem ampliar ou
-apagar o efeito, e nada aqui mede tensor real ou escala 4096
-(T006, G0). Comprovado: composição determinística, compatível
-bit a bit no default, guarda preservada, mesma taxa. Não
-comprovado: transferência para modelo real, estabilidade do
-empate mr2=mr4 entre seeds, sobrevivência sob
+Honest reading: composing the two gains at both stage counts in weight
+MSE (−0,16%/−2,17% over mr4 Forgy), with the gain
+concentrated at 4 stages; held-out rel. L2 worsens at 2
+stages (0,30182 → 0,30311, batch 64, plausible noise —
+reported as is) and improves at 4 (0,08860 → 0,08830). That
+mr2 ties mr4 here is a fact of this seed, not a rule: with
+another seed the winning restart may be the 3rd/4th. This is not a change of
+init or restart default; it is an encoder option guarded
+against the same init. Structured real weights may amplify or
+erase the effect, and nothing here measures a real tensor or 4096 scale
+(T006, G0). Proven: deterministic composition, bit-for-bit
+compatible at the default, guard preserved, same rate. Not
+proven: transfer to a real model, stability of the
+mr2=mr4 tie across seeds, survival under
 beam-joint/triple-joint.
 
-Testes: `tests/test_multirestart_kmeanspp.py` (7 testes: default
-idêntico ao Forgy, `restarts=1` k-means++ idêntico ao pipeline
-manual, guarda vs mesmo init, determinismo/diferença, ponderado
-com guarda, validação, smoke do benchmark). Suíte completa: 236 testes, OK
-(229 anteriores + 7 novos).
+Tests: `tests/test_multirestart_kmeanspp.py` (7 tests: default
+identical to Forgy, `restarts=1` k-means++ identical to the manual
+pipeline, guard vs same init, determinism/difference, weighted
+with guard, validation, benchmark smoke). Full suite: 236 tests, OK
+(229 previous + 7 new).
 
-Segue aberto: rate-distortion real e escala 4096 (G0/custo),
-integridade/descritor atrás de D1–D5 (Feature 007), lookup por
-linhas atrás da decisão de linhagem, 4-opt, beam-joint por
-restart, medir k-means++ sob beam-joint/triple-joint, init misto
-por restart.
+Still open: real rate-distortion and 4096 scale (G0/cost),
+integrity/descriptor behind D1–D5 (Feature 007), row
+lookup behind the lineage decision, 4-opt, beam-joint per
+restart, measuring k-means++ under beam-joint/triple-joint, mixed init
+per restart.

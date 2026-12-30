@@ -1,73 +1,73 @@
-# Feature 018 — Alternância par↔centros (pair-joint), 1–2 estágios
+# Feature 018 — Pair↔centers alternation (pair-joint), 1–2 stages
 
-Origem: item aberto do converge da Feature 016 ("reajuste puro para
-1–2 estágios") e lacuna simétrica à que a 016 fechou para ≥3
-estágios. O beam-joint (012) reajusta centros para códigos do beam;
-o par (013) reotimiza códigos sobre centros congelados; o
-triple-joint (016) alterna triplo↔reajuste mas devolve a entrada
-inalterada com menos de 3 estágios. Com 2 estágios, nenhuma função
-reajusta os centros para os códigos já refinados pelo par: o joint
-008 reajusta, mas re-codifica gulosamente e a guarda devolve a
-entrada quando isso perde o ganho do par. Com 1 estágio, não há par:
-o passo de códigos é a re-codificação exata (centro mais próximo,
-ponderada com momentos 009) sobre os centros reajustados — iteração
-de Lloyd sobre `w` inteiro, não sobre a amostra de treino.
+Origin: open item in the Feature 016 converge ("pure refit for
+1–2 stages") and the symmetric gap that 016 closed for ≥3
+stages. Beam-joint (012) refits centers for beam codes;
+pair (013) re-optimizes codes over frozen centers; triple-joint (016)
+alternates triple↔refit but returns the input
+unchanged with fewer than 3 stages. With 2 stages, no function
+refits the centers for the codes already refined by pair: joint
+008 refits, but recodes greedily and the guard returns the
+input when that loses the pair gain. With 1 stage, there is no pair:
+the code step is exact recoding (nearest center,
+weighted with moments 009) over the refit centers — Lloyd iteration over
+the whole `w`, not over the training sample.
 
-Protótipo sintético (seed 7, treino `sample_size=16384,
-iterations=10`, beam 8, beam-joint 2 passes, par shortlist 16):
-512x512, 2 estágios, sobre beam-joint+par (MSE 1,7017e-4):
-só-reajuste 1,6895e-4 (−0,72% relativo), par→reajuste→par
-1,6865e-4 (−0,89%); joint 008 sobre beam+par devolveu a entrada
-inalterada. 1 estágio, sobre beam-joint (6,0810e-4):
-reajuste→re-codificação 6,0635e-4 (−0,29%). 256x256/2 estágios:
-−1,29% relativo sobre beam-joint+par. Sem fixture real (D-15 G0
-continua bloqueado; nenhum fixture sintético substitui esse gate),
-sem mudança de formato, sem decisão D1–D5 (Feature 007 intocada) e
-sem decisão de linhagem: mesma `AdditiveRepresentation`, mesmos
-stages/K/dim e bytes; kernels não mudam. Centros mudam de valor
-(fp16, mesmo shape/bytes) — é o ponto da feature. Não duplica a shortlist
-adaptativa (Feature 017, PR 15 mergeado de outra frente; esta
-feature nasceu como 017 e foi renumerada para 018 no rebase).
+Synthetic prototype (seed 7, training `sample_size=16384,
+iterations=10`, beam 8, beam-joint 2 passes, pair shortlist 16):
+512x512, 2 stages, over beam-joint+pair (MSE 1,7017e-4):
+refit-only 1,6895e-4 (−0,72% relative), pair→refit→pair
+1,6865e-4 (−0,89%); joint 008 over beam+pair returned the input
+unchanged. 1 stage, over beam-joint (6,0810e-4):
+refit→recoding 6,0635e-4 (−0,29%). 256x256/2 stages:
+−1,29% relative over beam-joint+pair. No real fixture (D-15 G0
+remains blocked; no synthetic fixture substitutes for that gate),
+no format change, no D1–D5 decision (Feature 007 untouched) and
+no lineage decision: same `AdditiveRepresentation`, same
+stages/K/dim and bytes; kernels do not change. Centers change value
+(fp16, same shape/bytes) — that is the point of the feature. Does not duplicate the adaptive
+shortlist (Feature 017, PR 15 merged from another front; this
+feature was born as 017 and was renumbered to 018 in the rebase).
 
-## Requisitos
+## Requirements
 
 - FR-001: `refine_additive_pair_joint(w, rep, passes=1,
-  shortlist=16, moments=None)` executa, por passe: refinamento de
-  códigos sobre o incumbente — par (013) se `stages >= 2`,
-  re-codificação exata (`encode_additive` /
-  `encode_additive_weighted`) se `stages == 1` —; reajuste
-  sequencial de centros para os códigos resultantes
-  (`_refit_additive_centers`, 012, média ponderada com `moments`,
-  009); novo refinamento de códigos sobre os centros reajustados.
-  O candidato intermediário só-reajuste também é avaliado.
-- FR-002 (guarda): passe só é aceito se o melhor candidato medido
-  (MSE de pesos, ou distorção ponderada com `moments`) for
-  estritamente menor que o incumbente; senão para e devolve o
-  incumbente. Resultado nunca pior que a entrada; passes extras
-  nunca prejudicam. Default `passes=1`, como na 016.
-- FR-003: Taxa inalterada (mesmos shapes/bytes de codes/codebooks);
-  kernels 003/005 consomem sem mudança. Vale para qualquer
-  `stages >= 1`; para ≥3 estágios o triple-joint (016) segue sendo
-  a alternância mais forte medida — esta função não o substitui.
-- FR-004: Determinístico (sem RNG). Validação completa antes de
-  refinar (padrão do codec): `passes >= 1`, `shortlist` em
-  `1..MAX_CODEBOOK_K`, `rep` é `AdditiveRepresentation` com shape
-  == `w`, `moments` válido.
-- FR-005 (custo divulgado): encoder-only. Por passe, 2x o custo do
-  par (013) — ou 2 re-codificações exatas com 1 estágio — mais um
-  reajuste `O(stages * m * n)` com cópias densas fp32 (disciplina
-  008/012/013/016).
-- FR-006: Medição honesta: benchmark sintético rotulado em
-  `benchmarks/feature018.py`, mesma taxa, escada beam+par →
-  beam-joint+par (melhor composição existente em 1–2 estágios) →
-  +pair-joint 1 e 2 passes, e alternativa joint 008 sobre o mesmo
-  ponto, 1 e 2 estágios; registrado em 4096x4096 (tamanho padrão
-  do script), com protótipos 256/512 na spec. Nenhum claim de
-  tensor real.
+  shortlist=16, moments=None)` runs, per pass: code refinement
+  over the incumbent — pair (013) if `stages >= 2`,
+  exact recoding (`encode_additive` /
+  `encode_additive_weighted`) if `stages == 1` —; sequential
+  center refit for the resulting codes
+  (`_refit_additive_centers`, 012, weighted mean with `moments`,
+  009); new code refinement over the refit centers.
+  The intermediate refit-only candidate is also evaluated.
+- FR-002 (guard): a pass is only accepted if the best measured candidate
+  (weight MSE, or weighted distortion with `moments`) is
+  strictly lower than the incumbent; otherwise it stops and returns the
+  incumbent. Result never worse than the input; extra passes
+  never hurt. Default `passes=1`, as in 016.
+- FR-003: Rate unchanged (same codes/codebooks shapes/bytes);
+  kernels 003/005 consume them unchanged. Holds for any
+  `stages >= 1`; for ≥3 stages triple-joint (016) remains
+  the strongest measured alternation — this function does not replace it.
+- FR-004: Deterministic (no RNG). Full validation before
+  refining (codec pattern): `passes >= 1`, `shortlist` in
+  `1..MAX_CODEBOOK_K`, `rep` is an `AdditiveRepresentation` with shape
+  == `w`, `moments` valid.
+- FR-005 (disclosed cost): encoder-only. Per pass, 2x the cost of
+  pair (013) — or 2 exact recodings with 1 stage — plus a
+  refit `O(stages * m * n)` with dense fp32 copies (008/012/013/016
+  discipline).
+- FR-006: Honest measurement: labeled synthetic benchmark in
+  `benchmarks/feature018.py`, same rate, ladder beam+pair →
+  beam-joint+pair (best existing composition at 1–2 stages) →
+  +pair-joint 1 and 2 passes, and the joint 008 alternative over the same
+  point, 1 and 2 stages; recorded at 4096x4096 (the script's default
+  size), with 256/512 prototypes in the spec. No real-tensor
+  claim.
 
-## Clarificações
+## Clarifications
 
-- Não re-codifica com beam (012 segue ortogonal e compõe antes);
-  não treina codebooks novos nem muda K/dim/stages.
-- Shortlist adaptativa e 4-opt seguem adiados (evidência da 016);
-  beam-joint por restart segue aberto.
+- Does not recode with beam (012 remains orthogonal and composes before);
+  does not train new codebooks nor change K/dim/stages.
+- Adaptive shortlist and 4-opt remain deferred (016 evidence);
+  beam-joint per restart remains open.

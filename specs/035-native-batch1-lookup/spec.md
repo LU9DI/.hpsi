@@ -1,35 +1,35 @@
-# Feature 035 — kernel nativo batch=1 (pesquisa)
+# Feature 035 — native batch=1 kernel (research)
 
-Origem: decisão delegada D-15 G0 (PR #24) — G0 NÃO aprovado;
-entre os bloqueios, velocidade: o kernel lookup NumPy é mais
-lento que INT/FP16 e o encode/batch=1 seguem lentos. Decode
-token-a-token é batch=1, o caminho crítico para rodar modelo
-pesado local com memória muito baixa. G0-09 (T10/T15/T17/T18)
-é da linhagem Rust/manifest e não executável nesta VM sem
-cargo; não é substituído por esta feature.
+Origin: delegated D-15 G0 decision (PR #24) — G0 NOT approved;
+among the blockers, speed: the NumPy lookup kernel is
+slower than INT/FP16 and encode/batch=1 remain slow. Token-by-token
+decode is batch=1, the critical path for running a heavy
+model locally with very low memory. G0-09 (T10/T15/T17/T18)
+belongs to the Rust/manifest lineage and is not executable on this VM without
+cargo; it is not replaced by this feature.
 
-## Escopo e limites
+## Scope and limits
 
-- Protótipo C single-thread em `benchmarks/` (pesquisa separada;
-  produção `hpsi/` intocada), mesma representação/taxa do
-  aditivo (códigos uint8 layout transposto, codebooks fp16),
-  sem mudança de formato, sem materializar denso.
-- Memória extra além de entradas/saída: tabela K floats + um
-  estágio de centros fp32, independente de m*n.
-- Medição batch=1 vs NumPy lookup, FP16 denso e INT na mesma
-  taxa de estágios, códigos/centros sintéticos (timing de
-  kernel; erro só vs referência NumPy na mesma representação).
-- Sem claim de qualidade de modelo/inferência completa;
-  **D-15 G0 segue não aprovado**. Promoção a produção exige
-  spec própria, build empacotado e validação em modelo real.
+- Single-thread C prototype in `benchmarks/` (separate research;
+  production `hpsi/` untouched), same additive representation/rate
+  (uint8 codes in transposed layout, fp16 codebooks),
+  no format change, no dense materialization.
+- Extra memory beyond inputs/output: a table of K floats + one
+  stage of fp32 centers, independent of m*n.
+- Batch=1 measurement vs NumPy lookup, dense FP16, and INT at the same
+  stage rate, synthetic codes/centers (kernel
+  timing; error only vs the NumPy reference in the same representation).
+- No model-quality/full-inference claim;
+  **D-15 G0 remains not approved**. Promotion to production requires
+  its own spec, a packaged build, and validation on a real model.
 
-## Requisitos
+## Requirements
 
-- FR-001: `benchmarks/native_batch1_kernel.c` valida argumentos
-  (null/dimensões/K<=256/dim<=32) e retorna erro sem sucesso
-  parcial; conversão fp16->fp32 correta incl. subnormal/zero.
-- FR-002: `benchmarks/feature035.py` compila com cc do sistema
-  em diretório temporário (flags registradas, fallback -O3),
-  valida entrada no wrapper e grava relatório json/md.
-- FR-003: testes offline em `tests/test_feature035_native_kernel.py`
-  (skip sem cc/NumPy) contra o kernel NumPy de produção.
+- FR-001: `benchmarks/native_batch1_kernel.c` validates arguments
+  (null/dimensions/K<=256/dim<=32) and returns an error without partial
+  success; correct fp16->fp32 conversion incl. subnormal/zero.
+- FR-002: `benchmarks/feature035.py` compiles with the system cc
+  in a temporary directory (flags recorded, -O3 fallback),
+  validates input in the wrapper, and writes a json/md report.
+- FR-003: offline tests in `tests/test_feature035_native_kernel.py`
+  (skip without cc/NumPy) against the production NumPy kernel.

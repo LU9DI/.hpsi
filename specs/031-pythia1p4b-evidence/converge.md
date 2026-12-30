@@ -1,55 +1,54 @@
 # Feature 031 — converge
 
-Evidência ≥1B: EleutherAI/pythia-1.4b-deduped (Apache-2.0 via
-API HF, 1.414.647.808 params) fora do Git
-(`~/workspace/hpsi/models/pythia-1.4b-deduped/`; shards F32
-4.987.196.512 B sha256 2028d298…8871 e 671.429.088 B sha256
-19f03c7b…8272; artefato `pythia-1.4b-artifacts-031/`). Denso
-FP32 (5,66 GB) não cabe na VM compartilhada de 7,8 GiB: tudo
-streaming via mmap tensor a tensor (momentos por forward denso
-preguiçoso 512, encode gravando o .npz tensor a tensor,
-inferência em subprocesso). Mesmo protocolo 029/030 (cal/eval
-512 disjuntos, lineares de todas as camadas, dim2/1 estágio
-momentos^0,5 sample 32768 iter 10 grupo 128 vs INT4 grupo 128;
-1.207.959.552 params quantizados). Desvio declarado: embeddings/
-head FP16 residentes nas variantes comprimidas (030: FP32),
-head em slabs; denso só PPL-512 streaming (decode denso não
-medido). Stats dim2: `dense_weight_bytes_materialized == 0`.
-Smoke: store sharded F32 roundtrip, kernel vs decode-forward,
-KV greedy = forward completo, PPL em chunks = ingênua.
+Evidence ≥1B: EleutherAI/pythia-1.4b-deduped (Apache-2.0 via
+HF API, 1.414.647.808 params) outside Git
+(`~/workspace/hpsi/models/pythia-1.4b-deduped/`; F32 shards
+4.987.196.512 B sha256 2028d298…8871 and 671.429.088 B sha256
+19f03c7b…8272; artifact `pythia-1.4b-artifacts-031/`). Dense
+FP32 (5,66 GB) does not fit in the shared 7,8 GiB VM: everything
+streams via mmap tensor by tensor (moments via lazy dense
+forward 512, encode writing the .npz tensor by tensor,
+inference in a subprocess). Same 029/030 protocol (disjoint cal/eval
+512, linears of all layers, dim2/1 stage
+moments^0,5 sample 32768 iter 10 group 128 vs INT4 group 128;
+1.207.959.552 quantized params). Declared deviation: resident FP16
+embeddings/head in the compressed variants (030: FP32),
+head in slabs; dense only streaming PPL-512 (dense decode not
+measured). Dim2 stats: `dense_weight_bytes_materialized == 0`.
+Smoke tests: sharded F32 store roundtrip, kernel vs decode-forward,
+greedy KV = full forward, chunked PPL = naive.
 
-VM compartilhada loadavg ~1,1–1,5; razões na mesma rodada são o
-sinal. Encode: momentos 789 s (compartilhado), INT4 332 s,
-dim2 874 s — encode dim2 segue 2,6× o INT4, gargalo aberto.
+Shared VM loadavg ~1,1–1,5; ratios within the same round are the
+signal. Encode: moments 789 s (shared), INT4 332 s,
+dim2 874 s — dim2 encode remains 2,6× INT4, an open bottleneck.
 
-| Variante | PPL-512 | decode tok/s | prefill tok/s | residente | pico RSS |
+| Variant | PPL-512 | decode tok/s | prefill tok/s | resident | peak RSS |
 |---|---:|---:|---:|---:|---:|
-| denso F32 streaming | 2,895 | — | — | — | 1988 MB |
+| dense F32 streaming | 2,895 | — | — | — | 1988 MB |
 | INT4 (622,9 MB, 4,125 bpw) | 3,440 | 0,195 | 0,66 | 1038 MB | 1447 MB |
-| dim2 momentos^0,5 (623,0 MB, 4,126 bpw) | 3,180 | 0,292 | 1,74 | 1038 MB | 1370 MB |
+| dim2 moments^0,5 (623,0 MB, 4,126 bpw) | 3,180 | 0,292 | 1,74 | 1038 MB | 1370 MB |
 
-dim2 vence INT4 em tudo na mesma memória: PPL-512 3,18 vs 3,44
-(gap p/ denso 2,89 bem menor que o do INT4; no 410m era 3,84 vs
+dim2 beats INT4 on everything at the same memory: PPL-512 3,18 vs 3,44
+(gap to dense 2,89 much smaller than INT4's; at 410m it was 3,84 vs
 4,29), decode 1,50×, prefill 2,63×, PPL-128 14,46 vs 17,55,
-RSS menor. MSE de peso 4,48e-6 vs 5,34e-6. Texto greedy coerente
-nas duas variantes (JSON). A vantagem cresce com a escala
+lower RSS. Weight MSE 4,48e-6 vs 5,34e-6. Coherent greedy text
+in both variants (JSON). The advantage grows with scale
 (410m: decode 1,22×, prefill 1,50×).
 
-## Veredito
+## Verdict
 
-- AC-001: cumprido. O caminho inteiro pelo kernel escala p/
-  ≥1B nesta VM sem materializar linear densa, com qualidade e
-  velocidade acima do INT4 no mesmo tamanho.
-- D-15 G0: segue NÃO aprovado. Falta avaliação maior (segue
-  512 tokens de um texto), encode rápido (874 s + 789 s de
-  momentos) e evidência fora de CPU/numpy de 1 núcleo efetivo
-  (0,29 tok/s absoluto não é uso prático; decode denso nem foi
-  medido aqui). Próximo gargalo: encode rápido sem perder PPL
-  ou eval maior.
-- Suíte: 300 testes, 299 verdes; 1 falha pré-existente em
-  ea25d56, fora do escopo (nenhum arquivo rastreado alterado):
-  `test_adaptive_pair.Feature018BenchmarkSmokeTests` espera o
-  conjunto antigo de variantes do feature018. Testes novos da
-  031 (3) verdes.
-- Sem push/PR/merge/release; commit local. Nada deletado, sem
-  custo, modelo/artefato fora do Git.
+- AC-001: met. The whole kernel path scales to
+  ≥1B on this VM without materializing a dense linear, with quality and
+  speed above INT4 at the same size.
+- D-15 G0: remains NOT approved. A larger evaluation is missing (still
+  512 tokens of one text), fast encode (874 s + 789 s of
+  moments), and evidence beyond 1-effective-core CPU/numpy
+  (0,29 tok/s absolute is not practical use; dense decode was not even
+  measured here). Next bottleneck: fast encode without losing PPL,
+  or a larger eval.
+- Suite: 300 tests, 299 green; 1 pre-existing failure at
+  ea25d56, out of scope (no tracked file changed):
+  `test_adaptive_pair.Feature018BenchmarkSmokeTests` expects the
+  old set of feature018 variants. New 031 tests (3) green.
+- No push/PR/merge/release; local commit. Nothing deleted, no
+  cost, model/artifact outside Git.

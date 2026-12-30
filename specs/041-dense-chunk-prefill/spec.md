@@ -1,17 +1,17 @@
-# Feature 041 — prefill denso em chunks (batch grande)
-Origem: converge 040 — tiled ganha em batch 8, perde p/ numpy em
-batch 64 (0,45–0,95x); próximo passo registrado: "matmul denso
-parcial". Gather aleatório na tabela (8 MB/tile) é o gargalo.
-## Escopo
-- `sa_dense_chunk` em `native/scaled_additive.c`: reconstrói
-  W[chunk=256][n] dos códigos (transiente 256*n*4 B = 1–4 MB,
-  códigos seguem comprimidos), y=x@W^T vetorizado (-ffast-math).
-- `benchmarks/feature041.py`: artefato real 410m (033), shapes
-  únicos, batch 8/64, dense vs tiled (040) vs numpy, erro relativo.
-- Decode batch1 segue nativo por linha (036), sem tocar.
-  Sem formato/taxa novos, sem custo/deps. Nada deletado.
+# Feature 041 — dense chunked prefill (large batch)
+Origin: converge 040 — tiled wins at batch 8, loses to numpy at
+batch 64 (0.45–0.95x); recorded next step: "partial dense
+matmul". Random gather in the table (8 MB/tile) is the bottleneck.
+## Scope
+- `sa_dense_chunk` in `native/scaled_additive.c`: rebuilds
+  W[chunk=256][n] from the codes (transient 256*n*4 B = 1–4 MB,
+  codes remain compressed), y=x@W^T vectorized (-ffast-math).
+- `benchmarks/feature041.py`: real 410m artifact (033), unique
+  shapes, batch 8/64, dense vs tiled (040) vs numpy, relative error.
+- Batch1 decode remains native per row (036), untouched.
+  No new format/rate, no cost/deps. Nothing deleted.
 ## AC
-- AC-001 erro relativo vs numpy < 1e-5 (incl. bordas de chunk).
-- AC-002 speedup honesto same-run batch 8/64; se não ganhar do
-  numpy em batch 64, declarar e não adotar.
-- Memória transiente declarada; G0 NÃO aprovado por esta feature.
+- AC-001 relative error vs numpy < 1e-5 (incl. chunk edges).
+- AC-002 honest same-run speedup batch 8/64; if it does not beat
+  numpy at batch 64, declare it and do not adopt it.
+- Transient memory declared; G0 NOT approved by this feature.

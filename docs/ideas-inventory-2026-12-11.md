@@ -1,357 +1,356 @@
-# HPSI — Inventário de ideias mineradas e avaliação (2026-12-11)
+# HPSI — Inventory of mined ideas and evaluation (2026-12-11)
 
-Registro da mineração pedida pelo dono do projeto: todos os
-repositórios têm ideias no GitHub, não só o Aurix. Fontes consultadas
-em 2026-12-11 para `LU9DI/.hpsi`: issues, PRs (abertos, draft e
-fechados), branches remotas e documentos de pesquisa/spec nas
-branches e na `main`. Avaliação contra README, constituição Spec Kit
-(`.specify/memory/constitution.md`) e o bloqueio D-15 G0 (fixture
-canônico externo de 166.029.852 bytes indisponível; nada de fixture
-sintético, nada que se aproxime do bloqueio sem especificação clara).
+Record of the mining requested by the project owner: all
+repositories have ideas on GitHub, not just Aurix. Sources consulted
+on 2026-12-11 for `LU9DI/.hpsi`: issues, PRs (open, draft, and
+closed), remote branches, and research/spec documents on the
+branches and on `main`. Evaluation against the README, the Spec Kit
+constitution (`.specify/memory/constitution.md`), and the D-15 G0 blocker (external
+canonical fixture of 166.029.852 bytes unavailable; no synthetic
+fixture, nothing that approaches the blocker without a clear specification).
 
-## O que a mineração encontrou
+## What the mining found
 
-- **Issues:** nenhuma (abertas ou fechadas).
-- **PRs abertos/draft:** nenhum. Fechados/mergeados: #1–#4
-  (Features 001–005 e separação de pastas).
-- **Branches remotas:** além das já mergeadas (004, 005, layout,
-  001–003, CI), existem duas linhagens grandes **não mergeadas na
-  main** e duas branches de auditoria documental:
-  - `feat/hpsi-core-container` (650 commits à frente da main,
-    último em 2026-11-10): implementação Rust anterior — crates
-    `hpsi-format`/`hpsi-ops`, CLI, fuzzing, container RAW, VQ
-    experimental, auditorias de readiness/licença/segurança.
-  - `feat/hpsi-v0.2-p0-4-smollm2-t0` (771 commits à frente, último
-    em 2026-12-09): evolução da linhagem Rust — roadmap v0.2,
-    importador Safetensors (streaming), calibração por ativações,
-    manifest v2/v3, kernel CPU de lookup por linhas (B2.1), safe
-    loader, lazy digest, validação SmolLM2/GPT-NeoX e a longa trilha
-    de auditorias D-15.
-  - `audit/d15av-mobile` e `audit/d15av-mobile-g0-cloud`:
-    recuperação documental D-15 com restrições. **Fora do escopo de
-    implementação** enquanto o G0 não resolver; documentos
-    reconstruídos não são fonte verificada.
-- **Follow-ups nomeados nos converge da main:** lookup aditivo
-  (feito, 005), escalas por grupo no VQ dim 4, rate–distortion em
-  tensor real, quantização aditiva treinada conjuntamente.
+- **Issues:** none (open or closed).
+- **Open/draft PRs:** none. Closed/merged: #1–#4
+  (Features 001–005 and folder separation).
+- **Remote branches:** beyond those already merged (004, 005, layout,
+  001–003, CI), there are two large lineages **not merged into
+  main** and two documentary audit branches:
+  - `feat/hpsi-core-container` (650 commits ahead of main,
+    latest on 2026-11-10): earlier Rust implementation — crates
+    `hpsi-format`/`hpsi-ops`, CLI, fuzzing, RAW container, experimental VQ,
+    readiness/license/security audits.
+  - `feat/hpsi-v0.2-p0-4-smollm2-t0` (771 commits ahead, latest
+    on 2026-12-09): evolution of the Rust lineage — v0.2 roadmap,
+    Safetensors importer (streaming), activation calibration,
+    manifest v2/v3, CPU row-lookup kernel (B2.1), safe
+    loader, lazy digest, SmolLM2/GPT-NeoX validation, and the long
+    D-15 audit trail.
+  - `audit/d15av-mobile` and `audit/d15av-mobile-g0-cloud`:
+    D-15 documentary recovery with restrictions. **Out of scope for
+    implementation** while G0 is unresolved; reconstructed documents
+    are not a verified source.
+- **Follow-ups named in the main converge reports:** additive lookup
+  (done, 005), group scales in dim-4 VQ, rate–distortion on a
+  real tensor, jointly trained additive quantization.
 
-Ou seja: as ideias do HPSI não estão em issues — estão nas branches
-da linhagem Rust e nos converge reports da main (Python de
-referência). Qualquer ideia portada da linhagem Rust precisa de
-decisão do dono sobre a relação entre as duas linhagens (portar,
-substituir ou manter a main como referência medida); não é decisão
-que uma rodada de implementação deva tomar sozinha, e nada das
-branches deve ser deletado ou mergeado em massa sem essa decisão.
+In other words: HPSI's ideas are not in issues — they are in the
+Rust lineage branches and in the main converge reports (reference
+Python). Any idea ported from the Rust lineage needs an
+owner decision on the relationship between the two lineages (port,
+replace, or keep main as the measured reference); that is not a decision
+an implementation round should make on its own, and nothing from the
+branches should be deleted or mass-merged without that decision.
 
-## Avaliação das ideias
+## Evaluation of the ideas
 
-| Ideia | Origem | Viabilidade agora | Veredito |
+| Idea | Origin | Feasibility now | Verdict |
 |---|---|---|---|
-| Escalas por grupo no VQ dim 4 | Converge 003/004/005 | Alta: sintético, testável, sem fixture, protocolo existente | **Implementada nesta rodada (Feature 006)** |
-| Rate–distortion em tensor real | Converge 003/004/005; docs da linhagem Rust (real-checkpoint-evaluation) | Baixa agora: aproxima-se do bloqueio D-15 G0 sem especificação clara do tensor/fonte | Adiada até G0 ou especificação explícita do dono |
-| Quantização aditiva treinada conjuntamente | Converge 003 | Média: sintético e testável, mas encode já custa 85–93 s e o ganho sobre INT4 é incerto | Próxima candidata após a 006 |
-| Calibração ciente de ativações (momentos diagonais) | Branch v0.2 (`docs/activation-calibration.md`) | Média: na main dá para testar com ativações sintéticas correlacionadas; valor real exige ativações reais | Candidata futura; exige spec própria e cuidado para não virar claim real |
-| Lookup por linhas (embedding) com leitura só dos blocos intersectados | Branch v0.2 (B2.1, medido em tabela real) | Média: portável para a main com dados sintéticos; relevante para agente local (embedding) | Candidata futura, depois de decisão sobre linhagens |
-| Importador Safetensors / modelo real ponta a ponta | Branch v0.2 (roadmap v0.2, SmolLM2 T0) | Baixa agora: tensor real + decisão de linhagem | Adiada (ver `docs/vision-local-aurix.md`) |
-| Codecs do formato (ZSTD_FRAME, HPSI_CODEBOOK_V1), manifest v3 | Branch v0.2 (roadmap/format-decoder-plan) | Baixa: mudança de formato exige versionamento/migração e decisão de linhagem | Adiada |
-| Safe loader, lazy digest, fuzzing de parsers | Branch v0.2 (B2.5, B3.3, security plan) | Média: ideias de endurecimento portáveis ao container Python da main | Candidata futura de robustez, com spec |
-| Layout de códigos transposto no artefato (evitar transpose por chamada) | Converge 004/005 (custo do transpose divulgado) | Alta: sintético, mesmo tamanho de artefato | Candidata futura de kernel |
-| Escalas quantizadas (uint8 log) / grupo 512 como padrão | Derivada da Feature 006 | Alta, mas ganho medido das escalas foi pequeno | Só se tensor real justificar escalas |
-| GPU, MoE, low-rank, outliers/resíduos seletivos | README (roadmap/direção) | Baixa agora: marcos posteriores do roadmap | Adiada conforme roadmap |
+| Group scales in dim-4 VQ | Converge 003/004/005 | High: synthetic, testable, no fixture, existing protocol | **Implemented in this round (Feature 006)** |
+| Rate–distortion on a real tensor | Converge 003/004/005; Rust lineage docs (real-checkpoint-evaluation) | Low now: approaches the D-15 G0 blocker without a clear tensor/source specification | Deferred until G0 or an explicit owner specification |
+| Jointly trained additive quantization | Converge 003 | Medium: synthetic and testable, but encode already costs 85–93 s and the gain over INT4 is uncertain | Next candidate after 006 |
+| Activation-aware calibration (diagonal moments) | v0.2 branch (`docs/activation-calibration.md`) | Medium: on main it can be tested with correlated synthetic activations; real value requires real activations | Future candidate; requires its own spec and care not to become a real claim |
+| Row lookup (embedding) reading only intersected blocks | v0.2 branch (B2.1, measured on a real table) | Medium: portable to main with synthetic data; relevant for a local agent (embedding) | Future candidate, after a decision on the lineages |
+| Safetensors importer / end-to-end real model | v0.2 branch (v0.2 roadmap, SmolLM2 T0) | Low now: real tensor + lineage decision | Deferred (see `docs/vision-local-aurix.md`) |
+| Format codecs (ZSTD_FRAME, HPSI_CODEBOOK_V1), manifest v3 | v0.2 branch (roadmap/format-decoder-plan) | Low: a format change requires versioning/migration and a lineage decision | Deferred |
+| Safe loader, lazy digest, parser fuzzing | v0.2 branch (B2.5, B3.3, security plan) | Medium: hardening ideas portable to main's Python container | Future robustness candidate, with a spec |
+| Transposed code layout in the artifact (avoid transpose per call) | Converge 004/005 (transpose cost disclosed) | High: synthetic, same artifact size | Future kernel candidate |
+| Quantized scales (uint8 log) / group 512 as default | Derived from Feature 006 | High, but the measured gain from scales was small | Only if a real tensor justifies scales |
+| GPU, MoE, low-rank, selective outliers/residuals | README (roadmap/direction) | Low now: later roadmap milestones | Deferred per the roadmap |
 
-## Decisão desta rodada
+## Decision for this round
 
-A melhor próxima ideia implementável sem violar o G0, sem duplicar
-trabalho mergeado e sem decidir sozinho o destino da linhagem Rust
-era **escalas por grupo no VQ dim 4** — nomeada em três converge
-reports, testável no protocolo existente e com veredito honesto
-possível nos dois sentidos. Implementada como Feature 006
-(`specs/006-group-scales-vq/`): erro cai pouco (−0,46% post-hoc,
-−1,30% normalizado) por +6,25% de taxa em pesos sintéticos i.i.d. —
-não paga a taxa aqui; valor em tensor real segue não medido.
+The best next idea implementable without violating G0, without duplicating
+merged work, and without deciding the Rust lineage's fate alone
+was **group scales in dim-4 VQ** — named in three converge
+reports, testable under the existing protocol, and with an honest verdict
+possible in either direction. Implemented as Feature 006
+(`specs/006-group-scales-vq/`): error falls only slightly (−0,46% post-hoc,
+−1,30% normalized) for +6,25% rate on i.i.d. synthetic weights —
+it does not pay for its rate here; value on a real tensor remains unmeasured.
 
-Próximos passos recomendados, em ordem: (1) decisão do dono sobre a
-relação main × linhagem Rust das branches; (2) quantização aditiva
-conjunta ou layout transposto, ambos sintéticos; (3) tensor real só
-com G0 resolvido ou especificação explícita.
+Recommended next steps, in order: (1) owner decision on the
+main × Rust lineage branch relationship; (2) joint additive quantization
+or transposed layout, both synthetic; (3) a real tensor only
+with G0 resolved or an explicit specification.
 
-## Atualização 2026-12-11 (continuação, branch do PR #7)
+## Update 2026-12-11 (continuation, PR #7 branch)
 
-Implementadas a partir deste inventário, sem fixture G0, sem
-decisão de linhagem e sem mudança de formato:
+Implemented from this inventory, without a G0 fixture, without a
+lineage decision, and without a format change:
 
-- **Layout de códigos transposto (metade em memória):** representação
-  guarda buffer transposto contíguo; kernels lookup sem cópia por
-  chamada, bytes do artefato idênticos. Layout *no artefato* segue
-  decisão de formato/descritor (spec 007).
-- **Quantização aditiva treinada conjuntamente (Feature 008):**
-  descida por blocos centros+códigos com guarda de MSE; sintético
-  512x512, MSE -3,03% (2 estágios) / -5,15% (4 estágios), mesma taxa.
-- **Calibração ciente de ativações (Feature 009):** momentos
-  diagonais, treino/encode VQ e aditivo ponderados, joint ponderado.
-  Sintético com escalas heterogêneas: rel. L2 held-out cai muito na
-  mesma taxa, MSE de pesos piora (troca reportada). Valor real segue
-  exigindo ativações reais.
-- **Fuzzing de parsers:** mutações estruturadas com CRC reparado +
-  todas as truncagens como rede de regressão.
-- **Safe loader (parte portável):** reader exige arquivo regular sem
-  bloquear (FIFO/device rejeitados), `follow_symlinks=False`
-  atômico, perfil `STRICT_LIMITS`, tetos opt-in de kernel
-  (`KernelLimits`, Feature 010), writer com fsync de diretório,
-  modos sãos e escrita em streaming. Lazy digest segue atrás de
+- **Transposed code layout (in-memory half):** the representation
+  holds a contiguous transposed buffer; lookup kernels with no copy per
+  call, artifact bytes identical. Layout *in the artifact* remains a
+  format/descriptor decision (spec 007).
+- **Jointly trained additive quantization (Feature 008):**
+  block descent over centers+codes with an MSE guard; synthetic
+  512x512, MSE -3,03% (2 stages) / -5,15% (4 stages), same rate.
+- **Activation-aware calibration (Feature 009):** diagonal
+  moments, weighted VQ and additive training/encode, weighted joint.
+  Synthetic with heterogeneous scales: held-out rel. L2 falls sharply at the
+  same rate, weight MSE worsens (trade-off reported). Real value still
+  requires real activations.
+- **Parser fuzzing:** structured mutations with repaired CRC +
+  all truncations as a regression net.
+- **Safe loader (portable part):** the reader requires a regular file without
+  blocking (FIFO/device rejected), atomic `follow_symlinks=False`,
+  `STRICT_LIMITS` profile, opt-in kernel caps
+  (`KernelLimits`, Feature 010), writer with directory fsync,
+  sane modes, and streaming writes. Lazy digest remains behind
   D1-D5 (spec 007).
 
-Segue bloqueado/adiado, sem mudança: decisão main x linhagem Rust
-(lookup por linhas, Safetensors, codecs/manifest do formato),
-tensor real/rate-distortion real (G0), integridade/descritor
-(D1-D5), CI/Workflows (permissão), escalas quantizadas (só se
-tensor real justificar), GPU/MoE/low-rank/outliers (roadmap).
+Still blocked/deferred, unchanged: main x Rust lineage decision
+(row lookup, Safetensors, format codecs/manifest),
+real tensor/real rate-distortion (G0), integrity/descriptor
+(D1-D5), CI/Workflows (permission), quantized scales (only if a
+real tensor justifies them), GPU/MoE/low-rank/outliers (roadmap).
 
-## Atualização 2026-12-11 (Feature 011)
+## Update 2026-12-11 (Feature 011)
 
-- **Beam-search na codificação aditiva (Feature 011):** follow-up
-  fora de escopo das specs 003/008, implementado sem fixture G0, sem
-  decisão de linhagem e sem mudança de formato/taxa. Sintético
-  512x512, mesma taxa: MSE -8,95% (2 estágios, beam 8) e -28,74%
-  (4 estágios) vs guloso+refinamento, a 6,6x/8,3x o tempo de encode
-  nesta VM; compõe com joint (008) e momentos (009). Detalhes e
-  ressalvas em `specs/011-beam-additive-encode/converge.md`. Valor
-  em tensor real e custo em 4096 seguem não medidos (G0).
+- **Beam search in additive encoding (Feature 011):** an out-of-scope
+  follow-up from specs 003/008, implemented without a G0 fixture, without a
+  lineage decision, and without a format/rate change. Synthetic
+  512x512, same rate: MSE -8,95% (2 stages, beam 8) and -28,74%
+  (4 stages) vs greedy+refinement, at 6,6x/8,3x the encode time
+  on this VM; composes with joint (008) and moments (009). Details and
+  caveats in `specs/011-beam-additive-encode/converge.md`. Value
+  on a real tensor and cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Feature 012)
+## Update 2026-12-11 (Feature 012)
 
-- **Beam no treino conjunto (Feature 012):** follow-up aberto do
-  converge da 011, implementado sem fixture G0, sem decisão de
-  linhagem e sem mudança de formato/taxa. Alternância beam ->
-  reajuste de centroides para os códigos do beam -> beam, com guardas
-  contra entrada e beam puro. Sintético 512x512, mesma taxa: MSE
-  -4,96% (2 estágios) e -9,33% (4 estágios) vs beam puro, a ~3,0x/2,0x
-  o tempo de encode do pipeline beam nesta VM; compõe com momentos
-  (009). Benchmark em `benchmarks/feature012.py` +
-  `benchmarks/results/feature012.md`; detalhes e ressalvas em
-  `specs/012-beam-joint-additive/converge.md`. Valor em tensor real e
-  custo em 4096 seguem não medidos (G0).
+- **Beam in joint training (Feature 012):** an open follow-up from the
+  011 converge, implemented without a G0 fixture, without a
+  lineage decision, and without a format/rate change. Alternating beam ->
+  centroid refit for the beam codes -> beam, with guards
+  against the input and pure beam. Synthetic 512x512, same rate: MSE
+  -4,96% (2 stages) and -9,33% (4 stages) vs pure beam, at ~3,0x/2,0x
+  the beam pipeline's encode time on this VM; composes with moments
+  (009). Benchmark in `benchmarks/feature012.py` +
+  `benchmarks/results/feature012.md`; details and caveats in
+  `specs/012-beam-joint-additive/converge.md`. Value on a real tensor and
+  cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Feature 013)
+## Update 2026-12-11 (Feature 013)
 
-- **Refinamento por pares / 2-opt (Feature 013):** lacuna das
-  Features 003/008/011/012 (nenhuma reotimizava dois estágios ao
-  mesmo tempo com centros fixos), implementado sem fixture G0, sem
-  decisão de linhagem e sem mudança de formato/taxa. Sintético
-  512x512, mesma taxa: MSE -0,14%/-0,71% sobre o beam e
-  -0,18%/-0,48% sobre o beam-joint (2/4 estágios, shortlist 16),
-  pelo passo mais barato da escada de encode; ponderado (009)
-  -0,78%/-1,94%. Protótipos medidos e não escolhidos: beam no treino
-  guloso por resíduo (pior em 512/4 estágios) e multi-restart de
-  treino (ganho ~0,5-1% a 4x o treino, adiado). Benchmark em
+- **Pair refinement / 2-opt (Feature 013):** a gap in
+  Features 003/008/011/012 (none re-optimized two stages at
+  once with fixed centers), implemented without a G0 fixture, without a
+  lineage decision, and without a format/rate change. Synthetic
+  512x512, same rate: MSE -0,14%/-0,71% over beam and
+  -0,18%/-0,48% over beam-joint (2/4 stages, shortlist 16),
+  for the cheapest step on the encode ladder; weighted (009)
+  -0,78%/-1,94%. Prototypes measured and not chosen: beam in greedy
+  residual training (worse at 512/4 stages) and multi-restart
+  training (gain ~0,5-1% at 4x the training, deferred). Benchmark in
   `benchmarks/feature013.py` + `benchmarks/results/feature013.md`;
-  detalhes e ressalvas em `specs/013-pair-refinement/converge.md`.
-  Valor em tensor real e custo em 4096 seguem não medidos (G0).
+  details and caveats in `specs/013-pair-refinement/converge.md`.
+  Value on a real tensor and cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Feature 014)
+## Update 2026-12-11 (Feature 014)
 
-- **Multi-restart de treino (Feature 014):** item aberto do converge
-  da 013, implementado sem fixture G0, sem decisão de linhagem e sem
-  mudança de formato/taxa. 4 restarts gulosos, finalista pela
-  distorção gulosa, beam+par no baseline e no finalista com guarda
-  (nunca pior que 1 restart). Sintético 512x512, mesma taxa: MSE
-  -0,47% (2 estágios) e 0,00% (4 estágios, baseline venceu; seleção
-  só gulosa teria piorado) a 2,2x/3,4x o encode; ponderado 256
-  -1,37%/-0,57%. Como padrão não se paga nestes números; fica como
-  opção guardada de encoder offline. Benchmark em
+- **Training multi-restart (Feature 014):** an open item from the
+  013 converge, implemented without a G0 fixture, without a
+  lineage decision, and without a format/rate change. 4 greedy restarts, finalist chosen by
+  greedy distortion, beam+pair on the baseline and on the finalist with a guard
+  (never worse than 1 restart). Synthetic 512x512, same rate: MSE
+  -0,47% (2 stages) and 0,00% (4 stages, baseline won; greedy-only
+  selection would have worsened it) at 2,2x/3,4x the encode; weighted 256
+  -1,37%/-0,57%. As a default it does not pay at these numbers; it remains a
+  guarded offline-encoder option. Benchmark in
   `benchmarks/feature014.py` + `benchmarks/results/feature014.md`;
-  detalhes e ressalvas em
-  `specs/014-multirestart-training/converge.md`. Valor em tensor
-  real e custo em 4096 seguem não medidos (G0).
+  details and caveats in
+  `specs/014-multirestart-training/converge.md`. Value on a real tensor
+  and cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Feature 015)
+## Update 2026-12-11 (Feature 015)
 
-- **Refinamento triplo 3-opt (Feature 015):** item aberto dos
-  converges 013/014, implementado sem fixture G0, sem decisão de
-  linhagem e sem mudança de formato/taxa. Cada trinca de estágios
-  reotimizada sobre shortlists (default 8) + incumbente, guarda por
-  passe. Sintético 512x512, mesma taxa: MSE -0,11%/-0,38% sobre
-  beam+par (3/4 estágios), onde um segundo passe de par ganha
-  ≈0,00%/-0,01%; shortlist 12 prototipado -0,64% (4 estágios) a
-  ~2,2x o tempo do passo; ponderado 256 -0,25%. Benchmark em
+- **Triple refinement 3-opt (Feature 015):** an open item from the
+  013/014 converges, implemented without a G0 fixture, without a
+  lineage decision, and without a format/rate change. Each triple of stages
+  re-optimized over shortlists (default 8) + incumbent, guard per
+  pass. Synthetic 512x512, same rate: MSE -0,11%/-0,38% over
+  beam+pair (3/4 stages), where a second pair pass gains
+  ≈0,00%/-0,01%; shortlist 12 prototyped at -0,64% (4 stages) at
+  ~2,2x the step's time; weighted 256 -0,25%. Benchmark in
   `benchmarks/feature015.py` + `benchmarks/results/feature015.md`;
-  detalhes e ressalvas em
-  `specs/015-triple-refinement/converge.md`. Valor em tensor real e
-  custo em 4096 seguem não medidos (G0).
+  details and caveats in
+  `specs/015-triple-refinement/converge.md`. Value on a real tensor and
+  cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Feature 016)
+## Update 2026-12-11 (Feature 016)
 
-- **Triple-joint (Feature 016):** lacuna 012×015 — nenhum passo
-  reajustava centros para códigos refinados por par/triplo.
-  Alternância triplo → reajuste de centros → triplo, guardada,
-  candidato só-reajuste avaliado, sem fixture G0, sem decisão de
-  linhagem e sem mudança de formato/taxa. Sintético 512x512, mesma
-  taxa: MSE -1,42%/-1,84% (3/4 estágios) sobre
-  beam-joint+par+triplo8, onde triplo12 ganha -0,13%/-0,21%;
-  só-reajuste prototipado -1,79% (4 estágios) em ~0,1 s; ponderado
-  256 -4,60%. Shortlist adaptativa e 4-opt prototipados e não
-  escolhidos (adaptativa ≈ triplo12 fixo; 4-opt abaixo do triplo8).
-  Benchmark em `benchmarks/feature016.py` +
-  `benchmarks/results/feature016.md`; detalhes e ressalvas em
-  `specs/016-triple-joint/converge.md`. Valor em tensor real e
-  custo em 4096 seguem não medidos (G0).
+- **Triple-joint (Feature 016):** the 012×015 gap — no step
+  refit centers for pair/triple-refined codes.
+  Alternating triple → center refit → triple, guarded,
+  refit-only candidate evaluated, without a G0 fixture, without a
+  lineage decision, and without a format/rate change. Synthetic 512x512, same
+  rate: MSE -1,42%/-1,84% (3/4 stages) over
+  beam-joint+pair+triple8, where triple12 gains -0,13%/-0,21%;
+  refit-only prototyped at -1,79% (4 stages) in ~0,1 s; weighted
+  256 -4,60%. Adaptive shortlist and 4-opt prototyped and not
+  chosen (adaptive ≈ fixed triple12; 4-opt below triple8).
+  Benchmark in `benchmarks/feature016.py` +
+  `benchmarks/results/feature016.md`; details and caveats in
+  `specs/016-triple-joint/converge.md`. Value on a real tensor and
+  cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Features 017 e 018)
+## Update 2026-12-11 (Features 017 and 018)
 
-- **Shortlist adaptativa no triplo (Feature 017, PR #15):** item
-  aberto do converge da 015; quartil de maior resíduo com shortlist
-  larga pelo mesmo orçamento médio de candidatos. Sintético
-  512x512, mesma taxa: MSE -0,19%/-0,57% sobre beam+par (3/4
-  estágios) vs -0,11%/-0,38% do triplo fixo 8; adaptativo 6 empata
-  o fixo 8 com ~30% dos candidatos. Detalhes em
+- **Adaptive shortlist in the triple (Feature 017, PR #15):** an open
+  item from the 015 converge; the highest-residual quartile gets a wide shortlist for the same average candidate budget. Synthetic
+  512x512, same rate: MSE -0,19%/-0,57% over beam+pair (3/4
+  stages) vs -0,11%/-0,38% for fixed triple 8; adaptive 6 ties
+  fixed 8 with ~30% of the candidates. Details in
   `specs/017-adaptive-shortlist/converge.md`.
-- **Shortlist adaptativa no par (Feature 018):** item aberto do
-  converge da 017, mesmo desenho no refinamento por pares (013).
-  Sintético 512x512, mesma taxa: adaptativo 16 -0,03%/-0,08% de
-  MSE sobre o par fixo 16 (3/4 estágios) pelo mesmo orçamento
-  médio; adaptativo 12 fica a +0,02-0,04% do fixo 16 com ~57% dos
-  candidatos. Benchmark em `benchmarks/feature018.py` +
-  `benchmarks/results/feature018.md`; detalhes e ressalvas em
-  `specs/018-adaptive-pair/converge.md`. Valor em tensor real e
-  custo em 4096 seguem não medidos (G0).
+- **Adaptive shortlist in the pair (Feature 018):** an open item from
+  the 017 converge, same design in pair refinement (013).
+  Synthetic 512x512, same rate: adaptive 16 gives -0,03%/-0,08%
+  MSE over fixed pair 16 (3/4 stages) for the same average
+  budget; adaptive 12 stays within +0,02-0,04% of fixed 16 with ~57% of the
+  candidates. Benchmark in `benchmarks/feature018.py` +
+  `benchmarks/results/feature018.md`; details and caveats in
+  `specs/018-adaptive-pair/converge.md`. Value on a real tensor and
+  cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Features 019 e 020)
+## Update 2026-12-11 (Features 019 and 020)
 
-- **Inicialização k-means++ (Feature 019, PR #17):** centros
-  iniciais espalhados por D² sampling nos treinadores, default
-  Forgy bit a bit. Sintético 512x512, mesma taxa: MSE
-  -0,29%/-0,46% (2/4 estágios) nas mesmas iterações; metade das
-  iterações não paga; held-out piora levemente. Detalhes em
+- **k-means++ initialization (Feature 019, PR #17):** initial
+  centers spread by D² sampling in the trainers, Forgy default
+  bit for bit. Synthetic 512x512, same rate: MSE
+  -0,29%/-0,46% (2/4 stages) at the same iterations; half the
+  iterations does not pay; held-out worsens slightly. Details in
   `specs/019-kmeanspp-init/converge.md`.
-- **k-means++ no multi-restart (Feature 020):** item aberto do
-  converge da 019; `init` repassado a todos os restarts da 014,
-  guarda contra o mesmo init, default inalterado. Sintético
-  512x512, mesma taxa: mr4 k-means++ -0,16%/-2,17% de MSE sobre
-  mr4 Forgy (2/4 estágios); mr2 k-means++ empata mr4 nesta seed.
-  Benchmark em `benchmarks/feature020.py` +
-  `benchmarks/results/feature020.md`; detalhes e ressalvas em
-  `specs/020-multirestart-kmeanspp/converge.md`. Valor em tensor
-  real e custo em 4096 seguem não medidos (G0).
+- **k-means++ in multi-restart (Feature 020):** an open item from
+  the 019 converge; `init` passed through to all 014 restarts,
+  guard against the same init, default unchanged. Synthetic
+  512x512, same rate: mr4 k-means++ -0,16%/-2,17% MSE over
+  mr4 Forgy (2/4 stages); mr2 k-means++ ties mr4 on this seed.
+  Benchmark in `benchmarks/feature020.py` +
+  `benchmarks/results/feature020.md`; details and caveats in
+  `specs/020-multirestart-kmeanspp/converge.md`. Value on a real tensor
+  and cost at 4096 remain unmeasured (G0).
 
-## Ideias pesquisadas 2026-12-11 (diretriz: pesquisar sem abrir mão do objetivo)
+## Ideas researched 2026-12-11 (guideline: research without giving up the goal)
 
-Objetivo que manda: runtime local verificável sobre dados
-compactados, computação direta sem reconstrução densa oculta,
-medição honesta. Ideias abaixo são candidatas subordinadas a isso;
-nenhuma substitui o fixture do D-15 G0 nem autoriza claim real.
+The governing goal: a verifiable local runtime over compressed
+data, direct computation without hidden dense reconstruction,
+honest measurement. The ideas below are candidates subordinate to that;
+none replaces the D-15 G0 fixture or authorizes a real claim.
 
-- **Inicialização ciente de saída / OA-EM:** literatura recente de
-  quantização aditiva aponta a inicialização do codebook como
-  gargalo dominante em taxa extrema e propõe EM ciente de saída com
-  distância de Mahalanobis ponderada pela Hessiana das ativações
-  (fonte: "Initialisation Determines the Basin: Efficient Codebook
+- **Output-aware initialization / OA-EM:** recent additive
+  quantization literature points to codebook initialization as the
+  dominant bottleneck at extreme rates and proposes output-aware EM with
+  a Mahalanobis distance weighted by the activation Hessian
+  (source: "Initialisation Determines the Basin: Efficient Codebook
   Optimisation for Extreme LLM Quantization",
-  https://arxiv.org/pdf/2604.08118v1.pdf; base AQLM,
-  https://arxiv.org/html/2401.06118). Para o HPSI: as Features
-  019–021 atacam init com Forgy/k-means++/misto e momentos
-  diagonais (009); o passo seguinte testável em sintético é
-  covariância completa (não só diagonal) na atribuição/init, com
-  ativações sintéticas correlacionadas rotuladas como sintéticas.
-  Valor real exige ativações reais (G0/escopo do dono).
-- **Diagnóstico de entropia de uso dos códigos:** VQ com restrição
-  de entropia otimiza taxa junto da distorção (fonte: RDVQ,
-  https://pith.science/paper/2604.10546). Para o HPSI, codificação
-  entrópica dos códigos mudaria formato e acesso aleatório do
-  kernel — decisão de formato, fora sem spec própria. O passo
-  subordinado e seguro é só medir: entropia empírica e centros
-  mortos por estágio nos benchmarks existentes, para saber se há
-  taxa desperdiçada antes de propor qualquer formato.
+  https://arxiv.org/pdf/2604.08118v1.pdf; AQLM base,
+  https://arxiv.org/html/2401.06118). For HPSI: Features
+  019–021 attack init with Forgy/k-means++/mixed and diagonal
+  moments (009); the next step testable on synthetic data is
+  full covariance (not just diagonal) in assignment/init, with
+  correlated synthetic activations labeled as synthetic.
+  Real value requires real activations (G0/owner scope).
+- **Code-usage entropy diagnostic:** entropy-constrained VQ
+  optimizes rate alongside distortion (source: RDVQ,
+  https://pith.science/paper/2604.10546). For HPSI, entropy
+  coding of the codes would change the format and the kernel's random
+  access — a format decision, out without its own spec. The
+  subordinate, safe step is measurement only: empirical entropy and dead
+  centers per stage in the existing benchmarks, to know whether any
+  rate is wasted before proposing any format.
 
-## Atualização 2026-12-11 (Feature 021)
+## Update 2026-12-11 (Feature 021)
 
-- **Init misto por restart (Feature 021):** item aberto do
-  converge da 020; `init="mixed"` alterna Forgy/k-means++ entre
-  restarts, guarda contra 1 restart Forgy, default inalterado.
-  Sintético 512x512, mesma taxa: mr4 misto empata exatamente o mr4
-  k-means++ (-0,16%/-2,17% de MSE sobre mr4 Forgy, 2/4 estágios),
-  inclusive mr2 misto — nesta seed o vencedor já era k-means++
-  entre os 2 primeiros restarts; diversidade não ganhou do puro
-  aqui. Benchmark em `benchmarks/feature021.py` +
-  `benchmarks/results/feature021.md`; detalhes e ressalvas em
-  `specs/021-mixed-init-multirestart/converge.md`. Valor em tensor
-  real e custo em 4096 seguem não medidos (G0).
+- **Mixed init per restart (Feature 021):** an open item from the
+  020 converge; `init="mixed"` alternates Forgy/k-means++ across
+  restarts, guard against 1 Forgy restart, default unchanged.
+  Synthetic 512x512, same rate: mixed mr4 ties mr4
+  k-means++ exactly (-0,16%/-2,17% MSE over mr4 Forgy, 2/4 stages),
+  including mixed mr2 — on this seed the winner was already k-means++
+  among the first 2 restarts; diversity did not beat pure
+  here. Benchmark in `benchmarks/feature021.py` +
+  `benchmarks/results/feature021.md`; details and caveats in
+  `specs/021-mixed-init-multirestart/converge.md`. Value on a real tensor
+  and cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Feature 022)
+## Update 2026-12-11 (Feature 022)
 
-- **Beam-joint no pipeline final do multi-restart (Feature 022):**
-  itens abertos dos converges 015–021 ("beam-joint por restart",
-  "medir misto sob beam-joint"); `joint_passes` insere beam-joint
-  (012) entre beam e par só em baseline+finalista, default 0
-  reproduz a 021. Sintético 512x512, mesma taxa: mr4 misto joint1
-  -3,26%/-5,44% de MSE sobre joint0 (2/4 estágios), held-out
-  melhorando junto, encode maior; sob joint, misto empata Forgy
-  em 2 estágios e fica -1,65% à frente em 4. Benchmark em
+- **Beam-joint in the multi-restart final pipeline (Feature 022):**
+  open items from the 015–021 converges ("beam-joint per restart",
+  "measure mixed under beam-joint"); `joint_passes` inserts beam-joint
+  (012) between beam and pair only in baseline+finalist, default 0
+  reproduces 021. Synthetic 512x512, same rate: mixed mr4 joint1
+  -3,26%/-5,44% MSE over joint0 (2/4 stages), held-out
+  improving alongside, larger encode; under joint, mixed ties Forgy
+  at 2 stages and stays -1,65% ahead at 4. Benchmark in
   `benchmarks/feature022.py` + `benchmarks/results/feature022.md`;
-  detalhes e ressalvas em
-  `specs/022-beam-joint-multirestart/converge.md`. Valor em tensor
-  real e custo em 4096 seguem não medidos (G0).
+  details and caveats in
+  `specs/022-beam-joint-multirestart/converge.md`. Value on a real tensor
+  and cost at 4096 remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Feature 023)
+## Update 2026-12-11 (Feature 023)
 
-- **Diagnóstico de entropia de uso dos códigos (Feature 023):**
-  ideia pesquisada acima executada como medição somente leitura
-  (`code_usage_stats`), sem mudança de formato. Sintético
-  512x512: uso quase uniforme (0 centros mortos, perplexidade
-  222–253/256), desperdício 0,008 bits/peso em 2 estágios e
-  0,046 em 4 (0,4–1,2% da taxa dos códigos), concentrado nos
-  estágios tardios; codificação entrópica não paga formato com
-  esta evidência. Benchmark em `benchmarks/feature023.py` +
-  `benchmarks/results/feature023.md`; detalhes e ressalvas em
-  `specs/023-code-usage-entropy/converge.md`. Entropia conjunta
-  entre estágios e valor em tensor real seguem não medidos (G0).
+- **Code-usage entropy diagnostic (Feature 023):**
+  the idea researched above, executed as a read-only measurement
+  (`code_usage_stats`), with no format change. Synthetic
+  512x512: near-uniform use (0 dead centers, perplexity
+  222–253/256), waste of 0,008 bits/weight at 2 stages and
+  0,046 at 4 (0,4–1,2% of the code rate), concentrated in the
+  late stages; entropy coding does not pay for a format on
+  this evidence. Benchmark in `benchmarks/feature023.py` +
+  `benchmarks/results/feature023.md`; details and caveats in
+  `specs/023-code-usage-entropy/converge.md`. Joint entropy
+  across stages and value on a real tensor remain unmeasured (G0).
 
-## Atualização 2026-12-11 (Feature 024)
+## Update 2026-12-11 (Feature 024)
 
-- **Fixture canônico D-15 G0 encontrado e tensor real medido
-  (Feature 024):** a origem estava no D-15BE da branch
-  `feat/hpsi-v0.2-p0-4-smollm2-t0` e no workflow da branch
-  `audit/d15av-mobile-g0-cloud`: Pythia-70m-deduped @ `e93a9faa…`,
-  166.029.852 bytes, SHA-256 `3da38833…`. Download verificado por
-  tamanho+hash, manifesto regenerado byte-idêntico e 94 digests
-  conferidos nesta VM; suítes Rust e G0-09 não executados aqui e
-  **G0 segue não aprovado**. No tensor real
-  `layers.3.mlp.dense_4h_to_h` (512×2048), aditivo vence INT na
-  mesma taxa em MSE (−33,6% a ~2 bits/peso, −18,0% a ~4) com
-  kernel sem denso (pico ~0,35 MB), mas kernel Python mais lento
-  que INT/FP16 e encode de 55–138 s. Benchmark em
+- **D-15 G0 canonical fixture found and real tensor measured
+  (Feature 024):** the origin was in D-15BE on the
+  `feat/hpsi-v0.2-p0-4-smollm2-t0` branch and in the workflow on the
+  `audit/d15av-mobile-g0-cloud` branch: Pythia-70m-deduped @ `e93a9faa…`,
+  166.029.852 bytes, SHA-256 `3da38833…`. Download verified by
+  size+hash, manifest regenerated byte-identical, and 94 digests
+  checked on this VM; Rust suites and G0-09 not run here, and
+  **G0 remains not approved**. On the real tensor
+  `layers.3.mlp.dense_4h_to_h` (512×2048), additive beats INT at the
+  same rate in MSE (−33,6% at ~2 bits/weight, −18,0% at ~4) with a
+  dense-free kernel (peak ~0,35 MB), but the Python kernel is slower
+  than INT/FP16 and encode takes 55–138 s. Benchmark in
   `benchmarks/feature024.py` + `benchmarks/results/feature024.md`;
-  detalhes em `specs/024-real-tensor-canonical-fixture/converge.md`.
-  A afirmação anterior de fixture indisponível/sem origem vale só
-  para o registro da `main` até esta feature.
+  details in `specs/024-real-tensor-canonical-fixture/converge.md`.
+  The earlier claim of an unavailable/originless fixture holds only
+  for the `main` record up to this feature.
 
-## Atualização 2026-12-11 (Feature 025)
+## Update 2026-12-11 (Feature 025)
 
-- **Triple-joint no pipeline final do multi-restart (Feature
-  025):** item aberto do converge da 022; `triple_joint_passes`
-  acrescenta triple-joint (016) depois do par só em
-  baseline+finalista, default 0 reproduz a 022 bit a bit e, por
-  ser último passo guardado, nunca piora vs triple0 (prometido).
-  Sintético 512x512, mesma taxa: mr4 misto joint1 triple1
-  −1,97%/−3,13% de MSE sobre triple0 (3/4 estágios), held-out
-  melhorando junto; tempos de encode sob contenção, só ordem de
-  grandeza. Benchmark em `benchmarks/feature025.py` +
-  `benchmarks/results/feature025.md`; detalhes e ressalvas em
-  `specs/025-triple-joint-multirestart/converge.md`. Valor no
-  tensor real (024) e custo em 4096 seguem não medidos; G0 segue
-  não aprovado.
+- **Triple-joint in the multi-restart final pipeline (Feature
+  025):** an open item from the 022 converge; `triple_joint_passes`
+  adds triple-joint (016) after pair only in
+  baseline+finalist, default 0 reproduces 022 bit for bit and, as
+  the last guarded step, never worsens vs triple0 (promised).
+  Synthetic 512x512, same rate: mixed mr4 joint1 triple1
+  −1,97%/−3,13% MSE over triple0 (3/4 stages), held-out
+  improving alongside; encode times under contention, order of
+  magnitude only. Benchmark in `benchmarks/feature025.py` +
+  `benchmarks/results/feature025.md`; details and caveats in
+  `specs/025-triple-joint-multirestart/converge.md`. Value on the
+  real tensor (024) and cost at 4096 remain unmeasured; G0 remains
+  not approved.
 
-## Atualização 2026-12-12 (Feature 026)
+## Update 2026-12-12 (Feature 026)
 
-- **Entropia conjunta entre estágios adjacentes (Feature 026):**
-  item aberto do converge da 023; `joint_code_usage_stats`
-  somente leitura com MI plug-in, correção Miller–Madow sem clamp
-  e baseline embaralhado no benchmark. Sintético 1024x1024: MI
-  plug-in 0,44–0,51 bits/código é dominado pelo viés (baseline
-  embaralhado 0,37–0,41; MM subcorrige no regime esparso);
-  excesso crível 0,04–0,11 bits/código por par, ganho conjunto
-  ~0,013/0,026 bits/peso (2/4 estágios, ~0,6% da taxa) antes de
-  overhead — não paga formato nesta evidência. Benchmark em
+- **Joint entropy between adjacent stages (Feature 026):**
+  an open item from the 023 converge; `joint_code_usage_stats`
+  read-only with plug-in MI, Miller–Madow correction without clamp,
+  and a shuffled baseline in the benchmark. Synthetic 1024x1024: plug-in
+  MI of 0,44–0,51 bits/code is dominated by bias (shuffled
+  baseline 0,37–0,41; MM undercorrects in the sparse regime);
+  credible excess of 0,04–0,11 bits/code per pair, joint gain
+  ~0,013/0,026 bits/weight (2/4 stages, ~0,6% of the rate) before
+  overhead — it does not pay for a format on this evidence. Benchmark in
   `benchmarks/feature026.py` + `benchmarks/results/feature026.md`;
-  detalhes em `specs/026-joint-code-entropy/converge.md`.
-  Triple-joint no tensor real (024), 4096 e G0 seguem abertos;
-  G0 não aprovado.
+  details in `specs/026-joint-code-entropy/converge.md`.
+  Triple-joint on the real tensor (024), 4096, and G0 remain open;
+  G0 not approved.

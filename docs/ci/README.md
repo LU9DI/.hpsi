@@ -1,25 +1,25 @@
-# CI — instalação manual (1 passo)
+# CI — manual installation (1 step)
 
-O app GitHub usado pela automação não tem permissão Workflows, então o push de `.github/workflows/*` retorna 403. O workflow pronto está ao lado, em `docs/ci/tests.yml` (fora de `.github/workflows`, por isso pôde ser commitado).
+The GitHub app used by the automation does not have Workflows permission, so pushing `.github/workflows/*` returns 403. The ready-made workflow sits alongside it, in `docs/ci/tests.yml` (outside `.github/workflows`, which is why it could be committed).
 
-## Passo único (Lucas, pela web do GitHub)
+## Single step (Lucas, via the GitHub web UI)
 
-1. Abra a criação do arquivo já na branch deste PR (`experiment/alloc81-83`):
+1. Open file creation already on this PR's branch (`experiment/alloc81-83`):
    https://github.com/LU9DI/.hpsi/new/experiment/alloc81-83?filename=.github%2Fworkflows%2Ftests.yml
-   (se o nome não vier preenchido: Add file → Create new file e digite o caminho exato `.github/workflows/tests.yml`)
-2. Cole o conteúdo exato de `docs/ci/tests.yml` desta branch e clique em **Commit changes** (commit direto na branch `experiment/alloc81-83`).
+   (if the name is not prefilled: Add file → Create new file and type the exact path `.github/workflows/tests.yml`)
+2. Paste the exact contents of `docs/ci/tests.yml` from this branch and click **Commit changes** (direct commit to branch `experiment/alloc81-83`).
 
-Destino exato: `.github/workflows/tests.yml`
+Exact destination: `.github/workflows/tests.yml`
 
-## O que a CI roda
+## What CI runs
 
-- `pip install "numpy>=1.26,<3" "cryptography>=51,<52"` (Python 3.12, ubuntu-latest; cryptography é o backend ML-DSA pinado para os testes de proveniência rodarem sem skip)
-- Comando exato: `python -m unittest discover -s tests`
+- `pip install "numpy>=1.26,<3" "cryptography>=51,<52"` (Python 3.12, ubuntu-latest; cryptography is the pinned ML-DSA backend so the provenance tests run without skips)
+- Exact command: `python -m unittest discover -s tests`
 
-## Conferir depois
+## Check afterwards
 
-- Aba **Actions** do repo: workflow `tests` disparado no push; e no PR #120, o check `unittest` aparece.
-- Se ficar vermelho, abrir o log do passo `python -m unittest discover -s tests` — falha de teste é resultado real, não declarar CI verde sem o check passar.
-- Depois de instalado, `docs/ci/` pode ser removido num commit futuro (opcional).
+- The repo's **Actions** tab: the `tests` workflow triggered on push; and on PR #120, the `unittest` check appears.
+- If it goes red, open the log of the `python -m unittest discover -s tests` step — a test failure is a real result; do not declare CI green without the check passing.
+- Once installed, `docs/ci/` can be removed in a future commit (optional).
 
-Nota: a execução local foi autorizada pelo Lucas e roda nesta branch (`python3 -m unittest discover -s tests`, resultados nos registros de gate em `docs/decisions/`); isso não é CI verde — o workflow ainda não foi instalado no GitHub (push 403) e nenhum check do Actions passou.
+Note: local execution was authorized by Lucas and runs on this branch (`python3 -m unittest discover -s tests`, results in the gate records in `docs/decisions/`); that is not green CI — the workflow has not yet been installed on GitHub (push 403) and no Actions check has passed.

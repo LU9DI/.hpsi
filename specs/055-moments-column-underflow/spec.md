@@ -1,7 +1,7 @@
 # Feature 055 — moments column underflow
 
-Coluna de calibração não-zero cujo quadrado underflow em float64
-(ex.: `1e-200` ao lado de `1.0`) recebia momento 0 silenciosamente em
-`diagonal_moments`, descartando o peso da coluna. Agora falha fechado
-com ValueError, como no 054; coluna genuinamente zero segue permitida.
-G0 segue não aprovado.
+A non-zero calibration column whose square underflows in float64
+(e.g. `1e-200` next to `1.0`) silently received moment 0 in
+`diagonal_moments`, discarding the column's weight. It now fails closed
+with ValueError, as in 054; a genuinely zero column remains allowed.
+G0 remains not approved.

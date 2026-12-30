@@ -1,18 +1,18 @@
 # Feature 021 — Plan
 
-- `hpsi/codec.py`: `train_additive_multirestart` aceita
-  `init="mixed"` além de `"forgy"`/`"kmeans++"` (validação própria
-  antes de treinar; `_check_init` dos treinadores não muda, então
-  `"mixed"` segue inválido fora do multi-restart). Helper interno
-  `train(seed, init)` recebe o init do restart: par Forgy, ímpar
-  k-means++ no misto; init único nos demais casos (020 bit a bit).
-  Baseline (restart 0) do misto é Forgy, preservando a guarda.
-- `tests/test_mixed_init_multirestart.py`: `restarts=1` misto
-  idêntico ao pipeline Forgy de 1 restart, guarda vs Forgy,
-  determinismo, ponderado com guarda, validação (incl. `"mixed"`
-  rejeitado no treinador simples), smoke do benchmark.
-- `benchmarks/feature021.py`: escada 2/4 estágios, multi-restart 4
-  Forgy vs 4 k-means++ vs 4 misto vs 2 misto, relatório em
-  `benchmarks/results/feature021.{json,md}` sem tocar resultados
-  antigos.
-- `docs/ideas-inventory-2026-12-11.md`: atualização da feature.
+- `hpsi/codec.py`: `train_additive_multirestart` accepts
+  `init="mixed"` in addition to `"forgy"`/`"kmeans++"` (its own validation
+  before training; the trainers' `_check_init` does not change, so
+  `"mixed"` remains invalid outside multi-restart). Internal helper
+  `train(seed, init)` receives the restart init: even Forgy, odd
+  k-means++ in mixed; single init in the other cases (020 bit for bit).
+  The mixed baseline (restart 0) is Forgy, preserving the guard.
+- `tests/test_mixed_init_multirestart.py`: mixed `restarts=1`
+  identical to the 1-restart Forgy pipeline, guard vs Forgy,
+  determinism, weighted with guard, validation (incl. `"mixed"`
+  rejected in the simple trainer), benchmark smoke.
+- `benchmarks/feature021.py`: 2/4-stage ladder, multi-restart 4
+  Forgy vs 4 k-means++ vs 4 mixed vs 2 mixed, report in
+  `benchmarks/results/feature021.{json,md}` without touching old
+  results.
+- `docs/ideas-inventory-2026-12-11.md`: feature update.

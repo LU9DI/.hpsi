@@ -1,14 +1,14 @@
 # Feature 018 — Plan
 
-- `hpsi/codec.py`: parâmetro `adaptive` em
-  `refine_additive_pairs` (013); tiers 24/12 para orçamento 16
-  dimensionados pela média de candidatos; loop de chunks por tier
-  reusando score/guarda/chunk da 013. Default `False` = 013 exata.
-- `tests/test_adaptive_pair.py`: guarda vs beam (3/4 estágios),
-  melhora estrita, adaptativo ≥ fixo em ganho no fixture de teste,
-  orçamento 12, ponderado, determinismo, `stages<2`, validação de
-  `adaptive`, smoke do benchmark.
-- `benchmarks/feature018.py`: escada 3/4 estágios beam vs par fixo
-  16 vs adaptativo 16 vs adaptativo 12, relatório em
-  `benchmarks/results/feature018.{json,md}` sem tocar resultados
-  antigos.
+- `hpsi/codec.py`: `adaptive` parameter in
+  `refine_additive_pairs` (013); tiers 24/12 for budget 16
+  sized by the average number of candidates; per-tier chunk loop
+  reusing 013 score/guard/chunk. Default `False` = exact 013.
+- `tests/test_adaptive_pair.py`: guard vs beam (3/4 stages),
+  strict improvement, adaptive ≥ fixed in gain on the test fixture,
+  budget 12, weighted, determinism, `stages<2`, `adaptive`
+  validation, benchmark smoke.
+- `benchmarks/feature018.py`: 3/4-stage ladder beam vs fixed pair
+  16 vs adaptive 16 vs adaptive 12, report in
+  `benchmarks/results/feature018.{json,md}` without touching old
+  results.

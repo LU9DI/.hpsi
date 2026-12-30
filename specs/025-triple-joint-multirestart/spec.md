@@ -1,63 +1,63 @@
-# Feature 025 — triple-joint no pipeline final do multi-restart
+# Feature 025 — triple-joint in the multi-restart final pipeline
 
-Origem: item aberto do converge da Feature 022 ("triple-joint no
-pipeline final do multi-restart"). O pipeline final atual (014/021/
-022) é beam (011) -> beam-joint opcional (012) -> par (013) sobre
-baseline e finalista guloso; nenhum passo reotimiza trios de códigos
-nem reajusta centros para códigos refinados nesse pipeline, embora
-triple-joint (016) faça isso fora dele e tenha medido ganho sobre
-beam-joint+par+triplo em pipeline único. Hipótese a medir, não
-assumida: acrescentar triple-joint depois do par, só nos dois
-candidatos finais (não em todos os restarts, por custo), compra
-distorção na mesma taxa sobre o pipeline da 022 com `joint_passes=1`.
-Benchmark sintético rotulado (nenhum fixture sintético
-substitui o gate), sem mudança de formato/taxa/kernel, sem decisão
-D1–D5 nem de linhagem. Default desligado, reproduzindo a 022
-exatamente. Abaixo de 3 estágios não há trio: triple-joint (016)
-retorna a entrada inalterada, comportamento herdado e divulgado.
+Origin: open item from the Feature 022 converge ("triple-joint in the
+multi-restart final pipeline"). The current final pipeline (014/021/
+022) is beam (011) -> optional beam-joint (012) -> pair (013) over the
+baseline and the greedy finalist; no step re-optimizes code triples
+or refits centers for refined codes in that pipeline, even though
+triple-joint (016) does that outside it and measured a gain over
+beam-joint+pair+triple in a single pipeline. Hypothesis to measure, not
+assumed: adding triple-joint after the pair, only on the two
+final candidates (not on every restart, due to cost), buys
+distortion at the same rate over the 022 pipeline with `joint_passes=1`.
+Labeled synthetic benchmark (no synthetic fixture
+replaces the gate), no format/rate/kernel change, no D1–D5 or
+lineage decision. Default off, reproducing 022
+exactly. Below 3 stages there is no triple: triple-joint (016)
+returns the input unchanged, inherited and disclosed behavior.
 
-## Requisitos
+## Requirements
 
-- FR-001: `triple_joint_passes: int = 0` e
-  `triple_shortlist: int = 8` em `train_additive_multirestart`.
-  Com `triple_joint_passes >= 1`, o pipeline final de baseline e
-  finalista acrescenta, depois do par (se houver),
+- FR-001: `triple_joint_passes: int = 0` and
+  `triple_shortlist: int = 8` in `train_additive_multirestart`.
+  With `triple_joint_passes >= 1`, the baseline and finalist
+  final pipeline adds, after the pair (if any),
   `refine_additive_triple_joint(passes=triple_joint_passes,
-  shortlist=triple_shortlist, moments=moments)`. Seleção do
-  finalista segue gulosa (014); restarts não-finalistas não pagam
+  shortlist=triple_shortlist, moments=moments)`. Finalist selection
+  remains greedy (014); non-finalist restarts do not pay for
   triple-joint.
-- FR-002: Guardas preservadas e uma a mais que a 022: baseline e
-  finalista usam a mesma configuração, logo o resultado nunca é
-  pior que o pipeline de 1 restart com a mesma configuração
-  (incl. init/joint). Como triple-joint é guardado por passe
-  (016) e é o último passo, cada candidato final nunca piora vs
-  seu resultado pré-triple; logo o resultado também nunca é pior
-  que o mesmo multi-restart com `triple_joint_passes=0` — aqui a
-  comparação é prometida, não só medida (diferente do joint da
-  022, cujo par posterior parte de outro ponto).
-  `triple_joint_passes=0` reproduz a 022 bit a bit; `restarts=1`
-  com triple-joint é exatamente esse pipeline único; estágios < 3
-  com triple-joint reproduzem o pipeline sem ele.
-- FR-003: Determinístico dadas as seeds; plain e ponderado por
-  momentos (009) compõem.
-- FR-004: Validação antes de treinar: `triple_joint_passes`
-  inteiro `>= 0` e `triple_shortlist` inteiro em
-  `1..MAX_CODEBOOK_K`, senão `ValueError`/`TypeError` como os
-  demais parâmetros — inclusive com `triple_joint_passes=0`
-  (shortlist inválida não passa silenciosa).
-- FR-005 (custo divulgado): encoder-only. Por candidato final e
-  passe, triple-joint custa 2x refinamento de trios (015) + 1
-  refit `O(stages*m*n)` (016); no máximo 2 candidatos finais.
-  Abaixo de 3 estágios o custo é zero (retorno imediato da 016).
-- FR-006: Medição honesta: benchmark sintético rotulado em
-  `benchmarks/feature025.py`, mesma taxa, mr4 misto joint1
-  triple-joint0 vs triple-joint1, 3 e 4 estágios (2 estágios é
-  no-op por construção, coberto por teste, não por benchmark).
-  Sem claim real.
+- FR-002: Guards preserved and one more than 022: baseline and
+  finalist use the same configuration, so the result is never
+  worse than the 1-restart pipeline with the same configuration
+  (incl. init/joint). Since triple-joint is guarded per pass
+  (016) and is the last step, each final candidate never worsens vs
+  its pre-triple result; hence the result is also never worse
+  than the same multi-restart with `triple_joint_passes=0` — here the
+  comparison is promised, not just measured (unlike the 022
+  joint, whose subsequent pair starts from another point).
+  `triple_joint_passes=0` reproduces 022 bit for bit; `restarts=1`
+  with triple-joint is exactly that single pipeline; stages < 3
+  with triple-joint reproduce the pipeline without it.
+- FR-003: Deterministic given the seeds; plain and moments-weighted
+  (009) compose.
+- FR-004: Validation before training: `triple_joint_passes`
+  integer `>= 0` and `triple_shortlist` integer in
+  `1..MAX_CODEBOOK_K`, otherwise `ValueError`/`TypeError` like the
+  other parameters — including with `triple_joint_passes=0`
+  (an invalid shortlist does not pass silently).
+- FR-005 (disclosed cost): encoder-only. Per final candidate and
+  pass, triple-joint costs 2x triple refinement (015) + 1
+  refit `O(stages*m*n)` (016); at most 2 final candidates.
+  Below 3 stages the cost is zero (immediate return from 016).
+- FR-006: Honest measurement: labeled synthetic benchmark in
+  `benchmarks/feature025.py`, same rate, mixed mr4 joint1
+  triple-joint0 vs triple-joint1, 3 and 4 stages (2 stages is a
+  no-op by construction, covered by a test, not by a benchmark).
+  No real claim.
 
-## Clarificações
+## Clarifications
 
-- Triple-joint em todos os restarts / seleção pós-refinamento,
-  4-opt e beam-joint em todos os restarts seguem abertos; esta
-  feature mede a versão barata (só candidatos finais).
-- Trocar default exigiria mais seeds/escalas e tensor real (G0).
+- Triple-joint on every restart / post-refinement selection,
+  4-opt and beam-joint on every restart remain open; this
+  feature measures the cheap version (final candidates only).
+- Changing the default would require more seeds/scales and a real tensor (G0).

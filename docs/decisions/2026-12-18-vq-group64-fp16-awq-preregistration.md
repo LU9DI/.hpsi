@@ -1,56 +1,56 @@
-# Pré-registro: grupo menor + escala fp16 e AWQ por canal no VQ de lineares
+# Preregistration: smaller group + fp16 scale and per-channel AWQ in the linear VQ
 
-Fixado ANTES de rodar (2026-12-18, rodada noturna HPSI). Não alterar
-limiar depois de ver número. Negativo tem o mesmo destaque que positivo.
-Nenhum gate existente é afrouxado; codec de produção não muda por este
-experimento — no máximo vira candidato para o sweep v7 do 14B.
+Fixed BEFORE running (2026-12-18, HPSI overnight round). Do not change
+a threshold after seeing a number. A negative gets the same prominence as a positive.
+No existing gate is loosened; the production codec does not change because of this
+experiment — at most it becomes a candidate for the 14B v7 sweep.
 
-## Contexto
+## Context
 
-Codec atual dos lineares (7B aprovado 3,878x / PPL agregado +1,04%;
-14B reprovado, erro estrutural nos lineares): VQ dim=2, K=256
-(4 bits/peso) + escala fp32 por (linha, grupo=128), treinado/encodado
-com momentos diagonais `a = sqrt(E[x^2])` normalizados, sem clipping.
-Bytes/peso: 4 + 32/128 = 4,25 bpw (fora codebook).
+Current linear codec (7B approved 3,878x / aggregate PPL +1,04%;
+14B failed, structural error in the linears): VQ dim=2, K=256
+(4 bits/weight) + fp32 scale per (row, group=128), trained/encoded
+with normalized diagonal moments `a = sqrt(E[x^2])`, no clipping.
+Bytes/weight: 4 + 32/128 = 4,25 bpw (excluding codebook).
 
-## Variantes (mesmo VQ, mesmos momentos, mesmo orçamento de k-means)
+## Variants (same VQ, same moments, same k-means budget)
 
-- `base_g128_fp32`: codec atual replicado (grupo 128, escala fp32).
-- `g64_fp16`: grupo 64, escala fp16. Bytes de escala idênticos ao base
-  (2/64 = 4/128 B/peso) → comparação a bytes iguais.
-- `g128_fp16`: grupo 128, escala fp16 (menos bytes: 4,125 bpw).
-- `awq_g128_fp32`: escala por canal `s_j = (a_j/geomean(a))^alpha`,
-  alpha em {0; 0,25; 0,5; 0,75; 1} escolhido pelo objetivo ponderado de
-  calibração (alpha=0 = base sempre no grid); encoda `W diag(s)` com
-  momentos ajustados `a'_j = a_j/s_j`, decodifica dividindo por `s`.
-  Bytes extras honestos: fp16 por coluna.
+- `base_g128_fp32`: current codec replicated (group 128, fp32 scale).
+- `g64_fp16`: group 64, fp16 scale. Scale bytes identical to base
+  (2/64 = 4/128 B/weight) → equal-bytes comparison.
+- `g128_fp16`: group 128, fp16 scale (fewer bytes: 4,125 bpw).
+- `awq_g128_fp32`: per-channel scale `s_j = (a_j/geomean(a))^alpha`,
+  alpha in {0; 0,25; 0,5; 0,75; 1} chosen by the weighted calibration
+  objective (alpha=0 = base always in the grid); encodes `W diag(s)` with
+  adjusted moments `a'_j = a_j/s_j`, decodes dividing by `s`.
+  Honest extra bytes: fp16 per column.
 
-Bytes honestos de cada variante = codes + codebook fp32 (256x2) +
-escalas (+ vetor AWQ). Sem download, tudo sintético semeado.
+Honest bytes for each variant = codes + fp32 codebook (256x2) +
+scales (+ AWQ vector). No download, everything seeded synthetic.
 
-## Casos sintéticos (512x1024, sementes fixas no benchmark)
+## Synthetic cases (512x1024, fixed seeds in the benchmark)
 
-1. `iid`: W gaussiano iid; `a` lognormal sigma=1.
-2. `colscale`: escala por coluna do W lognormal sigma=0,7; `a` lognormal sigma=1.
-3. `outlier`: 1% das colunas com `a` x20; W gaussiano.
-4. `blockscale`: escala por (linha, bloco de 128) lognormal sigma=0,5
-   (caso que favorece grupo menor — declarado); `a` lognormal sigma=1.
+1. `iid`: iid Gaussian W; `a` lognormal sigma=1.
+2. `colscale`: per-column scale of W lognormal sigma=0,7; `a` lognormal sigma=1.
+3. `outlier`: 1% of columns with `a` x20; Gaussian W.
+4. `blockscale`: scale per (row, block of 128) lognormal sigma=0,5
+   (case that favors a smaller group — declared); `a` lognormal sigma=1.
 
-Held-out: 256 amostras `x_j ~ N(0, a_j^2)` independentes (mesma hipótese
-diagonal do objetivo do codec — limitação declarada, não é PPL).
-Métricas: MSE relativo de saída held-out
-`E||(W-Ŵ)x||²/E||Wx||²`, cosseno de saída, MSE relativo dos pesos.
+Held-out: 256 independent samples `x_j ~ N(0, a_j^2)` (same diagonal
+hypothesis as the codec objective — declared limitation, it is not PPL).
+Metrics: held-out relative output MSE
+`E||(W-Ŵ)x||²/E||Wx||²`, output cosine, relative weight MSE.
 
-Desvio declarado vs script Kaggle: k-means com amostra 16384 subvetores
-e 12 iterações (script: 65536/25) por orçamento de CPU local; idêntico
-para todas as variantes.
+Declared deviation vs the Kaggle script: k-means with a sample of 16384 subvectors
+and 12 iterations (script: 65536/25) due to the local CPU budget; identical
+for all variants.
 
-## Limiares (fixados antes)
+## Thresholds (fixed beforehand)
 
-- Primário `g64_fp16` vs base: razão média (entre casos) do MSE
-  relativo held-out <= 0,90 E nenhum caso > 1,02 E bytes <= base.
-  Passar = candidato ao sweep v7; falhar = não recomendar.
-- `awq_g128_fp32`: razão média <= 0,90 E nenhum caso > 1,05 E
+- Primary `g64_fp16` vs base: mean ratio (across cases) of held-out
+  relative MSE <= 0,90 AND no case > 1,02 AND bytes <= base.
+  Passing = candidate for the v7 sweep; failing = do not recommend.
+- `awq_g128_fp32`: mean ratio <= 0,90 AND no case > 1,05 AND
   bytes <= 1,01x base.
-- `g128_fp16`: razão <= 1,01 na média e em cada caso (economia de
-  bytes sem custo de erro mensurável).
+- `g128_fp16`: ratio <= 1,01 on average and in each case (byte savings
+  without measurable error cost).

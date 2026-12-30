@@ -1,14 +1,14 @@
 # Feature 016 — Tasks
 
-- [x] T001 Protótipos medidos 512x512 sintético: shortlist
-      adaptativa ≈ triplo12 fixo; 4-opt fraco; reajuste de centros
-      após triplo −1,79% relativo sobre beam-joint+par+triplo
-      (4 estágios) — números na spec/analyze
-- [x] T002 Spec/plan a partir da lacuna 012×015
-- [x] T003 `refine_additive_triple_joint` no codec (guarda FR-002,
-      momentos 009, candidato só-reajuste avaliado)
-- [x] T004 Testes de guarda/taxa/determinismo/validação
-- [x] T005 Benchmark sintético + relatório com ressalvas
-- [x] T006 Converge com números reais e leitura honesta
-- [ ] T007 Rate-distortion em escala 4096 e/ou tensor real —
-      bloqueado: custo de encode e fixture D-15 G0 indisponível
+- [x] T001 Measured prototypes, synthetic 512x512: adaptive shortlist
+      ≈ fixed triple12; 4-opt weak; center refit
+      after triple −1,79% relative over beam-joint+pair+triple
+      (4 stages) — numbers in the spec/analyze
+- [x] T002 Spec/plan from the 012×015 gap
+- [x] T003 `refine_additive_triple_joint` in the codec (FR-002 guard,
+      moments 009, refit-only candidate evaluated)
+- [x] T004 Guard/rate/determinism/validation tests
+- [x] T005 Synthetic benchmark + report with caveats
+- [x] T006 Converge with real numbers and an honest reading
+- [ ] T007 Rate-distortion at 4096 scale and/or real tensor —
+      blocked: encode cost and D-15 G0 fixture unavailable

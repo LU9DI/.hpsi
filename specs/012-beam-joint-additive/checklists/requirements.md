@@ -1,10 +1,10 @@
 # Feature 012 — Requirements checklist
 
-- [x] Não depende de D1–D5 (Feature 007) nem da decisão de linhagem
-- [x] Não usa nem aproxima o fixture canônico D-15 G0
-- [x] Representação, taxa e bytes de artefato inalterados
-- [x] Custo de encoder divulgado na spec (FR-006)
-- [x] Guardas de distorção vs entrada e vs beam puro (FR-002)
-- [x] Nenhum claim de tensor real; medição rotulada sintética
-- [x] Benchmark em pasta separada (`benchmarks/`), sem tocar
-      resultados antigos
+- [x] Does not depend on D1–D5 (Feature 007) or on the lineage decision
+- [x] Does not use or approximate the canonical D-15 G0 fixture
+- [x] Representation, rate and artifact bytes unchanged
+- [x] Encoder cost disclosed in the spec (FR-006)
+- [x] Distortion guards vs input and vs pure beam (FR-002)
+- [x] No real-tensor claim; measurement labeled synthetic
+- [x] Benchmark in a separate folder (`benchmarks/`), without touching
+      old results

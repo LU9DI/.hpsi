@@ -1,33 +1,33 @@
 # Feature 008 — Converge
 
-Implementado: `refine_additive_joint` (descida por blocos sobre
-centros+códigos, com guarda de MSE após arredondamento fp16) e
-`train_additive_joint` (guloso + encode + refinamento). Representação,
-taxa e kernels inalterados; nenhum arquivo de `benchmarks/results/`
-tocado e nenhum número de benchmark alegado.
+Implemented: `refine_additive_joint` (block descent over
+centers+codes, with an MSE guard after fp16 rounding) and
+`train_additive_joint` (greedy + encode + refinement). Representation,
+rate and kernels unchanged; no file in `benchmarks/results/`
+touched and no benchmark number claimed.
 
-Medição sintética em escala de teste (não é benchmark; constituição
-princípio 3): matriz gaussiana `generate_matrix(512, 512, seed=7)`,
-treino guloso `sample_size=16384, iterations=10`, refinamento
-`passes=3`, nesta VM:
+Synthetic measurement at test scale (not a benchmark; constitution
+principle 3): Gaussian matrix `generate_matrix(512, 512, seed=7)`,
+greedy training `sample_size=16384, iterations=10`, refinement
+`passes=3`, on this VM:
 
-| Estágios | MSE guloso | MSE conjunto | Ganho | Tempo do refinamento |
+| Stages | Greedy MSE | Joint MSE | Gain | Refinement time |
 |---|---|---|---|---|
 | 2 | 1,9701e-4 | 1,9104e-4 | -3,03% | 2,3 s |
 | 4 | 2,1815e-5 | 2,0692e-5 | -5,15% | 4,9 s |
 
-Mesmos bytes de codes/codebooks nos dois casos. Leitura honesta:
-ganho real mas modesto em pesos i.i.d. sintéticos, ao custo de
-~1 encode extra por passe no lado do encoder; não diz nada sobre
-tensor real. Se vale pagar em escala 4096 (encode já custa dezenas
-de segundos) é decisão de medição futura, registrada como T005
-bloqueada por custo/G0.
+Same codes/codebooks bytes in both cases. Honest reading:
+a real but modest gain on synthetic i.i.d. weights, at the cost of
+~1 extra encode per pass on the encoder side; it says nothing about
+a real tensor. Whether it is worth paying at 4096 scale (encode already costs tens
+of seconds) is a future measurement decision, recorded as T005
+blocked by cost/G0.
 
-Testes: `tests/test_joint_additive.py` (7 testes: monotonicidade
-2/4 estágios, melhora estrita, passes crescentes, determinismo,
-kernel vs referência, end-to-end, validação) + features 003/005
-verdes na mesma rodada (18 testes).
+Tests: `tests/test_joint_additive.py` (7 tests: monotonicity
+2/4 stages, strict improvement, increasing passes, determinism,
+kernel vs reference, end-to-end, validation) + features 003/005
+green in the same round (18 tests).
 
-Segue aberto: rate-distortion real (G0), calibração por ativações,
-lookup por linhas e demais itens do inventário atrás da decisão de
-linhagem; integridade/descritor atrás de D1-D5 (Feature 007).
+Still open: real rate-distortion (G0), activation calibration,
+row lookup and the other inventory items behind the lineage
+decision; integrity/descriptor behind D1-D5 (Feature 007).

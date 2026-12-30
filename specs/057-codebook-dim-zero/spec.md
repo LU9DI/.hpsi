@@ -1,6 +1,6 @@
 # Feature 057 — codebook dim zero
 
-`encode_codebook` com `dim=0` e codebook `(K, 0)` passava na
-checagem de shape e crashava com ZeroDivisionError em `n % dim`.
-Agora `_check_codebook` rejeita `dim < 1` com ValueError, como as
-demais validações. G0 segue não aprovado.
+`encode_codebook` with `dim=0` and codebook `(K, 0)` passed the
+shape check and crashed with ZeroDivisionError in `n % dim`.
+Now `_check_codebook` rejects `dim < 1` with ValueError, like the
+other validations. G0 remains not approved.

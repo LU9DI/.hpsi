@@ -1,155 +1,155 @@
-# HPSI — três camadas de velocidade: resumo fora, cálculo dentro, especulação e sketch no KV
+# HPSI — three speed layers: summary outside, computation inside, speculation and sketch in the KV
 
-Data: 2026-12-19. Decisão de Lucas: guardar todas estas ideias no GitHub.
-Estado: desenho e gates registrados. Nada aqui é claim de velocidade medida
-em modelo real; números citados são medições já feitas ou tetos teóricos
-declarados como hipótese. Regra de ouro: fechar a PPL do 14B
-(≤ +5% cada janela e agregado, compressão ≥ 3,50×) antes de congelar o
-layout do kernel, para não otimizar um formato de bloco que ainda muda.
+Date: 2026-12-19. Lucas's decision: keep all of these ideas on GitHub.
+Status: design and gates recorded. Nothing here is a claim of measured speed
+on a real model; the numbers cited are measurements already made or theoretical
+ceilings stated as hypotheses. Golden rule: close the 14B PPL
+(≤ +5% in each window and in aggregate, compression ≥ 3,50×) before freezing the
+kernel layout, so as not to optimize a block format that is still changing.
 
-## Ideia central original
+## Original core idea
 
-- Fórmula/cálculo dentro do bloco: o payload comprimido gera os valores
-  por cálculo, sem reconstruir tensor denso (`dense_bytes_materialized = 0`).
-- Resumo fora do bloco: sketch pequeno por bloco permite pontuar só os
-  resumos, abrir poucos candidatos e reordenar exato. Medido no 14B:
-  precision@10 1,000, overhead ~0,009–0,010%, blocos abertos 0,21%.
-- Aceleração real exige kernel que calcula direto do comprimido.
-  Medir geração depois de descomprimir (empate ~7,5 tok/s no Kaggle T4)
-  não prova velocidade; só prova que a qualidade sobrevive.
+- Formula/computation inside the block: the compressed payload generates the values
+  by computation, without reconstructing a dense tensor (`dense_bytes_materialized = 0`).
+- Summary outside the block: a small sketch per block lets you score only the
+  summaries, open a few candidates, and rerank exactly. Measured on the 14B:
+  precision@10 1,000, overhead ~0,009–0,010%, blocks opened 0,21%.
+- Real acceleration requires a kernel that computes directly from the compressed form.
+  Measuring generation after decompressing (a tie at ~7,5 tok/s on the Kaggle T4)
+  does not prove speed; it only proves that quality survives.
 
-## Camada 1 — kernel direto (corta o gargalo de banda)
+## Layer 1 — direct kernel (cuts the bandwidth bottleneck)
 
-Decode de 1 token é limitado por banda de memória, não por FLOPs.
-Desenho estilo Marlin/LUT-GEMM:
+Decoding 1 token is limited by memory bandwidth, not by FLOPs.
+Marlin/LUT-GEMM-style design:
 
-- Ler o bloco comprimido uma vez, desempacotar em registrador/shared
-  memory, aplicar escala/zero e alimentar o MMA sem materializar FP16.
-- Repack offline único no load: permutar pesos e escalas para a ordem
-  dos fragmentos do tensor core; intercalar gate/up; concatenar QKV e
-  gate+up em um GEMM por camada.
-- Dispatch por regime: GEMV com loads vetorizados e split-K para batch
-  mínimo; tile tipo Marlin para batch intermediário; GEMM agrupado para
-  prefill. Um kernel só não serve aos dois regimes.
-- Fusões: RMSNorm + quantização de ativação, SiLU×mul, residual e bias
-  dentro do kernel; CUDA Graphs contra overhead de lançamento.
-- Dequantização barata: conversão INT4→FP16 por truque de bits
-  (LOP3/magic number), escalas pré-transpostas em registradores,
-  simétrico quando a PPL permitir (elimina leitura/subtração do zero).
-- Atacar o resto: lm_head/embeddings e KV-cache quantizado
-  (FP8/INT8 + FlashDecoding) para contexto longo não virar gargalo.
-- Layout físico em dois streams (SoA): metadados (escalas, zeros,
-  flags, hierarquia superbloco→bloco) separados do payload INT4,
-  alinhados 16/32/64 B, com prefetch do próximo bloco. Não intercalar
-  header+payload quebrando alinhamento.
-- Cálculo fatorado: Σ w_i·x_i = (d·s_j)·Σ q_i·x_i − (d_min·m_j)·Σ x_i,
-  com Σx_i e quantização dinâmica da ativação calculados uma vez por
-  vetor e reusados por todas as linhas. Dot inteiro INT8×INT4 em
-  registrador; LUT em registrador decodifica 32 pesos em ~1 ciclo.
-- Formatos candidatos no mesmo orçamento de bits (~4,50 bpw = 3,556×):
-  hierarquia tipo Q4_K (superbloco 256, sub-blocos 32, escalas 6-bit);
-  codebook 16 níveis tipo IQ4 (4,25 bpw, libera 0,25 bpw para precisão
-  mista); g64 + ~6,25% canais quentes INT8. Avaliar um de cada vez,
-  mesmas janelas, sem afrouxar o gate.
+- Read the compressed block once, unpack it into registers/shared
+  memory, apply scale/zero, and feed the MMA without materializing FP16.
+- One-time offline repack at load: permute weights and scales into the order
+  of the tensor-core fragments; interleave gate/up; concatenate QKV and
+  gate+up into one GEMM per layer.
+- Dispatch by regime: GEMV with vectorized loads and split-K for minimal batch;
+  Marlin-style tile for intermediate batch; grouped GEMM for
+  prefill. A single kernel does not serve both regimes.
+- Fusions: RMSNorm + activation quantization, SiLU×mul, residual and bias
+  inside the kernel; CUDA Graphs against launch overhead.
+- Cheap dequantization: INT4→FP16 conversion by bit trick
+  (LOP3/magic number), scales pre-transposed in registers,
+  symmetric when PPL allows (eliminates reading/subtracting the zero).
+- Attack the rest: lm_head/embeddings and quantized KV-cache
+  (FP8/INT8 + FlashDecoding) so long context does not become the bottleneck.
+- Physical layout in two streams (SoA): metadata (scales, zeros,
+  flags, superblock→block hierarchy) separate from the INT4 payload,
+  aligned to 16/32/64 B, with prefetch of the next block. Do not interleave
+  header+payload breaking alignment.
+- Factored computation: Σ w_i·x_i = (d·s_j)·Σ q_i·x_i − (d_min·m_j)·Σ x_i,
+  with Σx_i and dynamic activation quantization computed once per
+  vector and reused by every row. Integer INT8×INT4 dot in
+  registers; a register LUT decodes 32 weights in ~1 cycle.
+- Candidate formats at the same bit budget (~4,50 bpw = 3,556×):
+  Q4_K-style hierarchy (superblock 256, sub-blocks 32, 6-bit scales);
+  16-level IQ4-style codebook (4,25 bpw, frees 0,25 bpw for mixed
+  precision); g64 + ~6,25% hot INT8 channels. Evaluate one at a time,
+  same windows, without loosening the gate.
 
-### Alerta de hardware T4
+### T4 hardware warning
 
-A T4 é Turing (sm_75): não tem `cp.async` (Ampere+) que o Marlin
-original usa. Software pipelining manual: intercalar `ld.global` em
-registrador com o cálculo para esconder latência de DRAM. Em contexto
-longo, fundir RoPE + atenção direto no KV-cache quantizado.
+The T4 is Turing (sm_75): it has no `cp.async` (Ampere+) that the original
+Marlin uses. Manual software pipelining: interleave `ld.global` into
+registers with the computation to hide DRAM latency. In long context,
+fuse RoPE + attention directly into the quantized KV-cache.
 
-Números honestos: teto teórico ~3,4–3,76× em batch pequeno;
-85–90% de banda efetiva e 20–26 tok/s são teto otimista para sm_75.
-Primeiro marco honesto: ≥ 1,5× tok/s real contra baseline justo na
-própria T4 (cuBLAS FP16 limpo, não eager lento), 60–75% de banda
-efetiva (~14–20 tok/s), contando attention, norms e lm_head no tempo.
+Honest numbers: theoretical ceiling ~3,4–3,76× at small batch;
+85–90% effective bandwidth and 20–26 tok/s are an optimistic ceiling for sm_75.
+First honest milestone: ≥ 1,5× real tok/s against a fair baseline on the
+T4 itself (clean cuBLAS FP16, not slow eager), 60–75% effective
+bandwidth (~14–20 tok/s), counting attention, norms and lm_head in the time.
 
-## Camada 2 — especulação exata (fura o teto de banda)
+## Layer 2 — exact speculation (breaks through the bandwidth ceiling)
 
-Mesmo o melhor kernel bate no muro de banda. Para furar:
+Even the best kernel hits the bandwidth wall. To break through it:
 
-- Decodificação especulativa leve: n-gram/lookup de prefixo, Eagle ou
-  drafter estilo DFlash; ou self-speculation (rascunho rápido pulando
-  blocos frios). Ler os pesos comprimidos uma vez e verificar 4–8
-  tokens em paralelo multiplica tok/s efetivos sem mexer nos bits.
-- Verificação exata: não degrada qualidade por construção. Em
-  código/agente a taxa de aceitação tende a ser alta — medir em tarefa
-  real, não assumir.
-- Pular blocos em runtime usando o próprio sketch: descartar blocos de
-  baixa contribuição na ativação antes de ler o payload reduz bytes
-  lidos da VRAM e fura o limite denso, desde que passe no gate de PPL.
+- Lightweight speculative decoding: n-gram/prefix lookup, Eagle or a
+  DFlash-style drafter; or self-speculation (fast draft skipping
+  cold blocks). Reading the compressed weights once and verifying 4–8
+  tokens in parallel multiplies effective tok/s without touching the bits.
+- Exact verification: does not degrade quality by construction. In
+  code/agents the acceptance rate tends to be high — measure it on a real
+  task, do not assume it.
+- Skip blocks at runtime using the sketch itself: discarding blocks of
+  low contribution in the activation before reading the payload reduces bytes
+  read from VRAM and breaks through the dense limit, as long as it passes the PPL gate.
 
-## Camada 3 — sketch no contexto e KV-cache
+## Layer 3 — sketch in the context and KV-cache
 
-Reaproveitar o resumo fora do bloco além dos pesos: selecionar só os
-blocos relevantes do histórico/KV, economizando tokens e tempo de
-prefill. Aposta agressiva: ciclo único no container — stream alinhado
-de sketch + payload onde o sketch guia o rascunho rápido e a poda de
-KV, e o kernel direto verifica em paralelo com os pesos cheios.
+Reuse the summary outside the block beyond the weights: select only the
+relevant blocks from the history/KV, saving tokens and prefill
+time. Aggressive bet: a single cycle in the container — an aligned stream
+of sketch + payload where the sketch guides the fast draft and KV
+pruning, and the direct kernel verifies in parallel with the full weights.
 
-### Sketch32 medido — sinal forte com limite claro
+### Measured Sketch32 — strong signal with a clear limit
 
-- Regime estreito (200 mil blocos): sketch32 int8 recall@10 0,995,
-  8,2× mais rápido que busca exata, metade dos bytes do sketch64
-  (32 vs 64/bloco). Sketch64: recall 1,000, 3,9×. Dois níveis:
-  44,9× mas recall 0,14 — reprovado, não adotar.
-- Cauda longa (200 mil blocos, 1.000 centroides Zipf): recall@10 com
-  2.000 candidatos — cluster raro 0,9995; entre clusters 0,833;
-  head frequente 0,674; outlier_dim 0,633; ruído pesado 0,622;
-  sinal fraco 0,272. Nem 5.000 candidatos salva (máx. 0,904 fora da
-  cauda rara). Causa: cluster denso tem milhares de quase-empates e o
-  sketch32 não distingue o top-10.
-- Custo de falsos positivos incluído não é o gargalo: tempo total
-  scan+gather/rerank 16,4–19,3× mais rápido que exato em lote;
-  o scan do sketch domina os bytes, não os falsos positivos.
-- Conclusão: arquitetura só fecha adaptativa — dimensão do sketch e
-  número de candidatos guiados pelo gap de score, com fallback para
-  sketch maior/exato quando a margem é pequena. Sketch32 fixo, não.
-  Em N pequeno, busca exata ainda vence; resumo ganha em escala.
+- Narrow regime (200 thousand blocks): sketch32 int8 recall@10 0,995,
+  8,2× faster than exact search, half the bytes of sketch64
+  (32 vs 64/block). Sketch64: recall 1,000, 3,9×. Two levels:
+  44,9× but recall 0,14 — rejected, do not adopt.
+- Long tail (200 thousand blocks, 1.000 Zipf centroids): recall@10 with
+  2.000 candidates — rare cluster 0,9995; between clusters 0,833;
+  frequent head 0,674; outlier_dim 0,633; heavy noise 0,622;
+  weak signal 0,272. Not even 5.000 candidates saves it (max. 0,904 outside the
+  rare tail). Cause: a dense cluster has thousands of near-ties and
+  sketch32 does not distinguish the top-10.
+- The included cost of false positives is not the bottleneck: total
+  scan+gather/rerank time 16,4–19,3× faster than exact in batch;
+  the sketch scan dominates the bytes, not the false positives.
+- Conclusion: the architecture only closes if it is adaptive — sketch dimension and
+  candidate count guided by the score gap, with fallback to a
+  larger/exact sketch when the margin is small. Fixed Sketch32, no.
+  At small N, exact search still wins; the summary wins at scale.
 
-## Conta de tempo — condição para 1h virar ~10 min
+## Time accounting — condition for 1h to become ~10 min
 
-Se as três camadas funcionarem juntas: kernel direto (~2,5×) ×
-especulação exata (~2×) ≈ 5× na inferência (1h → ~12 min), e o sketch
-podando KV/contexto empurra para baixo de 10 min. Condição clara: a
-maior parte da hora precisa ser inferência. Se metade for build, rede,
-CI ou ferramentas, nem GPU infinita baixa de 30 min. Medir onde o
-tempo realmente vai antes de cravar meta.
+If the three layers work together: direct kernel (~2,5×) ×
+exact speculation (~2×) ≈ 5× in inference (1h → ~12 min), and the sketch
+pruning KV/context pushes it below 10 min. Clear condition: most
+of the hour has to be inference. If half of it is build, network,
+CI or tools, not even an infinite GPU brings it below 30 min. Measure where the
+time actually goes before locking in a target.
 
-## Gates separados, nesta ordem
+## Separate gates, in this order
 
-1. PPL do 14B ≤ +5% (cada janela e agregado), compressão ≥ 3,50×.
-   Estado em 2026-12-19: 7B aprovado (3,878×, +1,04% agregado);
-   14B ainda não passou — melhor resultado GPTQ intra-bloco32
-   +9,26% agregado, pior janela +18,13%, compressão 3,5523×;
-   had32 sozinho não ajudou (+13,66%); INT3 morto (+19,67%).
-   Próxima alavanca registrada: calibração multi-domínio + act-order;
-   depois MagR, Qronos, proteger camadas sensíveis, precisão mista.
-   Muse Glimmer 30B só depois do 14B passar e com decisão do Lucas.
-2. Kernel direto na T4 ≥ 1,5× tok/s real, 60–75% da banda efetiva,
-   PPL idêntica (kernel não muda a matemática; delta = bug de layout).
-3. Especulação exata: PPL idêntica, taxa de aceitação medida em
-   tarefa real.
-4. Sketch no KV/contexto: tokens cortados vs qualidade em contexto
-   longo, com desenho adaptativo por gap de score.
+1. 14B PPL ≤ +5% (each window and aggregate), compression ≥ 3,50×.
+   Status on 2026-12-19: 7B approved (3,878×, +1,04% aggregate);
+   14B has not passed yet — best result GPTQ intra-block32
+   +9,26% aggregate, worst window +18,13%, compression 3,5523×;
+   had32 alone did not help (+13,66%); INT3 dead (+19,67%).
+   Next recorded lever: multi-domain calibration + act-order;
+   then MagR, Qronos, protect sensitive layers, mixed precision.
+   Muse Glimmer 30B only after the 14B passes and with Lucas's decision.
+2. Direct kernel on the T4 ≥ 1,5× real tok/s, 60–75% of effective bandwidth,
+   identical PPL (the kernel does not change the math; delta = layout bug).
+3. Exact speculation: identical PPL, acceptance rate measured on a
+   real task.
+4. Sketch in the KV/context: tokens cut vs quality in long
+   context, with an adaptive design based on score gap.
 
-## O que matar / não fazer
+## What to kill / not do
 
-- Layout com metadado dentro do bloco quebrando alinhamento.
-- Qualquer `dense_bytes_materialized > 0` no caminho de inferência.
-- Congelar layout de kernel antes da PPL fechar.
-- Sketch32 fixo sem fallback; dois níveis com recall 0,14.
-- Claim de velocidade a partir de medição pós-descompressão ou de
-  baseline eager lento; teto teórico apresentado como resultado.
-- Otimizar prefill/T-MAC completo antes do decode passar no gate.
+- Layout with metadata inside the block breaking alignment.
+- Any `dense_bytes_materialized > 0` on the inference path.
+- Freezing the kernel layout before PPL closes.
+- Fixed Sketch32 without fallback; two levels with recall 0,14.
+- A speed claim from a post-decompression measurement or from a
+  slow eager baseline; a theoretical ceiling presented as a result.
+- Optimizing prefill/full T-MAC before decode passes the gate.
 
-## Origem das ideias
+## Origin of the ideas
 
-Desenho de Lucas (fórmula dentro do bloco, resumo fora, empilhar as
-três camadas, gates separados), medições locais sketch32/cauda longa,
-e pesquisa consultada a Gemini e GPT em 2026-12-19 (Marlin, Machete,
-LUT-GEMM, T-MAC, Q4_K/IQ4 do llama.cpp, QuaRot, DuQuant, SpinQuant,
-DartQuant, MagR, Qronos, AWQ, OWQ, MixLLM, especulação n-gram/Eagle/
-DFlash). Ideias externas são hipóteses a validar em código e medição,
-não resultados.
+Lucas's design (formula inside the block, summary outside, stacking the
+three layers, separate gates), local sketch32/long-tail measurements,
+and research consulted with Gemini and GPT on 2026-12-19 (Marlin, Machete,
+LUT-GEMM, T-MAC, llama.cpp Q4_K/IQ4, QuaRot, DuQuant, SpinQuant,
+DartQuant, MagR, Qronos, AWQ, OWQ, MixLLM, n-gram/Eagle/
+DFlash speculation). External ideas are hypotheses to validate in code and measurement,
+not results.

@@ -1,22 +1,22 @@
 # Feature 027 — Plan
 
-- Codec em `hpsi/codec.py`, reusando `normalize_groups` (006),
-  treino/encode aditivo ponderado (009) e o padrão de kernel agrupado
-  de `scaled_codebook_lookup_kernel` (006) com loop de estágios (005).
-  Sem código novo de treino: a novidade é a composição
-  normalizar → treinar/encodar → ajustar escalas LS, e a
-  representação/kernel correspondentes.
-- Benchmark `benchmarks/feature027.py`: forward NumPy próprio do
-  GPT-NeoX (parallel residual, rotary parcial 0,25), BPE byte-level
-  do `tokenizer.json` oficial (roundtrip conferido), fixture com
-  tamanho+SHA-256 conferidos antes do uso (como 024). Calibração:
-  momentos diagonais das entradas reais de cada linear, capturados
-  num texto distinto do de avaliação. Decode denso só para medir
-  qualidade no benchmark; o caminho de kernel é medido à parte com
+- Codec in `hpsi/codec.py`, reusing `normalize_groups` (006),
+  weighted additive training/encode (009), and the grouped-kernel pattern
+  of `scaled_codebook_lookup_kernel` (006) with a stage loop (005).
+  No new training code: the novelty is the composition
+  normalize → train/encode → LS scale fit, and the corresponding
+  representation/kernel.
+- Benchmark `benchmarks/feature027.py`: in-house NumPy forward of
+  GPT-NeoX (parallel residual, partial rotary 0,25), byte-level BPE
+  from the official `tokenizer.json` (roundtrip checked), fixture with
+  size+SHA-256 checked before use (as in 024). Calibration:
+  diagonal moments of each linear's real inputs, captured
+  on a text distinct from the evaluation text. Dense decode only to measure
+  quality in the benchmark; the kernel path is measured separately with
   `KernelStats`/tracemalloc.
-- Testes `tests/test_feature027.py` (unittest, sem modelo): kernel vs
-  referência, monotonicidade LS, heterogeneidade de linhas, validação,
-  matriz zero, smoke do benchmark em diretório temporário.
-- Taxa honesta: bpw = 8·(códigos+codebooks+escalas)/pesos. Num modelo
-  pequeno o codebook pesa (24 matrizes × estágios × 256×8×2 B);
-  comparar também com o bpw do INT (packed+escalas).
+- Tests `tests/test_feature027.py` (unittest, no model): kernel vs
+  reference, LS monotonicity, row heterogeneity, validation,
+  zero matrix, benchmark smoke in a temporary directory.
+- Honest rate: bpw = 8·(codes+codebooks+scales)/weights. In a small
+  model the codebook weighs heavily (24 matrices × stages × 256×8×2 B);
+  also compare against INT's bpw (packed+scales).

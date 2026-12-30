@@ -1,11 +1,11 @@
-# Feature 024 — Checklist de requisitos
+# Feature 024 — Requirements checklist
 
-- [x] Fixture canônico de verdade (origem fixada, tamanho e
-      SHA-256 conferidos); nenhum substituto sintético de gate
-- [x] D-15 G0 não declarado aprovado; G0-09 segue NOT_EXECUTED
-- [x] Mesma taxa: aditivo 2/4 estágios vs INT2/INT4, bits/peso
-      com overhead de artefato real
-- [x] Kernel HPSI sem materializar denso, com stats registrados
-- [x] Ativações sintéticas e tensor único divulgados; sem claim
-      de qualidade de modelo ou speedup de inferência
-- [x] Modelo fora do Git; nada deletado; sem custo
+- [x] Truly canonical fixture (pinned origin, size and
+      SHA-256 checked); no synthetic gate substitute
+- [x] D-15 G0 not declared approved; G0-09 remains NOT_EXECUTED
+- [x] Same rate: additive 2/4 stages vs INT2/INT4, bits/weight
+      with real artifact overhead
+- [x] HPSI kernel without materializing dense, with stats recorded
+- [x] Synthetic activations and single tensor disclosed; no model
+      quality or inference speedup claim
+- [x] Model outside Git; nothing deleted; no cost

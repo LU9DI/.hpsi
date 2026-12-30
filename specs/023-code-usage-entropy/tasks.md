@@ -1,10 +1,10 @@
 # Feature 023 — Tasks
 
-- [x] T001 Spec/plan a partir da ideia pesquisada e do converge da
-      021 (sem PR aberto duplicado; main ce1504c após PR #21; renumerada de 022 para 023)
-- [x] T002 `code_usage_stats` (3 representações, somente leitura)
-- [x] T003 Testes de distribuições conhecidas/agregados/validação
-- [x] T004 Benchmark sintético 512x512 + relatório com ressalvas
-- [x] T005 Converge com números reais e leitura honesta
-- [ ] T006 Rate-distortion em escala 4096 e/ou tensor real —
-      bloqueado: custo de encode e fixture D-15 G0 indisponível
+- [x] T001 Spec/plan from the researched idea and the 021
+      converge (no duplicate open PR; main ce1504c after PR #21; renumbered from 022 to 023)
+- [x] T002 `code_usage_stats` (3 representations, read-only)
+- [x] T003 Tests of known distributions/aggregates/validation
+- [x] T004 Synthetic 512x512 benchmark + report with caveats
+- [x] T005 Converge with real numbers and an honest reading
+- [ ] T006 Rate-distortion at 4096 scale and/or real tensor —
+      blocked: encode cost and D-15 G0 fixture unavailable

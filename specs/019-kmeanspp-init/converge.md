@@ -1,59 +1,59 @@
 # Feature 019 — Converge
 
-Implementado conforme spec: `init="kmeans++"` (D² sampling,
-ponderado por momentos na variante 009) em `train_codebook`,
-`train_codebook_weighted`, `train_additive_codebooks` e
-`train_additive_codebooks_weighted`, via helper
-`_initial_centers`. Default `init="forgy"` reproduz o treino
-histórico exatamente (teste de igualdade bit a bit). Representação,
-taxa e kernels inalterados; D-15 G0 intacto, sem fixture sintético
-como gate. Não duplica as frentes 018 em curso (pair-joint e
-shortlist adaptativa no par); se uma delas renumerar para 019 no
-merge, esta renumera no rebase.
+Implemented per spec: `init="kmeans++"` (D² sampling,
+moment-weighted in the 009 variant) in `train_codebook`,
+`train_codebook_weighted`, `train_additive_codebooks` and
+`train_additive_codebooks_weighted`, via the
+`_initial_centers` helper. Default `init="forgy"` reproduces the
+historical training exactly (bit-for-bit equality test). Representation,
+rate and kernels unchanged; D-15 G0 intact, with no synthetic fixture
+as a gate. Does not duplicate the 018 fronts under way (pair-joint and
+adaptive shortlist in pair); if one of them renumbers to 019 on
+merge, this one renumbers in the rebase.
 
-Benchmark sintético registrado em
+Synthetic benchmark recorded in
 `benchmarks/results/feature019.md` (script
-`benchmarks/feature019.py`, pasta separada): matriz gaussiana
-i.i.d. `generate_matrix(512, 512, seed=7)`, treino
-`sample_size=16384, iterations=10`, beam 8, par 1 passe
-shortlist 16, batch held-out 64, tempos cumulativos de uma
-execução nesta VM compartilhada (ruidosos):
+`benchmarks/feature019.py`, separate folder): i.i.d. Gaussian
+matrix `generate_matrix(512, 512, seed=7)`, training
+`sample_size=16384, iterations=10`, beam 8, pair 1 pass
+shortlist 16, held-out batch 64, cumulative times from one
+run on this shared VM (noisy):
 
-| Estágios | Pipeline | MSE de pesos | vs Forgy | Held-out rel. L2 |
+| Stages | Pipeline | Weight MSE | vs Forgy | Held-out rel. L2 |
 |---|---|---|---|---|
-| 2 | beam+par, Forgy 10 it | 1,7913e-4 | — | 0,30134 |
-| 2 | beam+par, k-means++ 10 it | 1,7862e-4 | −0,29% | 0,30209 |
-| 2 | beam+par, k-means++ 5 it | 1,8091e-4 | +0,99% | 0,30333 |
-| 4 | beam+par, Forgy 10 it | 1,5435e-5 | — | 0,08860 |
-| 4 | beam+par, k-means++ 10 it | 1,5363e-5 | −0,46% | 0,08876 |
-| 4 | beam+par, k-means++ 5 it | 1,5510e-5 | +0,49% | 0,08950 |
+| 2 | beam+pair, Forgy 10 it | 1,7913e-4 | — | 0,30134 |
+| 2 | beam+pair, k-means++ 10 it | 1,7862e-4 | −0,29% | 0,30209 |
+| 2 | beam+pair, k-means++ 5 it | 1,8091e-4 | +0,99% | 0,30333 |
+| 4 | beam+pair, Forgy 10 it | 1,5435e-5 | — | 0,08860 |
+| 4 | beam+pair, k-means++ 10 it | 1,5363e-5 | −0,46% | 0,08876 |
+| 4 | beam+pair, k-means++ 5 it | 1,5510e-5 | +0,49% | 0,08950 |
 
-Mesmos bytes dentro de cada contagem de estágios (2,259
-bits/peso em 2; 4,509 em 4). Protótipo 256x256
-(`sample_size=8192`): 4 estágios −3,0% a favor do k-means++, 2
-estágios +0,45% contra — ganho intermitente por escala/estágios.
+Same bytes within each stage count (2,259
+bits/weight at 2; 4,509 at 4). 256x256 prototype
+(`sample_size=8192`): 4 stages −3,0% in favor of k-means++, 2
+stages +0,45% against — intermittent gain by scale/stages.
 
-Leitura honesta: nas mesmas iterações, k-means++ compra
-−0,29%/−0,46% de MSE de pesos em 512x512, mas o held-out rel. L2
-piora levemente nos dois casos (batch 64, ruído plausível —
-reportado como está) e metade das iterações não paga: perde para
-o Forgy de 10 iterações nos dois estágios. Não é troca de default
-nem substituto do multi-restart (014); é opção de encoder com
-ganho pequeno e intermitente em sintético i.i.d. Pesos reais
-estruturados podem ampliar ou apagar o efeito, e nada aqui mede
-tensor real ou escala 4096 (T007, G0). Comprovado: opção
-determinística, compatível bit a bit no default, mesma taxa.
-Não comprovado: transferência para modelo real ou sobrevivência
-do ganho após beam-joint/triple-joint (centros reajustados).
+Honest reading: at the same iterations, k-means++ buys
+−0,29%/−0,46% weight MSE at 512x512, but held-out rel. L2
+worsens slightly in both cases (batch 64, plausible noise —
+reported as is) and half the iterations does not pay: it loses to
+10-iteration Forgy at both stage counts. It is not a default switch
+nor a multi-restart (014) substitute; it is an encoder option with a
+small, intermittent gain on synthetic i.i.d. Structured real
+weights can amplify or erase the effect, and nothing here measures a
+real tensor or 4096 scale (T007, G0). Proven: a deterministic
+option, bit-for-bit compatible in the default, same rate.
+Not proven: transfer to a real model or survival of the
+gain after beam-joint/triple-joint (refit centers).
 
-Testes: `tests/test_kmeanspp_init.py` (7 testes: default idêntico
-ao Forgy, determinismo, melhora no fixture 256/4 estágios,
-ponderado, amostra degenerada, validação, smoke do benchmark).
-Suíte completa OK; contagem estática de métodos de teste: 220
-(213 anteriores + 7 novos).
+Tests: `tests/test_kmeanspp_init.py` (7 tests: default identical
+to Forgy, determinism, improvement on the 256/4-stage fixture,
+weighted, degenerate sample, validation, benchmark smoke).
+Full suite OK; static test-method count: 220
+(213 previous + 7 new).
 
-Segue aberto: rate-distortion real e escala 4096 (G0/custo),
-integridade/descritor atrás de D1–D5 (Feature 007), lookup por
-linhas atrás da decisão de linhagem, 4-opt, beam-joint por
-restart, compor `init` com multi-restart (014) e medir k-means++
-sob beam-joint/triple-joint.
+Still open: real rate-distortion and 4096 scale (G0/cost),
+integrity/descriptor behind D1–D5 (Feature 007), row lookup
+behind the lineage decision, 4-opt, beam-joint per
+restart, composing `init` with multi-restart (014) and measuring k-means++
+under beam-joint/triple-joint.

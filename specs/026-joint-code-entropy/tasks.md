@@ -1,11 +1,11 @@
 # Feature 026 — Tasks
 
-- [x] T001 Spec/plan do item aberto do converge da 023 (entropia
-      conjunta entre estágios); triple-joint no tensor real (025) e
-      4096 seguem abertos por custo
-- [x] T002 `joint_code_usage_stats` (somente leitura, viés MM)
-- [x] T003 Testes de pares conhecidos/agregados/validação
-- [x] T004 Benchmark sintético 1024x1024 + relatório com ressalvas
-- [x] T005 Converge com números reais e leitura honesta
-- [ ] T006 Triple-joint no tensor real (024) e/ou escala 4096 —
-      aberto: custo de encode do pipeline completo
+- [x] T001 Spec/plan for the open item from the 023 converge (joint
+      entropy between stages); triple-joint on the real tensor (025) and
+      4096 remain open due to cost
+- [x] T002 `joint_code_usage_stats` (read-only, MM bias)
+- [x] T003 Tests for known pairs/aggregates/validation
+- [x] T004 Synthetic 1024x1024 benchmark + report with caveats
+- [x] T005 Converge with real numbers and an honest interpretation
+- [ ] T006 Triple-joint on the real tensor (024) and/or 4096 scale —
+      open: encode cost of the full pipeline

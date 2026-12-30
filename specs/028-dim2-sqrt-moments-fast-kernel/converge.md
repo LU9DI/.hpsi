@@ -1,44 +1,44 @@
 # Feature 028 — Converge (2026-12-12)
 
-Protocolo: Pythia-70m fixture canônico (166.029.852 B, SHA-256
-conferido, fora do Git), forward NumPy próprio, 512 tokens de
-avaliação, calibração em texto distinto (512 tokens), treino
-k-means++ sample 32768/10 it. bpw conta códigos+codebooks+escalas
-(INT: packed+escalas). Tempos nesta VM sob contenção variam
-(encode dim2-sqrt medido 25,8 s e 39,4 s em duas rodadas; INT4
-4,1–6,4 s); PPL/MSE/bpw são determinísticos e idênticos nas duas.
+Protocol: Pythia-70m canonical fixture (166.029.852 B, SHA-256
+checked, outside Git), in-house NumPy forward, 512 evaluation
+tokens, calibration on a distinct text (512 tokens), k-means++
+training sample 32768/10 it. bpw counts codes+codebooks+scales
+(INT: packed+scales). Times on this VM under contention vary
+(dim2-sqrt encode measured at 25,8 s and 39,4 s in two rounds; INT4
+4,1–6,4 s); PPL/MSE/bpw are deterministic and identical in both.
 
-## Modelo inteiro (`benchmarks/results/feature028.*`)
+## Whole model (`benchmarks/results/feature028.*`)
 
-| Variante | Escopo | PPL | bpw | Artefato MB | Encode s | MSE peso |
+| Variant | Scope | PPL | bpw | Artifact MB | Encode s | Weight MSE |
 |---|---|---:|---:|---:|---:|---:|
 | FP16 | — | 5,05 | — | — | — | — |
-| INT4 | lineares | 8,79 | 4,125 | 9,73 | 6,4 | 3,95e-05 |
-| dim 8, 4 est., momentos (027 refeito) | lineares | 12,45 | 4,292 | 10,13 | 228–234 | ~9e-04 |
-| dim 4, 2 est., momentos^0,5 | lineares | 6,74 | 4,167 | 9,83 | 137,6 | 8,03e-05 |
-| dim 2, 1 est., momentos | lineares | 6,99 | 4,135 | 9,76 | 39,3 | 1,74e-04 |
-| **dim 2, 1 est., momentos^0,5** | lineares | **6,60** | 4,135 | 9,76 | 39,4 | 5,00e-05 |
-| dim 2, momentos^0,5 | +embeddings | 8,96 | 4,128 | 36,32 | 81,8 | 2,91e-05 |
+| INT4 | linears | 8,79 | 4,125 | 9,73 | 6,4 | 3,95e-05 |
+| dim 8, 4 stages, moments (027 redone) | linears | 12,45 | 4,292 | 10,13 | 228–234 | ~9e-04 |
+| dim 4, 2 stages, moments^0,5 | linears | 6,74 | 4,167 | 9,83 | 137,6 | 8,03e-05 |
+| dim 2, 1 stage, moments | linears | 6,99 | 4,135 | 9,76 | 39,3 | 1,74e-04 |
+| **dim 2, 1 stage, moments^0,5** | linears | **6,60** | 4,135 | 9,76 | 39,4 | 5,00e-05 |
+| dim 2, moments^0,5 | +embeddings | 8,96 | 4,128 | 36,32 | 81,8 | 2,91e-05 |
 | INT4 (027) | +embeddings | 70,73 | 4,125 | 36,29 | 16,3 | — |
-| dim 8 escalado+calib (027) | +embeddings | 22,44 | 4,173 | 36,72 | 521,8 | — |
+| dim 8 scaled+calib (027) | +embeddings | 22,44 | 4,173 | 36,72 | 521,8 | — |
 
-O gap a 4 bits FECHOU e inverteu nas lineares: 6,60 contra 8,79 do
-INT4 (−25% PPL) com bpw 4,135 contra 4,125 (+0,25%). Causa: dim 2/1
-estágio aproxima melhor na mesma taxa e gasta menos codebook;
-momentos^0,5 soma 6,99 → 6,60. MSE de peso continua pior que INT4
-(5,00e-05 contra 3,95e-05): a distribuição do erro calibrado, não
-o MSE, decide a PPL. Ressalva: o dim 8 refeito deu 12,45 contra
-11,24 do 027 — a sequência RNG do k-means++ rápido mudou e há
-variância de seed relevante; a comparação dim2 vs INT4 tem margem
-grande, mas seed único em 512 tokens não é prova geral.
+The 4-bit gap CLOSED and inverted on the linears: 6,60 against INT4's
+8,79 (−25% PPL) with bpw 4,135 against 4,125 (+0,25%). Cause: dim 2/1
+stage approximates better at the same rate and spends less on the codebook;
+moments^0,5 adds 6,99 → 6,60. Weight MSE remains worse than INT4
+(5,00e-05 against 3,95e-05): the calibrated error distribution, not
+MSE, decides PPL. Caveat: the redone dim 8 gave 12,45 against
+027's 11,24 — the fast k-means++ RNG sequence changed and there is
+relevant seed variance; the dim2 vs INT4 comparison has a large
+margin, but a single seed on 512 tokens is not a general proof.
 
-## Encode e kernel
+## Encode and kernel
 
-Encode lineares: 271 s (027) → 25,8–39,4 s (dim2-sqrt), ainda
-~6× o INT4. Kernel híbrido (mediana ms, pico MB; cronometrado sem
-tracemalloc — o 027 cronometrava sob tracing e inflava o lookup):
+Linears encode: 271 s (027) → 25,8–39,4 s (dim2-sqrt), still
+~6× INT4. Hybrid kernel (median ms, peak MB; timed without
+tracemalloc — 027 timed under tracing and inflated the lookup):
 
-| Forma | batch | híbrido | INT4 | denso fp32 |
+| Shape | batch | hybrid | INT4 | dense fp32 |
 |---|---:|---:|---:|---:|
 | 512x2048 | 1 | 11,18 / 0,05 | 3,91 / 8,92 | 1,11 |
 | 512x2048 | 64 | 121,7 / 0,76 | 102,6 / 9,04 | 99,3 |
@@ -48,21 +48,21 @@ tracemalloc — o 027 cronometrava sob tracing e inflava o lookup):
 | 512x512 | 1 | 1,95 / 0,02 | 0,99 / 2,23 | 0,26 |
 | 512x512 | 64 | 15,3 / 0,50 | 18,5 / 2,36 | 17,2 |
 
-Batch 1 vence o INT4 em 2048x512/1536x512 e perde em
-512x2048 (2,9×) e 512x512 (2,0×), com pico 28–180× menor.
-Contra o denso fp32 segue 3–10× mais lento em batch 1: kernel
-nativo continua necessário para decode.
+Batch 1 beats INT4 at 2048x512/1536x512 and loses at
+512x2048 (2,9×) and 512x512 (2,0×), with a 28–180× smaller peak.
+Against dense fp32 it remains 3–10× slower at batch 1: a native
+kernel is still needed for decode.
 
-## Veredito
+## Verdict
 
-AC-001 cumprido: gap de PPL a 4 bits fechado/invertido neste
-protocolo, encode ~7–10× mais rápido que o 027, batch-1 misto.
-D-15 G0 NÃO aprovado: um modelo de 70M em 512 tokens, seed único,
-não prova rodar modelos pesados localmente com custo muito baixo;
-encode ainda ~6× INT4 e batch-1 atrás do denso. Próximos ataques:
-modelo maior, mais seeds/textos, joint refinement sobre dim 2,
-kernel nativo.
+AC-001 met: the 4-bit PPL gap closed/inverted under this
+protocol, encode ~7–10× faster than 027, mixed batch-1.
+D-15 G0 NOT approved: a 70M model on 512 tokens, single seed,
+does not prove running heavy models locally at very low cost;
+encode still ~6× INT4 and batch-1 behind dense. Next attacks:
+a larger model, more seeds/texts, joint refinement on dim 2,
+a native kernel.
 
-Suíte completa: 290 testes, 1 falha pré-existente
-(`test_adaptive_pair` benchmark smoke, colisão de numeração 018;
-reproduzida idêntica na base 027 sem as mudanças desta feature).
+Full suite: 290 tests, 1 pre-existing failure
+(`test_adaptive_pair` benchmark smoke, 018 numbering collision;
+reproduced identically on the 027 base without this feature's changes).

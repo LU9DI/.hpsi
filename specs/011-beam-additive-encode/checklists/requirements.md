@@ -1,8 +1,8 @@
 # Feature 011 — Requirements checklist
 
-- [x] Não depende de D1–D5 (Feature 007) nem da decisão de linhagem
-- [x] Não usa nem aproxima o fixture canônico D-15 G0
-- [x] Representação, taxa e bytes de artefato inalterados
-- [x] Custo de encoder divulgado na spec (FR-006)
-- [x] Guarda de distorção contra o caminho guloso (FR-003)
-- [x] Nenhum claim de tensor real; medição rotulada sintética
+- [x] Does not depend on D1–D5 (Feature 007) or on the lineage decision
+- [x] Does not use or approximate the canonical D-15 G0 fixture
+- [x] Representation, rate and artifact bytes unchanged
+- [x] Encoder cost disclosed in the spec (FR-006)
+- [x] Distortion guard against the greedy path (FR-003)
+- [x] No real-tensor claim; measurement labeled synthetic

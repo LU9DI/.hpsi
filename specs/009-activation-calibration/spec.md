@@ -1,57 +1,57 @@
 # Feature 009 — Activation-aware calibration (diagonal moments)
 
-Origem: inventário `docs/ideas-inventory-2026-12-11.md` ("Calibração
-ciente de ativações (momentos diagonais) ... na main dá para testar
-com ativações sintéticas correlacionadas; valor real exige ativações
-reais; exige spec própria e cuidado para não virar claim real").
-Esta spec é esse cuidado: tudo aqui é sintético, nenhum claim sobre
-modelo real, sem fixture G0, sem formato novo.
+Origin: inventory `docs/ideas-inventory-2026-12-11.md` ("Activation-aware
+calibration (diagonal moments) ... on main it can be tested
+with correlated synthetic activations; real value requires real
+activations; requires its own spec and care not to become a real claim").
+This spec is that care: everything here is synthetic, no claim about a
+real model, no G0 fixture, no new format.
 
-## Ideia
+## Idea
 
-O erro de saída de uma linha é `sum_j x_j * (w_j - ŵ_j)`; sob
-independência, sua variância esperada é `sum_j E[x_j^2] * e_j^2`.
-Treinar/codificar o VQ minimizando MSE de pesos puro trata toda
-coluna igual; ponderar a distorção pelos momentos diagonais
-`E[x_j^2]` estimados num split de calibração concentra a taxa nas
-colunas que as ativações realmente amplificam. Representação e taxa
-são as da Feature 004 (mesmos codes/codebook em bytes); só o
-treino/encode mudam. Momentos não vão para o artefato (são
-parâmetro de conversão; descritor é Feature 007/D1-D5).
+A row's output error is `sum_j x_j * (w_j - ŵ_j)`; under
+independence, its expected variance is `sum_j E[x_j^2] * e_j^2`.
+Training/encoding the VQ to minimize pure weight MSE treats every
+column equally; weighting the distortion by the diagonal moments
+`E[x_j^2]` estimated on a calibration split concentrates the rate on the
+columns the activations actually amplify. The representation and rate
+are those of Feature 004 (same codes/codebook in bytes); only
+training/encode change. Moments do not go into the artifact (they are a
+conversion parameter; the descriptor is Feature 007/D1-D5).
 
-## Requisitos
+## Requirements
 
-- FR-001: `diagonal_moments(x_cal)` retorna `mean(x^2, axis=0)`
-  normalizado para média 1 (invariante a escala global das
-  ativações), float64, validado (2-D, finito, não-vazio).
-- FR-002: `train_codebook_weighted(w, moments, ...)` é o Lloyd
-  determinístico da Feature 003 com atribuição e atualização de
-  centros ponderadas por coordenada: distância
-  `sum_j a_ij (x_ij - c_kj)^2`, centro
-  `sum_i a_ij x_ij / sum_i a_ij` sobre atribuídos, onde `a_i` são os
-  momentos das colunas do subvetor `i`. Cluster vazio: reseed
-  determinístico no ponto de maior distorção ponderada.
+- FR-001: `diagonal_moments(x_cal)` returns `mean(x^2, axis=0)`
+  normalized to mean 1 (invariant to the activations' global
+  scale), float64, validated (2-D, finite, non-empty).
+- FR-002: `train_codebook_weighted(w, moments, ...)` is the deterministic
+  Lloyd of Feature 003 with per-coordinate weighted assignment and center
+  updates: distance
+  `sum_j a_ij (x_ij - c_kj)^2`, center
+  `sum_i a_ij x_ij / sum_i a_ij` over assigned points, where `a_i` are the
+  moments of subvector `i`'s columns. Empty cluster: deterministic
+  reseed at the point of greatest weighted distortion.
 - FR-003: `encode_codebook_weighted(w, codebook16, moments, dim)`
-  atribui cada subvetor pelo mesmo critério ponderado.
-- FR-004: Momentos validados: 1-D, comprimento `n`, finitos,
-  `>= 0`, nem todos zero. Momento zero é permitido (coluna que a
-  calibração nunca ativa não recebe taxa).
-- FR-005: Protocolo de avaliação honesto: momentos só do split de
-  calibração; erro reportado em split held-out disjunto; MSE de
-  pesos pode piorar (é a troca) e deve ser reportado junto.
-- FR-006: Sem claim real: ativações sintéticas com escalas por
-  coluna heterogêneas; com ativações i.i.d. o ganho esperado é ~0.
+  assigns each subvector by the same weighted criterion.
+- FR-004: Moments validated: 1-D, length `n`, finite,
+  `>= 0`, not all zero. A zero moment is allowed (a column the
+  calibration never activates receives no rate).
+- FR-005: Honest evaluation protocol: moments only from the
+  calibration split; error reported on a disjoint held-out split; weight
+  MSE may worsen (that is the trade-off) and must be reported alongside.
+- FR-006: No real claim: synthetic activations with heterogeneous
+  per-column scales; with i.i.d. activations the expected gain is ~0.
 
-## Fora de escopo
+## Out of scope
 
-Hessiana completa/off-diagonal (GPTQ etc.), calibração em modelo
-real, persistir momentos no formato, Additive ponderado e joint ponderado (008 x 009) foram
-implementados como follow-ups na mesma rodada (ver converge).
+Full/off-diagonal Hessian (GPTQ etc.), calibration on a real
+model, persisting moments in the format; weighted Additive and weighted joint (008 x 009) were
+implemented as follow-ups in the same round (see converge).
 
-## Aceitação
+## Acceptance
 
-- AC-001: Em sintético com escalas heterogêneas, erro held-out do
-  ponderado < não ponderado na mesma taxa; MSE de pesos reportado.
-- AC-002: Momentos uniformes reproduzem aproximadamente o caminho
-  não ponderado; determinismo; validação de momentos.
-- AC-003: Suíte completa verde; nenhum artefato de benchmark tocado.
+- AC-001: On synthetic data with heterogeneous scales, the weighted
+  held-out error < unweighted at the same rate; weight MSE reported.
+- AC-002: Uniform moments approximately reproduce the unweighted
+  path; determinism; moment validation.
+- AC-003: Full suite green; no benchmark artifact touched.

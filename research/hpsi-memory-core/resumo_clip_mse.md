@@ -1,15 +1,15 @@
-# Clip otimo MSE por grupo16 no INT8 simetrico
+# Optimal MSE clip per group16 in symmetric INT8
 
-Veredito local/sintetico (sem gate): **KILL**
+Local/synthetic verdict (no gate): **KILL**
 
-Unica variavel vs baseline simetrico g16: por grupo, fracao f da grade fixa {0,70;0,75;0,80;0,85;0,90;0,95;1,00} do absmax que minimiza o MSE do grupo; escala=f*absmax/127 guardada em FP32 (fracao nao guardada), mesmos codigos/metadado/decode do baseline. Sem varredura alem da grade pre-fixada.
+Only variable vs the symmetric g16 baseline: per group, the fraction f of the fixed grid {0,70;0,75;0,80;0,85;0,90;0,95;1,00} of the absmax that minimizes the group's MSE; scale=f*absmax/127 stored in FP32 (fraction not stored), same codes/metadata/decode as the baseline. No sweep beyond the pre-fixed grid.
 
-Autoteste: MSE gaussiano clip 2.197e-05 vs baseline 2.197e-05, grupo zero ok -> passou.
+Self-test: Gaussian clip MSE 2.197e-05 vs baseline 2.197e-05, zero group ok -> passed.
 
-- 8x128: RMS 1.1159% (baseline 1.1159%, limite 1,00%); peso RMS 0.4698% (baseline 0.4698%); payload 1355792 B vs 1355792 B (1.000000x, limite 1,05x); fracoes [0.70:0.0%, 0.75:0.0%, 0.80:0.0%, 0.85:0.0%, 0.90:0.0%, 0.95:0.0%, 1.00:100.0%]; determinismo True, NaN/Inf 0/0 -> KILL.
-- 4x256: RMS 1.0742% (baseline 1.0742%, limite 1,00%); peso RMS 0.4692% (baseline 0.4692%); payload 2666512 B vs 2666512 B (1.000000x, limite 1,05x); fracoes [0.70:0.0%, 0.75:0.0%, 0.80:0.0%, 0.85:0.0%, 0.90:0.0%, 0.95:0.0%, 1.00:100.0%]; determinismo True, NaN/Inf 0/0 -> KILL.
-- 8x256: RMS 1.2219% (baseline 1.2219%, limite 1,00%); peso RMS 0.4691% (baseline 0.4691%); payload 5333008 B vs 5333008 B (1.000000x, limite 1,05x); fracoes [0.70:0.0%, 0.75:0.0%, 0.80:0.0%, 0.85:0.0%, 0.90:0.0%, 0.95:0.0%, 1.00:100.0%]; determinismo True, NaN/Inf 0/0 -> KILL.
+- 8x128: RMS 1.1159% (baseline 1.1159%, limit 1,00%); weight RMS 0.4698% (baseline 0.4698%); payload 1355792 B vs 1355792 B (1.000000x, limit 1,05x); fractions [0.70:0.0%, 0.75:0.0%, 0.80:0.0%, 0.85:0.0%, 0.90:0.0%, 0.95:0.0%, 1.00:100.0%]; determinism True, NaN/Inf 0/0 -> KILL.
+- 4x256: RMS 1.0742% (baseline 1.0742%, limit 1,00%); weight RMS 0.4692% (baseline 0.4692%); payload 2666512 B vs 2666512 B (1.000000x, limit 1,05x); fractions [0.70:0.0%, 0.75:0.0%, 0.80:0.0%, 0.85:0.0%, 0.90:0.0%, 0.95:0.0%, 1.00:100.0%]; determinism True, NaN/Inf 0/0 -> KILL.
+- 8x256: RMS 1.2219% (baseline 1.2219%, limit 1,00%); weight RMS 0.4691% (baseline 0.4691%); payload 5333008 B vs 5333008 B (1.000000x, limit 1,05x); fractions [0.70:0.0%, 0.75:0.0%, 0.80:0.0%, 0.85:0.0%, 0.90:0.0%, 0.95:0.0%, 1.00:100.0%]; determinism True, NaN/Inf 0/0 -> KILL.
 
-Leitura: f=1,00 venceu em 100% dos grupos nas 3 configs, logo a variante e identica ao baseline. A 8 bits o passo ja e absmax/127: clipar 5% gera erro (0,05*absmax)^2 so no elemento maximo, ~30x o MSE total de quantizacao do grupo (~16*(absmax/127)^2/12); clip MSE com grade grossa nao tem onde ganhar. Grade mais fina perto de 1,00 nao foi testada (fora do pre-registro).
+Reading: f=1,00 won in 100% of groups in the 3 configs, so the variant is identical to the baseline. At 8 bits the step is already absmax/127: clipping 5% generates error (0,05*absmax)^2 on the maximum element alone, ~30x the group's total quantization MSE (~16*(absmax/127)^2/12); MSE clip with a coarse grid has nowhere to win. A finer grid near 1,00 was not tested (outside the preregistration).
 
-Formula/contagem completas no pre-registro de `resultado_clip_mse.json` e no docstring de `benchmark_clip_mse.py`.
+Full formula/count in the preregistration of `resultado_clip_mse.json` and in the docstring of `benchmark_clip_mse.py`.

@@ -1,7 +1,7 @@
 # Feature 059 — error_metrics tiny reference
 
-Escalar y e ref pelo pico conjunto underflowava uma referência
-minúscula não-zero (1e-320) ao lado de y enorme (1e308) para zero
-exato, levantando "zero reference" para métrica definida. Cosine
-agora escala cada vetor pelo próprio pico e relative_l2 pelo pico
-da referência. G0 segue não aprovado.
+Scaling y and ref by the joint peak underflowed a tiny
+non-zero reference (1e-320) next to a huge y (1e308) to exact
+zero, raising "zero reference" for a defined metric. Cosine
+now scales each vector by its own peak and relative_l2 by the
+reference peak. G0 remains not approved.

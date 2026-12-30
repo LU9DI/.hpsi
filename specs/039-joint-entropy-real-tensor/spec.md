@@ -1,16 +1,16 @@
-# Feature 039 — entropia conjunta no tensor real canônico
-Origem: item aberto do converge da 026 ("valor em tensor real segue
-não medido"); 023/026 sintéticos, 024 mediu só marginal no real.
-Feature 034 (calibração) e frentes 037/038 paralelas — sem tocar.
-## Escopo
-- `benchmarks/feature039.py`: fixture canônica D-15 verificada
-  (tamanho+SHA-256), tensor 512x2048 da 024, mesmo protocolo de
-  encode (amostra 32768x10, k-means++, beam 8), 2/4 estágios.
-- `joint_code_usage_stats` (026) + baseline embaralhado determinístico;
-  ganho crível = MI plug-in − MI embaralhado. Diagnóstico somente
-  leitura: sem formato/taxa/kernel novos, sem custo/deps.
+# Feature 039 — Joint entropy on the canonical real tensor
+Origin: open item from the 026 converge ("value on a real tensor remains
+unmeasured"); 023/026 synthetic, 024 measured only the marginal on real data.
+Feature 034 (calibration) and parallel 037/038 fronts — untouched.
+## Scope
+- `benchmarks/feature039.py`: verified canonical D-15 fixture
+  (size+SHA-256), 024 512x2048 tensor, same encode protocol
+  (sample 32768x10, k-means++, beam 8), 2/4 stages.
+- `joint_code_usage_stats` (026) + deterministic shuffled baseline;
+  credible gain = plug-in MI − shuffled MI. Read-only diagnosis:
+  no new format/rate/kernel, no cost/deps.
 ## AC
-- AC-001 MSE idêntico ao da 024 (protocolo determinístico).
-- AC-002 ganho conjunto reportado com viés (shuffle/MM), honesto;
-  se pequeno, declarar que não paga formato sozinho.
-- G0 NÃO aprovado por esta feature.
+- AC-001 MSE identical to 024 (deterministic protocol).
+- AC-002 joint gain reported with bias (shuffle/MM), honestly;
+  if small, declare that it does not pay for a format on its own.
+- G0 NOT approved by this feature.

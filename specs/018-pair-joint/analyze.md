@@ -1,28 +1,28 @@
 # Feature 018 — Analyze
 
-- Constituição: computação direta inalterada (1/2 — só o encoder
-  muda); medição rotulada sintética em pasta separada (3); erro
-  declarado e guardado contra a entrada (4); referência CPU testada
-  antes de otimização (5); entrada validada com tetos antes de
-  refinar (6); nenhum formato novo (7).
-- Não duplica: 008 reajusta mas re-codifica gulosamente (guarda
-  devolve a entrada a partir de beam+par em 2 estágios, medido);
-  012 alterna beam↔centros (códigos do beam); 013 reotimiza códigos
-  com centros congelados; 016 alterna triplo↔centros só com ≥3
-  estágios. Nenhum reajusta centros para códigos refinados pelo par
-  em 1–2 estágios; protótipo 512x512/2 estágios: só-reajuste
-  −0,72% e rodada completa −0,89% relativos sobre beam-joint+par.
-- Alternativas no mesmo ponto: joint 008 (entrada inalterada em 2
-  estágios; em 1 estágio empata a rodada, −1,58% sobre beam+par em
-  512x512 — registrado no benchmark como variante); passe extra de
-  beam-joint+par (composição do chamador, não duplicada).
-- Risco principal: leitura do ganho como capacidade real. Pesos
-  i.i.d. sintéticos não são tensor real; G0 segue bloqueando essa
-  pergunta. Segundo risco: centros reajustados sobreajustam os
-  códigos do próprio `w` — é o critério declarado (MSE de pesos /
-  distorção ponderada), guardado e medido, sem claim held-out além
-  do reportado no benchmark. Em 1 estágio o ganho sobre beam-joint
-  é pequeno (−0,29% protótipo); o valor principal é 2 estágios.
-- Seguem adiadas: shortlist adaptativa além da 017 mergeada,
-  4-opt, beam-joint por restart, lookup por linhas (linhagem),
-  escalas quantizadas, integridade/descritor (D1–D5).
+- Constitution: direct computation unchanged (1/2 — only the encoder
+  changes); labeled synthetic measurement in a separate folder (3); declared
+  error guarded against the input (4); CPU reference tested
+  before optimization (5); input validated with ceilings before
+  refining (6); no new format (7).
+- Does not duplicate: 008 refits but re-encodes greedily (the guard
+  returns the input from beam+pair at 2 stages, measured);
+  012 alternates beam↔centers (beam codes); 013 re-optimizes codes
+  with frozen centers; 016 alternates triple↔centers only with ≥3
+  stages. None refits centers for pair-refined codes
+  at 1–2 stages; 512x512/2-stage prototype: refit-only
+  −0,72% and full round −0,89% relative over beam-joint+pair.
+- Alternatives at the same point: joint 008 (input unchanged at 2
+  stages; at 1 stage it ties the round, −1,58% over beam+pair at
+  512x512 — recorded in the benchmark as a variant); extra
+  beam-joint+pair pass (caller composition, not duplicated).
+- Main risk: reading the gain as real capability. Synthetic
+  i.i.d. weights are not a real tensor; G0 keeps blocking that
+  question. Second risk: refitted centers overfit the codes of
+  `w` itself — that is the declared criterion (weight MSE /
+  weighted distortion), guarded and measured, with no held-out claim beyond
+  what the benchmark reports. At 1 stage the gain over beam-joint
+  is small (−0,29% prototype); the main value is at 2 stages.
+- Still deferred: adaptive shortlist beyond the merged 017,
+  4-opt, beam-joint per restart, row-wise lookup (lineage),
+  quantized scales, integrity/descriptor (D1–D5).

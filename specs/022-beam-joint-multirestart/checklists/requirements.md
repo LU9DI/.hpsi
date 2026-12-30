@@ -1,8 +1,8 @@
-# Feature 022 — Checklist de requisitos
+# Feature 022 — Requirements checklist
 
-- [x] Sem fixture sintético como substituto do gate D-15 G0
-- [x] Sem mudança de formato/taxa/kernel; default bit a bit (021)
-- [x] Guarda explícita (vs 1 restart, mesma config) e não-guarda
-      divulgada (vs resultado final joint0 com par; seleção gulosa)
-- [x] Custo de encoder divulgado; determinismo por seed
-- [x] Benchmark sintético rotulado, mesma taxa, sem claim real
+- [x] No synthetic fixture as a substitute for the D-15 G0 gate
+- [x] No format/rate/kernel change; bit-for-bit default (021)
+- [x] Explicit guard (vs 1 restart, same config) and disclosed
+      non-guard (vs final joint0 result with pair; greedy selection)
+- [x] Encoder cost disclosed; determinism by seed
+- [x] Synthetic benchmark labeled, same rate, no real claim

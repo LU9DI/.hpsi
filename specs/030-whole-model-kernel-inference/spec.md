@@ -1,54 +1,54 @@
-# Feature 030 — inferência inteira pelo kernel comprimido (Pythia-410m)
+# Feature 030 — whole-model inference through the compressed kernel (Pythia-410m)
 
-Origem: Feature 029 mediu PPL (via decode denso das lineares) e
-kernel isolado batch-1; D-15 G0 segue NÃO aprovado. Gargalo
-decisivo viável sem custo: inferência do modelo inteiro pelo
-kernel comprimido, sem decode denso, com tokens/s e pico de RSS
-vs INT4 e denso.
+Origin: Feature 029 measured PPL (via dense decode of the linears) and
+an isolated batch-1 kernel; D-15 G0 remains NOT approved. Decisive
+bottleneck feasible at no cost: whole-model inference through the
+compressed kernel, without dense decode, with tokens/s and peak RSS
+vs INT4 and dense.
 
-## Escopo
+## Scope
 
-- Mesmo modelo/protocolo da 029 (pythia-410m-deduped fora do Git,
-  calibração 512, lineares de todas as camadas, dim2/1 estágio
-  momentos^0,5 vs INT4 grupo 128; embeddings/norms/bias/head
-  intactos em FP32 convertido do FP16, igual nas 3 variantes).
-- Encode uma vez para artefato fora do Git (códigos+codebooks+
-  escalas; packed+escalas no INT4); processo de inferência nunca
-  materializa linear densa comprimida (loader por mmap só copia
-  tensores não-lineares; variante densa carrega tudo em FP32).
-- Inferência por variante em subprocesso separado (RSS limpo):
-  decode autoregressivo greedy batch-1 com KV cache (prompt de
-  16 tokens do texto de avaliação, 32 tokens gerados, warmup
-  fora da medição) e prefill de 128 tokens (forward único,
-  PPL-128 registrada). Tokens/s, ms/token, pico RSS
-  (`ru_maxrss`), bytes residentes contabilizados.
-- Correção: logits do forward pelo kernel vs forward com decode
-  denso das mesmas reps (smoke sintético + PPL-128 real
-  comparável entre variantes); KV-cache vs forward completo no
-  smoke; tokens greedy registrados por variante.
-- Se o kernel batch-1 for o gargalo, otimizar o caminho lookup
-  (vetorização com chunk limitado, sem materializar m×n) com
-  testes de equivalência, medindo antes/depois no modelo inteiro.
-- Sem custo, nada deletado, modelos/artefatos fora do Git, sem
-  push/PR/merge/release nesta rodada. Resultado local.
+- Same model/protocol as 029 (pythia-410m-deduped outside Git,
+  calibration 512, linears of every layer, dim2/1 stage
+  moments^0,5 vs INT4 group 128; embeddings/norms/bias/head
+  intact in FP32 converted from FP16, the same in the 3 variants).
+- Encode once to an artifact outside Git (codes+codebooks+
+  scales; packed+scales in INT4); the inference process never
+  materializes a compressed dense linear (mmap loader only copies
+  non-linear tensors; the dense variant loads everything in FP32).
+- Inference per variant in a separate subprocess (clean RSS):
+  greedy autoregressive batch-1 decode with KV cache (16-token
+  prompt from the evaluation text, 32 tokens generated, warmup
+  outside the measurement) and 128-token prefill (single forward,
+  PPL-128 recorded). Tokens/s, ms/token, peak RSS
+  (`ru_maxrss`), accounted resident bytes.
+- Correctness: logits from the kernel forward vs forward with dense
+  decode of the same reps (synthetic smoke + real PPL-128
+  comparable across variants); KV-cache vs full forward in the
+  smoke; greedy tokens recorded per variant.
+- If the batch-1 kernel is the bottleneck, optimize the lookup
+  path (vectorization with bounded chunking, without materializing m×n) with
+  equivalence tests, measuring before/after on the whole model.
+- No cost, nothing deleted, models/artifacts outside Git, no
+  push/PR/merge/release in this round. Local result.
 
-## Requisitos
+## Requirements
 
-- FR-001: nenhuma linear comprimida é decodificada densa no
-  processo de inferência (dispatch só via kernel; stats do
-  kernel dim2 com `dense_weight_bytes_materialized == 0`).
-- FR-002: tokens/s de decode e prefill + pico RSS por variante,
-  subprocesso isolado, método e limites declarados (CPU/numpy,
-  head denso FP32 nas 3 variantes — não é FP16 puro).
-- FR-003: smoke sintético sem modelo real (CI/testes) cobrindo
-  kernel-forward vs decode-forward e KV-cache vs completo.
-- FR-004: otimização de kernel, se feita, preserva equivalência
-  numérica (tolerância fp32) e bound de memória por chunk
-  registrado em stats; testes existentes seguem verdes.
+- FR-001: no compressed linear is decoded dense in the
+  inference process (dispatch only via kernel; dim2 kernel
+  stats with `dense_weight_bytes_materialized == 0`).
+- FR-002: decode and prefill tokens/s + peak RSS per variant,
+  isolated subprocess, method and limits declared (CPU/numpy,
+  dense FP32 head in the 3 variants — not pure FP16).
+- FR-003: synthetic smoke without a real model (CI/tests) covering
+  kernel-forward vs decode-forward and KV-cache vs full.
+- FR-004: kernel optimization, if done, preserves numerical
+  equivalence (fp32 tolerance) and the per-chunk memory bound
+  recorded in stats; existing tests remain green.
 
-## Critério de aceitação
+## Acceptance criterion
 
-- AC-001: números reais do modelo inteiro registrados mesmo se
-  dim2 perder em velocidade; veredito honesto sobre G0 (410M em
-  CPU/numpy não prova modelo pesado; velocidade/RSS aqui são
-  evidência do caminho, não aprovação).
+- AC-001: real whole-model numbers recorded even if
+  dim2 loses on speed; honest verdict on G0 (410M on
+  CPU/numpy does not prove a heavy model; speed/RSS here are
+  evidence for the path, not approval).

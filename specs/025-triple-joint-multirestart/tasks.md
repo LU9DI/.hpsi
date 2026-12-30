@@ -1,17 +1,17 @@
 # Feature 025 — Tasks
 
-- [x] T001 Spec/plan do item aberto do converge da 022
-      (sem PR/issue aberto duplicado; nasceu 023, renumerada
-      025 após 023 entropia/PR #22 e 024 fixture/PR #23)
-- [x] T002 `triple_joint_passes`/`triple_shortlist` em
-      `train_additive_multirestart` (plain e ponderado, validação,
-      custo divulgado)
-- [x] T003 Testes de compatibilidade/guarda/determinismo/validação
+- [x] T001 Spec/plan from the open item in the 022 converge
+      (no duplicate open PR/issue; born 023, renumbered
+      025 after 023 entropy/PR #22 and 024 fixture/PR #23)
+- [x] T002 `triple_joint_passes`/`triple_shortlist` in
+      `train_additive_multirestart` (plain and weighted, validation,
+      disclosed cost)
+- [x] T003 Compatibility/guard/determinism/validation tests
       (8/8 OK)
-- [x] T004 Benchmark sintético 512x512 + relatório com ressalvas
+- [x] T004 Synthetic 512x512 benchmark + report with caveats
       (`benchmarks/results/feature025.md`: −1,97%/−3,13% MSE
-      em 3/4 estágios, mesma taxa)
-- [x] T005 Converge com números reais e leitura honesta
-- [ ] T006 Rate-distortion em escala 4096 e/ou tensor real —
-      aberto: custo de encode; tensor real agora acessível via
-      Feature 024 (G0 segue não aprovado), medir triple-joint nele
+      at 3/4 stages, same rate)
+- [x] T005 Converge with real numbers and an honest reading
+- [ ] T006 Rate-distortion at 4096 scale and/or real tensor —
+      open: encode cost; real tensor now accessible via
+      Feature 024 (G0 remains not approved), measure triple-joint on it

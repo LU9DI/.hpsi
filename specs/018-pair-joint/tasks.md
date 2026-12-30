@@ -1,17 +1,17 @@
 # Feature 018 — Tasks
 
-- [x] T001 Protótipos medidos 256/512 sintético: par→reajuste→par
-      −0,89% relativo sobre beam-joint+par (512x512, 2 estágios);
-      joint 008 devolve a entrada; 1 estágio −0,29% — números na
+- [x] T001 Measured synthetic 256/512 prototypes: pair→refit→pair
+      −0,89% relative over beam-joint+pair (512x512, 2 stages);
+      joint 008 returns the input; 1 stage −0,29% — numbers in the
       spec/analyze
-- [x] T002 Spec/plan a partir do item aberto do converge da 016
-- [x] T003 `refine_additive_pair_joint` no codec (guarda FR-002,
-      momentos 009, candidato só-reajuste avaliado, 1 estágio via
-      re-codificação exata)
-- [x] T004 Testes de guarda/taxa/determinismo/validação
-- [x] T005 Benchmark sintético + relatório com ressalvas
-- [x] T006 Converge com números reais e leitura honesta
-- [x] T007a Escala 4096 sintética registrada (benchmark rodou no
-      tamanho padrão 4096; ganho 2 estágios −0,31% vs beam-joint+par)
-- [ ] T007b Rate-distortion em tensor real — bloqueado: fixture
-      D-15 G0 indisponível
+- [x] T002 Spec/plan from the open item in the 016 converge
+- [x] T003 `refine_additive_pair_joint` in the codec (FR-002 guard,
+      moments 009, refit-only candidate evaluated, 1 stage via
+      exact recoding)
+- [x] T004 Guard/rate/determinism/validation tests
+- [x] T005 Synthetic benchmark + report with caveats
+- [x] T006 Converge with real numbers and honest reading
+- [x] T007a Synthetic 4096 scale recorded (benchmark ran at the
+      default 4096 size; 2-stage gain −0,31% vs beam-joint+pair)
+- [ ] T007b Rate-distortion on a real tensor — blocked: D-15 G0
+      fixture unavailable

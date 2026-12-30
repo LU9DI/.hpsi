@@ -1,68 +1,68 @@
-# Feature 016 — Alternância triplo↔centros (triple-joint)
+# Feature 016 — Triple↔centers alternation (triple-joint)
 
-Origem: lacuna entre as Features 012 e 015. O beam-joint (012)
-reajusta centros para códigos do beam e re-codifica; o triplo (015)
-reotimiza códigos sobre centros congelados. Nenhuma função reajusta
-os centros para os códigos já refinados por par/triplo — os centros
-seguem os do treino guloso/beam-joint, embora os códigos tenham
-mudado. Protótipo 512x512 sintético, 4 estágios, sobre o melhor
-pipeline existente (beam-joint 2 passes + par + triplo8,
-MSE 1,398141e-5): só o reajuste de centros para esses códigos cai
-para 1,373046e-5 (−1,79% relativo, ~0,1 s); triplo→reajuste→triplo
-chega a 1,372360e-5 (−1,85%). Alternativas medidas no mesmo ponto:
-triplo shortlist 12 ganha só −0,22% relativo; um passe extra de
-beam-joint+par+triplo ganha mais (−2,30% relativo) a ~2x o tempo da
-rodada triplo-joint — composição do chamador, não duplicada aqui.
-Shortlist adaptativa e 4-opt, itens abertos do converge 015, foram
-prototipados e não escolhidos: adaptativa 25%@12+75%@4 ≈ triplo12
-fixo em ganho e tempo (−0,62% vs −0,64% sobre beam+par); 4-opt
-shortlist 4/5 ganhou −0,04%/−0,09% sobre beam+par, muito abaixo do
-triplo8 (−0,38%). Sem fixture real (D-15 G0 continua bloqueado;
-nenhum fixture sintético substitui esse gate), sem mudança de
-formato, sem decisão D1–D5 (Feature 007 intocada) e sem decisão de
-linhagem: mesma `AdditiveRepresentation`, mesmos stages/K/dim e
-bytes; kernels não mudam. Centros mudam de valor (fp16, mesmo
-shape/bytes) — é o ponto da feature.
+Origin: the gap between Features 012 and 015. Beam-joint (012)
+refits centers for beam codes and re-encodes; the triple (015)
+re-optimizes codes over frozen centers. No function refits
+the centers for codes already refined by pair/triple — the centers
+remain those from greedy/beam-joint training, even though the codes have
+changed. Synthetic 512x512 prototype, 4 stages, over the best
+existing pipeline (beam-joint 2 passes + pair + triple8,
+MSE 1,398141e-5): refitting the centers for those codes alone falls
+to 1,373046e-5 (−1,79% relative, ~0,1 s); triple→refit→triple
+reaches 1,372360e-5 (−1,85%). Alternatives measured at the same point:
+triple shortlist 12 gains only −0,22% relative; an extra
+beam-joint+pair+triple pass gains more (−2,30% relative) at ~2x the
+triple-joint round's time — a caller composition, not duplicated here.
+Adaptive shortlist and 4-opt, open items from the 015 converge, were
+prototyped and not chosen: adaptive 25%@12+75%@4 ≈ fixed triple12
+in gain and time (−0,62% vs −0,64% over beam+pair); 4-opt
+shortlist 4/5 gained −0,04%/−0,09% over beam+pair, far below
+triple8 (−0,38%). No real fixture (D-15 G0 remains blocked;
+no synthetic fixture replaces that gate), no format
+change, no D1–D5 decision (Feature 007 untouched), and no lineage
+decision: same `AdditiveRepresentation`, same stages/K/dim and
+bytes; kernels do not change. Center values change (fp16, same
+shape/bytes) — that is the point of the feature.
 
-## Requisitos
+## Requirements
 
 - FR-001: `refine_additive_triple_joint(w, rep, passes=1,
-  shortlist=8, moments=None)` executa, por passe: refinamento
-  triplo (015) sobre o incumbente; reajuste sequencial de centros
-  para os códigos resultantes (`_refit_additive_centers`, 012,
-  média ponderada com `moments`, 009); novo refinamento triplo
-  sobre os centros reajustados. O candidato intermediário
-  só-reajuste (códigos do primeiro triplo, centros novos) também é
-  avaliado — o protótipo mostrou que ele captura quase todo o
-  ganho.
-- FR-002 (guarda): passe só é aceito se o melhor candidato medido
-  (MSE de pesos, ou distorção ponderada com `moments`) for
-  estritamente menor que o incumbente; senão para e devolve o
-  incumbente. Resultado nunca pior que a entrada; passes extras
-  nunca prejudicam. Default `passes=1`: a segunda rodada medida
-  ganhou só −0,10% relativo (saturação).
-- FR-003: Taxa inalterada (mesmos shapes/bytes de codes/codebooks);
-  kernels 003/005 consomem sem mudança.
-- FR-004: Determinístico (sem RNG). Validação completa antes de
-  refinar (padrão do codec): `passes >= 1`, `shortlist` em
-  `1..MAX_CODEBOOK_K`, shape de `rep` == `w`, `moments` válido.
-  `stages < 3` devolve `rep` inalterado (sem trinca, sem
-  alternância; reajuste puro para 1–2 estágios fica fora de escopo).
-- FR-005 (custo divulgado): encoder-only. Por passe, 2x o custo do
-  triplo (015) mais um reajuste `O(stages * m * n)` com cópias
-  densas fp32 (disciplina 008/012/013/015).
-- FR-006: Medição honesta: benchmark sintético rotulado em
-  `benchmarks/feature016.py`, mesma taxa, escada beam+par →
-  beam-joint+par+triplo (melhor composição existente) →
-  +triple-joint 1 e 2 passes, e alternativa triplo12 sobre o mesmo
-  ponto, 3 e 4 estágios. Nenhum claim de tensor real.
+  shortlist=8, moments=None)` runs, per pass: triple
+  refinement (015) over the incumbent; sequential center refit
+  for the resulting codes (`_refit_additive_centers`, 012,
+  weighted mean with `moments`, 009); a new triple refinement
+  over the refitted centers. The intermediate refit-only candidate
+  (codes from the first triple, new centers) is also
+  evaluated — the prototype showed it captures almost all the
+  gain.
+- FR-002 (guard): a pass is accepted only if the best measured candidate
+  (weight MSE, or weighted distortion with `moments`) is
+  strictly smaller than the incumbent; otherwise it stops and returns the
+  incumbent. The result is never worse than the input; extra passes
+  never hurt. Default `passes=1`: the second measured round
+  gained only −0,10% relative (saturation).
+- FR-003: Rate unchanged (same codes/codebooks shapes/bytes);
+  kernels 003/005 consume it without change.
+- FR-004: Deterministic (no RNG). Full validation before
+  refining (codec pattern): `passes >= 1`, `shortlist` in
+  `1..MAX_CODEBOOK_K`, `rep` shape == `w`, `moments` valid.
+  `stages < 3` returns `rep` unchanged (no triple, no
+  alternation; a pure refit for 1–2 stages is out of scope).
+- FR-005 (disclosed cost): encoder-only. Per pass, 2x the triple's
+  cost (015) plus a refit `O(stages * m * n)` with dense fp32
+  copies (008/012/013/015 discipline).
+- FR-006: Honest measurement: labeled synthetic benchmark in
+  `benchmarks/feature016.py`, same rate, ladder beam+pair →
+  beam-joint+pair+triple (best existing composition) →
+  +triple-joint 1 and 2 passes, and the triple12 alternative at the same
+  point, 3 and 4 stages. No real-tensor claim.
 
-## Clarificações
+## Clarifications
 
-- Não re-codifica com beam (012 segue ortogonal e compõe antes ou
-  depois; o passe extra de beam-joint medido ganha mais a ~2x o
-  tempo — decisão de custo do chamador).
-- Não treina codebooks novos nem muda K/dim/stages; reajusta só os
-  valores dos centros para os códigos refinados.
-- Shortlist adaptativa e 4-opt seguem adiados com evidência nova
-  (protótipos acima); beam-joint por restart segue aberto.
+- It does not re-encode with beam (012 remains orthogonal and composes before or
+  after; the measured extra beam-joint pass gains more at ~2x the
+  time — the caller's cost decision).
+- It does not train new codebooks or change K/dim/stages; it refits only the
+  center values for the refined codes.
+- Adaptive shortlist and 4-opt remain deferred with new evidence
+  (prototypes above); beam-joint per restart remains open.

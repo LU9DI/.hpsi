@@ -1,13 +1,13 @@
-# Feature 068 — evidência G0 TTFT/prefill (analítico)
+# Feature 068 — G0 TTFT/prefill evidence (analytical)
 
-Origem: D-15 G0 não aprovado; 062 mediu prefill batch16 2,28 s
-(só lineares) e 064 decode com head 1,40 s/tok. Falta o tempo até
-o primeiro token por tamanho de prompt: TTFT ≈ prefill(prompt) +
-decode(1), com prefill linear extrapolado de batch16 (atenção
-quadrática ignorada, logo piso otimista). Analítico NÃO aprova G0.
+Origin: D-15 G0 not approved; 062 measured batch16 prefill at 2,28 s
+(linears only) and 064 decode with head at 1,40 s/tok. Missing is the time to
+the first token by prompt size: TTFT ≈ prefill(prompt) +
+decode(1), with linear prefill extrapolated from batch16 (quadratic
+attention ignored, hence an optimistic floor). Analytical does NOT approve G0.
 
 ## AC
-- AC-001 TTFT(prompt) = prompt/16 × prefill16 + decode1, tabela
+- AC-001 TTFT(prompt) = prompt/16 × prefill16 + decode1, table
   16..8192 tokens.
-- AC-002 resultados em benchmarks/results/feature068.{json,md},
-  G0 NÃO aprovado explícito.
+- AC-002 results in benchmarks/results/feature068.{json,md},
+  explicit G0 NOT approved.

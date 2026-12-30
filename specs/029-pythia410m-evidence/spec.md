@@ -1,45 +1,45 @@
-# Feature 029 — evidência em modelo maior: Pythia-410m-deduped
+# Feature 029 — evidence on a larger model: Pythia-410m-deduped
 
-Origem: Feature 028 (Pythia-70m) fechou o gap a ~4 bits
-(dim2/1 estágio momentos^0,5 PPL 6,60 vs INT4 8,79 a 4,135 bpw),
-mas D-15 G0 segue NÃO aprovado sem evidência em modelo maior.
+Origin: Feature 028 (Pythia-70m) closed the gap at ~4 bits
+(dim2/1 stage moments^0.5 PPL 6.60 vs INT4 8.79 at 4.135 bpw),
+but D-15 G0 remains NOT approved without evidence on a larger model.
 
-## Escopo
+## Scope
 
-- Modelo gratuito maior, fora do Git: `EleutherAI/pythia-410m-deduped`
-  (licença Apache-2.0 segundo a API do Hugging Face), safetensors
-  FP16, tamanho e SHA-256 conferidos e registrados no resultado.
-- Mesmo protocolo da 028: calibração 512 tokens e avaliação 512
-  tokens em textos distintos (os mesmos da 027/028), lineares de
-  todas as camadas quantizadas, embeddings/norms/bias intactos,
+- Larger free model, outside Git: `EleutherAI/pythia-410m-deduped`
+  (Apache-2.0 license according to the Hugging Face API), FP16
+  safetensors, size and SHA-256 checked and recorded in the result.
+- Same protocol as 028: calibration 512 tokens and evaluation 512
+  tokens on distinct texts (the same ones from 027/028), linears of
+  all layers quantized, embeddings/norms/bias intact,
   sample_size 32768, iterations 10, group 128, k-means++.
-- Variantes: FP16 (referência), INT4 grupo 128, dim2/1 estágio
-  momentos^0,5. bpw real = artefato (códigos+codebooks+escalas;
-  packed+escalas no INT) × 8 / pesos quantizados. Também o total
-  do modelo com lineares comprimidos e o resto em FP16.
-- Forward GPT-NeoX generalizado por `config.json` (hidden, camadas,
-  heads, rotary_pct, residual paralelo), validado por smoke
-  sintético e pela PPL FP16 plausível; sem depender de torch.
-- Kernel batch-1 (e batch 64 numa forma) nas formas reais do 410m
-  — (3072,1024), (1024,1024), (4096,1024), (1024,4096) — híbrido
-  dim2 vs INT4 vs FP32 denso, cronometrado sem tracemalloc, pico
-  medido à parte (mesmo método da 028, pesos sintéticos semeados).
-- Pico de RSS do processo registrado. Sem mudança de formato/
-  codec, sem custo, nada deletado, sem push/PR/merge nesta rodada.
+- Variants: FP16 (reference), INT4 group 128, dim2/1 stage
+  moments^0.5. Real bpw = artifact (codes+codebooks+scales;
+  packed+scales in INT) × 8 / quantized weights. Also the model total
+  with compressed linears and the rest in FP16.
+- GPT-NeoX forward generalized by `config.json` (hidden, layers,
+  heads, rotary_pct, parallel residual), validated by synthetic
+  smoke and by plausible FP16 PPL; without depending on torch.
+- Batch-1 kernel (and batch 64 in one shape) in the real 410m shapes
+  — (3072,1024), (1024,1024), (4096,1024), (1024,4096) — hybrid
+  dim2 vs INT4 vs dense FP32, timed without tracemalloc, peak
+  measured separately (same method as 028, seeded synthetic weights).
+- Process RSS peak recorded. No format/codec change, no cost, nothing
+  deleted, no push/PR/merge in this round.
 
-## Requisitos
+## Requirements
 
-- FR-001: loader safetensors genérico registra tamanho/SHA-256 e
-  rejeita arquivo divergente do esperado quando informado.
-- FR-002: forward generalizado confere com o da 027 no config do
-  70m (smoke sintético com a mesma forma) e roda no config do 410m.
-- FR-003: benchmark registra PPL/NLL, bpw real, artefato, encode s,
-  MSE de peso, kernel batch-1/64 com pico, e RSS máximo.
-- FR-004: smoke sintético sem modelo real (CI/testes).
+- FR-001: generic safetensors loader records size/SHA-256 and
+  rejects a file diverging from the expected one when informed.
+- FR-002: generalized forward checks against the 027 one on the 70m
+  config (synthetic smoke with the same shape) and runs on the 410m config.
+- FR-003: benchmark records PPL/NLL, real bpw, artifact, encode s,
+  weight MSE, batch-1/64 kernel with peak, and maximum RSS.
+- FR-004: synthetic smoke without a real model (CI/tests).
 
-## Critério de aceitação
+## Acceptance criterion
 
-- AC-001: números do 410m registrados mesmo se dim2 ficar atrás do
-  INT4. G0 só muda com evidência de modelo pesado local com custo
-  muito baixo — 410M/512 tokens ainda é evidência intermediária,
-  não prova de modelo pesado; o veredito deve dizer isso.
+- AC-001: 410m numbers recorded even if dim2 falls behind
+  INT4. G0 only changes with evidence of a heavy local model at very
+  low cost — 410M/512 tokens is still intermediate evidence,
+  not proof of a heavy model; the verdict must say so.

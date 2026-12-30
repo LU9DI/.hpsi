@@ -1,84 +1,84 @@
-# D-15 G0 — decisão delegada (2026-12-11): NÃO APROVADO
+# D-15 G0 — delegated decision (2026-12-11): NOT APPROVED
 
-Decisão delegada pelo usuário em 2026-12-11: "Se o teste passou nos
-resultados você aprova, caso contrário não, mas tem realmente
-funcionar, afinal o hpsi é para que possamos rodar modelos pesados
-localmente a um custo de gpu e memória muito baixo."
-Avaliação rigorosa executada nesta data. **Resultado: G0 não
-aprovado** — critério documentado sem evidência e objetivo real
-(velocidade/qualidade de modelo) não demonstrado. Nada foi
-deletado; modelo fora do Git; sem release/visibilidade/force-push.
+Decision delegated by the user on 2026-12-11: "If the test passed in
+the results you approve it, otherwise not, but it really has to
+work, after all HPSI is so we can run heavy models
+locally at a very low GPU and memory cost." (translated)
+A rigorous evaluation was carried out on this date. **Result: G0 not
+approved** — a documented criterion without evidence and the real goal
+(model speed/quality) not demonstrated. Nothing was
+deleted; model outside Git; no release/visibility/force-push.
 
-## 1. Fixture reconfirmado (passou)
+## 1. Fixture reconfirmed (passed)
 
-Download novo de `EleutherAI/pythia-70m-deduped` @
-`e93a9faa9c77e5d09219f6c868bfc7a1bd65593c`, verificado antes do uso:
-**166.029.852 bytes exatos** e SHA-256
+Fresh download of `EleutherAI/pythia-70m-deduped` @
+`e93a9faa9c77e5d09219f6c868bfc7a1bd65593c`, verified before use:
+**exactly 166.029.852 bytes** and SHA-256
 `3da388330e4549156d76b58d6d268c63cd005e9336b4f4d2d378421e7b7a33fd`,
-idênticos ao registro histórico (D-15BE/D-15AF G0-13).
-Manifesto regenerado nesta VM: `real: 94 entradas, 34392 bytes`,
-exit 0, byte-idêntico ao versionado (SHA-256 `95bc7e36…`), com os
-94 digests por tensor conferidos (`4d482651…`).
+identical to the historical record (D-15BE/D-15AF G0-13).
+Manifest regenerated on this VM: `real: 94 entradas, 34392 bytes`,
+exit 0, byte-identical to the versioned one (SHA-256 `95bc7e36…`), with the
+94 per-tensor digests checked (`4d482651…`).
 
-## 2. Critérios G0 um a um (D-15AF §3 / D-15BE §7)
+## 2. G0 criteria one by one (D-15AF §3 / D-15BE §7)
 
-| ID | Critério | Evidência | Estado |
+| ID | Criterion | Evidence | Status |
 |---|---|---|---|
-| G0-01 | Rust alias+fuzz 5+22 | D-15BE (Windows, cargo 1.85); sem cargo nesta VM, não reexecutado aqui | PASS_EVIDENCE (histórico) |
-| G0-02 | Python alias 8 | D-15BE | PASS_EVIDENCE (histórico) |
-| G0-03 | Python corpus 18 | D-15BE | PASS_EVIDENCE (histórico) |
-| G0-04 | Rust v2 11/11 | D-15BE; não reexecutado aqui | PASS_EVIDENCE (histórico) |
-| G0-05 | Rust v3 13/13 | D-15BE; não reexecutado aqui (sem toolchain) | PASS_EVIDENCE (histórico) |
-| G0-06 | Python v3 101/0/0 | D-15BE; nesta VM (Feature 024) 82+2 skip e 24/1 falha CRLF pré-existente, sem pytest instalado | PASS_EVIDENCE (histórico), divergência de ambiente registrada |
-| G0-07 | Falhas só por fixture ausente → 0 | D-15BE + fixture presente | RESOLVED |
-| G0-08 | Skips por fixture → 0 | D-15BE | RESOLVED |
-| G0-09 | T10, T15/T15-C1, T17, T18, exit codes CLI | **Nunca executados** (D-15AD/AF/BE: NOT_EXECUTED) | **NÃO PASSOU** |
-| G0-10 | Existência histórica do checkpoint | logs 16/11 | PASS_EVIDENCE |
-| G0-11 | Disponibilidade atual | download novo verificado hoje | PASS_EVIDENCE |
-| G0-12 | Identidade criptográfica atual | tamanho+SHA-256 medidos hoje | PASS_EVIDENCE |
-| G0-13 | Identidade histórica | `3da38833…` | PASS_EVIDENCE |
+| G0-01 | Rust alias+fuzz 5+22 | D-15BE (Windows, cargo 1.85); no cargo on this VM, not rerun here | PASS_EVIDENCE (historical) |
+| G0-02 | Python alias 8 | D-15BE | PASS_EVIDENCE (historical) |
+| G0-03 | Python corpus 18 | D-15BE | PASS_EVIDENCE (historical) |
+| G0-04 | Rust v2 11/11 | D-15BE; not rerun here | PASS_EVIDENCE (historical) |
+| G0-05 | Rust v3 13/13 | D-15BE; not rerun here (no toolchain) | PASS_EVIDENCE (historical) |
+| G0-06 | Python v3 101/0/0 | D-15BE; on this VM (Feature 024) 82+2 skip and 24/1 pre-existing CRLF failure, with no pytest installed | PASS_EVIDENCE (historical), environment divergence recorded |
+| G0-07 | Failures only from missing fixture → 0 | D-15BE + fixture present | RESOLVED |
+| G0-08 | Skips from fixture → 0 | D-15BE | RESOLVED |
+| G0-09 | T10, T15/T15-C1, T17, T18, CLI exit codes | **Never executed** (D-15AD/AF/BE: NOT_EXECUTED) | **DID NOT PASS** |
+| G0-10 | Historical existence of the checkpoint | logs 16/11 | PASS_EVIDENCE |
+| G0-11 | Current availability | fresh download verified today | PASS_EVIDENCE |
+| G0-12 | Current cryptographic identity | size+SHA-256 measured today | PASS_EVIDENCE |
+| G0-13 | Historical identity | `3da38833…` | PASS_EVIDENCE |
 
-O próprio D-15BE (§7.1) registra: enquanto G0-09 não for coberto,
-G0 não pode ser declarado aprovado. Critério sem evidência = não
-passou. **Isso sozinho impede a aprovação.**
+D-15BE itself (§7.1) records: while G0-09 is not covered,
+G0 cannot be declared approved. A criterion without evidence = did not
+pass. **That alone prevents approval.**
 
-## 3. Objetivo real: memória muito baixa, velocidade, qualidade
+## 3. Real goal: very low memory, speed, quality
 
-Medição em peso real do fixture (Feature 024, PR #23, tensor
-`layers.3.mlp.dense_4h_to_h` 512×2048, batch 64, matvec
-equivalente — **não é inferência completa nem tokens/s**;
-ativações held-out gaussianas sintéticas; VM compartilhada):
+Measurement on a real weight from the fixture (Feature 024, PR #23, tensor
+`layers.3.mlp.dense_4h_to_h` 512×2048, batch 64, equivalent
+matvec — **not full inference nor tokens/s**;
+synthetic Gaussian held-out activations; shared VM):
 
-| Variante | Bits/peso | MSE peso | Rel.L2 | Latência med. | Pico kernel |
+| Variant | Bits/weight | Weight MSE | Rel.L2 | Median latency | Kernel peak |
 |---|---:|---:|---:|---:|---:|
 | FP16 | 16,004 | 0 | 0 | 304 ms | 4,33 MB |
 | INT2 | 2,127 | 1,2543e-4 | 0,40666 | 199 ms | 9,04 MB |
-| Aditivo 2 (HPSI) | 2,065 | 8,3317e-5 | 0,32955 | 287 ms | 0,35 MB |
+| Additive 2 (HPSI) | 2,065 | 8,3317e-5 | 0,32955 | 287 ms | 0,35 MB |
 | INT4 | 4,128 | 1,0411e-5 | 0,11728 | 234 ms | 9,04 MB |
-| Aditivo 4 (HPSI) | 4,128 | 8,5352e-6 | 0,10492 | 378 ms | 0,37 MB |
+| Additive 4 (HPSI) | 4,128 | 8,5352e-6 | 0,10492 | 378 ms | 0,37 MB |
 
-- **Memória: demonstrada muito baixa** no kernel (0,35–0,37 MB,
-  denso materializado = 0; artefato 7,75×/3,88× menor que FP16) e
-  erro menor que INT na mesma taxa (MSE −33,6% a ~2 bits, −18,0%
-  a ~4 bits).
-- **Velocidade: regressão inaceitável hoje** — kernel Python HPSI
-  mais lento que INT2 (+44%), INT4 (+61%) e FP16 denso a 4 bits
-  (+24%); encode 55–138 s/tensor vs ~1 s do INT. Sem kernel
-  nativo, rodar modelo pesado local seria mais lento, não viável.
-- **Qualidade de modelo: não demonstrada** — sem perplexidade/
-  logits, sem ativações reais/calibração, um tensor de modelo
-  pequeno; nesta VM não há torch/transformers/tokenizers e o
-  encode completo do Pythia-70m (incl. embedding 50304×512) com o
-  encoder atual é inviável em tempo razoável. Perplexidade não
-  medida = não passou, não presumida.
+- **Memory: demonstrated very low** in the kernel (0,35–0,37 MB,
+  materialized dense = 0; artifact 7,75×/3,88× smaller than FP16) and
+  lower error than INT at the same rate (MSE −33,6% at ~2 bits, −18,0%
+  at ~4 bits).
+- **Speed: unacceptable regression today** — the Python HPSI kernel is
+  slower than INT2 (+44%), INT4 (+61%) and dense FP16 at 4 bits
+  (+24%); encode 55–138 s/tensor vs ~1 s for INT. Without a native
+  kernel, running a heavy model locally would be slower, not viable.
+- **Model quality: not demonstrated** — no perplexity/
+  logits, no real activations/calibration, one tensor from a small
+  model; this VM has no torch/transformers/tokenizers and the
+  full encode of Pythia-70m (incl. embedding 50304×512) with the
+  current encoder is infeasible in reasonable time. Perplexity not
+  measured = did not pass, not presumed.
 
-## 4. Decisão e o que falta para aprovar
+## 4. Decision and what is missing for approval
 
-**D-15 G0 NÃO APROVADO nesta data** (decisão delegada acima).
-Falta, no mínimo: (1) executar e passar G0-09 (T10, T15/T15-C1,
-T17, T18, exit codes de CLI) ou removê-lo formalmente do gate por
-decisão do dono; (2) kernel nativo (Rust) com velocidade ≥ INT/FP16
-na mesma taxa e memória de pico de inferência completa medida;
-(3) perplexidade em texto real do modelo completo HPSI vs
-FP16/INT4/INT2 sem regressão inaceitável; (4) encode em tempo
-prático para modelo inteiro. R2/R2A/R2B/R2C e B3.6 inalterados.
+**D-15 G0 NOT APPROVED on this date** (delegated decision above).
+Missing, at a minimum: (1) execute and pass G0-09 (T10, T15/T15-C1,
+T17, T18, CLI exit codes) or formally remove it from the gate by
+the owner's decision; (2) a native (Rust) kernel with speed ≥ INT/FP16
+at the same rate and measured full-inference peak memory;
+(3) perplexity on real text of the full HPSI model vs
+FP16/INT4/INT2 without unacceptable regression; (4) encode in practical
+time for a whole model. R2/R2A/R2B/R2C and B3.6 unchanged.

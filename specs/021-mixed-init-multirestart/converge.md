@@ -1,67 +1,67 @@
 # Feature 021 — Converge
 
-Implementado conforme spec: `init="mixed"` em
-`train_additive_multirestart` alterna Forgy (restart par) e
-k-means++ (restart ímpar), plain e ponderado; baseline restart 0 é
-Forgy, guarda contra o pipeline de 1 restart Forgy;
-`restarts=1` misto é exatamente esse pipeline (teste de igualdade).
-Treinadores de codebook único seguem rejeitando `"mixed"`.
-Default e inits puros reproduzem a 020 (o benchmark abaixo
-reproduz os MSE da 020: 1,7828e-4/1,7799e-4 e 1,5435e-5/1,5100e-5).
-Representação, taxa e kernels inalterados; D-15 G0 intacto, sem
-fixture sintético como gate.
+Implemented as specified: `init="mixed"` in
+`train_additive_multirestart` alternates Forgy (even restart) and
+k-means++ (odd restart), plain and weighted; baseline restart 0 is
+Forgy, guard against the 1-restart Forgy pipeline;
+mixed `restarts=1` is exactly that pipeline (equality test).
+Single-codebook trainers keep rejecting `"mixed"`.
+Default and pure inits reproduce 020 (the benchmark below
+reproduces the 020 MSE values: 1,7828e-4/1,7799e-4 and 1,5435e-5/1,5100e-5).
+Representation, rate and kernels unchanged; D-15 G0 intact, no
+synthetic fixture as a gate.
 
-Benchmark sintético registrado em
+Synthetic benchmark recorded in
 `benchmarks/results/feature021.md` (script
-`benchmarks/feature021.py`, pasta separada): matriz gaussiana
-i.i.d. `generate_matrix(512, 512, seed=7)`, treino
-`sample_size=16384, iterations=10`, beam 8, par 1 passe
-shortlist 16, batch held-out 64, tempos cumulativos de uma
-execução nesta VM compartilhada (ruidosos):
+`benchmarks/feature021.py`, separate folder): i.i.d. Gaussian
+matrix `generate_matrix(512, 512, seed=7)`, training
+`sample_size=16384, iterations=10`, beam 8, pair 1 pass
+shortlist 16, held-out batch 64, cumulative times from one
+run on this shared VM (noisy):
 
-| Estágios | Pipeline | MSE de pesos | vs mr4 Forgy | Held-out rel. L2 | Encode s |
+| Stages | Pipeline | Weight MSE | vs mr4 Forgy | Held-out rel. L2 | Encode s |
 |---|---|---|---|---|---|
 | 2 | multi-restart 4, Forgy | 1,7828e-4 | — | 0,30182 | 45,1 |
 | 2 | multi-restart 4, k-means++ | 1,7799e-4 | −0,16% | 0,30311 | 51,1 |
-| 2 | multi-restart 4, misto | 1,7799e-4 | −0,16% | 0,30311 | 44,9 |
-| 2 | multi-restart 2, misto | 1,7799e-4 | −0,16% | 0,30311 | 35,6 |
+| 2 | multi-restart 4, mixed | 1,7799e-4 | −0,16% | 0,30311 | 44,9 |
+| 2 | multi-restart 2, mixed | 1,7799e-4 | −0,16% | 0,30311 | 35,6 |
 | 4 | multi-restart 4, Forgy | 1,5435e-5 | — | 0,08860 | 76,4 |
 | 4 | multi-restart 4, k-means++ | 1,5100e-5 | −2,17% | 0,08830 | 67,8 |
-| 4 | multi-restart 4, misto | 1,5100e-5 | −2,17% | 0,08830 | 56,8 |
-| 4 | multi-restart 2, misto | 1,5100e-5 | −2,17% | 0,08830 | 37,9 |
+| 4 | multi-restart 4, mixed | 1,5100e-5 | −2,17% | 0,08830 | 56,8 |
+| 4 | multi-restart 2, mixed | 1,5100e-5 | −2,17% | 0,08830 | 37,9 |
 
-Mesmos bytes dentro de cada contagem de estágios (2,259
-bits/peso em 2; 4,509 em 4). O misto empata exatamente o puro
-k-means++ nos dois estágios — inclusive com 2 restarts (1 Forgy +
-1 k-means++): nesta seed o restart vencedor já era um k-means++
-entre os dois primeiros, o mesmo fato que fez mr2 empatar mr4 na
-020. Ou seja, a hipótese de diversidade não ganhou nada sobre o
-puro aqui; o que o misto comprova nesta seed é só não diluir o
-vencedor, pagando metade das inicializações k-means++ (tempos de
-encode menores que o puro nos dois estágios, mas ruidosos — ordem
-de grandeza, não latência).
+Same bytes within each stage count (2,259
+bits/weight at 2; 4,509 at 4). Mixed exactly ties pure
+k-means++ at both stage counts — including with 2 restarts (1 Forgy +
+1 k-means++): on this seed the winning restart was already a k-means++
+among the first two, the same fact that made mr2 tie mr4 in
+020. In other words, the diversity hypothesis gained nothing over
+pure here; what mixed proves on this seed is only that it does not dilute the
+winner, paying for half the k-means++ initializations (encode times
+lower than pure at both stage counts, but noisy — order of
+magnitude, not latency).
 
-Leitura honesta: misto é opção guardada contra Forgy de 1 restart
-que, nesta seed sintética, entrega o mesmo que k-means++ puro com
-metade dos restarts k-means++; não é evidência de que alterne
-melhor em outra seed/escala, nem troca de default. Held-out segue
-o padrão da 020 (piora leve em 2 estágios, melhora em 4). Pesos
-reais estruturados podem ampliar ou apagar o efeito, e nada aqui
-mede tensor real ou escala 4096 (T006, G0). Comprovado: política
-determinística, guarda preservada, mesma taxa. Não comprovado:
-transferência para modelo real, vantagem de diversidade entre
-seeds, sobrevivência sob beam-joint/triple-joint.
+Honest reading: mixed is an option guarded against 1-restart Forgy
+that, on this synthetic seed, delivers the same as pure k-means++ with
+half the k-means++ restarts; it is not evidence that alternating does
+better on another seed/scale, nor a default change. Held-out follows
+the 020 pattern (slight worsening at 2 stages, improvement at 4). Structured
+real weights may amplify or erase the effect, and nothing here
+measures a real tensor or 4096 scale (T006, G0). Proven:
+deterministic policy, guard preserved, same rate. Not proven:
+transfer to a real model, diversity advantage across
+seeds, survival under beam-joint/triple-joint.
 
-Testes: `tests/test_mixed_init_multirestart.py` (6 testes:
-`restarts=1` misto idêntico ao Forgy, guarda vs Forgy,
-determinismo, ponderado com guarda, validação incl. `"mixed"`
-rejeitado no treinador simples, smoke do benchmark). Suíte
-completa OK: 250 testes (244 na main ed8b17b + 6 novos).
+Tests: `tests/test_mixed_init_multirestart.py` (6 tests:
+mixed `restarts=1` identical to Forgy, guard vs Forgy,
+determinism, weighted with guard, validation incl. `"mixed"`
+rejected in the simple trainer, benchmark smoke). Full
+suite OK: 250 tests (244 on main ed8b17b + 6 new).
 
-Segue aberto: rate-distortion real e escala 4096 (G0/custo),
-integridade/descritor atrás de D1–D5 (Feature 007), lookup por
-linhas atrás da decisão de linhagem, 4-opt, beam-joint por
-restart, medir k-means++/misto sob beam-joint/triple-joint,
-inicialização ciente de saída com covariância completa e
-diagnóstico de entropia de códigos (ideias pesquisadas em
+Still open: real rate-distortion and 4096 scale (G0/cost),
+integrity/descriptor behind D1–D5 (Feature 007), row-wise
+lookup behind the lineage decision, 4-opt, beam-joint per
+restart, measuring k-means++/mixed under beam-joint/triple-joint,
+output-aware initialization with full covariance and
+code-entropy diagnosis (ideas researched in
 `docs/ideas-inventory-2026-12-11.md`).

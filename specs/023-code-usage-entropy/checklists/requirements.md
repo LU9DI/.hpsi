@@ -1,8 +1,8 @@
-# Feature 023 — Checklist de requisitos
+# Feature 023 — Requirements checklist
 
-- [x] Sem fixture sintético como substituto do gate D-15 G0
-- [x] Sem mudança de formato/taxa/kernel; diagnóstico somente leitura
-- [x] Piso entrópico divulgado como independente por estágio, sem
-      overhead de codebook/índice nem custo de acesso aleatório
-- [x] Custo O(códigos) fora do kernel; determinismo
-- [x] Benchmark sintético rotulado, mesma taxa, sem claim real
+- [x] No synthetic fixture as a substitute for the D-15 G0 gate
+- [x] No format/rate/kernel change; read-only diagnostic
+- [x] Entropy floor disclosed as independent per stage, without
+      codebook/index overhead or random-access cost
+- [x] O(codes) cost outside the kernel; determinism
+- [x] Labeled synthetic benchmark, same rate, no real claim

@@ -1,92 +1,92 @@
-# Feature 013 — Refinamento aditivo por pares (2-opt com shortlist)
+# Feature 013 — Additive pair refinement (2-opt with shortlist)
 
-Origem: lacuna deixada pelas Features 003/008/011/012. O refinamento
-por coordenadas (003) troca o código de **um** estágio por vez; o beam
-(011) busca prefixos; o beam-joint (012) reajusta centros para os
-códigos do beam. Nenhum deles, dados centros fixos e os demais
-estágios, reotimiza **dois estágios ao mesmo tempo**: um ótimo local
-por coordenadas pode esconder um par melhor que nenhuma troca isolada
-alcança. Sem fixture real (D-15 G0 continua bloqueado; nenhum fixture
-sintético substitui esse gate), sem mudança de formato, sem decisão
-D1–D5 (Feature 007 intocada) e sem decisão de linhagem main × Rust: a
-representação é exatamente a das Features 003/005
-(`AdditiveRepresentation`, mesmos stages/K/dim e contagem de bytes) e
-os kernels não mudam. Alternativas medidas em protótipo nesta rodada e
-não escolhidas: beam no treino guloso por resíduo (pior que o padrão
-em 512x512/4 estágios após beam e após beam-joint) e multi-restart de
-treino (ganho ~0,5–1% a 4x o custo de treino, sem garantia por
-subvetor) — números no converge.
+Origin: gap left by Features 003/008/011/012. Coordinate
+refinement (003) swaps the code of **one** stage at a time; beam
+(011) searches prefixes; beam-joint (012) refits centers for the
+beam codes. None of them, given fixed centers and the other
+stages, re-optimizes **two stages at the same time**: a coordinate
+local optimum can hide a better pair that no isolated swap
+reaches. No real fixture (D-15 G0 remains blocked; no synthetic
+fixture replaces that gate), no format change, no D1–D5
+decision (Feature 007 untouched) and no main × Rust lineage decision: the
+representation is exactly that of Features 003/005
+(`AdditiveRepresentation`, same stages/K/dim and byte count) and
+the kernels do not change. Alternatives measured in a prototype in this round and
+not chosen: beam in greedy residual training (worse than the standard
+on 512x512/4 stages after beam and after beam-joint) and training
+multi-restart (~0,5–1% gain at 4x the training cost, with no per-
+subvector guarantee) — numbers in the converge.
 
-## Problema
+## Problem
 
-Com centros fixos, para cada subvetor e cada par de estágios (s, t),
-o alvo `subvetor - contribuição dos outros estágios` admite um par
-ótimo exato entre K² combinações — caro demais em K=256 para todos os
-subvetores nesta referência Python (protótipo ingênuo não terminou em
-tempo útil). Mas os centros plausíveis de cada estágio são poucos:
-os `shortlist` mais próximos do alvo, individualmente. Reotimizar o
-par exatamente dentro do produto das duas shortlists (incluindo
-sempre o par vigente) é um 2-opt barato e nunca piora o subvetor.
+With fixed centers, for each subvector and each pair of stages (s, t),
+the target `subvector - contribution of the other stages` admits an exact optimal
+pair among K² combinations — too expensive at K=256 for every
+subvector in this Python reference (a naive prototype did not finish in
+useful time). But each stage's plausible centers are few:
+the `shortlist` closest to the target, individually. Re-optimizing the
+pair exactly within the product of the two shortlists (always including
+the current pair) is a cheap 2-opt and never worsens the subvector.
 
-## Requisitos
+## Requirements
 
 - FR-001: `refine_additive_pairs(w, rep, passes=1, shortlist=16,
-  moments=None)` percorre, por passe, todos os pares de estágios
-  (s < t) em ordem; para cada subvetor, monta a shortlist de cada
-  estágio do par como os `shortlist` centros de menor distorção
-  individual contra o alvo (MSE, ou distorção ponderada por momentos
-  da Feature 009), **mais o código vigente** (mesmo que fora da
-  shortlist), e escolhe o par de menor distorção exata dentro do
-  produto das shortlists. Empates: primeiro índice na ordem
-  (shortlist ordenada por código, vigente por último).
-- FR-002 (monotonicidade): como o par vigente está sempre entre os
-  candidatos, nenhum passo aumenta a distorção de nenhum subvetor
-  (aritmética exata). Guarda medida por passe: um passe só é aceito
-  se a distorção medida (MSE de pesos, ou ponderada com `moments`)
-  for `<=` a do melhor vigente; senão para e devolve o melhor
-  vigente. Logo o resultado nunca é pior que a entrada e passes
-  adicionais nunca pioram o resultado medido.
-- FR-003: Taxa inalterada: mesmos `codes`/`codebooks` em shape e
-  bytes (centros não são tocados); kernels 003/005 consomem sem
-  mudança; nenhum byte de artefato muda de significado.
-- FR-004: Determinístico, sem RNG; validação no padrão do codec
-  (`passes` int `>= 1`, `shortlist` int em `1..MAX_CODEBOOK_K`,
-  `rep` é `AdditiveRepresentation` com shape igual ao de `w`,
-  finitude, `moments` por `_check_moments`), antes de qualquer
-  refinamento. `shortlist >= K` é o par exato (todas as combinações),
-  com buffers limitados por chunk adaptativo.
-- FR-005 (divulgação de custo): encoder-side apenas. Por passe e por
-  par: `O((m*n/dim) * (K*dim + shortlist²))` — distâncias individuais
-  para as shortlists mais o produto das shortlists — com cópias
-  densas fp32 de subvetores/aproximação de `w` (mesma disciplina de
-  memória do encoder da 008/012) e buffers de score limitados por
-  chunk adaptativo (~4M elementos fp32). Nenhum número de latência de
-  kernel é alegado; tempo de encode medido em escala de teste vai ao
-  converge e ao benchmark sintético (`benchmarks/feature013.py`,
-  pasta separada) com configuração exata. Medição em 4096 e em tensor
-  real seguem pendentes (custo/G0).
+  moments=None)` walks, per pass, all stage pairs
+  (s < t) in order; for each subvector, it builds each pair stage's
+  shortlist as the `shortlist` centers with the lowest individual
+  distortion against the target (MSE, or moments-weighted distortion
+  from Feature 009), **plus the current code** (even if outside the
+  shortlist), and chooses the pair with the lowest exact distortion within the
+  product of the shortlists. Ties: first index in the order
+  (shortlist sorted by code, current last).
+- FR-002 (monotonicity): since the current pair is always among the
+  candidates, no step increases any subvector's distortion
+  (exact arithmetic). Measured guard per pass: a pass is only accepted
+  if the measured distortion (weight MSE, or weighted with `moments`)
+  is `<=` that of the current best; otherwise stop and return the current
+  best. Hence the result is never worse than the input and additional
+  passes never worsen the measured result.
+- FR-003: Rate unchanged: same `codes`/`codebooks` in shape and
+  bytes (centers are not touched); kernels 003/005 consume them
+  unchanged; no artifact byte changes meaning.
+- FR-004: Deterministic, no RNG; validation following the codec
+  pattern (`passes` int `>= 1`, `shortlist` int in `1..MAX_CODEBOOK_K`,
+  `rep` is an `AdditiveRepresentation` with shape equal to `w`'s,
+  finiteness, `moments` via `_check_moments`), before any
+  refinement. `shortlist >= K` is the exact pair (all combinations),
+  with buffers bounded by adaptive chunking.
+- FR-005 (cost disclosure): encoder-side only. Per pass and per
+  pair: `O((m*n/dim) * (K*dim + shortlist²))` — individual distances
+  for the shortlists plus the shortlist product — with dense fp32
+  copies of subvectors/approximation of `w` (same memory
+  discipline as the 008/012 encoder) and score buffers bounded by
+  adaptive chunking (~4M fp32 elements). No kernel latency
+  number is claimed; encode time measured at test scale goes to the
+  converge and to the synthetic benchmark (`benchmarks/feature013.py`,
+  separate folder) with the exact configuration. Measurement at 4096 and on a real
+  tensor remain pending (cost/G0).
 
-## Fora de escopo
+## Out of scope
 
-Triplas de estágios (3-opt), shortlist adaptativa por subvetor,
-reajuste de centros dentro do passo de par (é a 012), beam no treino
-guloso por resíduo e multi-restart (medidos e adiados, ver converge),
-escalas por grupo aditivas, Hessiana completa/off-diagonal, tensor
-real/rate-distortion real (G0), mudança de formato/descritor
-(Feature 007, D1–D5), linhagem Rust, lookup por linhas,
+Stage triples (3-opt), per-subvector adaptive shortlist,
+center refitting inside the pair step (that is 012), beam in greedy
+residual training and multi-restart (measured and deferred, see converge),
+additive per-group scales, full/off-diagonal Hessian, real
+tensor/real rate-distortion (G0), format/descriptor change
+(Feature 007, D1–D5), Rust lineage, row lookup,
 GPU/MoE/low-rank/outliers (roadmap).
 
-## Aceitação
+## Acceptance
 
-- AC-001: Distorção do resultado `<=` entrada nos testes (2 e 4
-  estágios, com e sem `moments`, sobre greedy, beam e beam-joint),
-  mesma contagem de bytes e codebooks idênticos aos da entrada.
-- AC-002: Melhora estrita sobre o beam e sobre o beam-joint no caso
-  sintético de teste; passes adicionais nunca pioram; shortlist maior
-  nunca piora (na distorção medida, a menos da guarda).
-- AC-003: Determinismo bit a bit entre chamadas; kernel lookup
-  confere com a referência decodificada; validação rejeita entradas
-  inválidas sem exceção não tratada; 1 estágio devolve a entrada.
-- AC-004: Suíte completa verde; nenhum artefato antigo de
-  `benchmarks/results/` tocado (benchmark novo escreve só
-  `feature013.*` e recusa sobrescrever, padrão B-08).
+- AC-001: Result distortion `<=` input in the tests (2 and 4
+  stages, with and without `moments`, over greedy, beam and beam-joint),
+  same byte count and codebooks identical to the input's.
+- AC-002: Strict improvement over beam and over beam-joint in the synthetic
+  test case; additional passes never worsen; a larger shortlist
+  never worsens (in measured distortion, up to the guard).
+- AC-003: Bit-for-bit determinism across calls; lookup kernel
+  matches the decoded reference; validation rejects invalid
+  inputs without an unhandled exception; 1 stage returns the input.
+- AC-004: Full suite green; no old artifact in
+  `benchmarks/results/` touched (the new benchmark writes only
+  `feature013.*` and refuses to overwrite, B-08 pattern).
