@@ -75,7 +75,7 @@ def query(repo,q,top=5):
   s=sum(text.lower().count(t)+ (3 if t in path.lower() else 0) for t in terms)
   if s: scored.append((s,path,line,text))
  scored.sort(reverse=True)
- print(json.dumps([{'path':p,'linha_inicio':l,'score':s,'trecho':redact(t[:800])} for s,p,l,t in scored[:top]],ensure_ascii=False))
+ print(json.dumps([{'path':p,'line_start':l,'score':s,'snippet':redact(t[:800])} for s,p,l,t in scored[:top]],ensure_ascii=False))
 def _forward_auth_headers(headers):
  # Only Authorization and X-Api-Key go to the configured upstream.
  # Values are never logged, echoed or persisted; reject control chars.

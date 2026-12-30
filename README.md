@@ -1,52 +1,52 @@
 # HPSI — Hybrid Predictive Sparse Inference
 
-## Estado atual (28/12/2026) — explicação simples
+## Current status (2026-12-28) — plain-language summary
 
-**O que é:** uma forma de usar um modelo grande sem precisar de um computador
-potente. O computador do usuário guarda só uma parte leve (resumo do contexto,
-cache e um modelo pequeno que antecipa respostas). O modelo grande fica
-residente num servidor/edge e confere as respostas em lote, de uma vez.
+**What it is:** a way to use a large model without a powerful computer.
+The user's computer keeps only a light part (context summary, cache, and a
+small model that anticipates responses). The large model stays resident on
+a server/edge and verifies responses in batches, all at once.
 
-**Analogia:** o computador local é o caderno de rascunho; o servidor é a
-biblioteca completa. Em vez de trazer a biblioteca inteira a cada pergunta,
-manda-se só o rascunho e recebe-se a conferência.
+**Analogy:** the local computer is the scratch notebook; the server is the
+full library. Instead of bringing the whole library for every question,
+you send only the draft and receive the verification.
 
-**O que já funciona (base pública):**
-- Memória/runtime com orçamento rígido, integridade verificada e telemetria.
-- Execução remota integral em lote (1 ida e volta por rajada de tokens),
-  sem baixar pesos a cada token.
-- Verificação especulativa exata: a resposta final segue a distribuição do
-  modelo grande, sem truncamento.
-- Adaptador para checkpoint real Pythia ligado a esse caminho.
+**What already works (public base):**
+- Memory/runtime with a strict budget, verified integrity, and telemetry.
+- Full remote batch execution (1 round trip per token burst), without
+  downloading weights per token.
+- Exact speculative verification: the final response follows the large
+  model's distribution, with no truncation.
+- An adapter for a real Pythia checkpoint wired into that path.
 
-**Números honestos:**
-- Perfil operacional estimado: **35–49 tok/s** com latência de rede (RTT)
-  de 50 ms. É uma faixa de conversa fluida.
-- **68,2 tok/s** com RTT de 20 ms (edge perto) é **projeção**, ainda não
-  medição ponta a ponta em GPU remota.
-- **99 tok/s não foi alcançado** e não é prometido.
-- Teste com modelo grande (Qwen3-30B) ainda **sem tok/s medido**: as
-  tentativas falharam por memória/versões de biblioteca, não por resultado
-  de velocidade. Nenhum número é alegado até medir.
+**Honest numbers:**
+- Estimated operating profile: **35–49 tok/s** at 50 ms network latency
+  (RTT). That is a fluid-conversation range.
+- **68.2 tok/s** at 20 ms RTT (nearby edge) is a **projection**, not yet
+  an end-to-end measurement on a remote GPU.
+- **99 tok/s has not been reached** and is not promised.
+- Large-model test (Qwen3-30B) still has **no measured tok/s**: attempts
+  failed on memory/library versions, not on a speed result. No number is
+  claimed until measured.
 
-**Privacidade (regra do projeto):** arquivos, execução de ferramentas e
-segredos ficam locais. Para a nuvem vai só o trecho mínimo necessário, com
-redação local de segredos; o servidor não deve reter o conteúdo.
+**Privacy (project rule):** files, tool execution, and secrets stay local.
+Only the minimum necessary excerpt goes to the cloud, with local secret
+redaction; the server must not retain the content.
 
-**Últimas PRs mergeadas (só com CI real verde):**
-- [#211](https://github.com/LU9DI/.hpsi/pull/211) adaptador Pythia real +
-  benchmark de latência — CI 4/4 verde.
-- [#210](https://github.com/LU9DI/.hpsi/pull/210) execução remota integral +
-  verificação especulativa exata — CI 4/4 verde.
-- [#209](https://github.com/LU9DI/.hpsi/pull/209) residência/agendamento —
-  CI 4/4 verde.
+**Latest merged PRs (real green CI only):**
+- [#211](https://github.com/LU9DI/.hpsi/pull/211) real Pythia adapter +
+  latency benchmark — CI 4/4 green.
+- [#210](https://github.com/LU9DI/.hpsi/pull/210) full remote execution +
+  exact speculative verification — CI 4/4 green.
+- [#209](https://github.com/LU9DI/.hpsi/pull/209) residency/scheduling —
+  CI 4/4 green.
 
-**Próximos passos:** medir em GPU remota real, fechar o teste do modelo
-grande, endpoint local compatível para agentes de código e release.
+**Next steps:** measure on a real remote GPU, close the large-model test,
+a local compatible endpoint for coding agents, and a release.
 
-> Este repositório público contém a base, interfaces, testes reproduzíveis
-> e manifestos de evidência. Detalhes internos de implementação não são
-> documentados aqui.
+> This public repository contains the base, interfaces, reproducible tests,
+> and evidence manifests. Internal implementation details are not
+> documented here.
 
 
 **HPSI is an engineering project to build a compact model format and inference runtime that computes directly on compressed representations of neural-network weights.** The goal is not merely to compress a model and decompress it on demand. HPSI aims to keep weights in a mathematical representation that the runtime can operate on without materializing the full original tensors.
