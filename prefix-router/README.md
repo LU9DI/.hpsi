@@ -1,198 +1,199 @@
-# Prefix cache exato + roteador de dificuldade (CPU, stdlib)
+# Exact prefix cache + difficulty router (CPU, stdlib)
 
-Código genérico/público, sem segredo nem receita privada. Sem GPU, sem
-dependência externa (só biblioteca padrão do Python 3).
+Generic/public code, with no secret or private recipe. No GPU, no
+external dependency (only the Python 3 standard library).
 
-## O que é
+## What it is
 
-1. **Prefix cache exato hash-encadeado** (`prefix_router/cache.py`)
-   - Prompt dividido em blocos fixos de 512 caracteres (só blocos cheios
-     são cacheáveis; a cauda parcial nunca é servida do cache).
-   - Hash encadeado: `h_i = SHA-256(h_{i-1} || bloco_i)`, com `h_-1`
-     derivado de um namespace (ex.: id do modelo). Um bloco só é hit se
-     **todos** os blocos anteriores também forem, na mesma ordem — é
-     prefixo exato, não busca aproximada/semântica.
-   - Na leitura, o texto do bloco armazenado é comparado caractere a
-     caractere com o bloco pedido (hit não depende só do hash).
-   - **Invalidação por mudança de arquivo, por bloco**: com
-     `insert_segments([...])`, cada bloco depende só das fatias exatas
-     dos arquivos-fonte que o compõem (`FileSliceDep`: caminho +
-     intervalo de caracteres + SHA-256 da fatia). Antes de servir
-     qualquer hit, as fatias são reverificadas no disco. Editar o fim
-     de um arquivo mantém o prefixo intacto em hit; o primeiro bloco
-     cuja fatia mudou é expulso e para a cadeia — zero hit obsoleto,
-     sem perder bloco intacto. O modo legado `file_deps`
-     (`caminho -> SHA-256` do arquivo inteiro, anexado a todos os
-     blocos) continua disponível e invalida tudo a qualquer edição.
-     `invalidate_changed_files()` faz a varredura proativamente (com
-     fatias, expulsa só os blocos cuja fatia mudou).
-   - Capacidade limitada com expulsão LRU determinística.
+1. **Exact hash-chained prefix cache** (`prefix_router/cache.py`)
+   - Prompt split into fixed blocks of 512 characters (only full blocks
+     are cacheable; the partial tail is never served from the cache).
+   - Chained hash: `h_i = SHA-256(h_{i-1} || block_i)`, with `h_-1`
+     derived from a namespace (e.g.: model id). A block is a hit only if
+     **all** previous blocks are too, in the same order — it is an exact
+     prefix, not approximate/semantic search.
+   - On read, the stored block text is compared character by
+     character with the requested block (a hit does not depend only on the hash).
+   - **Invalidation on file change, per block**: with
+     `insert_segments([...])`, each block depends only on the exact slices
+     of the source files that compose it (`FileSliceDep`: path +
+     character range + SHA-256 of the slice). Before serving
+     any hit, the slices are re-verified on disk. Editing the end
+     of a file keeps the intact prefix as a hit; the first block
+     whose slice changed is evicted and stops the chain — zero stale hits,
+     without losing an intact block. The legacy `file_deps` mode
+     (`path -> SHA-256` of the whole file, attached to all
+     blocks) remains available and invalidates everything on any edit.
+     `invalidate_changed_files()` does the sweep proactively (with
+     slices, it evicts only the blocks whose slice changed).
+   - Bounded capacity with deterministic LRU eviction.
 
-2. **Roteador de dificuldade determinístico** (`prefix_router/router.py`)
-   - Mesma entrada ⇒ mesma rota, sempre (sem aleatoriedade, sem modelo).
-   - Score por sinais auditáveis: tamanho (tokens aprox.), cercas de
-     código, stack trace, símbolos matemáticos, verbos de tarefa
-     complexa (PT/EN), nº de perguntas/restrições, arquivos citados.
-   - Override de risco (segurança/cripto/produção/deploy/jurídico/
-     médico/financeiro) **só com comando**: o termo de risco precisa
-     estar na mesma cláusula que um imperativo de ação ("faça deploy
-     em produção"), pedido educado ("pode fazer deploy?") ou
-     necessidade ("preciso fazer deploy"). Pergunta informativa sobre
-     o tema ("como funciona o deploy?", "resuma o documento de
-     deploy") vale +1 e não vai para o pesado por isso. Casamento sem
-     acento ("faca deploy em producao" também é comando). Contexto
-     muito grande ⇒ modelo pesado.
-   - Saída: `small_local` (trivial) ou `heavy` (complexo), com score e
-     lista de motivos.
+2. **Deterministic difficulty router** (`prefix_router/router.py`)
+   - Same input ⇒ same route, always (no randomness, no model).
+   - Score from auditable signals: size (approx. tokens), code
+     fences, stack trace, mathematical symbols, complex-task
+     verbs (PT/EN), number of questions/constraints, cited files.
+   - Risk override (security/crypto/production/deploy/legal/
+     medical/financial) **only with a command**: the risk term must
+     be in the same clause as an action imperative (PT examples:
+     "faça deploy em produção"), a polite request (PT example:
+     "pode fazer deploy?") or a need (PT example: "preciso fazer deploy").
+     An informational question about
+     the topic (PT examples: "como funciona o deploy?", "resuma o documento de
+     deploy") is worth +1 and does not go to the heavy model for that reason. Accent-insensitive
+     matching (PT example: "faca deploy em producao" is also a command). Very
+     large context ⇒ heavy model.
+   - Output: `small_local` (trivial) or `heavy` (complex), with score and
+     list of reasons.
 
-Tokens são **aproximação rotulada**: `chars/4`. Não é tokenizer real;
-serve para comparar reutilização relativa, não para faturar.
+Tokens are a **labeled approximation**: `chars/4`. It is not a real tokenizer;
+it serves to compare relative reuse, not for billing.
 
-## Pré-registro do benchmark (escrito ANTES de rodar)
+## Benchmark pre-registration (written BEFORE running)
 
-Registrado em 2026-12-30, antes da primeira execução de `benchmark.py`.
-Esta seção não será alterada depois; resultados vão na seção final.
+Registered on 2026-12-30, before the first run of `benchmark.py`.
+This section will not be changed afterwards; results go in the final section.
 
-**Arquivos reais do workspace** (somente leitura; nenhum é modificado;
-caminhos externos ao repo, citados sem backticks): os README, STRUCTURE e
-DEPLOY do projeto filtraai-seo-fix como contexto base, e o README de
-custom-skills entrando no meio da conversa.
+**Real workspace files** (read-only; none is modified;
+paths external to the repo, cited without backticks): the README, STRUCTURE and
+DEPLOY of the filtraai-seo-fix project as base context, and the README of
+custom-skills entering in the middle of the conversation.
 
-**Sequência multi-turno pré-registrada (10 turnos)**: prompt de cada
-turno = instrução de sistema genérica + os 3 arquivos base (com
-cabeçalho de caminho) + histórico acumulado de perguntas/respostas
-curtas simuladas + pergunta nova. No turno 6, o README de custom-skills
-é acrescentado ao contexto (antes do histórico), como acontece quando o
-usuário anexa um arquivo novo no meio da conversa. Perguntas fixas, na
-ordem, sobre os documentos (resumo, estrutura, deploy, riscos, etc. —
-lista literal em `benchmark.py`, definida junto deste pré-registro).
+**Pre-registered multi-turn sequence (10 turns)**: each turn's
+prompt = generic system instruction + the 3 base files (with
+path header) + accumulated history of simulated short questions/answers
++ new question. In turn 6, the custom-skills README
+is added to the context (before the history), as happens when the
+user attaches a new file in the middle of the conversation. Fixed questions, in
+order, about the documents (summary, structure, deploy, risks, etc. —
+literal list in `benchmark.py`, defined together with this pre-registration).
 
-**Fase de edição (invalidação)**: cópia temporária de um arquivo real é
-cacheada, depois editada no disco. Mede-se (a) lookup do prompt antigo
-com dependência do arquivo — deve dar **zero hit obsoleto**; (b) lookup
-do prompt reconstruído com o conteúdo novo — o trecho alterado não pode
-vir do cache antigo.
+**Edit phase (invalidation)**: a temporary copy of a real file is
+cached, then edited on disk. It measures (a) lookup of the old prompt
+with file dependency — must give **zero stale hits**; (b) lookup of the
+prompt rebuilt with the new content — the changed excerpt cannot
+come from the old cache.
 
-**Métricas**: por turno e no total — tokens aprox. do prompt
-(`chars/4`), tokens reutilizados do prefixo, hit rate de tokens
-(reutilizados/total, **incluindo o turno 1 frio** — critério mais duro),
-tempo de CPU do benchmark, distribuição de rotas do roteador nas 10
-perguntas.
+**Metrics**: per turn and in total — approx. prompt tokens
+(`chars/4`), reused prefix tokens, token hit rate
+(reused/total, **including the cold turn 1** — stricter criterion),
+benchmark CPU time, router route distribution across the 10
+questions.
 
 **Gate (PASS/KILL)**:
-- PASS se hit rate de tokens no total (turnos 1–10) **≥ 50%** E
-  **zero hit obsoleto** após a edição.
-- Caso contrário, KILL (reportar números como saírem, sem ajustar a
-  sequência nem o gate depois de ver o resultado).
+- PASS if total token hit rate (turns 1–10) **≥ 50%** AND
+  **zero stale hits** after the edit.
+- Otherwise, KILL (report numbers as they come out, without adjusting the
+  sequence or the gate after seeing the result).
 
-**Limites honestos**: isto mede reutilização de prefixo em texto, não
-economia real de KV-cache num modelo (não há modelo aqui). O ganho real
-dependeria de o runtime do modelo aceitar KV pré-computado por bloco.
-Roteador é heurística determinística, não classificador treinado: erra
-em casos de fronteira; motivos expostos permitem auditar cada decisão.
+**Honest limits**: this measures prefix reuse in text, not
+real KV-cache savings in a model (there is no model here). The real gain
+would depend on the model runtime accepting precomputed KV per block.
+The router is a deterministic heuristic, not a trained classifier: it errs
+on boundary cases; exposed reasons allow auditing each decision.
 
-## Como rodar
+## How to run
 
-A partir da raiz do repositório:
+From the repository root:
 
 ```sh
 cd prefix-router
 python3 -m unittest discover -s tests -v
-python3 benchmark.py            # imprime tabela + veredito do gate
-python3 benchmark.py --json     # idem, em JSON
+python3 benchmark.py            # prints table + gate verdict
+python3 benchmark.py --json     # same, in JSON
 ```
 
-O benchmark usa os documentos empacotados em `benchmark_docs/` por padrão;
-`--docs-dir` permite apontar para outra cópia com o mesmo layout de
-arquivos. Nenhum caminho externo fixo é necessário.
+The benchmark uses the documents packaged in `benchmark_docs/` by default;
+`--docs-dir` allows pointing to another copy with the same file
+layout. No fixed external path is required.
 
-## Resultados (primeira execução, 2026-12-30)
+## Results (first run, 2026-12-30)
 
-Testes: **18/18 OK** (`python3 -m unittest discover -s tests`, 0,010 s;
-pytest não está instalado no ambiente, unittest é o runner).
+Tests: **18/18 OK** (`python3 -m unittest discover -s tests`, 0,010 s;
+pytest is not installed in the environment, unittest is the runner).
 
-Benchmark (tokens aprox. `chars/4`, rotulado):
+Benchmark (approx. tokens `chars/4`, labeled):
 
-| turno | tok aprox | reutilizados | hit | rota |
+| turn | approx. tok | reused | hit | route |
 |------:|----------:|-------------:|----:|------|
-| 1 (frio) | 1444,5 | 0 | 0,0% | small_local |
+| 1 (cold) | 1444,5 | 0 | 0,0% | small_local |
 | 2 | 1474,5 | 1408 | 95,5% | small_local |
 | 3 | 1504,2 | 1408 | 93,6% | heavy |
 | 4 | 1531,8 | 1408 | 91,9% | small_local |
 | 5 | 1553,5 | 1408 | 90,6% | small_local |
-| 6 (arquivo novo) | 2667,5 | 1408 | 52,8% | small_local |
+| 6 (new file) | 2667,5 | 1408 | 52,8% | small_local |
 | 7 | 2699,2 | 2560 | 94,8% | small_local |
 | 8 | 2725,8 | 2688 | 98,6% | heavy |
 | 9 | 2745,2 | 2688 | 97,9% | small_local |
 | 10 | 2776,5 | 2688 | 96,8% | small_local |
 
-- **Total: 17.664 / 21.123 tok aprox reutilizados = 83,6%** (turnos
-  1–10, incluindo o frio); turnos quentes 2–10: 89,8%.
-- **Hit obsoleto após edição: 0 blocos.** Prompt reconstruído com o
-  conteúdo novo: 0 blocos hit (ver limite abaixo).
-- Roteador: 8× `small_local`, 2× `heavy`. CPU do benchmark: ~0,015 s.
-- **GATE: PASS** (83,6% ≥ 50% e zero hit obsoleto).
+- **Total: 17.664 / 21.123 approx. tok reused = 83,6%** (turns
+  1–10, including the cold one); warm turns 2–10: 89,8%.
+- **Stale hits after edit: 0 blocks.** Prompt rebuilt with the
+  new content: 0 hit blocks (see limit below).
+- Router: 8× `small_local`, 2× `heavy`. Benchmark CPU: ~0,015 s.
+- **GATE: PASS** (83,6% ≥ 50% and zero stale hits).
 
-Defeitos observados (não corrigidos pós-hoc para não mexer no resultado):
-1. Turnos 3 e 8 foram para `heavy` só pela palavra "deploy" numa
-   pergunta informativa — o override de risco não distingue perguntar
-   sobre deploy de mandar fazer deploy. Próximo passo: exigir verbo
-   imperativo junto ao termo de risco.
-2. A dependência de arquivo é anexada a todos os blocos do prompt:
-   editar o fim de um arquivo invalida também blocos anteriores
-   inalterados (seguro, mas conservador — prompt reconstruído deu
-   0 hit em vez de reaproveitar o prefixo intacto). Próximo passo:
-   dependência por bloco, só nos blocos que contêm trecho do arquivo.
+Observed defects (not fixed post hoc so as not to alter the result):
+1. Turns 3 and 8 went to `heavy` only because of the word "deploy" in an
+   informational question — the risk override does not distinguish asking
+   about deploy from ordering a deploy. Next step: require an imperative
+   verb together with the risk term.
+2. The file dependency is attached to all prompt blocks:
+   editing the end of a file also invalidates previous unchanged
+   blocks (safe, but conservative — rebuilt prompt gave
+   0 hits instead of reusing the intact prefix). Next step:
+   per-block dependency, only on the blocks that contain an excerpt of the file.
 
-## Resultados (segunda execução, 2026-12-30, após corrigir os 2 defeitos)
+## Results (second run, 2026-12-30, after fixing the 2 defects)
 
-Correções: (1) override de risco só com imperativo/comando na mesma
-cláusula do termo de risco; (2) dependência por bloco via fatias
-(`insert_segments`). Sequência de 10 turnos, perguntas, arquivos e
-limiares do gate **inalterados**; o texto dos prompts é idêntico ao da
-primeira execução. A fase de edição agora edita dentro do último bloco
-cheio (em vez de anexar no fim) para medir as duas metades do
-requisito: prefixo intacto continua em hit **e** zero bloco obsoleto
-(bloco servido a partir do primeiro bloco alterado; hit de prefixo
-intacto não é obsoleto).
+Fixes: (1) risk override only with an imperative/command in the same
+clause as the risk term; (2) per-block dependency via slices
+(`insert_segments`). 10-turn sequence, questions, files and
+gate thresholds **unchanged**; the prompt text is identical to the
+first run. The edit phase now edits inside the last full
+block (instead of appending at the end) to measure both halves of the
+requirement: intact prefix remains a hit **and** zero stale blocks
+(a block served from the first changed block onward; an intact-prefix hit
+is not stale).
 
-Testes: **34/34 OK** (18 originais + 11 de dependência por bloco +
-5 de roteador risco/comando), 0,012 s.
+Tests: **34/34 OK** (18 original + 11 per-block dependency +
+5 router risk/command), 0,012 s.
 
-Benchmark (tokens aprox. `chars/4`, rotulado): mesmos números de
-reuso da primeira execução — **17.664 / 21.123 tok aprox reutilizados
-= 83,6%** (turnos 1–10, incl. frio); quentes 2–10: 89,8%.
+Benchmark (approx. tokens `chars/4`, labeled): same reuse numbers
+as the first run — **17.664 / 21.123 approx. tok reused
+= 83,6%** (turns 1–10, incl. cold); warm 2–10: 89,8%.
 
-- Roteador: **10× `small_local`, 0× `heavy`** — turnos 3 ("Como
-  funciona o deploy…?") e 8 ("Qual documento fala de deploy?") agora
-  score 1 (menção informativa), não mais `heavy`. Comandos de risco
-  ("faça deploy em produção", "revise a segurança", "pode fazer
-  deploy?") seguem `heavy` nos testes.
-- Edição no bloco 2 de 3 (último bloco cheio): prefixo intacto
-  **2 blocos hit** no prompt antigo e **2 blocos hit** no prompt
-  reconstruído (antes: 0); **hit obsoleto: 0 blocos**.
-- CPU do benchmark: ~0,005 s.
-- **GATE: PASS** (83,6% ≥ 50% e zero hit obsoleto), com os dois
-  defeitos da primeira execução corrigidos.
+- Router: **10× `small_local`, 0× `heavy`** — turns 3 (PT example: "Como
+  funciona o deploy…?") and 8 (PT example: "Qual documento fala de deploy?") now
+  score 1 (informational mention), no longer `heavy`. Risk commands
+  (PT examples: "faça deploy em produção", "revise a segurança", "pode fazer
+  deploy?") remain `heavy` in the tests.
+- Edit in block 2 of 3 (last full block): intact prefix
+  **2 hit blocks** in the old prompt and **2 hit blocks** in the rebuilt
+  prompt (before: 0); **stale hits: 0 blocks**.
+- Benchmark CPU: ~0,005 s.
+- **GATE: PASS** (83,6% ≥ 50% and zero stale hits), with the two
+  defects from the first run fixed.
 
-## v1.1 — benchmark autocontido e template serverless (2026-12-30)
+## v1.1 — self-contained benchmark and serverless template (2026-12-30)
 
-As execuções originais acima usaram arquivos externos ao repositório
-(citados sem backticks no pré-registro), o que impedia rodar `benchmark.py`
-sem edição. Nesta versão:
+The original runs above used files external to the repository
+(cited without backticks in the pre-registration), which prevented running `benchmark.py`
+without editing. In this version:
 
-- Os caminhos fixos foram removidos: o benchmark lê por padrão os
-  documentos empacotados em `benchmark_docs/` (mesmo layout de 3 arquivos
-  base + 1 arquivo anexado no turno 6) e aceita `--docs-dir` opcional.
-- O benchmark roda sem alteração a partir da raiz ou de `prefix-router/`
-  e mantém o mesmo gate, a mesma sequência de 10 turnos e a mesma fase de
-  edição em cópia temporária.
-- Números atuais com o corpus empacotado (tokens aprox. `chars/4`):
-  **10.112 / 12.295 = 82,2%** reutilizados no total (turnos 1–10, incl.
-  frio); turnos quentes 2–10: **89,1%**; edição no bloco 1 de 2 com
-  **1 bloco** de prefixo intacto em hit (prompt antigo e reconstruído) e
-  **0 hit obsoleto**; roteador **10/10 `small_local`**; **GATE: PASS**.
-- O template serverless (`serverless/`, scale-to-zero, apenas stdlib,
-  redação antes do encaminhamento, sem recursos pagos) foi integrado a
-  este branch; testes locais: **6/6 OK** (`python3 -m unittest discover
+- The fixed paths were removed: the benchmark reads by default the
+  documents packaged in `benchmark_docs/` (same layout of 3 base files
+  + 1 file attached in turn 6) and accepts an optional `--docs-dir`.
+- The benchmark runs unchanged from the root or from `prefix-router/`
+  and keeps the same gate, the same 10-turn sequence and the same edit
+  phase on a temporary copy.
+- Current numbers with the packaged corpus (approx. tokens `chars/4`):
+  **10.112 / 12.295 = 82,2%** reused in total (turns 1–10, incl.
+  cold); warm turns 2–10: **89,1%**; edit in block 1 of 2 with
+  **1 block** of intact prefix as a hit (old and rebuilt prompt) and
+  **0 stale hits**; router **10/10 `small_local`**; **GATE: PASS**.
+- The serverless template (`serverless/`, scale-to-zero, stdlib only,
+  redaction before forwarding, no paid resources) was integrated into
+  this branch; local tests: **6/6 OK** (`python3 -m unittest discover
   -s serverless/tests -v`).
