@@ -8,7 +8,7 @@ HPSI remains an alpha / research preview; the published release is scoped. Per P
 
 - **Bloco 1 (A/B CLI):** mode B reduced input tokens by 86.64% and estimated cost by 87.63% versus the fixed baseline, but first-step recall fell to 62.5% (Q3, Q5, Q6) and required three source-file expansions; recall after expansion was 100%.
 - **PR #229 benchmark:** in v1.0.0, `benchmark.py` contained hardcoded local paths (`~/workspace/...`) and did not run unmodified; v1.1 removes them and bundles the corpus under `prefix-router/benchmark_docs/` (optional `--docs-dir`).
-- **Public v1 proxy:** payloads are redacted; from v1.1 the proxy forwards only `Authorization` and `X-Api-Key` to the configured upstream (never logged, echoed or persisted). Other headers are not forwarded.
+- **Public v1 proxy:** payloads are redacted; from v1.1 the proxy forwards only `Authorization` and `X-Api-Key` to the configured upstream (never logged, echoed or persisted). Other headers are not forwarded. 30x redirects are followed only within the same origin (scheme, host, port) as the configured upstream; cross-origin redirects are refused (HTTP 502) so credentials are never replayed to another host.
 - **Security assurance:** continuous review, CI, and AI-assisted static review are in place; no security audit has been performed by an external third-party human reviewer. See `docs/threat-model.md`.
 
 ## Reporting a vulnerability

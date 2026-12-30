@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """HPSI v1 local CLI: index/query/redact/proxy. Stdlib only, nothing leaves machine except proxy upstream user configures."""
-import argparse, hashlib, json, os, re, sqlite3, sys, urllib.request
+import argparse, hashlib, json, os, re, sqlite3, sys, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 MAX_BODY=1<<20; MAX_RESPONSE=4<<20; PROXY_TIMEOUT=30
 # Sensitive key names: credential words anywhere in the key, `auth` as a
@@ -85,7 +85,24 @@ def _forward_auth_headers(headers):
   if val and len(val)<=8192 and not any(ord(c)<32 or ord(c)==127 for c in val):
    out[name]=val
  return out
+def _origin(url):
+ p=urllib.parse.urlsplit(url)
+ scheme=p.scheme.lower(); host=(p.hostname or '').lower()
+ port=p.port or {'http':80,'https':443}.get(scheme)
+ return scheme,host,port
+class _OriginBoundRedirectHandler(urllib.request.HTTPRedirectHandler):
+ # Never follow a 30x to a different origin: urllib copies Authorization
+ # and X-Api-Key onto the redirected request by default. Same-origin
+ # redirects keep normal urllib behaviour.
+ def __init__(self,upstream):
+  super().__init__(); self.allowed=_origin(upstream)
+ def redirect_request(self,req,fp,code,msg,headers,newurl):
+  target=urllib.parse.urljoin(req.full_url,newurl)
+  if _origin(target)!=self.allowed:
+   raise ValueError('cross-origin redirect refused')
+  return super().redirect_request(req,fp,code,msg,headers,newurl)
 def proxy(port,upstream,serve=True):
+ opener=urllib.request.build_opener(_OriginBoundRedirectHandler(upstream))
  class H(BaseHTTPRequestHandler):
   def _send_json(self,status,data):
    self.send_response(status); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
@@ -120,7 +137,7 @@ def proxy(port,upstream,serve=True):
    fwd={'Content-Type':'application/json'}; fwd.update(_forward_auth_headers(self.headers))
    req=urllib.request.Request(upstream+self.path,data=body,headers=fwd)
    try:
-    with urllib.request.urlopen(req,timeout=PROXY_TIMEOUT) as r:
+    with opener.open(req,timeout=PROXY_TIMEOUT) as r:
      data=r.read(MAX_RESPONSE+1)
      if len(data)>MAX_RESPONSE: raise ValueError('upstream response too large')
      status=r.status
