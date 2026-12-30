@@ -1,7 +1,10 @@
 # HPSI threat model (alpha / research preview)
 
-Scope: the `.hpsi` container reader/writer, CLI, codec kernels, and
-the experimental pipeline in this repository. This is a launch
+Scope: the `.hpsi` container reader/writer, CLI, codec kernels, the
+experimental pipeline in this repository, and the experimental
+`dnm_remote` TCP transport (`hpsi/memory/dnm_remote.py`:
+`RemoteForwardServer` / `RemoteForwardClient`, DNM remote
+full-forward + exact speculative verification). This is a launch
 checklist document, not a security audit; no audit has been performed.
 
 ## Assets and trust boundaries
@@ -31,13 +34,72 @@ checklist document, not a security audit; no audit has been performed.
 | Forged/tampered artifact presented as genuine | Opt-in provenance verification, fail-closed when policy set; overhead counted in compression | Default path does not verify; key management is the operator's problem |
 | Resource exhaustion via crafted shapes | Shape/product checks, kernel limits (`KernelLimits`), input validation on token ids; extreme declared counts/sizes/offsets (field maxima, CRCs re-sealed) pinned as rejected before proportional allocation (`tests/test_reader_resource_bounds.py`, peak < 1 MiB); `inspect --json` enforces its byte cap while streaming, without materialising metadata/JSON first (`tests/test_cli_inspect_json_bounded.py`); experimental-pipeline manifest capped at 16 MiB by descriptor size before materialising/JSON-parsing it (same cap enforced on write) and v4 aux freq tables refused by exact descriptor size before reading (`tests/test_pipeline_manifest_bounded.py`) | Whole-model encode/inference memory on real artifacts not yet bounded by measurement (G0/T18) |
 | Overclaimed results (compression/quality/speed) | Measured-never-claimed discipline, pre-registered thresholds, negative results recorded, G0 explicitly not approved | Social/process risk; mitigated by review, not code |
-| Supply chain (dependencies) | Core is stdlib-only; NumPy only for codec/benchmarks (`numpy>=1.26,<3`); `cryptography` only for opt-in provenance; declared-dependency SBOM in tree (`sbom.cdx.json`, CycloneDX, regenerated/pinned by `tools/sbom.py` + `tests/test_sbom.py`) | SBOM records declared ranges only — no resolved lockfile, pinned versions or hashes yet; CI not yet green on GitHub |
+| Supply chain (dependencies) | Core is stdlib-only; NumPy only for codec/benchmarks (`numpy>=1.26,<3`); `cryptography` only for opt-in provenance; declared-dependency SBOM in tree (`sbom.cdx.json`, CycloneDX, regenerated/pinned by `tools/sbom.py` + `tests/test_sbom.py`) | SBOM records declared ranges only — no resolved lockfile, pinned versions or hashes yet; CI runs the unittest suite on push/PR |
+
+## `dnm_remote` transport (experimental, single-operator)
+
+`RemoteForwardServer` serves one resident target model over TCP with
+length-prefixed JSON frames (4-byte big-endian length, 64 MiB frame
+cap enforced on send and receive). It is a single-operator research
+transport, not multi-user serving.
+
+- **Trust boundary / what crosses the wire:** the client sends token
+  ids (full prefix + draft tokens), the burst seed, the protocol
+  string and `model_id` in the `hello` handshake, and — when
+  configured — the shared `auth_token`. The server replies with
+  accept/correction token ids (`verify`) or full logit rows
+  (`forward`). Whoever operates the server sees the token context;
+  token ids are not redactable. Local secret redaction
+  (`redact_payload`, on by default in the client) only scrubs
+  credential-shaped strings/keys in payloads before sending
+  (including cookie/auth/jwt/session/bearer/dsn/connection_string
+  keys and any `*_key` key); it does not
+  make the context private from the server operator. Zero retention
+  (forward-and-discard, no logging of tokens in this module) is a
+  code behaviour, not an attestation about a given deployment.
+- **TLS/auth fail-closed off loopback:** binding or connecting to a
+  non-loopback host without both a TLS context and an `auth_token`
+  is refused at construction, on server and client. TLS contexts
+  require TLS >= 1.2 (`make_server_tls_context` /
+  `make_client_tls_context`); the client verifies certificates by
+  default, and `check_hostname=False` is an explicit opt-out the
+  operator owns. The auth token is compared with
+  `hmac.compare_digest` in `hello`, and `verify`/`forward` before a
+  successful authenticated `hello` are refused. Residual risks: the
+  token is a single shared secret (no per-user identity, expiry,
+  replay protection or rate limiting), and on loopback plaintext
+  without auth remains allowed — any local process can then talk to
+  the server, so loopback is a trust decision, not a sandbox.
+- **Handshake is not authenticity:** protocol + `model_id` matching
+  refuses mismatched peers fail-closed, but neither proves the
+  server is who it claims to be; that rests on TLS certificate
+  verification and the auth token.
+- **Fail-closed numerics:** `gumbel_sample` (and `acceptance_alpha`,
+  `verify_burst`, and the server `forward` reply) reject NaN/+inf/
+  -inf logits with an error instead of sampling from a poisoned
+  distribution; a server error never becomes a token.
+- **Connection lifecycle / DoS residual:** the server is
+  thread-per-connection with no connection cap, no per-connection
+  read timeout and no rate limiting — a hostile or stuck client can
+  hold threads and memory (bounded per frame by the 64 MiB cap).
+  Do not expose it beyond a trusted network/operator boundary.
+  `RemoteForwardServer.stop()` tracks every active client
+  connection and handler thread, closes the listener, shuts down
+  and closes each tracked connection (waking handlers blocked in
+  `recv`), and joins the threads with a bounded wait; it is
+  idempotent. A handler stuck inside the injected `forward`
+  callable cannot be interrupted by `stop()`.
+- Regression coverage: `tests/test_b5_b8_review_blocks.py` (NaN/inf
+  refusal, `stop()` closing idle and partial-frame connections) and
+  `tests/test_dnm_remote.py` (auth refusal, non-loopback refusal,
+  TLS roundtrip, plaintext-against-TLS failure).
 
 ## Out of scope (today)
 
-Network transport, multi-user serving, MoE routing, GPU kernels, and
-the Aurix integration are not implemented; their threat models do not
-exist yet and must be written before those surfaces ship. Metadata
+Multi-user serving, MoE routing, GPU kernels, and the Aurix
+integration are not implemented; their threat models do not exist
+yet and must be written before those surfaces ship. The `dnm_remote`
+transport above is experimental and single-operator only. Metadata
 privacy / post-quantum transport are project goals, not current
 properties of this code.
 
