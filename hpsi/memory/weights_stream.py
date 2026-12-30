@@ -12,6 +12,7 @@ from .memory_core import BlockMeta, IntegrityError, MemoryCore
 
 DTYPES = {"F16": ("e", 2), "F32": ("f", 4), "I8": ("b", 1), "U8": ("B", 1)}
 MAX_HEADER_BYTES=64<<20; MAX_TENSORS=100000; MAX_BLOCKS=1000000
+DTYPE_WIDTHS={"F16":2,"BF16":2,"F32":4,"F64":8,"I8":1,"U8":1,"BOOL":1,"I16":2,"U16":2,"I32":4,"U32":4,"I64":8,"U64":8,"F8_E4M3":1,"F8_E5M2":1}
 
 class SafetensorsSource:
     """Block source compatible with MemoryCore over a real .safetensors file."""
@@ -42,14 +43,14 @@ class SafetensorsSource:
             info = self.tensors[name]
             if not isinstance(name,str) or not isinstance(info,dict): raise ValueError("tensor entry invalid")
             dtype=info.get("dtype"); shape=info.get("shape"); offsets=info.get("data_offsets")
-            if dtype not in DTYPES: raise ValueError(f"unsupported dtype {dtype}")
+            if dtype not in DTYPE_WIDTHS: raise ValueError(f"unsupported dtype {dtype}")
             if not isinstance(shape,list) or len(shape)>16 or any(not isinstance(d,int) or isinstance(d,bool) or d<0 for d in shape): raise ValueError("tensor shape invalid")
             if not isinstance(offsets,list) or len(offsets)!=2 or any(not isinstance(x,int) or isinstance(x,bool) for x in offsets): raise ValueError("tensor offsets invalid")
             start, end = offsets
             elems=1
             for d in shape: elems*=d
             if shape==[]: elems=1
-            if start<0 or end<start or end>payload_size or end-start!=elems*DTYPES[dtype][1]: raise ValueError("tensor offsets/size mismatch")
+            if start<0 or end<start or end>payload_size or end-start!=elems*DTYPE_WIDTHS[dtype]: raise ValueError("tensor offsets/size mismatch")
             ranges.append((start,end,name))
             pos = 0
             while pos < end - start:
