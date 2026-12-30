@@ -15,26 +15,26 @@
 - Public proxy redirect: PASS (cross-origin 30x → HTTP 502 without credential; same-origin preserved)
 
 ### Evidence
-- `evidence/evidence_manifest.json`: `verdict=PASS_WITH_RESTRICTIONS`, 63 non-null metrics, `dense_bytes_materialized=0`
+- evidence/evidence_manifest.json: `verdict=PASS_WITH_RESTRICTIONS`, 63 non-null metrics, `dense_bytes_materialized=0`
 - `LICENSE` unchanged: SHA-256 `9e52374d342e0f1c1e6014d2a0f3428cd98f98dcdca7e11631707ac3297d5492`
-- Fixed model: `opencode/deepseek-v4.1-flash-free`
+- Fixed model: opencode/deepseek-v4.1-flash-free
 
 **Tags:** `v1.0.0` (existing), `v1.1.0` (new).
 
 ## v1.0.0 — PASS_WITH_RESTRICTIONS
 
-This release publishes tag **v1.0.0** of `LU9DI/.hpsi` with the **PASS_WITH_RESTRICTIONS** verdict from the pre-GPU validation battery. It is a scoped release status, not a general security certification. The `LICENSE` file remains unchanged.
+This release publishes tag **v1.0.0** of LU9DI/.hpsi with the **PASS_WITH_RESTRICTIONS** verdict from the pre-GPU validation battery. It is a scoped release status, not a general security certification. The `LICENSE` file remains unchanged.
 
 ### Battery results
 - **Block 1 (CLI A/B):** **86.64%** input-token savings and **87.63%** estimated-cost savings (OpenRouter reference) in mode B; post-expansion recall **100%**.
 - **Block 2 (PR #229, real multi-turn):** cache hit **89.73%** overall and **98.14%** on turns 2–10; recall **10/10**; tests **34/34**.
 - **Block 3 (temporal integrity and session isolation):** **zero** stale facts after edit/removal/reindex; recall **100%** of current facts; second session recovered first-session facts.
 - **Block 4 (redaction):** zero-leakage gate passed on the public `v1` surface and on the fixed CLI validated in the battery.
-- **Manifest:** fail-closed `evidence_manifest/v1` validated, required metrics non-null, `dense_bytes_materialized=0`.
+- **Manifest:** fail-closed evidence_manifest/v1 validated, required metrics non-null, `dense_bytes_materialized=0`.
 
 ### Known restrictions
 - **62.5% first-step recall in Block 1:** mode B fell from 100% to 62.5% on the first step (Q3, Q5, Q6) and required three source-file expansions (oracle choice); recall returned to 100% after expansions. The block passes on tokens + post-expansion recall, not as 100% direct recall.
-- **PR #229 `benchmark.py`:** still contained fixed local paths (`~/workspace/...`) and did not run unadapted; validation used an equivalent harness over real repository files.
+- **PR #229 `benchmark.py`:** still contained fixed local paths (~/workspace/...) and did not run unadapted; validation used an equivalent harness over real repository files.
 - **Public `v1` proxy:** redacted payloads but did not forward `Authorization` or `X-Api-Key` headers, limiting use with authenticated upstreams.
 - **Security:** continuous review, CI, and AI-assisted static review; **no external third-party human audit**. See `SECURITY.md` and `docs/threat-model.md`.
 
@@ -43,6 +43,6 @@ The caveats above are declared in `SECURITY.md`. Tag `v1.0.0` does not change `L
 
 ## v1
 
-Tag `v1` cut on the then-current `main` of `LU9DI/.hpsi`, after green post-merge CI in `hpsi-core-private` (CI workflow, run #5, commit `8d2fe59`).
+Tag `v1` cut on the then-current `main` of LU9DI/.hpsi, after green post-merge CI in `hpsi-core-private` (CI workflow, run #5, commit `8d2fe59`).
 
 **SECURITY — caveat:** external audit pending. Per `SECURITY.md`, no security audit has been performed; the protocol remains experimental and must not be used with real data.
