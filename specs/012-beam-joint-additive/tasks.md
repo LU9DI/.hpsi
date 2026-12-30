@@ -1,11 +1,11 @@
 # Feature 012 — Tasks
 
-- [x] T001 Spec/plan a partir do follow-up registrado (converge 011)
+- [x] T001 Spec/plan from the recorded follow-up (converge 011)
 - [x] T002 `refine_additive_beam_joint` + `train_additive_beam_joint`
-      no codec (alternância beam ↔ reajuste, guardas FR-002)
-- [x] T003 Testes de monotonicidade/taxa/determinismo/validação
-- [x] T004 Benchmark sintético em `benchmarks/feature012.py` +
-      relatório em escala de teste, com ressalvas
-- [x] T005 Converge com números reais e leitura honesta
-- [ ] T006 Rate-distortion em escala 4096 e/ou tensor real — bloqueado:
-      custo de encode e fixture D-15 G0 indisponível; decisão do dono
+      in the codec (beam ↔ refit alternation, FR-002 guards)
+- [x] T003 Monotonicity/rate/determinism/validation tests
+- [x] T004 Synthetic benchmark in `benchmarks/feature012.py` +
+      test-scale report, with caveats
+- [x] T005 Converge with real numbers and an honest reading
+- [ ] T006 Rate-distortion at 4096 scale and/or on a real tensor — blocked:
+      encode cost and D-15 G0 fixture unavailable; owner's decision

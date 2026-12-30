@@ -59,8 +59,8 @@ class CiWorkflowPinTests(unittest.TestCase):
 
     def test_readme_honesty_and_destination(self):
         for phrase in ("Workflows", "403", ".github/workflows/tests.yml",
-                       "experiment/alloc81-83", "não é CI verde",
-                       "nenhum check do Actions passou"):
+                       "experiment/alloc81-83", "that is not green CI",
+                       "no Actions check has passed"):
             self.assertIn(phrase, self.readme)
 
     def test_installed_copy_must_equal_staged(self):

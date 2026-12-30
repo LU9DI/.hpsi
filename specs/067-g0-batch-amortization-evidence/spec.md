@@ -1,14 +1,14 @@
-# Feature 067 — evidência G0 amortização por batch (analítico)
+# Feature 067 — G0 batch amortization evidence (analytical)
 
-Origem: D-15 G0 não aprovado; 066 mostrou decode batch1
-compute-bound com piso de banda por bytes/token. Falta quanto o
-batch amortiza a leitura dos pesos: num passo de decode com batch B
-os pesos são lidos uma vez para B tokens, mas o KV de cada sequência
-continua lido inteiro, então bytes/token = pesos/B + KV(ctx) e o
-ganho satura quando KV domina. Analítico NÃO aprova G0.
+Origin: D-15 G0 not approved; 066 showed batch1 decode
+compute-bound with a bandwidth floor from bytes/token. What is missing is how much
+batching amortizes reading the weights: in a decode step with batch B
+the weights are read once for B tokens, but each sequence's KV
+is still read in full, so bytes/token = weights/B + KV(ctx) and the
+gain saturates when KV dominates. Analytical work does NOT approve G0.
 
 ## AC
-- AC-001 bytes/token(batch, ctx) = pesos tied/batch + KV(ctx);
-  batch de crossover onde pesos/batch = KV(ctx).
-- AC-002 tabela por contexto×batch em
-  benchmarks/results/feature067.{json,md}, G0 NÃO aprovado explícito.
+- AC-001 bytes/token(batch, ctx) = tied weights/batch + KV(ctx);
+  crossover batch where weights/batch = KV(ctx).
+- AC-002 context×batch table in
+  benchmarks/results/feature067.{json,md}, G0 NOT approved explicit.

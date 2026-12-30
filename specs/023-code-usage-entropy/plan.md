@@ -1,17 +1,17 @@
 # Feature 023 — Plan
 
-- `hpsi/codec.py`: `code_usage_stats(rep)` após `error_metrics`
-  (seção de métricas). Normaliza as três representações para uma
-  lista de (códigos do estágio, K) — aditiva por estágio,
-  codebook/escalada como estágio único — revalida via `_validate()`
-  e conta com `np.bincount(..., minlength=K)`. Entropia em float64
-  sobre probabilidades dos centros usados; agregados em bits/peso
-  usando `rep.dim`. Nenhuma mudança em treino/encode/kernel.
-- `tests/test_code_usage_entropy.py`: distribuições conhecidas
-  (uniforme = log2 K, código único = 0, 50/25/25 = 1,5 bits),
-  centros mortos, agregados aditivos, as três representações,
-  tipo inválido, não-mutação/determinismo, smoke do benchmark.
-- `benchmarks/feature023.py`: greedy k-means++ + beam em 2/4 estágios,
-  relatório em `benchmarks/results/feature023.{json,md}` sem tocar
-  resultados antigos.
-- `docs/ideas-inventory-2026-12-11.md`: atualização da feature.
+- `hpsi/codec.py`: `code_usage_stats(rep)` after `error_metrics`
+  (metrics section). Normalizes the three representations into a
+  list of (stage codes, K) — additive per stage,
+  codebook/scaled as a single stage — revalidates via `_validate()`
+  and counts with `np.bincount(..., minlength=K)`. Entropy in float64
+  over the probabilities of the used centers; aggregates in bits/weight
+  using `rep.dim`. No change to training/encode/kernel.
+- `tests/test_code_usage_entropy.py`: known distributions
+  (uniform = log2 K, single code = 0, 50/25/25 = 1,5 bits),
+  dead centers, additive aggregates, the three representations,
+  invalid type, non-mutation/determinism, benchmark smoke test.
+- `benchmarks/feature023.py`: greedy k-means++ + beam at 2/4 stages,
+  report in `benchmarks/results/feature023.{json,md}` without touching
+  old results.
+- `docs/ideas-inventory-2026-12-11.md`: feature update.

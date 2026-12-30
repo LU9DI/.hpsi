@@ -1,16 +1,16 @@
 # Feature 026 — Plan
 
-- `hpsi/codec.py`: `joint_code_usage_stats(rep)` após
-  `code_usage_stats` (023). Contagem conjunta por par adjacente via
-  `np.bincount(a*K+b, minlength=K*K)`; marginais reusam a mesma
-  contagem 1-D da 023. Miller–Madow com bins ocupados. Nenhuma
-  mudança em treino/encode/kernel/formato.
-- `tests/test_joint_code_entropy.py`: pares conhecidos (estágios
-  idênticos -> MI = H; grade independente -> MI = 0; estágio único
-  sem pares), correção MM em caso calculável, agregados em cadeia,
-  tipo inválido, não-mutação/determinismo, smoke do benchmark.
-- `benchmarks/feature026.py`: adaptação do protocolo da 023 em
-  1024x1024 + baseline de embaralhamento; relatório em
-  `benchmarks/results/feature026.{json,md}` sem tocar resultados
-  antigos.
-- `docs/ideas-inventory-2026-12-11.md`: atualização da feature.
+- `hpsi/codec.py`: `joint_code_usage_stats(rep)` after
+  `code_usage_stats` (023). Joint counting per adjacent pair via
+  `np.bincount(a*K+b, minlength=K*K)`; marginals reuse the same
+  1-D count as 023. Miller–Madow with occupied bins. No
+  change to training/encode/kernel/format.
+- `tests/test_joint_code_entropy.py`: known pairs (identical
+  stages -> MI = H; independent grid -> MI = 0; single stage
+  with no pairs), MM correction in a computable case, chain aggregates,
+  invalid type, non-mutation/determinism, benchmark smoke.
+- `benchmarks/feature026.py`: adaptation of the 023 protocol at
+  1024x1024 + shuffle baseline; report in
+  `benchmarks/results/feature026.{json,md}` without touching old
+  results.
+- `docs/ideas-inventory-2026-12-11.md`: feature update.

@@ -1,46 +1,47 @@
-# HPSI — ataque aos fracos sem enfraquecer os fortes (pacote Kaggle)
+# HPSI — attack the weak without weakening the strong (Kaggle package)
 
-Pré-registro em `PREREG.md`, relatório em `REPORT.md`. Gate congelado:
-≥3,50× total e ΔPPL ≤ +5% em cada janela e no pooled. Nenhuma GPU foi
-executada na geração deste pacote.
+Pre-registration in `PREREG.md`, report in `REPORT.md`. Frozen gate:
+≥3.50× total and ΔPPL ≤ +5% in each window and in the pooled. No GPU was
+executed in generating this package.
 
-## Arquivos
+## Files
 
-- `contabilidade.py` — cenários S0–S5 + referências, bytes exatos
-  (embed/lm independentes, permutação act-order, patch).
-- `quant_ataque.py` — GPTQ+CD com act-order, clip search, patch,
-  dequant de referência e kernel-sim (paridade).
-- `calibracao.py` — cotas multi-domínio 256/512, manifesto,
-  descontaminação, split Hessiano/held-out, gatilho de escalação.
-- `triagem.py` — kill criteria, tetos de relógio, estimativas de FLOPs.
-- `celula_kaggle.py` — fases alocacao/paridade (CPU) e
+- `contabilidade.py` — scenarios S0–S5 + references, exact bytes
+  (independent embed/lm, act-order permutation, patch).
+- `quant_ataque.py` — GPTQ+CD with act-order, clip search, patch,
+  reference dequant and kernel-sim (parity).
+- `calibracao.py` — multi-domain quotas 256/512, manifest,
+  decontamination, Hessian/held-out split, escalation trigger.
+- `triagem.py` — kill criteria, clock ceilings, FLOPs estimates.
+- `celula_kaggle.py` — alocacao/paridade phases (CPU) and
   fatia/subconjunto/completo (GPU fail-closed).
-- `hpsi_ataque_fracos.ipynb` — célula única, módulos embutidos, padrão
-  CPU (alocacao+paridade). Regenerar com `build_notebook.py`.
-- `test_sintetico.py` / `resultado_sintetico.json` — sintético CPU PASS.
-- `alocacoes_congeladas.json` — alocações + contabilidade congeladas.
+- `hpsi_ataque_fracos.ipynb` — single cell, embedded modules, CPU
+  default (alocacao+paridade). Regenerate with `build_notebook.py`.
+- `test_sintetico.py` / `resultado_sintetico.json` — synthetic CPU PASS.
+- `alocacoes_congeladas.json` — frozen allocations + accounting.
 
-## Ordem na próxima GPU (Kaggle, cota de 30 h preservada)
+## Order on the next GPU (Kaggle, 30 h quota preserved)
 
 ```bash
-# 0) CPU, segundos: conferir alocação e paridade sem gastar GPU
+# 0) CPU, seconds: check allocation and parity without spending GPU
 HPSI_FASE=alocacao HPSI_ROOT=/kaggle/working/hpsi-ataque-fracos python3 celula_kaggle.py
 HPSI_FASE=paridade python3 celula_kaggle.py
 
-# 1) fatia primeiro (teto 60 min), cenário S0; repetir S1/S2/S4 no
-#    mesmo Hessiano se a fatia pedir comparação
+# 1) slice first (60 min ceiling), scenario S0; repeat S1/S2/S4 on the
+#    same Hessian if the slice calls for comparison
 HPSI_FASE=fatia HPSI_CENARIO=S0_CAL HPSI_CONFIRMA_COTA=1 HPSI_CONFIRMA_DISCO=1 python3 celula_kaggle.py
 
-# 2) subconjunto 12 camadas só com braço vivo na fatia (teto 150 min)
+# 2) 12-layer subset only with a live arm in the slice (150 min ceiling)
 HPSI_FASE=subconjunto HPSI_CENARIO=S1_DOWN5 HPSI_CONFIRMA_COTA=1 HPSI_CONFIRMA_DISCO=1 python3 celula_kaggle.py
 
-# 3) completo só encostando (pooled <= +5% e pior <= +10%), um braço
+# 3) full only when close (pooled <= +5% and worst <= +10%), one arm
 HPSI_FASE=completo HPSI_CENARIO=S1_DOWN5 HPSI_CONFIRMA_COTA=1 HPSI_CONFIRMA_DISCO=1 python3 celula_kaggle.py
 ```
 
-As fases GPU recusam sem `HPSI_CONFIRMA_COTA=1` e `HPSI_CONFIRMA_DISCO=1`
-(cota resetada confirmada, uma conta por vez, sem cobrança; disco para
-shards bf16 ~29,5 GB + hidden de calibração + checkpoints). O loop de
-camadas reusa o streaming do pacote v5 do Kaggle com o quantizador e a
-alocação deste pacote — integração conferida na fatia, antes de gastar
-subconjunto/completo. Teto do pacote: 10 h das 30 h semanais.
+The GPU phases refuse without `HPSI_CONFIRMA_COTA=1` and
+`HPSI_CONFIRMA_DISCO=1` (confirmed reset quota, one account at a time,
+no charge; disk for bf16 shards ~29.5 GB + calibration hidden +
+checkpoints). The layer loop reuses the streaming from the Kaggle v5
+package with this package's quantizer and allocation — integration
+checked in the slice, before spending subset/full. Package ceiling:
+10 h of the 30 weekly h.

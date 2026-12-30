@@ -1,17 +1,17 @@
 # Feature 025 — Plan
 
-- `hpsi/codec.py`: `train_additive_multirestart` ganha
-  `triple_joint_passes: int = 0` e `triple_shortlist: int = 8`
-  (validados antes de treinar). No helper `final`, depois do par,
-  `refine_additive_triple_joint` quando `triple_joint_passes >= 1`,
-  com o mesmo `moments`. `triple_joint_passes=0` não toca o
-  caminho da 022.
-- `tests/test_triple_joint_multirestart.py`: default bit a bit vs
-  pipeline manual 022, `restarts=1` triple-joint idêntico ao
-  pipeline único manual, guarda vs 1 restart e vs triple0 (mesmo
-  multi-restart), no-op abaixo de 3 estágios, determinismo,
-  ponderado com guarda, validação, smoke do benchmark.
-- `benchmarks/feature025.py`: escada 3/4 estágios, mr4 misto
-  joint1 triple-joint0 vs triple-joint1, relatório em
-  `benchmarks/results/feature025.{json,md}` sem tocar antigos.
-- `docs/ideas-inventory-2026-12-11.md`: atualização da feature.
+- `hpsi/codec.py`: `train_additive_multirestart` gains
+  `triple_joint_passes: int = 0` and `triple_shortlist: int = 8`
+  (validated before training). In the `final` helper, after the pair,
+  `refine_additive_triple_joint` when `triple_joint_passes >= 1`,
+  with the same `moments`. `triple_joint_passes=0` does not touch
+  the 022 path.
+- `tests/test_triple_joint_multirestart.py`: default bit for bit vs
+  the manual 022 pipeline, `restarts=1` triple-joint identical to
+  the manual single pipeline, guard vs 1 restart and vs triple0 (same
+  multi-restart), no-op below 3 stages, determinism,
+  weighted with guard, validation, benchmark smoke test.
+- `benchmarks/feature025.py`: 3/4-stage ladder, mixed mr4
+  joint1 triple-joint0 vs triple-joint1, report in
+  `benchmarks/results/feature025.{json,md}` without touching old ones.
+- `docs/ideas-inventory-2026-12-11.md`: feature update.

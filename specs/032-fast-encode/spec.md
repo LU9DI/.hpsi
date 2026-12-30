@@ -1,47 +1,47 @@
-# Feature 032 — encode rápido sem perder PPL
+# Feature 032 — fast encode without losing PPL
 
-Origem: Feature 031 (Pythia-1.4b) dim2 PPL-512 3,180 vs INT4
-3,440, decode 1,50×, prefill 2,63×, mesma memória; mas encode
-dim2 874 s + momentos 789 s vs INT4 332 s. D-15 G0 NÃO aprovado
-(eval 512, encode, CPU/numpy). Gargalo: encode.
+Origin: Feature 031 (Pythia-1.4b) dim2 PPL-512 3,180 vs INT4
+3,440, decode 1,50×, prefill 2,63×, same memory; but dim2
+encode 874 s + moments 789 s vs INT4 332 s. D-15 G0 NOT approved
+(eval 512, encode, CPU/numpy). Bottleneck: encode.
 
-## Escopo
+## Scope
 
-- Perfil onde o tempo vai (momentos / k-means++ / Lloyd /
-  encode de rótulos / refinamento / fit de escalas) em shapes
-  reais do Pythia-410m, declarado o que é sintético.
-- Otimizar o caminho encoder-side em `hpsi/codec.py` sem mudar
-  representação, taxa nem formato: vetorização (evitar matmul
-  "skinny" dim=2 contra BLAS de referência), cache/reuso de
-  buffers, eliminar cópias/tiles do tamanho da matriz, precisão
-  de trabalho declarada onde mudar. Amostragem reduzida só se
-  declarada e medida (sample/iter/cal), nunca escondida.
-- Medir no Pythia-410m (modelo/artefato fora do Git): encode
-  dim2 completo otimizado vs base 030 (332 s, mesma VM
-  compartilhada — razão na mesma rodada é o sinal quando
-  possível), PPL-512 pelo kernel vs 029 (dim2 3,842; INT4
-  4,285), bpw/artefato iguais, MSE de peso.
-- Momentos: medir o forward de calibração; se reduzir tokens
-  de calibração, declarar e confirmar PPL.
-- Sem custo, nada deletado, sem push/PR/merge/release/
-  visibilidade/force-push. Commit local curto.
+- Profile where the time goes (moments / k-means++ / Lloyd /
+  label encode / refinement / scale fit) on real
+  Pythia-410m shapes, declaring what is synthetic.
+- Optimize the encoder-side path in `hpsi/codec.py` without changing the
+  representation, rate, or format: vectorization (avoid "skinny"
+  dim=2 matmul against reference BLAS), buffer caching/reuse,
+  eliminating matrix-sized copies/tiles, declared working precision
+  where it changes. Reduced sampling only if
+  declared and measured (sample/iter/cal), never hidden.
+- Measure on Pythia-410m (model/artifact outside Git): full optimized
+  dim2 encode vs the 030 base (332 s, same shared
+  VM — the ratio within the same round is the signal when
+  possible), kernel PPL-512 vs 029 (dim2 3,842; INT4
+  4,285), equal bpw/artifact, weight MSE.
+- Moments: measure the calibration forward; if calibration tokens are
+  reduced, declare it and confirm PPL.
+- No cost, nothing deleted, no push/PR/merge/release/
+  visibility/force-push. Short local commit.
 
-## Requisitos
+## Requirements
 
-- FR-001: rótulos do caminho rápido conferem com a referência
-  (brute-force float64) em teste sintético: concordância alta
-  e distorção ponderada não pior além de tolerância declarada.
-- FR-002: representação/artefato idênticos em estrutura (codes
-  uint8, codebooks/scales fp16, mesmo bpw); kernel intocado.
-- FR-003: tempos por etapa + encode total + PPL registrados em
-  `benchmarks/results/feature032.{json,md}`, com loadavg, CPUs
-  e limites (CPU/numpy, VM compartilhada, eval 512).
-- FR-004: smoke sintético sem modelo real no benchmark.
+- FR-001: the fast path's labels check against the reference
+  (float64 brute force) in a synthetic test: high agreement
+  and weighted distortion no worse beyond a declared tolerance.
+- FR-002: representation/artifact identical in structure (uint8
+  codes, fp16 codebooks/scales, same bpw); kernel untouched.
+- FR-003: per-stage times + total encode + PPL recorded in
+  `benchmarks/results/feature032.{json,md}`, with loadavg, CPUs,
+  and limits (CPU/numpy, shared VM, eval 512).
+- FR-004: synthetic smoke without a real model in the benchmark.
 
-## Critério de aceitação
+## Acceptance criterion
 
-- AC-001: encode dim2 do 410m substancialmente mais rápido
-  (meta ≥2× vs base comparável) com PPL-512 sem regressão além
-  do ruído declarado (≤ +0,02 vs 3,842) — ou resultado honesto
-  se não atingir. G0 segue não aprovado salvo evidência nova
-  (eval maior e fora de CPU/numpy continuam abertos).
+- AC-001: 410m dim2 encode substantially faster
+  (target ≥2× vs a comparable base) with PPL-512 showing no regression beyond
+  the declared noise (≤ +0,02 vs 3,842) — or an honest result
+  if it does not reach it. G0 remains not approved absent new evidence
+  (a larger eval and moving off CPU/numpy remain open).

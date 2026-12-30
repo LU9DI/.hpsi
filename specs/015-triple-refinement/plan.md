@@ -1,15 +1,15 @@
 # Feature 015 — Plan
 
-- `hpsi/codec.py`: `refine_additive_triples` logo após
-  `refine_additive_pairs` (013), reusando validação, distorções
-  `_additive_mse`/`_additive_weighted_distortion` e a disciplina de
-  chunk; score da trinca via resíduo após dois candidatos e produto
-  interno com o terceiro (sem materializar candidatos somados).
-- `tests/test_triple_refinement.py`: guarda vs beam+par (3/4
-  estágios), melhora estrita onde protótipo mediu, `stages<3`
-  inalterado, ponderado, determinismo, kernel vs referência,
-  validação, smoke do benchmark.
-- `benchmarks/feature015.py`: escada 3/4 estágios beam+par vs
-  +par2 vs +triplo (shortlist 8), relatório em
-  `benchmarks/results/feature015.{json,md}` sem tocar resultados
-  antigos.
+- `hpsi/codec.py`: `refine_additive_triples` right after
+  `refine_additive_pairs` (013), reusing validation, the
+  `_additive_mse`/`_additive_weighted_distortion` distortions, and the
+  chunk discipline; triple score via the residual after two candidates and the inner
+  product with the third (without materializing summed candidates).
+- `tests/test_triple_refinement.py`: guard vs beam+pair (3/4
+  stages), strict improvement where the prototype measured it, `stages<3`
+  unchanged, weighted, determinism, kernel vs reference,
+  validation, benchmark smoke.
+- `benchmarks/feature015.py`: 3/4-stage ladder beam+pair vs
+  +pair2 vs +triple (shortlist 8), report in
+  `benchmarks/results/feature015.{json,md}` without touching old
+  results.

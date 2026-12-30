@@ -1,17 +1,17 @@
-# Feature 045 — crossover batch 2–7 do seletor híbrido
-Origem: specs/044 ("crossover batch 2-7 não medido", threshold
-parametrizável). Artefato 410m fora do Git e ausente neste ambiente:
-medição sintética determinística nas formas lineares do 410m
+# Feature 045 — batch 2–7 crossover of the hybrid selector
+Origin: specs/044 ("batch 2-7 crossover not measured", parameterizable
+threshold). 410m artifact outside Git and absent in this environment:
+deterministic synthetic measurement at the 410m linear shapes
 (1024×1024, 4096×1024, 1024×4096), dim2/group128, batch 1–8,
-native (036) vs dense-chunk (041), interleaved, mediana.
+native (036) vs dense-chunk (041), interleaved, median.
 ## AC
-- AC-001 rel err native/dense vs kernel NumPy < 1e-4 em todo batch.
-- AC-002 crossover por forma reportado same-run; threshold do seletor
-  só muda com evidência; sintético não aprova G0 nem substitui
-  medição no artefato real.
-## Resultado (2026-12-12, sintético)
-Dense vence batch 2–8 nas 3 formas; batch1 só native vence em
-4096×1024 (3,56 vs 5,40 ms). Threshold=1 do seletor confirmado
-neste recorte; sem mudança. Rel err < 4e-7. G0-09 parcial: exit
-codes CLI pinados em teste (0 ok / 1 erro / 2 uso); T10/T15/T17/T18
-não existem nesta main — lacuna explícita, G0 segue NÃO aprovado.
+- AC-001 native/dense rel err vs NumPy kernel < 1e-4 at every batch.
+- AC-002 crossover per shape reported same-run; the selector threshold
+  only changes with evidence; synthetic does not approve G0 nor replace
+  measurement on the real artifact.
+## Result (2026-12-12, synthetic)
+Dense wins batch 2–8 at all 3 shapes; batch1 native only wins at
+4096×1024 (3,56 vs 5,40 ms). Selector threshold=1 confirmed in
+this slice; no change. Rel err < 4e-7. G0-09 partial: CLI exit
+codes pinned in tests (0 ok / 1 error / 2 usage); T10/T15/T17/T18
+do not exist on this main — explicit gap, G0 remains NOT approved.

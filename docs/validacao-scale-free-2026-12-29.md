@@ -1,19 +1,19 @@
-# HPSI validação scale-free (CPU, custo zero)
-Veredito: PASS_SCALE_FREE. Gates pré-registrados no topo de validacao.py.
-- G1 modelo virtual 1TB lógico/65.536 blocos, budget 256MiB: pico residente 16 blocos, dedup concorrente 1 fetch/64 threads, corrupção 1000/1000 rejeitada, oversize fail-closed, crash-recovery manifesto preservado.
-- G2 MoE 128 experts cache16 200k eventos: zipf LRU .552 LFU .678 Belady .735; bursty LRU .766 LFU .326 Belady .900; localizado LRU .875 Belady .902; adversarial LRU/LFU 0.000 Belady .937 (política online colapsa, precisa adaptativa).
-- G3 especulativo vocab32 60k/cenário: TV empírica .007-.008 (<.02), aceitação alta .849 baixa .342 idêntica 1.0; greedy paridade 10000/10000.
-- G4 reuso rotulado 29/12: contexto -83,8% recall 100% (modelo pequeno), RTT50 17,57 vs 13,35 tok/s (hardware real), E2E combinado -62% (projeção/modelado).
-Origem de cada número no evidence_manifest.json: sintetico|modelo_pequeno|hardware_real|projecao.
-NÃO prova: desempenho 70B+ real, qualidade compressão em escala, compatibilidade universal, throughput E2E grande, representatividade de traces MoE reais.
-## Rodada Gemini 1 (gates endurecidos)
-- Manifesto fail-closed: 4/4 inválidos rejeitados (schema/origem ausente/origem inventada/nao_prova vazio).
-- RSS físico budget 64MiB: delta ~47MiB (≤ budget+25%), SIGKILL durante escrita: manifesto íntegro versão preservada.
-- MoE custo bytes ponderados, seletor shadow adaptativo (LRU/LFU/ARC/admissão, janela 2000, transição física paga): zipf +5,2%, bursty +23,8%, adversarial +88,0% vs melhor LRU/LFU; uniforme -0,4% e localizado -0,5% (sem ganho, declarado). Belady só referência.
-- Especulativo vocab pequeno: só correção estatística (60k/cenário), sem extrapolar throughput.
-## Rodada GPT 1 (cortes, sem simulador universal)
-- Oráculo independente: 10k ops, hits implementação=referência=339, conjunto residente idêntico.
-- 100 falhas injetadas (40 corrupção/30 oversize/30 fonte ausente): 0 aceitas indevidamente.
-- IO físico 64MiB: write/read medidos via /proc/self/io, integridade SHA-256 OK (MiB/s no manifesto, hardware_real).
-- G2: 1M eventos de traces no total, 10k sequências streaming equivalentes à referência.
-- Manifesto: evidence_class por número + extrapolation.allowed=false (topo e por número), validador fail-closed.
+# HPSI scale-free validation (CPU, zero cost)
+Verdict: PASS_SCALE_FREE. Gates pre-registered at the top of validacao.py.
+- G1 virtual model 1TB logical/65.536 blocks, budget 256MiB: resident peak 16 blocks, concurrent dedup 1 fetch/64 threads, corruption 1000/1000 rejected, oversize fail-closed, crash-recovery manifest preserved.
+- G2 MoE 128 experts cache16 200k events: zipf LRU .552 LFU .678 Belady .735; bursty LRU .766 LFU .326 Belady .900; localized LRU .875 Belady .902; adversarial LRU/LFU 0.000 Belady .937 (online policy collapses, needs adaptive).
+- G3 speculative vocab32 60k/scenario: empirical TV .007-.008 (<.02), high acceptance .849 low .342 identical 1.0; greedy parity 10000/10000.
+- G4 labeled reuse 29/12: context -83,8% recall 100% (small model), RTT50 17,57 vs 13,35 tok/s (real hardware), combined E2E -62% (projection/modeled).
+Origin of each number in evidence_manifest.json: sintetico|modelo_pequeno|hardware_real|projecao.
+Does NOT prove: real 70B+ performance, compression quality at scale, universal compatibility, large E2E throughput, representativeness of real MoE traces.
+## Gemini round 1 (hardened gates)
+- Fail-closed manifest: 4/4 invalid rejected (schema/missing origin/invented origin/empty nao_prova).
+- Physical RSS budget 64MiB: delta ~47MiB (≤ budget+25%), SIGKILL during write: intact manifest, version preserved.
+- MoE weighted byte cost, adaptive shadow selector (LRU/LFU/ARC/admission, window 2000, physical transition paid): zipf +5,2%, bursty +23,8%, adversarial +88,0% vs best LRU/LFU; uniform -0,4% and localized -0,5% (no gain, declared). Belady is only a reference.
+- Speculative small vocab: statistical correction only (60k/scenario), no throughput extrapolation.
+## GPT round 1 (cuts, no universal simulator)
+- Independent oracle: 10k ops, implementation hits=reference=339, identical resident set.
+- 100 injected faults (40 corruption/30 oversize/30 missing source): 0 wrongly accepted.
+- Physical IO 64MiB: write/read measured via /proc/self/io, SHA-256 integrity OK (MiB/s in the manifest, hardware_real).
+- G2: 1M trace events in total, 10k streaming sequences equivalent to the reference.
+- Manifest: evidence_class per number + extrapolation.allowed=false (top-level and per number), fail-closed validator.

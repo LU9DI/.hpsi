@@ -1,34 +1,33 @@
 # Feature 012 — Plan
 
-- `hpsi/codec.py`: `refine_additive_beam_joint` e
-  `train_additive_beam_joint` logo após `train_additive_joint`,
-  reusando `encode_additive_beam` (011), as guardas de distorção
+- `hpsi/codec.py`: `refine_additive_beam_joint` and
+  `train_additive_beam_joint` right after `train_additive_joint`,
+  reusing `encode_additive_beam` (011), the distortion guards
   `_additive_mse` / `_additive_weighted_distortion`, `_check_moments`
-  e o padrão de validação de `refine_additive_joint` (008). Nenhum
-  kernel, formato, reader ou writer tocado.
-- Reajuste de centros em helper privado
-  `_refit_additive_centers(w, rep, moments)`: sequencial por estágio
-  (centros novos dos estágios anteriores já entram na aproximação),
-  média/média ponderada sobre os códigos vigentes, cluster vazio ou
-  coordenada de peso zero mantém o centro. Diferente da 008, os
-  códigos NÃO são reatribuídos estágio a estágio aqui — quem
-  reatribui é o beam sobre todos os estágios de uma vez, que é o
-  ponto da feature.
-- Guardas FR-002 com parada antecipada: candidato sem melhora
-  estrita encerra a alternância (o próximo passe partiria do mesmo
-  ponto e reproduziria o candidato). Isso também limita o custo real
-  quando a alternância satura antes de `passes`.
-- `tests/test_beam_joint_additive.py`: monotonicidade vs entrada e vs
-  beam puro (2/4 estágios), melhora estrita, passes crescentes nunca
-  pioram, ponderado nunca pior na distorção ponderada, determinismo,
-  kernel vs referência, end-to-end `train_additive_beam_joint`
-  (plain e ponderado), validação.
-- `benchmarks/feature012.py` (pasta separada de experimentos, padrão
-  B-08 da 008): compara, na mesma taxa e nos mesmos dados sintéticos,
-  guloso (003), joint (008), beam (011), beam sobre codebooks joint
-  (008→011) e beam-joint (012, 2 e 4 estágios), com bytes de artefato
-  via container, MSE de pesos, erro held-out, tempo de encode e
-  latência do kernel lookup. Rodado em escala sintética de teste
-  (512) nesta rodada — rotulado como tal no relatório e no converge;
-  4096 segue pendente por custo de encode (T006). Pesos sintéticos
-  i.i.d. ≠ tensor real: nenhum claim de modelo real.
+  and the validation pattern of `refine_additive_joint` (008). No
+  kernel, format, reader or writer touched.
+- Center refit in a private helper
+  `_refit_additive_centers(w, rep, moments)`: sequential per stage
+  (new centers from previous stages already enter the approximation),
+  mean/weighted mean over the current codes, an empty cluster or a
+  zero-weight coordinate keeps the center. Unlike 008, codes are NOT
+  reassigned stage by stage here — what reassigns is the beam over all
+  stages at once, which is the point of the feature.
+- FR-002 guards with early stopping: a candidate without strict
+  improvement ends the alternation (the next pass would start from the
+  same point and reproduce the candidate). This also bounds the real
+  cost when the alternation saturates before `passes`.
+- `tests/test_beam_joint_additive.py`: monotonicity vs input and vs
+  pure beam (2/4 stages), strict improvement, increasing passes never
+  worsen, weighted never worse in weighted distortion, determinism,
+  kernel vs reference, end-to-end `train_additive_beam_joint`
+  (plain and weighted), validation.
+- `benchmarks/feature012.py` (separate experiments folder, B-08
+  pattern from 008): compares, at the same rate and on the same
+  synthetic data, greedy (003), joint (008), beam (011), beam over
+  joint codebooks (008→011) and beam-joint (012, 2 and 4 stages), with
+  artifact bytes via container, weight MSE, held-out error, encode time
+  and lookup-kernel latency. Run at synthetic test scale
+  (512) in this round — labeled as such in the report and in the
+  converge; 4096 remains pending due to encode cost (T006). Synthetic
+  i.i.d. weights ≠ real tensor: no real-model claim.

@@ -1,9 +1,9 @@
 # Plan 030
 
-1. `benchmarks/feature030.py`: encode p/ artefato fora do Git;
-   inferência (decode KV-cache batch-1 + prefill) em subprocesso
-   por variante; smoke sintético.
-2. Medir baseline com kernel atual; se lookup Python for gargalo,
-   vetorizar com chunk limitado em `hpsi/codec.py` + testes.
-3. Rodada real 410m antes/depois; registrar resultados e veredito
-   G0 honesto; suíte completa verde; commit local.
+1. `benchmarks/feature030.py`: encode to an artifact outside Git;
+   inference (KV-cache batch-1 decode + prefill) in a subprocess
+   per variant; synthetic smoke.
+2. Measure the baseline with the current kernel; if Python lookup is the bottleneck,
+   vectorize with a bounded chunk in `hpsi/codec.py` + tests.
+3. Real 410m round before/after; record results and an honest G0
+   verdict; full suite green; local commit.

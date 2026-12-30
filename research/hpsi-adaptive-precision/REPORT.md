@@ -1,8 +1,8 @@
-# Relatório
-Proposta adotada e implementada local CPU: controlador.py (ranking,
-orçamento de erro inverso à sensibilidade, greedy dano/byte com teto de
-bytes exato, perfis), experimentos.py (5 etapas+kill+orçamento Kaggle).
-Sintético PASS: balanced 3,5501× com 191 componentes protegidos e gate/up
-≥int4; compact 3,7621×; accuracy 3,5000× (fora do alvo, não candidato).
-Nenhuma GPU queimada. Próximo: etapa1-2 na triagem Kaggle (paridade +
-sensibilidade medida), só então controlador aloca de verdade.
+# Report
+Proposal adopted and implemented on local CPU: controlador.py (ranking,
+error budget inverse to sensitivity, greedy damage/byte with exact byte
+ceiling, profiles), experimentos.py (5 stages+kill+Kaggle budget).
+Synthetic PASS: balanced 3,5501× with 191 protected components and gate/up
+≥int4; compact 3,7621×; accuracy 3,5000× (off target, not a candidate).
+No GPU burned. Next: stages 1-2 in Kaggle screening (parity +
+measured sensitivity); only then does the controller allocate for real.

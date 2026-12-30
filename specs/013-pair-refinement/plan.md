@@ -1,31 +1,31 @@
 # Feature 013 — Plan
 
-- `hpsi/codec.py`: `refine_additive_pairs` logo após
-  `train_additive_beam_joint`, reusando as guardas de distorção
+- `hpsi/codec.py`: `refine_additive_pairs` right after
+  `train_additive_beam_joint`, reusing the distortion guards
   `_additive_mse` / `_additive_weighted_distortion`, `_check_moments`
-  e o padrão de validação de `refine_additive_beam_joint` (012).
-  Nenhum kernel, formato, reader ou writer tocado.
-- Passo de par em chunks de subvetores com buffer de score limitado
+  and the validation pattern of `refine_additive_beam_joint` (012).
+  No kernel, format, reader or writer touched.
+- Pair step in subvector chunks with a bounded score buffer
   (~4M fp32): chunk = `min(8192, 4M // max(K, (shortlist+1)^2))`.
-  Shortlist por `argpartition` das distâncias individuais (mesma
-  disciplina da 011), índices ordenados, código vigente anexado por
-  último. Score do par pela expansão
+  Shortlist by `argpartition` of the individual distances (same
+  discipline as 011), sorted indices, current code appended
+  last. Pair score by the expansion
   `sum a (resid_i - B_j)^2 = sum a resid_i^2 - 2 (a resid_i) B_j^T +
-  sum a B_j^2`, com `a = 1` sem momentos; nenhum tensor
-  `(shortlist, shortlist, dim)` por subvetor além do chunk.
-- Guarda medida por passe (FR-002): candidato do passe comparado ao
-  melhor vigente; sem melhora (ou piora por arredondamento fp32 do
-  score), para e devolve o melhor. Isso também limita o custo quando
-  o 2-opt satura.
-- `tests/test_pair_refinement.py`: monotonicidade vs greedy/beam/
-  beam-joint (2/4 estágios), melhora estrita, passes e shortlist
-  crescentes nunca piores, ponderado nunca pior na distorção
-  ponderada, determinismo, kernel vs referência, 1 estágio,
-  validação, smoke do benchmark.
-- `benchmarks/feature013.py` (pasta separada, padrão B-08): mesma
-  taxa e mesmos dados sintéticos da 012, escada beam -> beam+par e
-  beam-joint -> beam-joint+par (2 e 4 estágios), com bytes de
-  artefato via container, MSE, erro held-out, tempo de encode
-  cumulativo e latência do kernel lookup. Rodado em escala sintética
-  de teste (512); 4096 segue pendente por custo (T006). Pesos
-  sintéticos i.i.d. ≠ tensor real: nenhum claim de modelo real.
+  sum a B_j^2`, with `a = 1` without moments; no
+  `(shortlist, shortlist, dim)` tensor per subvector beyond the chunk.
+- Measured guard per pass (FR-002): the pass candidate is compared to the
+  current best; with no improvement (or a worsening from fp32 rounding of the
+  score), stop and return the best. This also bounds the cost when
+  2-opt saturates.
+- `tests/test_pair_refinement.py`: monotonicity vs greedy/beam/
+  beam-joint (2/4 stages), strict improvement, increasing passes and shortlist
+  never worse, weighted never worse in weighted
+  distortion, determinism, kernel vs reference, 1 stage,
+  validation, benchmark smoke.
+- `benchmarks/feature013.py` (separate folder, B-08 pattern): same
+  rate and same synthetic data as 012, ladder beam -> beam+pair and
+  beam-joint -> beam-joint+pair (2 and 4 stages), with artifact
+  bytes via container, MSE, held-out error, cumulative encode
+  time and lookup-kernel latency. Run at synthetic test
+  scale (512); 4096 remains pending due to cost (T006). Synthetic
+  i.i.d. weights ≠ real tensor: no real-model claim.

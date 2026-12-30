@@ -1,39 +1,39 @@
-# Prefix cache exato entre requisições (night20, opt-in)
+# Exact prefix cache across requests (night20, opt-in)
 
-## Problema
-O caminho Qwen enfileirado compartilha prefixo dentro de uma requisição
-(paged KV CoW, night12) e agenda muitas requisições (continuous
-batching, night15), mas nada reaproveita KV já computado por uma
-requisição anterior. Num PC local, o custo repetido dominante é
-re-prefillar o mesmo system prompt/few-shot a cada requisição. Prefill
-é a fase cara (todos os tokens por todas as camadas); pular um prefixo
-cacheado é economia direta de latência/energia com qualidade idêntica —
-mesmos tokens nas mesmas posições produzem o mesmo K/V em atenção
-causal.
+## Problem
+The queued Qwen path shares a prefix within a request
+(paged KV CoW, night12) and schedules many requests (continuous
+batching, night15), but nothing reuses KV already computed by a
+previous request. On a local PC, the dominant repeated cost is
+re-prefilling the same system prompt/few-shot on every request. Prefill
+is the expensive phase (all tokens through all layers); skipping a
+cached prefix is a direct latency/energy saving at identical quality —
+the same tokens at the same positions produce the same K/V under causal
+attention.
 
-## Decisão
-Índice content-addressed sobre blocos KV do chamador (ids do paged KV;
-este módulo nunca guarda bytes de KV):
+## Decision
+A content-addressed index over the caller's KV blocks (paged KV ids;
+this module never stores KV bytes):
 
-- blocos fixos, só blocos cheios são cacheáveis;
-- chave encadeada (chave do pai + tokens do bloco): mesmos tokens sob
-  outro contexto não dão hit;
-- hash é só índice — hit exige igualdade exata de tokens e pai, então
-  colisão degrada para miss, nunca KV errado;
-- `lookup` devolve o maior prefixo alinhado e fixa (pin/refcount) os
-  blocos; evicção LRU só de blocos sem pin — KV vivo nunca é liberado;
-- orçamento rígido em bytes (`bytes_per_block` do chamador; geometria
-  Qwen2.5-7B fp16 = 57.344 B/token, só aritmética);
-- insert que não cabe inteiro registra o prefixo que cabe e reporta
-  `skipped_blocks` (orçamento menor que o prompt ainda cacheia a
-  cabeça, medido no benchmark).
+- fixed blocks, only full blocks are cacheable;
+- chained key (parent key + block tokens): the same tokens under
+  a different context do not hit;
+- the hash is only an index — a hit requires exact token and parent equality, so
+  a collision degrades to a miss, never wrong KV;
+- `lookup` returns the largest aligned prefix and pins (pin/refcount) the
+  blocks; LRU eviction only of unpinned blocks — live KV is never freed;
+- a hard byte budget (`bytes_per_block` from the caller; Qwen2.5-7B fp16
+  geometry = 57.344 B/token, arithmetic only);
+- an insert that does not fit whole records the prefix that fits and reports
+  `skipped_blocks` (a budget smaller than the prompt still caches the
+  head, measured in the benchmark).
 
-## Limites declarados
-- Reuso exato só se o KV do chamador depende apenas de (tokens,
-  posições). Transforms por requisição (RoPE scaling diferente,
-  quantização KV com escalas locais, janela deslizante que já descartou
-  posições) exigem instâncias separadas por namespace.
-- Bloco parcial final nunca é cacheado: até `block_size-1` tokens de
-  prefixo compartilhado são recomputados.
-- Sem claim de qualidade/latência/7B: evidência sintética,
-  downloaded_bytes=0, Qwen real segue Kaggle/nuvem, FINAL_GO BLOCKED.
+## Declared limits
+- Exact reuse only if the caller's KV depends solely on (tokens,
+  positions). Per-request transforms (different RoPE scaling,
+  KV quantization with local scales, a sliding window that has already dropped
+  positions) require separate instances per namespace.
+- A final partial block is never cached: up to `block_size-1` tokens of
+  shared prefix are recomputed.
+- No quality/latency/7B claim: synthetic evidence,
+  downloaded_bytes=0, real Qwen remains Kaggle/cloud, FINAL_GO BLOCKED.

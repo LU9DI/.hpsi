@@ -1,130 +1,130 @@
-# HPSI Qwen2.5-14B — Pré-registro: atacar os fracos sem enfraquecer os fortes (25/12/2026, noite)
+# HPSI Qwen2.5-14B — Pre-registration: attack the weak without weakening the strong (25/12/2026, evening)
 
-Escrito ANTES de qualquer corrida GPU nova. Trabalho local CPU apenas;
-nenhuma cota queimada, nenhum browser, nenhum deploy, nada deletado ou
-movido. Pacotes anteriores (`hpsi-bits-mistos/`, `hpsi-colab-v5/`,
-`proactivity/hpsi-kaggle-v5/`) intactos; este pacote é novo em
+Written BEFORE any new GPU run. Local CPU work only;
+no quota burned, no browser, no deploy, nothing deleted or
+moved. Previous packages (`hpsi-bits-mistos/`, `hpsi-colab-v5/`,
+`proactivity/hpsi-kaggle-v5/`) intact; this package is new in
 `workspace/hpsi-ataque-fracos/`.
 
-## Gate (congelado, nunca afrouxar)
+## Gate (frozen, never relax)
 
-Compressão **total ≥ 3,50×** (embed+lm_head, norms/biases fp16, escalas,
-permutação do act-order e patch incluídos nos bytes) e **ΔPPL ≤ +5% em
-cada uma das 4 janelas e no pooled**, hashes conferidos,
-`dense_bytes_materialized` 0 por desenho. Alvo de desenho **≥ 3,55×**:
-cenário que não fecha o alvo no papel não roda. Sintético PASS não é
-evidência de gate; triagem só mata, nunca aprova.
+**Total compression ≥ 3,50×** (embed+lm_head, fp16 norms/biases, scales,
+act-order permutation, and patch included in the bytes) and **ΔPPL ≤ +5% in
+each of the 4 windows and in the pooled result**, hashes checked,
+`dense_bytes_materialized` 0 by design. Design target **≥ 3,55×**:
+a scenario that does not meet the target on paper does not run. A synthetic PASS is not
+gate evidence; screening only kills, never approves.
 
-## Fatos que motivam
+## Motivating facts
 
-- A0 uniforme int4 grupo128 (v5, 48 camadas): **reprovado**, ΔPPL pooled
-  **+33,55%**, janelas **+71,61 / +62,37 / +5,42 / +8,30%**, compressão
-  total **2,91×** (embed+lm_head fp16 naquela execução — o dano medido é
-  só das projeções). Não repetir.
-- B1 bits mistos (rodada anterior): **3,5568×**, mas paga a proteção de
-  down/bordas com **gate/up int3 no miolo** — enfraquece os presumidos
-  fortes sem medição de que eles aguentam. Nesta rodada B1 é só
-  referência de triagem, não braço principal.
-- Calibração do v5: **4×2048 = 8.192 tokens**, um domínio. Para
-  `down_proj` (in=13.824) o Hessiano é necessariamente rank-deficiente.
-- Suspeitos fracos: `down_proj` (outliers + Hessiano), bordas 0–7/40–47,
-  `v/o_proj`, embed/lm_head int4 nunca medido isolado. Presumidos fortes:
-  `gate/up_proj` — **piso int4 em todos os braços S0–S5, sem exceção**.
+- A0 uniform int4 group128 (v5, 48 layers): **failed**, pooled ΔPPL
+  **+33,55%**, windows **+71,61 / +62,37 / +5,42 / +8,30%**, total
+  compression **2,91×** (embed+lm_head fp16 in that run — the measured damage is
+  only from the projections). Do not repeat.
+- B1 mixed bits (previous round): **3,5568×**, but pays for protecting
+  down/edges with **gate/up int3 in the middle** — it weakens the presumed
+  strong ones without measurement that they can take it. In this round B1 is only a
+  screening reference, not a main arm.
+- v5 calibration: **4×2048 = 8.192 tokens**, one domain. For
+  `down_proj` (in=13.824) the Hessian is necessarily rank-deficient.
+- Suspected weak ones: `down_proj` (outliers + Hessian), edges 0–7/40–47,
+  `v/o_proj`, embed/lm_head int4 never measured in isolation. Presumed strong:
+  `gate/up_proj` — **int4 floor in all S0–S5 arms, no exception**.
 
-## Sugestões recebidas, julgadas
+## Suggestions received, judged
 
-**Gemini:** embed6/lm_head8 — **morto no papel** (contabilidade em
-`contabilidade.py`): com o resto uniforme int4 fecha só **3,5017×**
-(margem de 4,0 MB sobre o gate, −114,9 MB do alvo) e zero proteção ao
-down; somando down int5 cai para **3,3338×** (fura o gate); financiar
-com gate/up int3 no miolo fecha 3,7536× sacrificando os fortes, proibido
-nesta rodada. Versão pagável vira o S3 (embed5/lm_head6). Calibração
-multi-domínio: **adotada** (desenho abaixo). Anti-outlier: adotado como
-act-order + clip search + damp selecionado em held-out (AWQ/RHT fora:
-AWQ morreu na v9, AWQ+RHT piorou no sintético do Plano A). Patching:
-adotado como S5 (64 colunas/camada do down, bytes contabilizados).
+**Gemini:** embed6/lm_head8 — **dead on paper** (accounting in
+`contabilidade.py`): with the rest uniform int4 it reaches only **3,5017×**
+(margin of 4,0 MB over the gate, −114,9 MB from the target) and zero protection for
+down; adding down int5 drops it to **3,3338×** (breaks the gate); funding it
+with gate/up int3 in the middle reaches 3,7536× by sacrificing the strong ones, forbidden
+in this round. The affordable version becomes S3 (embed5/lm_head6). Multi-domain
+calibration: **adopted** (design below). Anti-outlier: adopted as
+act-order + clip search + damp selected on held-out data (AWQ/RHT out:
+AWQ died in v9, AWQ+RHT was worse in the Plan A synthetic test). Patching:
+adopted as S5 (64 columns/layer of down, bytes accounted for).
 
-**GPT:** paridade de kernel — **adotada como pré-condição** (dequant/
-perm/patch/pack bit-iguais à referência antes de qualquer PPL; scale/zero
-arredondados fp16 antes de GPTQ/CD). Calibração 256–512 sequências:
-**adotada** (256 primário, 512 só por gatilho medido). Act-order:
-adotado com permutação **contabilizada** (4.276.224 bytes) e ablação na
-fatia. Grupo64: adotado como S4 e seletivo em S2/S3/S5.
+**GPT:** kernel parity — **adopted as a precondition** (dequant/
+perm/patch/pack bit-identical to the reference before any PPL; scale/zero
+rounded to fp16 before GPTQ/CD). Calibration 256–512 sequences:
+**adopted** (256 primary, 512 only on a measured trigger). Act-order:
+adopted with the permutation **accounted for** (4.276.224 bytes) and ablation in
+the slice. Group64: adopted as S4 and selectively in S2/S3/S5.
 
-## Cenários (contabilidade exata, act-order incluído; detalhe no REPORT)
+## Scenarios (exact accounting, act-order included; detail in the REPORT)
 
-| cenário | ideia | compressão | margem gate | gate/up |
+| scenario | idea | compression | gate margin | gate/up |
 |---|---|---|---|---|
-| S0_CAL | só método: cal 256 + act-order + clip, int4 uniforme | 3,7621× | 587,9 MB | int4 |
-| S1_DOWN5 | down int5 + v int5 todas, q g64 extremas | 3,5527× | 125,2 MB | int4 |
-| S2_BORDAS | down int6 bordas + down g64 miolo + o int5 bordas + v int5 | 3,5606× | 143,6 MB | int4 |
+| S0_CAL | method only: cal 256 + act-order + clip, uniform int4 | 3,7621× | 587,9 MB | int4 |
+| S1_DOWN5 | down int5 + v int5 all, q g64 extremes | 3,5527× | 125,2 MB | int4 |
+| S2_BORDAS | down int6 edges + down g64 middle + o int5 edges + v int5 | 3,5606× | 143,6 MB | int4 |
 | S3_EMBED_LM | embed5/lm6 + down g64 + v int6 | 3,5534× | 126,9 MB | int4 |
-| S4_GRUPO64 | grupo64 em tudo, incl. embed/lm | 3,5532× | 126,4 MB | int4 |
-| S5_PATCH | down g64 + patch 64 col + o int6 bordas + v int6 + embed5 | 3,5652× | 154,3 MB | int4 |
-| REF_B1 | referência anterior (gate/up int3 miolo) | 3,5550× | 130,5 MB | **int3** |
-| REF_GEMINI_LITERAL | embed6/lm8, resto uniforme | 3,5017× | 4,0 MB | int4 — não roda |
+| S4_GRUPO64 | group64 everywhere, incl. embed/lm | 3,5532× | 126,4 MB | int4 |
+| S5_PATCH | down g64 + patch 64 col + o int6 edges + v int6 + embed5 | 3,5652× | 154,3 MB | int4 |
+| REF_B1 | previous reference (gate/up int3 middle) | 3,5550× | 130,5 MB | **int3** |
+| REF_GEMINI_LITERAL | embed6/lm8, rest uniform | 3,5017× | 4,0 MB | int4 — does not run |
 
-## Hipóteses e ordem (uma alavanca por vez, parar quando fechar)
+## Hypotheses and order (one lever at a time, stop when it closes)
 
-- **H-CAL:** o dano é majoritariamente calibração/método (8.192 tokens,
-  sem act-order, sem clip). Teste: S0 na fatia + ablação act-order.
-- **H-FRACO:** o dano concentra em down/bordas/v. Teste: S1 vs S2 na
-  mesma fatia (mesmo Hessiano, mesma janela).
-- **H-EMBED:** embed/lm int4 é parte relevante do dano. Teste: fatia
-  isolada embed/lm (int4 vs protegido) antes de pagar o S3.
-- **H-GRUPO:** grupo64 resolve onde bit extra não precisa. Teste: S4.
-- S5 (composto) só entra se patch/proteções isoladas mostrarem sinal;
-  composto primeiro confundiria a atribuição.
+- **H-CAL:** the damage is mostly calibration/method (8.192 tokens,
+  no act-order, no clip). Test: S0 in the slice + act-order ablation.
+- **H-FRACO:** the damage concentrates in down/edges/v. Test: S1 vs S2 in the
+  same slice (same Hessian, same window).
+- **H-EMBED:** embed/lm int4 is a relevant part of the damage. Test: isolated
+  embed/lm slice (int4 vs protected) before paying for S3.
+- **H-GRUPO:** group64 fixes things where an extra bit is not needed. Test: S4.
+- S5 (composite) only enters if patch/isolated protections show signal;
+  composite first would confound attribution.
 
-Ordem de gasto: papel (feito) → fatias isoladas (L0 + embed/lm, até 4
-braços comparados no mesmo Hessiano) → subconjunto 12 camadas
-(0–3, 22–25, 44–47) com 1–2 braços vivos → completo com **um** braço,
-só encostando. Completo reprovado não gera segundo completo na mesma
-sessão sem novo pré-registro/ordem.
+Spending order: paper (done) → isolated slices (L0 + embed/lm, up to 4
+arms compared on the same Hessian) → 12-layer subset
+(0–3, 22–25, 44–47) with 1–2 live arms → full run with **one** arm,
+only if close. A failed full run does not generate a second full run in the same
+session without a new pre-registration/order.
 
-## Calibração ampliada (desenho congelado)
+## Expanded calibration (frozen design)
 
-256 sequências × 2048 = **524.288 tokens** (64× o v5): wikitext_train 64,
-en_geral 64, pt_geral 32, código 32, matemática/ciência 32,
-diálogo/instrução 32. Split estratificado determinístico: **224 para o
-Hessiano + 32 held-out** para selecionar damp/clip/act-order — nunca
-selecionar pelas janelas de avaliação. Fontes congeladas por manifesto
-(fonte+licença+sha256) antes da GPU; fonte indisponível não é substituída
-em silêncio. Descontaminação: rejeita sequência com 13-grama exata das
-janelas de eval ou duplicata exata (`calibracao.validar_manifesto`,
-fail-closed). Sequência é trecho único de documento. Escalação para 512
-só se o gatilho split-half disparar (proxy cruzado desvia >20% de 1) e
-dentro do teto de orçamento. Hessiano sequencial sobre hidden já
-quantizado no completo; no subconjunto, sequencial dentro do subconjunto
-com as demais camadas fp16; na fatia L0, entrada fp16 (isola a camada).
+256 sequences × 2048 = **524.288 tokens** (64× v5): wikitext_train 64,
+en_geral 64, pt_geral 32, code 32, mathematics/science 32,
+dialogue/instruction 32. Deterministic stratified split: **224 for the
+Hessian + 32 held-out** to select damp/clip/act-order — never
+select using the evaluation windows. Sources frozen by manifest
+(source+license+sha256) before the GPU; an unavailable source is not silently
+replaced. Decontamination: rejects a sequence with an exact 13-gram from the
+eval windows or an exact duplicate (`calibracao.validar_manifesto`,
+fail-closed). A sequence is a single document excerpt. Escalation to 512
+only if the split-half trigger fires (cross proxy deviates >20% from 1) and
+within the budget ceiling. Sequential Hessian over already-quantized hidden states in the full run;
+in the subset, sequential within the subset
+with the other layers fp16; in the L0 slice, fp16 input (isolates the layer).
 
-## Kill criteria (limiares fixos antes de medir; `triagem.py`)
+## Kill criteria (fixed thresholds before measuring; `triagem.py`)
 
-- **Papel:** cenário < 3,55× ou gate/up < int4 não roda (Gemini literal e
-  B1 mortos aqui como braços principais).
-- **Paridade:** kernel ≠ referência bit a bit ⇒ aborta antes de PPL.
-- **Fatia L0** (resto fp16, janela 1 — a pior do A0, pré-registrada):
-  ΔPPL > **+2,0%** mata o braço.
-- **Fatia embed/lm:** int4 custando ≤ +0,5% ⇒ alavanca morta (não pagar
-  S3); protegido ainda > +2,0% ⇒ braço morto.
-- **Act-order:** melhora < 0,2 pp de ΔPPL e < 10% de proxy ⇒ descartar
-  (permutação+kernel não pagam). **Patch:** corta < 15% do proxy ⇒ fora.
-- **Subconjunto:** pooled > +9% ou pior janela > +22% mata; completo só
-  se pooled ≤ +5% **e** pior ≤ +10%; vivo mas longe ⇒ próximo cenário
-  pré-registrado, sem gastar o completo e sem inventar alocação nova.
-- **Completo:** qualquer janela/pooled > +5% ou compressão < 3,50× =
-  FAIL do braço, registrado com o mesmo destaque. Baseline pooled > 15,
-  hash divergente ou hidden não-finito = avaliação inválida, abortar.
-- **Relógio/orçamento Kaggle:** fatia ≤ 60 min, subconjunto ≤ 150 min,
-  completo ≤ 420 min, **pacote ≤ 600 min (10 h das 30 h semanais)**.
-  Estourou ⇒ aborta e preserva checkpoint; uma conta por vez, sem
-  cobrança, confirmar cota resetada e disco (~29,5 GB de shards +
-  hidden de calibração) antes de ligar GPU.
+- **Paper:** scenario < 3,55× or gate/up < int4 does not run (literal Gemini and
+  B1 dead here as main arms).
+- **Parity:** kernel ≠ reference bit for bit ⇒ abort before PPL.
+- **L0 slice** (rest fp16, window 1 — A0's worst, pre-registered):
+  ΔPPL > **+2,0%** kills the arm.
+- **Embed/lm slice:** int4 costing ≤ +0,5% ⇒ lever dead (do not pay for
+  S3); protected still > +2,0% ⇒ arm dead.
+- **Act-order:** improvement < 0,2 pp of ΔPPL and < 10% of proxy ⇒ discard
+  (permutation+kernel do not pay). **Patch:** cuts < 15% of the proxy ⇒ out.
+- **Subset:** pooled > +9% or worst window > +22% kills; full run only
+  if pooled ≤ +5% **and** worst ≤ +10%; alive but far ⇒ next pre-registered
+  scenario, without spending the full run and without inventing a new allocation.
+- **Full:** any window/pooled > +5% or compression < 3,50× =
+  arm FAIL, recorded with the same prominence. Baseline pooled > 15,
+  divergent hash, or non-finite hidden = invalid evaluation, abort.
+- **Kaggle clock/budget:** slice ≤ 60 min, subset ≤ 150 min,
+  full ≤ 420 min, **package ≤ 600 min (10 h of the 30 weekly hours)**.
+  Overrun ⇒ abort and preserve checkpoint; one account at a time, no
+  charge, confirm reset quota and disk (~29,5 GB of shards +
+  calibration hidden) before turning on the GPU.
 
-## Instrumentação mínima (sem custo relevante)
+## Minimum instrumentation (no relevant cost)
 
-Por (camada, proj): proxy Hessiano em held-out, rel_mse, diag(H)
-max/média e p99/média, rank efetivo, jitter do Cholesky, mudanças do CD.
-Por camada: drift do hidden quant vs baseline (rel L2 + cosseno).
-Manifesto por projeção com bytes reais em arquivo + sha256; bytes reais
-conferidos contra a contabilidade antes de qualquer claim.
+Per (layer, proj): held-out Hessian proxy, rel_mse, diag(H)
+max/mean and p99/mean, effective rank, Cholesky jitter, CD changes.
+Per layer: quantized hidden drift vs baseline (rel L2 + cosine).
+Per-projection manifest with real file bytes + sha256; real bytes
+checked against the accounting before any claim.

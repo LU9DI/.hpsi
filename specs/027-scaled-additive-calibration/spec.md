@@ -1,61 +1,61 @@
-# Feature 027 — aditivo com escalas por grupo + calibração (causa da perplexidade)
+# Feature 027 — additive with per-group scales + calibration (cause of the perplexity)
 
-Origem: medição de modelo inteiro (Pythia-70m, fixture canônico
-166.029.852 bytes, SHA-256 conferido, fora do Git) em 2026-12-12:
-aditivo 4 estágios nas 24 lineares deu PPL 379,8 contra INT4 8,79 e
-FP16 5,05 na mesma taxa nominal, apesar de MSE de peso competitivo
-num tensor (Feature 024). D-15 G0 segue NÃO aprovado; esta feature
-ataca a causa, sem aprovar G0.
+Origin: whole-model measurement (Pythia-70m, canonical fixture
+166,029,852 bytes, SHA-256 checked, outside Git) on 2026-12-12:
+4-stage additive on the 24 linears gave PPL 379.8 against INT4 8.79 and
+FP16 5.05 at the same nominal rate, despite competitive weight MSE
+on one tensor (Feature 024). D-15 G0 remains NOT approved; this feature
+attacks the cause, without approving G0.
 
-## Diagnóstico
+## Diagnosis
 
-O aditivo treinava um codebook global por matriz, sem magnitude por
-grupo: linhas/grupos com RMS diferente da média da matriz são
-representados na escala errada. Os baselines INT carregam uma escala
-fp16 por (linha, grupo de 128 colunas). A Feature 006 deu escalas ao
-VQ de 1 estágio; o aditivo (003/005) nunca as recebeu. Calibração de
-ativações (009) existia para o aditivo, mas sozinha moveu pouco
-(PPL 379,8 → 268,9): a causa principal é escala, não calibração.
+The additive trained one global codebook per matrix, with no per-group
+magnitude: rows/groups with RMS different from the matrix mean are
+represented at the wrong scale. The INT baselines carry one fp16 scale
+per (row, group of 128 columns). Feature 006 gave scales to the
+1-stage VQ; the additive (003/005) never received them. Activation
+calibration (009) existed for the additive, but alone it moved little
+(PPL 379.8 → 268.9): the main cause is scale, not calibration.
 
-## Escopo
+## Scope
 
-- `ScaledAdditiveRepresentation`: códigos + codebooks + escalas fp16
-  `(m, n/group)`, grupo padrão 128 (mesmo overhead do INT:
-  16/128 = 0,125 bit/peso).
-- `train_scaled_additive`: normalização RMS por grupo
-  (moment-weighted com `moments`), clipping opcional dos outliers
-  normalizados, treino/encode aditivo (ponderado com `moments`),
-  escalas ajustadas por mínimos quadrados contra o peso original.
-- `fit_additive_group_scales`: ajuste LS (ponderado opcional) sobre
-  uma representação aditiva existente, em blocos de linhas.
-- `scaled_additive_lookup_kernel`: lookup agrupado por escala, sem
-  materializar o denso, uma tabela K×batch por vez.
-- Benchmark de modelo inteiro: PPL do Pythia-70m vs FP16/INT2/INT4
-  na mesma taxa (bpw com códigos+codebooks+escalas), memória e
-  velocidade de kernel, tempo de encode. Calibração com texto
-  distinto do texto de avaliação (512 tokens cada).
-- Sem mudança de formato/container, sem custo, nada deletado, modelo
-  e tokenizer fora do Git. Não aprova o D-15 G0.
+- `ScaledAdditiveRepresentation`: codes + codebooks + fp16 scales
+  `(m, n/group)`, default group 128 (same overhead as INT:
+  16/128 = 0.125 bit/weight).
+- `train_scaled_additive`: per-group RMS normalization
+  (moment-weighted with `moments`), optional clipping of normalized
+  outliers, additive training/encode (weighted with `moments`),
+  scales fitted by least squares against the original weight.
+- `fit_additive_group_scales`: LS fit (optional weighted) over
+  an existing additive representation, in row blocks.
+- `scaled_additive_lookup_kernel`: lookup grouped by scale, without
+  materializing the dense, one K×batch table at a time.
+- Whole-model benchmark: Pythia-70m PPL vs FP16/INT2/INT4
+  at the same rate (bpw with codes+codebooks+scales), memory and
+  kernel speed, encode time. Calibration with text
+  distinct from the evaluation text (512 tokens each).
+- No format/container change, no cost, nothing deleted, model
+  and tokenizer outside Git. Does not approve D-15 G0.
 
-## Requisitos
+## Requirements
 
-- FR-001: representação valida shapes/dtypes/grupo como as demais;
-  `artifact_bytes` conta códigos+codebooks+escalas.
-- FR-002: escalas LS nunca aumentam a distorção por grupo (antes do
-  arredondamento fp16); denominador zero → escala 1,0.
-- FR-003: kernel confere com o decode de referência (batch 1 e >1),
-  `dense_weight_bytes_materialized = 0`, estatísticas registradas.
-- FR-004: `moments` e `clip` validados deterministicamente; matriz
-  zero não quebra treino/kernel.
-- FR-005: benchmark registra PPL/NLL, bpw real, bytes de artefato,
-  encode s, latência de kernel e pico tracemalloc por variante;
-  smoke sintético sem modelo para testes.
+- FR-001: representation validates shapes/dtypes/group like the others;
+  `artifact_bytes` counts codes+codebooks+scales.
+- FR-002: LS scales never increase per-group distortion (before
+  fp16 rounding); zero denominator → scale 1.0.
+- FR-003: kernel checks against the reference decode (batch 1 and >1),
+  `dense_weight_bytes_materialized = 0`, statistics recorded.
+- FR-004: `moments` and `clip` validated deterministically; zero matrix
+  does not break training/kernel.
+- FR-005: benchmark records PPL/NLL, real bpw, artifact bytes,
+  encode s, kernel latency and tracemalloc peak per variant;
+  synthetic smoke without a model for tests.
 
-## Critério de aceitação
+## Acceptance criterion
 
-- AC-001: PPL de modelo inteiro do aditivo escalado (+calibração)
-  remedida contra FP16/INT2/INT4 na mesma taxa, com números
-  registrados mesmo se continuar atrás do INT (resultado negativo é
-  reportável). G0 só muda com evidência de rodar modelos pesados
-  localmente com custo muito baixo — PPL de um modelo de 70M, sozinha,
-  não aprova G0.
+- AC-001: whole-model PPL of the scaled additive (+calibration)
+  remeasured against FP16/INT2/INT4 at the same rate, with numbers
+  recorded even if it remains behind INT (a negative result is
+  reportable). G0 only changes with evidence of running heavy models
+  locally at very low cost — PPL of a 70M model, alone,
+  does not approve G0.

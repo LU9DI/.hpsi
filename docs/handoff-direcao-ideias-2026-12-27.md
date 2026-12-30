@@ -1,112 +1,113 @@
-# Handoff HPSI — Direção Consolidada, Ideias Filtradas e Caminho de Execução (27/12/2026)
+# HPSI Handoff — Consolidated Direction, Filtered Ideas and Execution Path (27/12/2026)
 
-> Documento de direção registrado a pedido do usuário em 27/12/2026.
-> Estado na data do registro: PR #202 (integração pacote/CI), PR #203
-> (telemetria p50/p95/p99), PR #204 (MoE streaming/prefetch), PR #205
-> (MoE safetensors/KV/GPU/adaptadores) e PR #206 (hash-chain
-> `prev_sha256`, codec plugin opcional, manifesto MoE) mergeadas com CI
-> verde. Itens do Degrau 1 abaixo já foram em parte executados nessas PRs;
-> GPU stall e Windows nativo seguem fora. Nenhum gate de compressão foi
-> declarado aprovado por essas merges.
+> Direction document recorded at the user's request on 27/12/2026.
+> State at the time of recording: PR #202 (package/CI integration), PR #203
+> (p50/p95/p99 telemetry), PR #204 (MoE streaming/prefetch), PR #205
+> (MoE safetensors/KV/GPU/adapters) and PR #206 (hash-chain
+> `prev_sha256`, optional codec plugin, MoE manifest) merged with green CI.
+> Step 1 items below have already been partly executed in those PRs;
+> GPU stall and native Windows remain out. No compression gate was
+> declared approved by those merges.
 
-## 1. Direção e prioridade travadas (não misturar frentes)
+## 1. Locked direction and priority (do not mix fronts)
 
-- **Módulo 1 (prioridade máxima): Memory Runtime** — fazer modelos caberem
-  sob pressão de memória com integridade (hash-chain `prev_sha256` real /
-  `evidence_manifest/v1`) e latência previsível (pico VRAM/RAM,
-  bytes/token, p50/p95/p99, GPU stall, recuperação sem corrupção).
-- **Módulo 2 (segunda prioridade): Execution Optimizer** — prefetch,
-  transferência assíncrona, sobreposição I/O+compute, kernels diretos
-  (`dense_bytes_materialized == 0`), KV cache e decodificação especulativa.
-- **Módulo 3 (congelado como subsistema opcional independente):
-  Compression Engine** — não acoplar codec no caminho crítico do runtime.
-  Resultados separados sem cherry-picking: 7B PASS reportado (3,878x,
-  +1,04% PPL; artefato ainda a confirmar), Pythia AQLM FAIL (3,93x,
-  +9,36% PPL), Qwen2.5-14B v5 FAIL (2,915x total, +33,55%
-  `dppl_pooled_pct`, absmax saltou 45 -> 10.368 na L4, embed/lm_head
-  FP16 = 30,7% dos bytes).
+- **Module 1 (highest priority): Memory Runtime** — make models fit
+  under memory pressure with integrity (real `prev_sha256` hash-chain /
+  `evidence_manifest/v1`) and predictable latency (peak VRAM/RAM,
+  bytes/token, p50/p95/p99, GPU stall, recovery without corruption).
+- **Module 2 (second priority): Execution Optimizer** — prefetch,
+  asynchronous transfer, I/O+compute overlap, direct kernels
+  (`dense_bytes_materialized == 0`), KV cache and speculative decoding.
+- **Module 3 (frozen as an independent optional subsystem):
+  Compression Engine** — do not couple the codec into the runtime's
+  critical path.
+  Separate results without cherry-picking: 7B PASS reported (3.878x,
+  +1.04% PPL; artifact still to be confirmed), Pythia AQLM FAIL (3.93x,
+  +9.36% PPL), Qwen2.5-14B v5 FAIL (2.915x total, +33.55%
+  `dppl_pooled_pct`, absmax jumped 45 -> 10,368 on L4, FP16 embed/lm_head
+  = 30.7% of the bytes).
 
-## 2. Filtro de todas as ideias discutidas (o que testar vs o que descartar)
+## 2. Filter for all discussed ideas (what to test vs what to discard)
 
-### A) Testar agora (em triagem única isolada, sem tocar na PR #202)
+### A) Test now (in a single isolated triage, without touching PR #202)
 
-- Decomposição MoE: `W_i = W_base + U_i V_i^T + S_i` (Shared Basis +
-  Low-Rank Deltas + Sparse Residuals) e Base + Delta ternário 1:4
-  (-1, 0, +1, 75% zeros) — sempre comparando contra baseline INT4
-  escalar no mesmo total de bytes.
-- Rotação de Walsh-Hadamard (WHT) antes da quantização (ataca direto
-  outliers tipo 45 -> 10.368).
-- Canal esparso de outliers (1% das colunas/canais extremos em FP16,
-  somado sem materializar denso).
-- Prefetch especulativo de especialistas MoE (preditor linear leve
-  L-2 -> top-k de L para matar GPU stall).
-- Dynamic Expert Skipping (reduzir top-k em tokens fáceis, com gate de
-  erro/PPL).
+- MoE decomposition: `W_i = W_base + U_i V_i^T + S_i` (Shared Basis +
+  Low-Rank Deltas + Sparse Residuals) and Base + ternary Delta 1:4
+  (-1, 0, +1, 75% zeros) — always comparing against a scalar INT4
+  baseline at the same total bytes.
+- Walsh-Hadamard rotation (WHT) before quantization (directly attacks
+  outliers of the 45 -> 10,368 type).
+- Sparse outlier channel (1% of extreme columns/channels in FP16,
+  added without materializing dense).
+- Speculative MoE expert prefetch (lightweight linear predictor
+  L-2 -> top-k of L to kill GPU stall).
+- Dynamic Expert Skipping (reduce top-k on easy tokens, with an
+  error/PPL gate).
 
-### B) Radar futuro (após Memory Runtime + triagem MoE)
+### B) Future radar (after Memory Runtime + MoE triage)
 
-- Bit-Plane Packing (planos progressivos 2/3/4 bits para Precisão
-  Elástica — estilo Any-Precision LLM).
-- KV cache assimétrico 3–4 bits (KIVI/TurboQuant) + PagedAttention +
+- Bit-Plane Packing (progressive 2/3/4-bit planes for Elastic
+  Precision — Any-Precision LLM style).
+- Asymmetric 3–4-bit KV cache (KIVI/TurboQuant) + PagedAttention +
   RadixAttention (Prefix Caching) + SnapKV.
-- Speculative Decoding (modelo draft 1B–3B) e MTP (só em modelos que
-  já nascem com cabeças treinadas).
-- Fatoração moderada (2x–4x) / quantização de embed e lm_head (para
-  quebrar teto de 2,915x no 14B).
-- Kernels fundidos na SRAM (Triton/CUDA, zero expansão densa na VRAM).
-- Compressão funcional (otimizar logits/ativações, não só erro RMS dos
-  pesos) e QAT/destilação (somente quando houver orçamento/hipótese
-  clara de custo-benefício).
+- Speculative Decoding (1B–3B draft model) and MTP (only on models
+  that are born with trained heads).
+- Moderate factorization (2x–4x) / embed and lm_head quantization (to
+  break the 2.915x ceiling on the 14B).
+- Kernels fused in SRAM (Triton/CUDA, zero dense expansion in VRAM).
+- Functional compression (optimize logits/activations, not just weight
+  RMS error) and QAT/distillation (only when there is a clear
+  cost-benefit budget/hypothesis).
 
-### C) Descartar / não gastar tempo (limite matemático ou exigência de treino inviável agora)
+### C) Discard / do not spend time (mathematical limit or training requirement unfeasible now)
 
-- Pesos gerados por semente/PRNG ou autômato celular para pesos
-  treinados (limite de entropia/informação).
-- Computação estocástica/unária (8 bits unário = só 9 níveis, ~3,17
-  bits úteis — piora compressão).
-- Cross-Layer KV Sharing em PTQ (exige modelo treinado assim).
-- Poda agressiva de 25%–35% dos experts por frequência sem perda
-  (apaga conhecimento de cauda longa).
-- Promessa de 20x–30x em pesos (0,53–0,80 bpw) com ~99% de qualidade
-  via PTQ sem retreino (meta realista: 4x–8x em pesos com qualidade
-  preservada + 20x–30x menos VRAM ativa via MoE/streaming).
+- Weights generated by seed/PRNG or cellular automaton for trained
+  weights (entropy/information limit).
+- Stochastic/unary computing (8-bit unary = only 9 levels, ~3.17
+  useful bits — makes compression worse).
+- Cross-Layer KV Sharing in PTQ (requires a model trained that way).
+- Aggressive pruning of 25%–35% of experts by frequency without loss
+  (erases long-tail knowledge).
+- A 20x–30x promise on weights (0.53–0.80 bpw) with ~99% quality
+  via PTQ without retraining (realistic target: 4x–8x on weights with
+  quality preserved + 20x–30x less active VRAM via MoE/streaming).
 
-## 3. Caminho exato de execução (4 degraus, sem pular etapas)
+## 3. Exact execution path (4 steps, without skipping stages)
 
-- **Degrau 1:** Fechar a PR #202 com CI verde real na main (sem repetir
-  CI: n/a dos PRs #195–#201). Instrumentar p50/p95/p99, bytes/token,
-  GPU stall e hash-chain `prev_sha256` real no Memory Runtime.
-- **Degrau 2 (triagem rápida, custo zero, isolada da PR #202):** UMA
-  única carga do modelo aberto `allenai/OLMoE-1B-7B-0924` (64 experts,
-  top-8) em 300–500 tokens reais (reaproveitando os mesmos hidden
-  states) gerando UM único JSON sem nulls (com SHA-256 dos inputs,
-  tempo, pico RAM/VRAM e veredito individual PASS_TRIAGEM /
+- **Step 1:** Close PR #202 with real green CI on main (without
+  repeating CI: n/a from PRs #195–#201). Instrument p50/p95/p99,
+  bytes/token, GPU stall and a real `prev_sha256` hash-chain in the
+  Memory Runtime.
+- **Step 2 (fast triage, zero cost, isolated from PR #202):** ONE
+  single load of the open model `allenai/OLMoE-1B-7B-0924` (64 experts,
+  top-8) on 300–500 real tokens (reusing the same hidden
+  states) generating ONE single JSON without nulls (with SHA-256 of the
+  inputs, time, peak RAM/VRAM and an individual verdict of PASS_TRIAGEM /
   INCONCLUSIVO / KILL):
-  1. `W_base + U_i V_i^T + S_i` e (Base + Delta ternário 1:4) vs
-     baseline INT4 escalar (mesmo total de bytes): erro
-     `||Y - Y_hat|| / ||Y||`. Se perder para INT4 -> KILL.
-  2. Hadamard (WHT) com vs sem (mesmo orçamento de bytes). Sem ganho
-     >= 10% no erro -> KILL.
-  3. Canal esparso de outliers (1% colunas FP16 vs sem canal esparso,
-     mesmo total de bytes). Sem ganho >= 10% -> KILL.
-  4. Prefetch especulativo (preditor linear L-2 -> top-8 de L, split
-     80/20): recall@8 >= 70% PASS_TRIAGEM; < 60% KILL; 60–70%
+  1. `W_base + U_i V_i^T + S_i` and (Base + ternary Delta 1:4) vs
+     scalar INT4 baseline (same total bytes): error
+     `||Y - Y_hat|| / ||Y||`. If it loses to INT4 -> KILL.
+  2. Hadamard (WHT) with vs without (same byte budget). Without a gain
+     >= 10% in error -> KILL.
+  3. Sparse outlier channel (1% FP16 columns vs no sparse channel,
+     same total bytes). Without a gain >= 10% -> KILL.
+  4. Speculative prefetch (linear predictor L-2 -> top-8 of L, 80/20
+     split): recall@8 >= 70% PASS_TRIAGEM; < 60% KILL; 60–70%
      INCONCLUSIVO.
-  5. Dynamic Expert Skipping (top-4 vs top-8 em tokens fáceis/alta
-     confiança): erro relativo > 10% -> KILL.
-- **Degrau 3 (atalho para escala 1T sem baixar 2 TB):** SOMENTE para
-  ideias que passarem no Degrau 2, baixar 1 único shard `.safetensors`
-  (1 camada MoE real) de um modelo aberto gigante (ex.: DeepSeek-V3
-  671B ou Kimi K2 1T) e repetir as medições de similaridade,
-  compressão e outliers nessa camada real.
-- **Degrau 4 (fim-a-fim):** só investir compute pesado em modelo
-  100B+ -> 1T depois dos Degraus 1, 2 e 3 fecharem PASS com manifesto
-  limpo.
+  5. Dynamic Expert Skipping (top-4 vs top-8 on easy/high-confidence
+     tokens): relative error > 10% -> KILL.
+- **Step 3 (shortcut to 1T scale without downloading 2 TB):** ONLY for
+  ideas that pass Step 2, download 1 single `.safetensors` shard
+  (1 real MoE layer) of a giant open model (e.g.: DeepSeek-V3
+  671B or Kimi K2 1T) and repeat the similarity, compression and
+  outlier measurements on that real layer.
+- **Step 4 (end-to-end):** only invest heavy compute in a 100B+ -> 1T
+  model after Steps 1, 2 and 3 close PASS with a clean manifest.
 
-## Regras permanentes
+## Permanent rules
 
-- Manter `LU9DI/.hpsi/LICENSE` intacto.
-- Não anunciar 7B publicamente antes de tok/s em kernel direto +
-  veredito em modelo maior.
-- Sempre manter métricas de compressão (pesos/RAM) separadas de
-  métricas de VRAM ativa (MoE/streaming).
+- Keep `LU9DI/.hpsi/LICENSE` intact.
+- Do not announce the 7B publicly before tok/s in a direct kernel +
+  a verdict on a larger model.
+- Always keep compression metrics (weights/RAM) separate from
+  active-VRAM metrics (MoE/streaming).

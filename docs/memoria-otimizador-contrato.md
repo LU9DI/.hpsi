@@ -1,21 +1,21 @@
-# Otimizador de memória HPSI — contrato público
+# HPSI memory optimizer — public contract
 
-Memória efetiva persistente invalidável por hash da fonte, resumo
-estruturado local (fatos tipados, não prosa), retrieval sob demanda,
-dedup conteúdo+multi-turno, orçamento de tokens duro. Fato cuja fonte
-mudou nunca é servido.
+Persistent effective memory invalidatable by source hash, local
+structured summary (typed facts, not prose), on-demand retrieval,
+content+multi-turn dedup, hard token budget. A fact whose source
+changed is never served.
 
-Gate sintético 29/12/2026: recall 100% (5/5 relevantes, 200 ruídos),
-economia 97,94% vs despejar todos os fatos (81 vs 3.939 tokens),
-latência 0,001s, repetidos multi-turno 0, fato velho servido: não,
-5 invalidados após mudança da fonte. evidence_class=sintetico,
-extrapolation_allowed=false. Não prova recall generalizado nem escala.
-Receita fina no repo privado.
+Synthetic gate 29/12/2026: recall 100% (5/5 relevant, 200 noise items),
+97,94% saving vs dumping all facts (81 vs 3.939 tokens),
+latency 0,001s, multi-turn repeats 0, stale fact served: no,
+5 invalidated after a source change. evidence_class=sintetico,
+extrapolation_allowed=false. It does not prove generalized recall or scale.
+Fine-grained recipe in the private repo.
 
-Gate repo real 29/12/2026 (cópia tmp deste repo, commit base fbb676e,
-edições reais editar/remover/renomear arquivos-fonte): 3.602 fatos reais
-registrados, 30 invalidados após edições, fato velho servido: não,
-recall vigentes amostra 20/20, economia 99,45% vs despejar todos os
-fatos (383 vs 69.575 tokens, orçamento 400), latência 0,106s.
+Real-repo gate 29/12/2026 (tmp copy of this repo, base commit fbb676e,
+real edits editing/removing/renaming source files): 3.602 real facts
+recorded, 30 invalidated after edits, stale fact served: no,
+current-fact recall sample 20/20, 99,45% saving vs dumping all
+facts (383 vs 69.575 tokens, budget 400), latency 0,106s.
 evidence_class=repo_real_edicoes_reais, extrapolation_allowed=false.
-Não prova recall generalizado, qualidade em escala nem desempenho GPU/TPU.
+It does not prove generalized recall, quality at scale, or GPU/TPU performance.

@@ -1,76 +1,75 @@
 # Feature 032 — converge
 
-Encode rápido sem perder PPL, medido no Pythia-410m-deduped
-(modelo/artefatos fora do Git: `pythia-410m-artifacts-032/`),
-protocolo inalterado (cal/eval 512 disjuntos, dim2/1 estágio
-momentos^0,5 sample 32768 iter 10 grupo 128; 1 estágio ⇒ sem
-refinamento). VM compartilhada, loadavg ~1,5–2 (pico 12,6 no
-início); razões na mesma rodada são o sinal.
+Fast encode without losing PPL, measured on Pythia-410m-deduped
+(model/artifacts outside Git: `pythia-410m-artifacts-032/`),
+protocol unchanged (disjoint cal/eval 512, dim2/1 stage
+moments^0,5 sample 32768 iter 10 group 128; 1 stage ⇒ no
+refinement). Shared VM, loadavg ~1,5–2 (peak 12,6 at the
+start); same-round ratios are the signal.
 
-## Perfil (camada 12, momentos reais; s por linear)
+## Profile (layer 12, real moments; s per linear)
 
-Rótulos eram o gargalo: matmul "skinny" antigo 0,80–3,90 s vs
-treino k-means++/Lloyd 0,54–0,68 s, normalize ≤0,008 s, fit de
-escalas 0,01–0,09 s. BLAS de referência roda os matmuls
-(N,2)×(2,256) e os densos a 1–2,5 GFLOPS nesta VM.
+Labels were the bottleneck: old "skinny" matmul 0,80–3,90 s vs
+k-means++/Lloyd training 0,54–0,68 s, normalize ≤0,008 s, scale
+fit 0,01–0,09 s. The reference BLAS runs the (N,2)×(2,256) matmuls
+and the dense ones at 1–2,5 GFLOPS on this VM.
 
-## Otimizações (encoder-side; representação/taxa/formato iguais)
+## Optimizations (encoder-side; same representation/rate/format)
 
-- `_weighted_labels_fast`: shortlist espacial dim=2 (grade
-  96×96 sobre o plano escalado pela razão de pesos, buckets por
-  log2 da razão, top-12 candidatos) + rescore exato com pesos
-  verdadeiros. Aproximação declarada: concordância com o exato
-  ≥0,999999 nas 4 shapes da camada 12, distorção ponderada
-  idêntica na precisão impressa; fallbacks exatos (dim≠2, K<32,
-  N pequeno, peso zero). Rótulos: 3,6–4,2× vs matmul antigo na
-  mesma rodada (ex.: 3,90→0,94 s).
-- Rótulos exatos dim=2 por broadcasting com buffer reusado
-  (1,2–1,4× vs matmul); sem tiles de pesos do tamanho da
-  matriz; normalize de grupos em fp32 (mudança de arredondamento
-  ~1e-6 declarada).
-- Momentos: forward com lineares pré-transpostas e sem LM head
-  (logits nunca foram necessários): cal128 57,9→47,1 s na mesma
-  rodada (1,23×), momentos idênticos (diff rel. máx. 0,0);
-  cal512 rápido = 182,1 s. Momentos viram o maior custo
-  restante (59% do pipeline momentos+encode).
+- `_weighted_labels_fast`: dim=2 spatial shortlist (96×96 grid
+  over the weight-ratio-scaled plane, buckets by log2 of the ratio,
+  top-12 candidates) + exact rescoring with the true weights.
+  Declared approximation: agreement with exact
+  ≥0,999999 on layer 12's 4 shapes, weighted distortion
+  identical at printed precision; exact fallbacks (dim≠2, K<32,
+  small N, zero weight). Labels: 3,6–4,2× vs the old matmul in the
+  same round (e.g.: 3,90→0,94 s).
+- Exact dim=2 labels via broadcasting with a reused buffer
+  (1,2–1,4× vs matmul); no matrix-sized weight tiles;
+  group normalize in fp32 (declared ~1e-6 rounding change).
+- Moments: forward with pre-transposed linears and no LM head
+  (logits were never needed): cal128 57,9→47,1 s in the same
+  round (1,23×), identical moments (max rel. diff 0,0);
+  fast cal512 = 182,1 s. Moments become the largest
+  remaining cost (59% of the moments+encode pipeline).
 
-## Resultado 410m
+## 410m result
 
-| Métrica | Antes | Agora |
+| Metric | Before | Now |
 |---|---:|---:|
-| encode dim2 (c/ decode+MSE) | 332,1 s (030) | 124,2 s (2,67×) |
-| PPL-512 kernel | 3,842 (029; INT4 4,285) | 3,847 (+0,005) |
-| PPL-128 kernel | 28,021 (030) | 28,057 |
-| bpw / artefato | 4,128 / 155,8 MB | 4,128 / 155,8 MB |
-| MSE de peso | 1,016e-5 (029) | 1,016e-5 |
+| dim2 encode (w/ decode+MSE) | 332,1 s (030) | 124,2 s (2,67×) |
+| Kernel PPL-512 | 3,842 (029; INT4 4,285) | 3,847 (+0,005) |
+| Kernel PPL-128 | 28,021 (030) | 28,057 |
+| bpw / artifact | 4,128 / 155,8 MB | 4,128 / 155,8 MB |
+| Weight MSE | 1,016e-5 (029) | 1,016e-5 |
 
-Kernel: `dense_weight_bytes_materialized == 0`. Encode dim2
-(124 s) aproxima do INT4 histórico (97,0 s, 030, não remedido)
-mantendo a vantagem de PPL. Extrapolação declarada p/ 1,4b
-(031): encode 874 s → ~330 s pela mesma razão; momentos
-789 s → ~640 s; não medido no 1,4b nesta rodada.
+Kernel: `dense_weight_bytes_materialized == 0`. Dim2 encode
+(124 s) approaches the historical INT4 (97,0 s, 030, not remeasured)
+while keeping the PPL advantage. Declared extrapolation to 1,4b
+(031): encode 874 s → ~330 s by the same ratio; moments
+789 s → ~640 s; not measured on the 1,4b this round.
 
-## Amostragem declarada — negativo
+## Declared sampling — negative
 
-cal256 (metade dos tokens de calibração): momentos 91,4 s,
-mas PPL-512 4,233 vs 3,847 — redução de calibração reprova;
-mantido cal512. Sample/iter do k-means também não reduzidos:
-16384/6 custou +2,4% de distorção ponderada numa linear real
-(momentos sintéticos declarados) por ganho pequeno após o
-shortlist. `feature032-cal256.json` registra a rodada.
+cal256 (half the calibration tokens): moments 91,4 s,
+but PPL-512 4,233 vs 3,847 — calibration reduction fails;
+cal512 kept. K-means sample/iter also not reduced:
+16384/6 cost +2,4% weighted distortion on a real linear
+(declared synthetic moments) for a small gain after the
+shortlist. `feature032-cal256.json` records the round.
 
-## Veredito
+## Verdict
 
-- AC-001: cumprido (encode ≥2×, PPL dentro de +0,02).
-- D-15 G0: segue NÃO aprovado. Encode deixou de ser o gargalo
-  dominante no 410m, mas momentos (forward denso de calibração
-  em CPU/numpy) dominam agora; eval segue 512 tokens de um
-  texto e nada fora de CPU/numpy foi provado. Próximos
-  gargalos: momentos mais baratos sem perder PPL (ex.: forward
-  de calibração quantizado/streaming medido, não amostragem),
-  eval maior, e confirmar o encode rápido no 1,4b.
-- Suíte: 308 testes, 307 verdes; 1 falha pré-existente
-  (`test_adaptive_pair.Feature018BenchmarkSmokeTests`, mesma da
-  031). Testes novos da 032 (8) verdes.
-- Sem push/PR/merge/release; commit local. Nada deletado, sem
-  custo, modelo/artefato fora do Git.
+- AC-001: met (encode ≥2×, PPL within +0,02).
+- D-15 G0: still NOT approved. Encode is no longer the dominant
+  bottleneck on the 410m, but moments (dense calibration forward
+  on CPU/numpy) dominate now; eval remains 512 tokens of one
+  text and nothing outside CPU/numpy was proven. Next
+  bottlenecks: cheaper moments without losing PPL (e.g.: a measured
+  quantized/streaming calibration forward, not sampling),
+  larger eval, and confirming fast encode on the 1,4b.
+- Suite: 308 tests, 307 green; 1 pre-existing failure
+  (`test_adaptive_pair.Feature018BenchmarkSmokeTests`, the same as in
+  031). 032's new tests (8) green.
+- No push/PR/merge/release; local commit. Nothing deleted, no
+  cost, model/artifact outside Git.

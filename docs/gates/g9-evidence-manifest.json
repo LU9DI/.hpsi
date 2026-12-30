@@ -8,8 +8,8 @@
       "id": "canonical-fixture-spec",
       "path": "specs/024-real-tensor-canonical-fixture/spec.md",
       "kind": "spec",
-      "size_bytes": 4391,
-      "sha256": "002f9c5a526c5d1128471901c8d567626c3c88d607b7eec61c3dcef4e3dae482"
+      "size_bytes": 4279,
+      "sha256": "36f774e89e56ef2d9f3325a4d677bd2d18796f94cfc96efdab477232a8e49ea3"
     },
     {
       "id": "ci-workflow-source",

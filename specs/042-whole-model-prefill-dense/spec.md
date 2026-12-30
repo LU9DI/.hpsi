@@ -1,12 +1,12 @@
-# Feature 042 — prefill whole-model dense-chunk
-Origem: ressalva da 041 — dense ganha por shape em batch64, mas
-confirmar whole-model antes de adotar no runtime.
-## Escopo
-- `benchmarks/feature042.py`: forward completo (030) prompt 64,
-  96 lineares via NativeDense (041) vs lookup numpy, rounds
-  interleaved, artefato real 410m (033), modelo fora do Git.
-- Sem kernel/formato novos; decode batch1 intacto (036).
+# Feature 042 — whole-model dense-chunk prefill
+Origin: 041 caveat — dense wins by shape at batch64, but
+confirm whole-model before adopting it in the runtime.
+## Scope
+- `benchmarks/feature042.py`: full forward (030), prompt 64,
+  96 linears via NativeDense (041) vs numpy lookup, interleaved
+  rounds, real 410m artifact (033), model outside Git.
+- No new kernel/format; batch1 decode intact (036).
 ## AC
-- AC-001 argmax dos logits idêntico nas 64 posições; diff declarado.
-- AC-002 speedup whole-model honesto same-run; se <1, declarar
-  e não adotar. G0 NÃO aprovado por esta feature.
+- AC-001 logits argmax identical at all 64 positions; diff declared.
+- AC-002 honest same-run whole-model speedup; if <1, declare it
+  and do not adopt. G0 NOT approved by this feature.

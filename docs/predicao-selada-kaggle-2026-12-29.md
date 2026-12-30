@@ -1,64 +1,64 @@
-# HPSI — predição selada para corrida curta Kaggle (29/12/2026)
+# HPSI — sealed prediction for a short Kaggle run (29/12/2026)
 
-**Não disparar sem cota reconfirmada no menu do Kaggle pelo
-usuário/navegador** (cota divergente: 571 min confirmados em 28/12 vs
-22:46/30h exibidos em 29/12). Zero Kaggle gasto nesta preparação.
-Selo: `predicao_manifesto.json` + `SELO.txt` (SHA256 do conteúdo
-canônico + timestamp). Depois de selar, mudar qualquer número/gate
-invalida o selo — corrida nova exige predição nova.
+**Do not launch without quota reconfirmed in the Kaggle menu by the
+user/browser** (divergent quota: 571 min confirmed on 28/12 vs
+22:46/30h shown on 29/12). Zero Kaggle spent on this preparation.
+Seal: `predicao_manifesto.json` + `SELO.txt` (SHA256 of the canonical
+content + timestamp). After sealing, changing any number/gate
+invalidates the seal — a new run requires a new prediction.
 
-## Hipótese
+## Hypothesis
 
-Combinar contexto mínimo local (estado estruturado, não o arquivo
-colado) com Prompt Lookup fixo K=5 verificado por argmax nosso vence
-o baseline (K0 + contexto grande) em tempo total em todo RTT
-injetado, e o especulativo isolado só se paga com RTT ≥20 ms — em
-RTT 0 ele perde (predição negativa registrada). Equivalência de ids
-fixo×K0 é empírica observada nestes prompts/backend, nunca garantia
-bit a bit.
+Combining minimal local context (structured state, not the pasted
+file) with fixed K=5 Prompt Lookup verified by our own argmax beats
+the baseline (K0 + large context) on total time at every injected
+RTT, and speculative decoding alone only pays off at RTT ≥20 ms — at
+RTT 0 it loses (registered negative prediction). Fixed×K0 id
+equivalence is empirical, observed on these prompts/backend, never a
+bit-for-bit guarantee.
 
-## Réguas — separadas, nunca misturar (correção do auditor)
+## Yardsticks — separate, never mix them (auditor's correction)
 
-Cada número abaixo carrega a régua nomeada; número de uma régua
-nunca entra na conta de outra:
+Every number below carries its named yardstick; a number from one yardstick
+never enters another's calculation:
 
-- **Régua A — arquivo inteiro colado**: baseline desta corrida =
-  contexto grande colado inteiro (proxy sintético de arquivo
-  inteiro). Entrada, tempo, deltas e o gate de redução de entrada
-  são calculados **só** nesta régua.
-- **Régua B — grep+dedup**: contexto multi-turno medido à parte em
-  29/12/2026, −83,8% vs grep+dedup com recall 100%. É âncora de
-  qualidade/recall apenas; **não entra em nenhuma conta de tempo**
-  desta predição e não é comparável ao −98,5% da régua A.
-- **Régua C — decode por rajada**: tok/s âncora (1 RTT/rajada).
-- **Régua D — tempo total por rajada**: prefill declarado + decode
-  da régua C, com entrada da régua A.
+- **Yardstick A — whole file pasted**: this run's baseline =
+  large context pasted whole (synthetic proxy for a whole
+  file). Input, time, deltas, and the input-reduction gate
+  are computed **only** on this yardstick.
+- **Yardstick B — grep+dedup**: multi-turn context measured separately on
+  29/12/2026, −83,8% vs grep+dedup with 100% recall. It is a
+  quality/recall anchor only; **it does not enter any time calculation**
+  in this prediction and is not comparable to yardstick A's −98,5%.
+- **Yardstick C — decode per burst**: anchor tok/s (1 RTT/burst).
+- **Yardstick D — total time per burst**: declared prefill + decode
+  from yardstick C, with input from yardstick A.
 
-Âncoras (régua C, Qwen3-8B Q4_K_M, T4, agregado código+repetitivo,
-29/12/2026): RTT0 K0 38,33 × fixo 33,22 tok/s; RTT20 23,41 × 26,83;
-RTT50 13,35 × 17,57. Prefill (régua D): 2.000 tok/s declarado
-(corrida mede). Prosa: tok/s = proxy do agregado da régua C,
-rotulado.
+Anchors (yardstick C, Qwen3-8B Q4_K_M, T4, code+repetitive aggregate,
+29/12/2026): RTT0 K0 38,33 × fixed 33,22 tok/s; RTT20 23,41 × 26,83;
+RTT50 13,35 × 17,57. Prefill (yardstick D): 2.000 tok/s declared
+(the run measures it). Prose: tok/s = proxy for the yardstick C aggregate,
+labeled as such.
 
-## Desenho da corrida (36 gerações)
+## Run design (36 generations)
 
-4 modos × RTT 0/20/50 ms × prompts código+repetitivo+prosa, greedy,
-saída 96 tok/prompt (código mínimo 24 = diff cirúrgico declarado,
-proxy conservador; régua: tokens de saída forçados). Entrada
-aproximada agregada (régua A): grande 5.676 tok, mínimo 81 tok =
-−98,5% **na régua A** — não confundir com os −83,8% da régua B
-(grep+dedup), que não participam desta conta. Qualidade/recall não
-medidos nesta corrida. RTT = sleep injetado por eval: projeção
-rotulada, não RTT real. Duas contabilidades sempre: por eval_call
-(parede, verificação no cliente) e por rajada (1 RTT/rajada,
-verificação no servidor DNM); gate usa por rajada + prefill medido.
+4 modes × RTT 0/20/50 ms × code+repetitive+prose prompts, greedy,
+96 tok/prompt output (code minimum 24 = declared surgical diff,
+conservative proxy; yardstick: forced output tokens). Approximate
+aggregate input (yardstick A): large 5.676 tok, minimal 81 tok =
+−98,5% **on yardstick A** — do not confuse this with yardstick B's −83,8%
+(grep+dedup), which does not take part in this calculation. Quality/recall not
+measured in this run. RTT = sleep injected per eval: a labeled
+projection, not real RTT. Two accountings always: per eval_call
+(wall clock, client-side verification) and per burst (1 RTT/burst,
+server-side DNM verification); the gate uses per-burst + measured prefill.
 
-- baseline = K0 + entrada grande
-- só_contexto = K0 + entrada mínima (delta isolado)
-- só_especulativo = fixo K=5 + entrada grande (delta isolado)
-- combinado = fixo K=5 + entrada mínima
+- baseline = K0 + large input
+- só_contexto = K0 + minimal input (isolated delta)
+- só_especulativo = fixed K=5 + large input (isolated delta)
+- combinado = fixed K=5 + minimal input
 
-## Números previstos — tempo total (régua D, s), agregado 3 prompts, entrada régua A
+## Predicted numbers — total time (yardstick D, s), 3-prompt aggregate, yardstick A input
 
 | RTT | baseline | só_contexto | só_especulativo | combinado | combinado vs base |
 |---|---|---|---|---|---|
@@ -66,57 +66,57 @@ verificação no servidor DNM); gate usa por rajada + prefill medido.
 | 20 ms | 15,140 | 9,267 (−38,8%) | 13,572 (−10,4%) | 8,091 | −46,6% (1,87×) |
 | 50 ms | 24,411 | 16,220 (−33,6%) | 19,230 (−21,2%) | 12,334 | −49,5% (1,98×) |
 
-Ratio tok/s decode fixo/K0 previsto (régua C): RTT0 0,867 (perde),
-RTT20 1,146, RTT50 1,316. Equivalência empírica de ids prevista: sim,
-todos prompts/entradas/RTTs, nenhum stop emitido.
+Predicted fixed/K0 decode tok/s ratio (yardstick C): RTT0 0,867 (loses),
+RTT20 1,146, RTT50 1,316. Predicted empirical id equivalence: yes,
+all prompts/inputs/RTTs, no stop emitted.
 
-## Gate pré-registrado PASS/KILL
+## Pre-registered PASS/KILL gate
 
-`PASS_PREDICAO_SELADA` exige todos; qualquer falha =
-`FAIL_KILL_PREDICAO` (sem baixar gate depois de medir):
+`PASS_PREDICAO_SELADA` requires all of them; any failure =
+`FAIL_KILL_PREDICAO` (no lowering the gate after measuring):
 
-1. ids fixo == ids K0 na mesma entrada/prompt em todo RTT, nenhum
-   stop emitido;
-2. combinado vence baseline em RTT 0, 20 e 50;
-3. tempo combinado e baseline de cada RTT dentro de ±35% do
-   previsto absoluto;
-4. combinado RTT50 ≤ 0,60× baseline RTT50 (previsto 0,505×);
-5. só_especulativo RTT50 ratio tok/s ≥1,10 (previsto 1,316);
-6. só_especulativo RTT0 ratio tok/s ≤1,05 (predição negativa:
-   previsto 0,867 — se vencer folgado, a predição estava errada);
-7. só_contexto: entrada real (tokenizer, régua A) −≥90% e tempo RTT50 (régua D) <
+1. fixed ids == K0 ids on the same input/prompt at every RTT, no
+   stop emitted;
+2. combinado beats baseline at RTT 0, 20, and 50;
+3. combinado and baseline times at each RTT within ±35% of the
+   predicted absolute values;
+4. combinado RTT50 ≤ 0,60× baseline RTT50 (predicted 0,505×);
+5. só_especulativo RTT50 tok/s ratio ≥1,10 (predicted 1,316);
+6. só_especulativo RTT0 tok/s ratio ≤1,05 (negative prediction:
+   predicted 0,867 — if it wins comfortably, the prediction was wrong);
+7. só_contexto: real input (tokenizer, yardstick A) −≥90% and RTT50 time (yardstick D) <
    baseline.
 
-`ABORT_CEDO_BUDGET`/`ERRO` com checkpoint não é PASS nem KILL de
-hipótese: é trava, causa gravada, não repetir sem corrigir local.
+`ABORT_CEDO_BUDGET`/`ERRO` with a checkpoint is neither a PASS nor a hypothesis
+KILL: it is a blocker, cause recorded, do not repeat without a local fix.
 
-## Orçamento
+## Budget
 
-Esperado ~5 min de GPU efetiva (régua: minutos de GPU Kaggle; 36
-gerações ≈3.024 tok de saída forçados + sleep + prefill ≈17,7k tok
-da régua A + download GGUF ~41 s + pip/load ~40 s, pelas âncoras de
-29/12). **Teto duro: 20 min** (`--budget-min 20`,
-abort cedo com checkpoint antes de nova geração) e timeout de
-célula 1.500 s no notebook. Fila não conta cota; sessão GPU anterior
-encerrada antes de Save & Run All.
+Expected ~5 min of effective GPU (yardstick: Kaggle GPU minutes; 36
+generations ≈3.024 forced output tok + sleep + prefill ≈17,7k tok
+from yardstick A + GGUF download ~41 s + pip/load ~40 s, per the 29/12
+anchors). **Hard cap: 20 min** (`--budget-min 20`,
+early abort with checkpoint before a new generation) and a 1.500 s cell
+timeout in the notebook. Queue time does not count against quota; the previous GPU session
+ended before Save & Run All.
 
-## Arquivos
+## Files
 
-- `corrida_kaggle.py` — script da corrida (gate e predição
-  embutidos; `--smoke` alvo falso local).
-- `hpsi-predicao-selada-kaggle.ipynb` — notebook pronto (wheel
-  cu130 `--only-binary`, fallback fonte verboso com
-  `CMAKE_LIBRARY_PATH`, assert `gpu_offload`, probe fail-closed no
+- `corrida_kaggle.py` — run script (gate and prediction
+  embedded; `--smoke` local fake target).
+- `hpsi-predicao-selada-kaggle.ipynb` — ready notebook (cu130 wheel
+  `--only-binary`, verbose source fallback with
+  `CMAKE_LIBRARY_PATH`, `gpu_offload` assert, fail-closed probe in the
   script).
-- `predicao_manifesto.json` / `SELO.txt` — selo SHA256 + timestamp,
-  commit privado/público exatos, evidence_class por número,
+- `predicao_manifesto.json` / `SELO.txt` — SHA256 seal + timestamp,
+  exact private/public commits, evidence_class per number,
   `extrapolation.allowed=false`.
-- `preflight_resultado.txt` — preflight local rodado sobre o
+- `preflight_resultado.txt` — local preflight run over the
   notebook (zero Kaggle).
 
-## Não prova
+## What it does not prove
 
-Nada até a corrida rodar: isto é predição selada, não medição. Não
-prova RTT real (sleep), qualidade/recall do contexto mínimo nestes
-prompts, escala 30B/70B/1T, nem exatidão bit a bit em outros
-prompts/backend.
+Nothing until the run executes: this is a sealed prediction, not a measurement. It does not
+prove real RTT (sleep), quality/recall of the minimal context on these
+prompts, 30B/70B/1T scale, or bit-for-bit exactness on other
+prompts/backends.

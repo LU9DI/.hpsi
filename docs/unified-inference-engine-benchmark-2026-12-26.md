@@ -1,14 +1,14 @@
-# HPSI Unified Inference Engine + benchmark integrado (proposta, 2026-12-26)
+# HPSI Unified Inference Engine + integrated benchmark (proposal, 2026-12-26)
 
-Estado: proposta a medir. Nenhum ganho alegado sem medição com pesos reais.
-Candidata congelada: ADVANCE, ΔPPL 0,167% (1 janela, 2048 tokens), PPL baseline 3,2089 — subconjunto, não gate completo. Gate: compressão ≥3,50× (desenho 3,55×) + ΔPPL ≤+5%.
+Status: proposal to be measured. No gain claimed without measurement on real weights.
+Frozen candidate: ADVANCE, ΔPPL 0,167% (1 window, 2048 tokens), baseline PPL 3,2089 — subset, not the full gate. Gate: compression ≥3,50× (design 3,55×) + ΔPPL ≤+5%.
 
-## Ideia
-Integrar compressão, eficiência de tokens e velocidade numa arquitetura única, sem reescrever: decoder de tiles sob demanda (desquantizar só o tile e executar, sem materializar denso), KV paginado + adaptativo INT8, continuous batching real, embedding/LM-head streamed, prefix/contexto opcional, speculative decoding por último. Módulos existentes (qwen_kv_paged, qwen_cont_batch, qwen_embed, qwen_generate, qwen_memory_plan) têm evidência sintética/parcial — ganhos teóricos não se somam.
+## Idea
+Integrate compression, token efficiency, and speed into a single architecture, without rewriting: on-demand tile decoder (dequantize only the tile and execute, without materializing dense), paged + adaptive INT8 KV, real continuous batching, streamed embedding/LM-head, optional prefix/context, speculative decoding last. Existing modules (qwen_kv_paged, qwen_cont_batch, qwen_embed, qwen_generate, qwen_memory_plan) have synthetic/partial evidence — theoretical gains do not add up.
 
-Prioridade: P0 execução direta dos pesos comprimidos + benchmark integrado; P1 KV paginado/adaptativo e batching real; P2 prefix cache e speculative.
+Priority: P0 direct execution of compressed weights + integrated benchmark; P1 paged/adaptive KV and real batching; P2 prefix cache and speculative.
 
-## Benchmark integrado A–D (mesma configuração, prompts, limites, hardware)
-A BF16/FP16 baseline · B HPSI/FP16 atual · C HPSI/KV INT8 adaptativo · D C + paged/batching.
-Medir em todas: PPL e degradação por janela (≤5%), compressão, tokens entrada/saída/úteis por tarefa, TTFT, prefill e decode tok/s, latência, pico RAM/VRAM, tempo de descompressão/movimentação. Eficiência útil = tarefas corretas/(tokens×tempo).
-Cota: triagem pequena → otimização só com gargalo concreto → validação final congelada. Sem GPU em funcionalidade sem teste CPU/equivalência numérica.
+## Integrated benchmark A–D (same configuration, prompts, limits, hardware)
+A BF16/FP16 baseline · B current HPSI/FP16 · C HPSI/adaptive INT8 KV · D C + paged/batching.
+Measure in all of them: PPL and per-window degradation (≤5%), compression, input/output/useful tokens per task, TTFT, prefill and decode tok/s, latency, peak RAM/VRAM, decompression/movement time. Useful efficiency = correct tasks/(tokens×time).
+Quota: small screening → optimization only with a concrete bottleneck → frozen final validation. No GPU for a feature without a CPU test/numerical equivalence.

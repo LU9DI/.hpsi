@@ -1,54 +1,54 @@
-# Feature 026 — entropia conjunta entre estágios (diagnóstico)
+# Feature 026 — joint entropy across stages (diagnostic)
 
-Origem: item aberto do converge da Feature 023 ("entropia conjunta
-entre estágios"). A 023 mediu só marginais e divulgou que o piso
-independente ignora correlação entre estágios (entropia conjunta
-<= soma das marginais). O próximo passo natural da 025 (triple-joint
-no tensor real da 024) e escala 4096 seguem abertos, mas o pipeline
-multi-restart completo no tensor 512x2048 custaria muito mais que o
-encode único de 55–138 s medido na 024; esta rodada pega o item
-menor executável do converge. Diagnóstico somente leitura, sem
-mudança de formato/taxa/kernel, sem decisão D1–D5 nem de linhagem.
-Benchmark sintético rotulado; D-15 G0 segue NÃO aprovado e nenhum
-fixture sintético substitui o gate.
+Origin: open item from the Feature 023 converge ("joint entropy
+across stages"). 023 measured only marginals and disclosed that the independent
+floor ignores correlation across stages (joint entropy
+<= sum of marginals). The natural next step from 025 (triple-joint
+on 024's real tensor) and 4096 scale remain open, but the full
+multi-restart pipeline on the 512x2048 tensor would cost far more than the
+single 55–138 s encode measured in 024; this round takes the smallest
+executable item from the converge. Read-only diagnostic, no
+format/rate/kernel change, no D1–D5 or lineage decision.
+Labeled synthetic benchmark; D-15 G0 remains NOT approved and no
+synthetic fixture replaces the gate.
 
-## Requisitos
+## Requirements
 
-- FR-001: `joint_code_usage_stats(rep)` em `hpsi/codec.py`, só
-  `AdditiveRepresentation` (revalidada; outro tipo -> `ValueError`).
-  Para cada par de estágios adjacentes devolve: amostras, bins
-  conjuntos ocupados/totais (K^2), entropias marginais, entropia
-  conjunta plug-in, entropia condicional H(s+1|s), informação
-  mútua plug-in e corrigida por Miller–Madow.
-- FR-002: Viés divulgado, não escondido: o estimador plug-in
-  subestima entropia conjunta (e superestima MI) quando as
-  amostras são poucas frente a K^2 bins. A correção Miller–Madow
-  `(m-1)/(2*N*ln2)` (m = bins ocupados) é reportada ao lado do
-  valor bruto; MI corrigida pode ficar negativa (sem clamp) —
-  leitura: sem evidência de correlação acima do viés. A correção
-  é aproximação de primeira ordem, não garantia em regime esparso.
-- FR-003: Agregados honestos: piso independente (023), piso em
-  cadeia de Markov adjacente `H(s0) + soma H(s+1|s)` bruto e
-  corrigido, em bits/peso, e o ganho extra potencial da codificação
-  conjunta adjacente (= soma das MI). Ignora dependência
-  não-adjacente, overhead de codebooks/índices/modelo entrópico e
-  custo de acesso aleatório: diagnóstico, não promessa de formato.
-  Estágio único: sem pares, piso em cadeia = piso independente.
-- FR-004: Somente leitura, determinístico, O(códigos) por par e
-  memória O(K^2) de contagem; fora do caminho do kernel. O
-  alinhamento entre estágios usa a mesma posição nos códigos
-  armazenados (transpose interno idêntico por estágio).
-- FR-005: Medição honesta: benchmark sintético rotulado em
-  `benchmarks/feature026.py`, 1024x1024 (4x códigos/estágio da 023,
-  para reduzir o viés frente aos K^2 bins), greedy k-means++ +
-  beam, 2 e 4 estágios, mesma taxa; baseline de embaralhamento
-  determinístico (permutação dos códigos do estágio seguinte) como
-  checagem empírica do viés do MI plug-in. Sem claim real.
+- FR-001: `joint_code_usage_stats(rep)` in `hpsi/codec.py`, only
+  `AdditiveRepresentation` (revalidated; another type -> `ValueError`).
+  For each pair of adjacent stages it returns: samples, occupied/total
+  joint bins (K^2), marginal entropies, plug-in joint
+  entropy, conditional entropy H(s+1|s), plug-in and Miller–Madow-corrected
+  mutual information.
+- FR-002: Bias disclosed, not hidden: the plug-in estimator
+  underestimates joint entropy (and overestimates MI) when samples
+  are few relative to K^2 bins. The Miller–Madow correction
+  `(m-1)/(2*N*ln2)` (m = occupied bins) is reported alongside the
+  raw value; corrected MI can go negative (no clamp) —
+  reading: no evidence of correlation above the bias. The correction
+  is a first-order approximation, not a guarantee in the sparse regime.
+- FR-003: Honest aggregates: independent floor (023), adjacent
+  Markov-chain floor `H(s0) + sum H(s+1|s)`, raw and
+  corrected, in bits/weight, and the potential extra gain from adjacent
+  joint coding (= sum of MIs). It ignores non-adjacent
+  dependence, codebook/index/entropy-model overhead, and
+  random-access cost: a diagnostic, not a format promise.
+  Single stage: no pairs, chain floor = independent floor.
+- FR-004: Read-only, deterministic, O(codes) per pair and
+  O(K^2) counting memory; off the kernel path. Alignment
+  across stages uses the same position in the stored codes
+  (identical internal transpose per stage).
+- FR-005: Honest measurement: labeled synthetic benchmark in
+  `benchmarks/feature026.py`, 1024x1024 (4x codes/stage vs 023,
+  to reduce bias relative to the K^2 bins), greedy k-means++ +
+  beam, 2 and 4 stages, same rate; deterministic shuffle
+  baseline (permutation of the next stage's codes) as an
+  empirical check of plug-in MI bias. No real claim.
 
-## Clarificações
+## Clarifications
 
-- MI adjacente positiva não autoriza codificação entrópica
-  conjunta: formato, modelo de contexto e acesso aleatório
-  exigiriam spec própria com tensor real (G0).
-- Correlação em sintético gaussiano i.i.d. não implica correlação
-  em pesos reais estruturados, e vice-versa.
+- Positive adjacent MI does not authorize joint entropy
+  coding: format, context model, and random access
+  would require their own spec with a real tensor (G0).
+- Correlation in synthetic i.i.d. Gaussian data does not imply correlation
+  in structured real weights, and vice versa.

@@ -1,51 +1,51 @@
-# Feature 023 — diagnóstico de entropia de uso dos códigos
+# Feature 023 — code-usage entropy diagnostic
 
-Origem: ideia pesquisada registrada em
+Origin: researched idea recorded in
 `docs/ideas-inventory-2026-12-11.md` ("Diagnóstico de entropia de
-uso dos códigos", a partir de VQ com restrição de entropia/RDVQ) e
-item aberto do converge da Feature 021. Codificação entrópica dos
-códigos mudaria formato e acesso aleatório do kernel — decisão de
-formato, fora de escopo sem spec própria. O passo subordinado e
-seguro é só medir: quanta taxa fixa (log2 K bits/código) é
-desperdiçada pela distribuição empírica de uso de cada estágio, e
-quantos centros estão mortos. Sem fixture real (D-15 G0 continua
-bloqueado; nenhum fixture sintético substitui esse gate), sem
-mudança de formato/taxa/kernel e sem decisão D1–D5 (Feature 007
-intocada): diagnóstico puro sobre representações já validadas.
+uso dos códigos" [code-usage entropy diagnostic], from entropy-constrained
+VQ/RDVQ) and an open item from the Feature 021 converge. Entropy coding
+of the codes would change the format and the kernel's random access — a
+format decision, out of scope without its own spec. The subordinate and
+safe step is only to measure: how much fixed rate (log2 K bits/code) is
+wasted by the empirical usage distribution of each stage, and
+how many centers are dead. Without a real fixture (D-15 G0 remains
+blocked; no synthetic fixture substitutes for that gate), without a
+format/rate/kernel change and without a D1–D5 decision (Feature 007
+untouched): a pure diagnostic over already-validated representations.
 
-## Requisitos
+## Requirements
 
-- FR-001: `code_usage_stats(rep)` em `hpsi/codec.py` aceita
-  `AdditiveRepresentation`, `CodebookRepresentation` e
-  `ScaledCodebookRepresentation` (revalidadas antes de medir) e
-  devolve, por estágio: códigos totais, centros usados/mortos,
-  entropia empírica em bits/código, teto fixo log2 K, desperdício
-  (teto − entropia) e perplexidade 2^H. Tipo fora dessas três
-  representações levanta `ValueError`.
-- FR-002: Agregados honestos: taxa fixa e piso entrópico em
-  bits/peso (soma das entropias marginais por estágio / dim) e o
-  desperdício correspondente. O piso é o de codificação entrópica
-  independente por estágio: ignora correlação entre estágios
-  (entropia conjunta ≤ soma das marginais), overhead de
-  codebooks/índices e custo de acesso aleatório — é diagnóstico de
-  taxa desperdiçada, não promessa de formato nem de compressão.
-- FR-003: Somente leitura e determinístico: não muta a
-  representação, resultado idêntico em chamadas repetidas e
-  invariante ao layout transposto interno dos códigos (contagem
-  sobre todos os códigos do estágio). Custo O(códigos) por estágio,
-  memória O(K); fora do caminho do kernel.
-- FR-004: Medição honesta: benchmark sintético rotulado em
-  `benchmarks/feature023.py`, treino greedy com init k-means++ (019) +
-  encode beam (011), 2 e 4 estágios, mesma taxa; sem pair
-  refinement/multi-restart — o diagnóstico é sobre os códigos,
-  não sobre o pipeline, e o custo de encode nesta VM não paga o
-  pipeline completo só para medir entropia, entropia/desperdício/centros mortos por
-  estágio ao lado do MSE. Nenhum claim de tensor real.
+- FR-001: `code_usage_stats(rep)` in `hpsi/codec.py` accepts
+  `AdditiveRepresentation`, `CodebookRepresentation` and
+  `ScaledCodebookRepresentation` (revalidated before measuring) and
+  returns, per stage: total codes, used/dead centers,
+  empirical entropy in bits/code, fixed ceiling log2 K, waste
+  (ceiling − entropy) and perplexity 2^H. A type outside those three
+  representations raises `ValueError`.
+- FR-002: Honest aggregates: fixed rate and entropic floor in
+  bits/weight (sum of the per-stage marginal entropies / dim) and the
+  corresponding waste. The floor is that of independent per-stage
+  entropy coding: it ignores correlation between stages
+  (joint entropy ≤ sum of the marginals), codebook/index
+  overhead and random-access cost — it is a wasted-rate diagnostic,
+  not a format or compression promise.
+- FR-003: Read-only and deterministic: does not mutate the
+  representation, identical result on repeated calls and
+  invariant to the codes' internal transposed layout (counting
+  over all codes of the stage). Cost O(codes) per stage,
+  memory O(K); off the kernel path.
+- FR-004: Honest measurement: labeled synthetic benchmark in
+  `benchmarks/feature023.py`, greedy training with k-means++ init (019) +
+  beam encode (011), 2 and 4 stages, same rate; without pair
+  refinement/multi-restart — the diagnostic is about the codes,
+  not about the pipeline, and the encode cost on this VM does not pay
+  for the full pipeline just to measure entropy, entropy/waste/dead
+  centers per stage next to the MSE. No real-tensor claim.
 
-## Clarificações
+## Clarifications
 
-- Entropia baixa não autoriza sozinha codificação entrópica:
-  formato, acesso aleatório e kernel teriam de ser redesenhados e
-  medidos em spec própria, com tensor real (G0).
-- Centros mortos em sintético gaussiano não implicam centros
-  mortos em pesos reais estruturados.
+- Low entropy alone does not authorize entropy coding:
+  format, random access and kernel would have to be redesigned and
+  measured in their own spec, with a real tensor (G0).
+- Dead centers in Gaussian synthetic do not imply dead
+  centers in structured real weights.

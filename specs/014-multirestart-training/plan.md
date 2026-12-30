@@ -1,26 +1,26 @@
 # Feature 014 — Plan
 
-- `hpsi/codec.py`: `train_additive_multirestart` logo após
-  `refine_additive_pairs` (013), reusando treino guloso
-  (`train_additive_codebooks` / `_weighted`), encode guloso, beam
-  (011), par (013), guardas de distorção `_additive_mse` /
-  `_additive_weighted_distortion`, `_check_moments` e o padrão de
-  validação das features anteriores. Nenhum kernel, formato, reader
-  ou writer tocado.
-- Fase 1 retém só codebooks do baseline e do melhor guloso
-  (representações gulosas descartadas após medir); fase 2 avalia o
-  pipeline final nos dois candidatos e devolve o melhor medido.
-  Constante `MAX_RESTARTS = 32` como teto de validação (princípio 6:
-  teto antes de alocar/treinar).
-- `tests/test_multirestart_training.py`: guarda vs baseline (2/4
-  estágios), melhora estrita onde um restart vence, `restarts=1`
-  idêntico ao pipeline baseline, ponderado nunca pior na distorção
-  ponderada, `pair_passes=0`, determinismo, kernel vs referência,
-  validação, smoke do benchmark.
-- `benchmarks/feature014.py` (pasta separada, padrão B-08): mesma
-  taxa e mesmos dados sintéticos da 013, baseline beam+par de um
-  restart vs multi-restart 4 (2 e 4 estágios), com bytes de artefato
-  via container, MSE, erro held-out, tempo de encode cumulativo e
-  latência do kernel lookup. Rodado em escala sintética de teste
-  (512); 4096 segue pendente por custo. Pesos sintéticos i.i.d. ≠
-  tensor real: nenhum claim de modelo real.
+- `hpsi/codec.py`: `train_additive_multirestart` right after
+  `refine_additive_pairs` (013), reusing greedy training
+  (`train_additive_codebooks` / `_weighted`), greedy encode, beam
+  (011), pair (013), the distortion guards `_additive_mse` /
+  `_additive_weighted_distortion`, `_check_moments`, and the validation
+  pattern of the previous features. No kernel, format, reader,
+  or writer touched.
+- Phase 1 retains only the baseline's and the best greedy's codebooks
+  (greedy representations discarded after measuring); phase 2 evaluates the
+  final pipeline on both candidates and returns the best measured.
+  Constant `MAX_RESTARTS = 32` as a validation cap (principle 6:
+  cap before allocating/training).
+- `tests/test_multirestart_training.py`: guard vs baseline (2/4
+  stages), strict improvement where a restart wins, `restarts=1`
+  identical to the baseline pipeline, weighted never worse in weighted
+  distortion, `pair_passes=0`, determinism, kernel vs reference,
+  validation, benchmark smoke.
+- `benchmarks/feature014.py` (separate folder, B-08 pattern): same
+  rate and same synthetic data as 013, one-restart beam+pair baseline
+  vs multi-restart 4 (2 and 4 stages), with artifact bytes
+  via the container, MSE, held-out error, cumulative encode time, and
+  lookup-kernel latency. Run at synthetic test scale
+  (512); 4096 remains pending due to cost. I.i.d. synthetic weights ≠
+  a real tensor: no real-model claim.

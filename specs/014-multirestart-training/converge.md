@@ -1,82 +1,81 @@
 # Feature 014 — Converge
 
-Implementado: `train_additive_multirestart` (4 restarts por padrão,
-seeds `seed + r * 10007`, fase 1 treino guloso + encode guloso +
-distorção medida por restart retendo só baseline e melhor guloso,
-fase 2 beam 011 + par 013 nos dois candidatos, devolve o melhor
-medido; empate fica o baseline). Representação, taxa e kernels
-inalterados; nenhum resultado antigo de `benchmarks/results/`
-tocado.
+Implemented: `train_additive_multirestart` (4 restarts by default,
+seeds `seed + r * 10007`, phase 1 greedy training + greedy encode +
+measured distortion per restart retaining only baseline and best greedy,
+phase 2 beam 011 + pair 013 on both candidates, returns the best
+measured; on a tie the baseline stays). Representation, rate and kernels
+unchanged; no old result in `benchmarks/results/`
+touched.
 
-Benchmark sintético registrado em `benchmarks/results/feature014.md`
-(script `benchmarks/feature014.py`, pasta separada): matriz gaussiana
-i.i.d. `generate_matrix(512, 512, seed=7)`, treino
-`sample_size=16384, iterations=10`, beam 8, par 1 passe shortlist
-16, restarts 4, batch held-out 64, tempos de encode cumulativos
-(treino incluído) de uma única execução nesta VM compartilhada
-(ruidosos; razões são ordem de grandeza, não latência):
+Synthetic benchmark recorded in `benchmarks/results/feature014.md`
+(script `benchmarks/feature014.py`, separate folder): i.i.d. Gaussian
+matrix `generate_matrix(512, 512, seed=7)`, training
+`sample_size=16384, iterations=10`, beam 8, pair 1 pass shortlist
+16, restarts 4, held-out batch 64, cumulative encode times
+(training included) from a single run on this shared VM
+(noisy; ratios are order of magnitude, not latency):
 
-| Estágios | Pipeline | MSE de pesos | vs baseline | Encode |
+| Stages | Pipeline | Weight MSE | vs baseline | Encode |
 |---|---|---|---|---|
-| 2 | beam+par 1 restart | 1,7913e-4 | — | 7,90 s |
-| 2 | multi-restart 4 (014) | 1,7828e-4 | −0,47% | 17,47 s |
-| 4 | beam+par 1 restart | 1,5435e-5 | — | 18,50 s |
-| 4 | multi-restart 4 (014) | 1,5435e-5 | 0,00% | 62,48 s |
+| 2 | beam+pair 1 restart | 1.7913e-4 | — | 7.90 s |
+| 2 | multi-restart 4 (014) | 1.7828e-4 | −0.47% | 17.47 s |
+| 4 | beam+pair 1 restart | 1.5435e-5 | — | 18.50 s |
+| 4 | multi-restart 4 (014) | 1.5435e-5 | 0.00% | 62.48 s |
 
-Mesmos bytes de artefato dentro de cada contagem de estágios
-(2,259 bits/peso em 2 estágios; 4,509 em 4). Em 4 estágios o
-resultado é o próprio baseline (a guarda devolveu o restart 0: o
-finalista guloso não bateu o baseline no pipeline final), então
-MSE e held-out rel. L2 são idênticos. Em 2 estágios o MSE cai
-−0,47%, mas o held-out rel. L2 de 64 linhas piora levemente
-(0,30134 → 0,30182) — dentro do ruído de um batch pequeno, e
-reportado como está: ganho de MSE de pesos não virou ganho
-held-out medido neste caso. Latência do kernel lookup é a mesma
-representação/kernel; as medianas registradas (14,1–38,8 ms) variam
-por ruído da VM — nenhum ganho de kernel é alegado.
+Same artifact bytes within each stage count
+(2.259 bits/weight at 2 stages; 4.509 at 4). At 4 stages the
+result is the baseline itself (the guard returned restart 0: the
+greedy finalist did not beat the baseline in the final pipeline), so
+MSE and held-out rel. L2 are identical. At 2 stages MSE drops
+−0.47%, but the 64-row held-out rel. L2 worsens slightly
+(0.30134 → 0.30182) — within the noise of a small batch, and
+reported as is: a weight-MSE gain did not become a measured held-out
+gain in this case. Lookup-kernel latency is the same
+representation/kernel; the recorded medians (14.1–38.8 ms) vary
+due to VM noise — no kernel gain is claimed.
 
-Protótipo com os 4 restarts avaliados por completo (beam+par em
-todos, 512x512): 2 estágios MSE final por restart 1,7913e-4 /
-1,7894e-4 / 1,7906e-4 / 1,7828e-4 (o finalista guloso era o
-restart 3, também o melhor final — a seleção acertou); 4 estágios
-1,5435e-5 / 1,5451e-5 / 1,5502e-5 / 1,5473e-5 (baseline era o
-melhor final, mas o melhor guloso era o restart 1 — seleção só
-gulosa sem guarda teria entregue pior que o baseline; a guarda
-evitou isso ao custo do segundo pipeline final).
+Prototype with all 4 restarts fully evaluated (beam+pair on
+all of them, 512x512): 2 stages final MSE per restart 1.7913e-4 /
+1.7894e-4 / 1.7906e-4 / 1.7828e-4 (the greedy finalist was
+restart 3, also the best final — the selection got it right); 4 stages
+1.5435e-5 / 1.5451e-5 / 1.5502e-5 / 1.5473e-5 (baseline was the
+best final, but the best greedy was restart 1 — greedy-only selection
+without a guard would have delivered worse than the baseline; the
+guard avoided that at the cost of the second final pipeline).
 
-Ponderado (009, protótipo 256x256, momentos sintéticos heterogêneos
-`exp(N(0,1))` seed 1, treino/beam/par ponderados, mesma
-configuração): distorção ponderada 3,1344e-4 → 3,0913e-4
-(−1,37%, 2 estágios) e 3,0323e-5 → 3,0150e-5 (−0,57%, 4
-estágios), a ~2,7x/~3,2x o tempo do baseline nesta VM. Escala
-menor que o benchmark plain; leitura é só de sinal, não comparável
-direto com os números 512.
+Weighted (009, 256x256 prototype, heterogeneous synthetic moments
+`exp(N(0,1))` seed 1, weighted training/beam/pair, same
+configuration): weighted distortion 3.1344e-4 → 3.0913e-4
+(−1.37%, 2 stages) and 3.0323e-5 → 3.0150e-5 (−0.57%, 4
+stages), at ~2.7x/~3.2x the baseline time on this VM. Smaller scale
+than the plain benchmark; the reading is signal only, not directly
+comparable with the 512 numbers.
 
-Leitura honesta: o ganho plain é pequeno e intermitente (−0,47%
-em 2 estágios, 0% em 4) por 2,2x–3,4x o tempo de encode — mais
-caro que o esperado, porque encode guloso + medição por restart
-não são baratos em 4 estágios e a fase 2 paga dois pipelines
-finais. Em pesos i.i.d. sintéticos a variância entre restarts é
-pequena; pesos reais têm estrutura (correlação, outliers, escala
-por canal) que pode ampliar ou apagar essa variância, e nada aqui
-mede tensor real, ativações reais ou escala 4096 (T007, G0). O
-que fica comprovado: multi-restart com finalista nunca entrega
-pior que o baseline na mesma taxa em sintético, captura o ganho
-quando um restart vence (plain 2 estágios, ponderado 2/4) e a
-guarda é necessária (caso 4 estágios). Não comprovado: que o
-custo de encode se pague em modelo real ou em escala — como
-padrão de pipeline, não se justifica com estes números; como
-opção de encoder quando encode é offline e barato perto do uso,
-fica disponível e guardada.
+Honest reading: the plain gain is small and intermittent (−0.47%
+at 2 stages, 0% at 4) for 2.2x–3.4x the encode time — more
+expensive than expected, because greedy encode + per-restart measurement
+are not cheap at 4 stages and phase 2 pays for two final pipelines.
+On synthetic i.i.d. weights the variance between restarts is
+small; real weights have structure (correlation, outliers, per-channel
+scale) that can amplify or erase that variance, and nothing here
+measures a real tensor, real activations or 4096 scale (T007, G0).
+What is proven: multi-restart with a finalist never delivers
+worse than the baseline at the same rate in synthetic, captures the
+gain when a restart wins (plain 2 stages, weighted 2/4) and the
+guard is necessary (4-stage case). Not proven: that the encode cost
+pays off on a real model or at scale — as a pipeline default, it is
+not justified by these numbers; as an encoder option when encode is
+offline and cheap relative to use, it remains available and guarded.
 
-Testes: `tests/test_multirestart_training.py` (9 testes: guarda vs
-baseline 2/4 estágios, melhora estrita onde restart vence,
-`restarts=1` idêntico ao baseline, `pair_passes=0`, ponderado,
-determinismo, kernel vs referência, validação, smoke do
-benchmark). Suíte completa: 186 testes, OK
-(177 anteriores + 9).
+Tests: `tests/test_multirestart_training.py` (9 tests: guard vs
+baseline 2/4 stages, strict improvement where a restart wins,
+`restarts=1` identical to the baseline, `pair_passes=0`, weighted,
+determinism, kernel vs reference, validation, benchmark smoke). Full
+suite: 186 tests, OK
+(177 previous + 9).
 
-Segue aberto: rate-distortion real e escala 4096 (G0/custo),
-integridade/descritor atrás de D1–D5 (Feature 007), lookup por
-linhas atrás da decisão de linhagem, 3-opt/shortlist adaptativa,
-beam-joint por restart.
+Still open: real rate-distortion and 4096 scale (G0/cost),
+integrity/descriptor behind D1–D5 (Feature 007), row-wise
+lookup behind the lineage decision, 3-opt/adaptive shortlist,
+beam-joint per restart.

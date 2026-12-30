@@ -1,17 +1,17 @@
-# HPSI Adaptive Precision — especificação (proposta de o mantenedor adotada, 25/12/2026)
-Evolução incremental, sem reescrever: analisador de sensibilidade →
-Precision Controller (orçamento de erro+bytes) → runtime sobre compactado
-→ verificador PPL/integridade/memória/velocidade. Armazenamento ≠ execução:
-codes+metadados de precisão+escalas persistentes; buffer/acumulador fp16/bf16.
-Princípios preservados: acesso compactado, runtime próprio, verificabilidade,
-eficiência (não resolver virando BF16).
-Correções de precisão ao texto: (1) gate 3,50× é COMPRESSÃO total; velocidade
-mede-se separada (prefill/decode), não presumida da compressão. (2) BF16 só
-norms/biases/patch pequeno — região grande em BF16/INT8 fura o orçamento
-(embed6+lm8 já consome a margem: 3,5017× sem proteger down). Escada real:
-int4 g128→int4 g64→int5→int6→int8, só onde sensibilidade MEDIDA justificar.
-(3) Controlador só protege, nunca rebaixa: gate/up piso int4 sempre (fortes).
-Perfis: Compact=S0 método puro 3,7621×; Balanced=controlador alvo 3,55×;
-Accuracy=controlador alvo 3,50× (não candidato se <3,55× desenho).
-5 etapas e kill criteria em experimentos.py; triagem Kaggle ≤600min das 30h,
-fatia→subconjunto→completo só encostando, uma conta, sem cobrança.
+# HPSI Adaptive Precision — specification (maintainer proposal adopted, 25/12/2026)
+Incremental evolution, without rewriting: sensitivity analyzer →
+Precision Controller (error+bytes budget) → runtime over compressed data
+→ PPL/integrity/memory/speed verifier. Storage ≠ execution:
+codes+persistent precision metadata+scales; fp16/bf16 buffer/accumulator.
+Preserved principles: compressed access, own runtime, verifiability,
+efficiency (not solving it by turning into BF16).
+Precision corrections to the text: (1) the 3,50× gate is total COMPRESSION; speed
+is measured separately (prefill/decode), not presumed from compression. (2) BF16 only
+for norms/biases/small patches — a large BF16/INT8 region blows the budget
+(embed6+lm8 already consumes the margin: 3,5017× without protecting down). Real ladder:
+int4 g128→int4 g64→int5→int6→int8, only where MEASURED sensitivity justifies it.
+(3) The controller only protects, never downgrades: gate/up int4 floor always (strong).
+Profiles: Compact=S0 pure method 3,7621×; Balanced=controller target 3,55×;
+Accuracy=controller target 3,50× (not a candidate if <3,55× design).
+5 stages and kill criteria in experimentos.py; Kaggle screening ≤600min of the 30h,
+slice→subset→full only by touching, one account, no charge.

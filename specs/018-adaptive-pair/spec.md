@@ -1,50 +1,50 @@
-# Feature 018 — Shortlist adaptativa no refinamento por pares
+# Feature 018 — Adaptive shortlist in pair refinement
 
-Origem: item aberto nomeado no converge da Feature 017 ("tiers
-adaptativos também no par (013)"). A 017 mostrou que realocar o
-mesmo orçamento médio de candidatos para o quartil de maior resíduo
-rende mais no triplo; o par fixo (013, shortlist 16) gasta o mesmo
-em todo subvetor. Hipótese a medir, não assumida. Sem fixture real
-(D-15 G0 continua bloqueado; nenhum fixture sintético substitui
-esse gate), sem mudança de formato, sem decisão D1–D5 (Feature 007
-intocada) e sem decisão de linhagem: mesma
-`AdditiveRepresentation`, mesmos stages/K/dim e bytes; kernels não
-mudam. Default segue o comportamento fixo da 013.
+Origin: an open item named in Feature 017's converge ("adaptive
+tiers in the pair as well (013)"). 017 showed that reallocating the
+same mean candidate budget to the highest-residual quartile
+pays off more in the triple; the fixed pair (013, shortlist 16) spends the same
+on every subvector. A hypothesis to measure, not assumed. No real fixture
+(D-15 G0 remains blocked; no synthetic fixture substitutes for
+that gate), no format change, no D1–D5 decision (Feature 007
+untouched), and no lineage decision: same
+`AdditiveRepresentation`, same stages/K/dim and bytes; kernels do not
+change. The default remains 013's fixed behavior.
 
-## Requisitos
+## Requirements
 
-- FR-001: `refine_additive_pairs(..., adaptive=True)` trata
-  `shortlist` como orçamento médio: por visita de par, o quartil
-  exato de subvetores com maior distorção residual corrente
-  (ponderada com `moments`, 009) usa shortlist larga e o restante
-  shortlist estreita (`shortlist - max(2, shortlist//4)`),
-  dimensionadas para a média de candidatos por subvetor nunca
-  exceder `(shortlist+1)**2` (incumbente incluído).
-  `shortlist=16` → 24/12 (média 283 ≤ 289); `shortlist=12` → 18/9
-  (média 165 ≤ 169); `shortlist=1` degenera para o fixo.
-  Incumbente sempre candidato; centros intocados.
-- FR-002 (guarda): idêntica à 013 — passe só aceito se a distorção
-  medida não piorar; resultado nunca pior que a entrada; empate
-  encerra. Adaptativo não é garantido melhor que o fixo de mesmo
-  orçamento: isso é resultado medido (FR-006), não invariante.
-- FR-003: Taxa inalterada; kernels consomem sem mudança.
-  `adaptive=False` (default) reproduz a 013 exatamente.
-- FR-004: Determinístico (sem RNG; quartil por argpartition sobre
-  distorção residual, empates pela ordem de índice). Validação:
-  `adaptive` deve ser `bool`; demais validações da 013 intactas.
-  `stages < 2` devolve `rep` inalterado.
-- FR-005 (custo divulgado): encoder-only. Candidatos médios por
-  subvetor ≤ fixo de mesmo `shortlist`; o buffer de score é
-  limitado pelo tier largo (chunk adaptativo ~4M elementos). O
-  custo de ordenar o resíduo por visita é `O(m*n/dim)`.
-- FR-006: Medição honesta: benchmark sintético rotulado em
-  `benchmarks/feature018.py`, mesma taxa, beam vs +par fixo 16 vs
-  +par adaptativo 16 (mesmo orçamento) vs +par adaptativo 12
-  (orçamento menor), 3 e 4 estágios. Nenhum claim de tensor real.
+- FR-001: `refine_additive_pairs(..., adaptive=True)` treats
+  `shortlist` as a mean budget: per pair visit, the exact quartile
+  of subvectors with the highest current residual distortion
+  (weighted with `moments`, 009) uses a wide shortlist and the rest a
+  narrow shortlist (`shortlist - max(2, shortlist//4)`),
+  sized so the mean candidates per subvector never
+  exceeds `(shortlist+1)**2` (incumbent included).
+  `shortlist=16` → 24/12 (mean 283 ≤ 289); `shortlist=12` → 18/9
+  (mean 165 ≤ 169); `shortlist=1` degenerates to fixed.
+  Incumbent always a candidate; centers untouched.
+- FR-002 (guard): identical to 013 — a pass is only accepted if the measured
+  distortion does not worsen; the result is never worse than the input; a tie
+  ends it. Adaptive is not guaranteed better than fixed at the same
+  budget: that is a measured result (FR-006), not an invariant.
+- FR-003: Rate unchanged; kernels consume it unchanged.
+  `adaptive=False` (default) reproduces 013 exactly.
+- FR-004: Deterministic (no RNG; quartile via argpartition over
+  residual distortion, ties by index order). Validation:
+  `adaptive` must be `bool`; 013's other validations intact.
+  `stages < 2` returns `rep` unchanged.
+- FR-005 (disclosed cost): encoder-only. Mean candidates per
+  subvector ≤ fixed at the same `shortlist`; the score buffer is
+  bounded by the wide tier (adaptive chunk ~4M elements). The
+  cost of sorting the residual per visit is `O(m*n/dim)`.
+- FR-006: Honest measurement: labeled synthetic benchmark in
+  `benchmarks/feature018.py`, same rate, beam vs +fixed pair 16 vs
+  +adaptive pair 16 (same budget) vs +adaptive pair 12
+  (smaller budget), 3 and 4 stages. No real-tensor claim.
 
-## Clarificações
+## Clarifications
 
-- Não compõe treino novo nem reajusta centros; é alocação de
-  candidatos dentro do refinamento de códigos da 013, espelhando
-  a 017 no triplo.
-- 4-opt e beam-joint por restart seguem abertos (converge 017).
+- It does not compose new training or refit centers; it is candidate
+  allocation within 013's code refinement, mirroring
+  017 in the triple.
+- 4-opt and beam-joint by restart remain open (converge 017).

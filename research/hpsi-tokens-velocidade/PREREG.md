@@ -1,6 +1,6 @@
-# Pre-registro
-- Toda rodada reporta painel completo ou declara campo nao medido; nunca so PPL ou so velocidade.
-- Claim de velocidade so com modelo real, mesmo hardware/protocolo, prefill e decode separados, TTFT incluido.
-- Kill: otimizacao que melhora tok/s piorando PPL alem do gate, ou melhora PPL destruindo decode, nao entra.
-- Speculative so com verificacao pelo modelo-alvo e taxa de aceitacao medida.
-- Cache/prefixo so com hit-rate real medido; dedup embedding so se vencer direto em tempo real.
+# Pre-registration
+- Every round reports the full panel or declares the unmeasured field; never PPL alone or speed alone.
+- Speed claims only with a real model, same hardware/protocol, prefill and decode separate, TTFT included.
+- Kill: an optimization that improves tok/s while worsening PPL beyond the gate, or improves PPL while destroying decode, does not get in.
+- Speculative only with verification by the target model and a measured acceptance rate.
+- Cache/prefix only with measured real hit-rate; embedding dedup only if it beats direct in real time.
