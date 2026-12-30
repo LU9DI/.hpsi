@@ -53,15 +53,15 @@ serve para comparar reutilização relativa, não para faturar.
 Registrado em 2026-12-30, antes da primeira execução de `benchmark.py`.
 Esta seção não será alterada depois; resultados vão na seção final.
 
-**Arquivos reais do workspace** (somente leitura; nenhum é modificado):
-`filtraai-seo-fix/README.md`, `filtraai-seo-fix/STRUCTURE.md`,
-`filtraai-seo-fix/DEPLOY.md` como contexto base, e
-`custom-skills/README.md` entrando no meio da conversa.
+**Arquivos reais do workspace** (somente leitura; nenhum é modificado;
+caminhos externos ao repo, citados sem backticks): os README, STRUCTURE e
+DEPLOY do projeto filtraai-seo-fix como contexto base, e o README de
+custom-skills entrando no meio da conversa.
 
 **Sequência multi-turno pré-registrada (10 turnos)**: prompt de cada
 turno = instrução de sistema genérica + os 3 arquivos base (com
 cabeçalho de caminho) + histórico acumulado de perguntas/respostas
-curtas simuladas + pergunta nova. No turno 6, `custom-skills/README.md`
+curtas simuladas + pergunta nova. No turno 6, o README de custom-skills
 é acrescentado ao contexto (antes do histórico), como acontece quando o
 usuário anexa um arquivo novo no meio da conversa. Perguntas fixas, na
 ordem, sobre os documentos (resumo, estrutura, deploy, riscos, etc. —
