@@ -9,7 +9,7 @@ try:
     import resource  # POSIX only; absent on native Windows
 except ImportError:  # pragma: no cover - exercised on Windows
     resource = None
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -84,7 +84,10 @@ class Telemetry:
     def snapshot(self):
         rss_max, minflt, majflt = _rusage()
         return {
+            # Peak RSS of the whole process: neither cache resident
+            # bytes nor metadata. See MemoryCore.memory_snapshot().
             "rss_max_bytes": rss_max,
+            "process_rss_max_bytes": rss_max,
             "page_faults_minor": minflt,
             "page_faults_major": majflt,
             "bytes_read": self.bytes_read,
@@ -104,6 +107,7 @@ class Telemetry:
             "admissions_rejected": self.admissions_rejected,
             "recoveries": self.recoveries,
             "peak_resident_bytes": self.peak_resident_bytes,
+            "peak_cache_resident_bytes": self.peak_resident_bytes,
         }
 
 @dataclass(frozen=True)
@@ -166,7 +170,67 @@ class MemoryCore:
         self._inflight = {}  # block_id -> _Flight (single-flight loads)
     @property
     def resident_bytes(self):
+        """Cache payload bytes only (compat name).
+
+        This is NOT process RSS and does NOT include metadata
+        (manifest/cache structures); see memory_snapshot() for the
+        three quantities measured separately.
+        """
         with self._lock: return self._resident
+    @property
+    def cache_resident_bytes(self):
+        """Explicit name for resident_bytes: cached payload only."""
+        with self._lock: return self._resident
+    @property
+    def metadata_bytes(self):
+        """Measured size of in-memory metadata structures.
+
+        sys.getsizeof over the block manifest (list + BlockMeta +
+        sha256 strings) and the cache/pinned/inflight containers
+        and cache keys. Cached payload bytes are excluded (they
+        are cache_resident_bytes); interpreter/process overhead is
+        excluded (that is process RSS). A lower-bound measurement,
+        not an allocator-exact figure.
+        """
+        with self._lock:
+            total = (sys.getsizeof(self._cache)
+                     + sys.getsizeof(self._pinned)
+                     + sys.getsizeof(self._inflight)
+                     + sum(sys.getsizeof(k) for k in self._cache))
+            blocks = getattr(self.source, "blocks", None)
+            if blocks is not None:
+                total += sys.getsizeof(blocks)
+                for meta in blocks:
+                    total += sys.getsizeof(meta)
+                    sha = getattr(meta, "sha256", None)
+                    if isinstance(sha, str):
+                        total += sys.getsizeof(sha)
+            return int(total)
+    def process_rss_bytes(self):
+        """Current RSS of the whole process (not just this cache)."""
+        return self._rss()
+    def memory_snapshot(self):
+        """Cache vs metadata vs process RSS, measured separately.
+
+        cache_resident_bytes is bounded by budget_bytes;
+        metadata_bytes grows with the manifest, not the budget;
+        process_rss_bytes/_max_bytes cover the entire interpreter
+        and must never be reported as cache resident bytes.
+        """
+        return {
+            "cache_resident_bytes": self.cache_resident_bytes,
+            "peak_cache_resident_bytes":
+                self.telemetry.peak_resident_bytes,
+            "metadata_bytes": self.metadata_bytes,
+            "process_rss_bytes": self.process_rss_bytes(),
+            "process_rss_max_bytes": _rusage()[0],
+            "budget_bytes": self.budget,
+        }
+    def telemetry_snapshot(self):
+        """Telemetry merged with the separated memory measurements."""
+        snap = self.telemetry.snapshot()
+        snap.update(self.memory_snapshot())
+        return snap
     def record_tokens(self, tokens: int):
         """Account tokens actually processed (bytes/token denominator)."""
         with self._lock: self.telemetry.record_tokens(tokens)
@@ -279,11 +343,21 @@ class MemoryCore:
                           compute=None):
         """Double-buffered prefetch; yields (id, data, compute_result).
 
-        Producer threads load ahead into a bounded queue while the caller
-        computes on the current block. Overlap is measured as producer
-        busy time that ran concurrently with consumer compute.
+        ``block_ids`` may be any iterable, including a generator:
+        it is consumed lazily and never materialised. At most
+        ``window = prefetch + workers`` loads are submitted ahead,
+        plus ``prefetch`` items in the bounded queue and one item
+        held by the producer, so ids pulled from the iterator stay
+        within ``delivered + window + prefetch + 1`` regardless of
+        stream length (prefetch/workers are clamped to >= 1).
+        Producer threads load ahead while the caller computes on
+        the current block; overlap is measured as producer busy
+        time that ran concurrently with consumer compute. An
+        exception raised by the id iterator is delivered in
+        order, after the ids already pulled before it.
         """
-        ids = list(block_ids); q = queue.Queue(maxsize=max(1, prefetch))
+        prefetch = max(1, int(prefetch)); workers = max(1, int(workers))
+        q = queue.Queue(maxsize=prefetch)
         stop = threading.Event(); busy = [0.0]; lock = threading.Lock()
         def load(bid):
             t0 = time.perf_counter()
@@ -293,32 +367,50 @@ class MemoryCore:
                 with lock: busy[0] += time.perf_counter() - t0
         def producer():
             ex = ThreadPoolExecutor(max_workers=workers)
+            # Bounded submission window over a lazy iterator:
+            # submitting all loads eagerly (or listing all ids)
+            # materializes the whole stream (RSS blow-up measured
+            # on real weights: 928MiB at 8MiB budget).
+            window = prefetch + workers
+            futs = deque(); exhausted = False; pending_error = None
+            ids_iter = iter(block_ids)
             try:
-                # Bounded submission window: submitting all loads eagerly
-                # materializes the whole stream in futures (RSS blow-up
-                # measured on real weights: 928MiB at 8MiB budget).
-                window = max(1, prefetch) + workers
-                futs = {}
-                nxt = 0
-                for idx in range(len(ids)):
-                    if stop.is_set(): break
-                    while nxt < len(ids) and nxt < idx + window:
-                        futs[nxt] = ex.submit(load, ids[nxt]); nxt += 1
-                    item = None
-                    while not stop.is_set():
+                while not stop.is_set():
+                    while (not exhausted and pending_error is None
+                           and len(futs) < window
+                           and not stop.is_set()):
                         try:
-                            item = futs[idx].result(timeout=.05); break
-                        except TimeoutError:
-                            continue
-                    futs.pop(idx, None)
-                    if item is None: break  # stopped while waiting
-                    while not stop.is_set():
-                        try: q.put(item, timeout=.05); break
-                        except queue.Full: continue
+                            bid = next(ids_iter)
+                        except StopIteration:
+                            exhausted = True; break
+                        except BaseException as e:
+                            pending_error = e; break
+                        futs.append(ex.submit(load, bid))
+                    if futs:
+                        item = None
+                        while not stop.is_set():
+                            try:
+                                item = futs[0].result(timeout=.05)
+                                break
+                            except TimeoutError:
+                                continue
+                        futs.popleft()
+                        if item is None: break  # stopped while waiting
+                        while not stop.is_set():
+                            try: q.put(item, timeout=.05); break
+                            except queue.Full: continue
+                        continue
+                    if pending_error is not None:
+                        while not stop.is_set():
+                            try:
+                                q.put((None, None, pending_error),
+                                      timeout=.05); break
+                            except queue.Full: continue
+                    break
             finally:
                 # Never block forever on a full queue / dead consumer:
                 # sentinel and shutdown both honour `stop`.
-                for f in list(locals().get("futs", {}).values()):
+                for f in futs:
                     f.cancel()
                 ex.shutdown(wait=False, cancel_futures=True)
                 while not stop.is_set():
@@ -352,6 +444,7 @@ class MemoryCore:
             # Overlap: producer+compute work beyond wall clock, capped.
             self.telemetry.overlap_s += max(
                 0.0, min(busy[0], busy[0] + compute_total - wall))
+
 
 class ExecutionCore:
     """Deterministic integer execution over streamed blocks. Exact, no float."""

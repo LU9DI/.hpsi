@@ -82,13 +82,20 @@ _SECRET_PATTERNS = (
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
     re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}"),
     re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,}|AKIA[A-Z0-9]{16})\b"),
-    re.compile(r"(?im)^\s*([A-Za-z_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)[A-Za-z_]*)\s*=\s*\S+"),
-    re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|password|passwd|secret)\b\s*[:=]\s*[^\s,;]+"),
+    re.compile(r"(?im)^\s*([A-Za-z_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|COOKIE|AUTH|JWT|SESSION|BEARER|DSN|CONNECTION_STRING)[A-Za-z_]*)\s*=\s*\S+"),
+    re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|password|passwd|secret|cookie|jwt|session|bearer|dsn|connection[_-]?string|auth[_-]?token|(?<![A-Za-z])auth(?![A-Za-z]))\b\s*[:=]\s*[^\s,;]+"),
+    re.compile(r"(?i)\b([A-Za-z][A-Za-z0-9_.-]*_key)\s*[:=]\s*[^\s,;]+"),
     re.compile(r"(?:^|[\s'\"])(?:[^\s'\"]*/)?\.env(?:\.[A-Za-z0-9_-]+)?\b"),
 )
+# Sensitive dict keys: credential words as a name segment, plus any
+# key ending in the `_key` suffix (signing_key, custom_key). The
+# exact `auth_token` key is exempted in redact_payload: it is the
+# handshake credential itself, sent only over the TLS/auth channel.
 _SECRET_KEY = re.compile(
-    r"(?i)^(api[_-]?key|access[_-]?token|auth[_-]?token|secret|"
-    r"password|passwd|credential|authorization|cookie)$")
+    r"(?i)^(?:.*(?:api[_-]?key|access[_-]?token|secret|password|"
+    r"passwd|credential|authorization|cookie|jwt|session|bearer|"
+    r"dsn|connection[_-]?string).*|(?:.*[_-])?auth(?:[_-].*)?|"
+    r".*_key|(?:.*[_-])?token)$|(?-i:^.*[a-z](?:Key|Token)$)")
 
 
 def redact_text(text: str) -> tuple[str, int]:
@@ -147,10 +154,16 @@ def _is_loopback(host: str) -> bool:
 
 # ---------------------------------------------------------------- math
 def _log_softmax(logits):
-    m = max(logits)
-    s = sum(math.exp(x - m) for x in logits)
+    vals = [float(x) for x in logits]
+    # Fail-closed: NaN/+inf/-inf logits are refused, never sampled
+    # from (a NaN would silently poison argmax/log-softmax and the
+    # emitted token would no longer follow the target distribution).
+    if not vals or any(not math.isfinite(x) for x in vals):
+        raise ValueError("logits devem ser finitos (NaN/inf recusados)")
+    m = max(vals)
+    s = sum(math.exp(x - m) for x in vals)
     log_z = m + math.log(s)
-    return [x - log_z for x in logits]
+    return [x - log_z for x in vals]
 
 
 def _gumbel_vector(rng: random.Random, n: int):
@@ -168,11 +181,12 @@ def gumbel_sample(logits, seed: int, position: int = 0) -> int:
 
     ``position`` separa os vetores de ruido de cada posicao da
     rajada: cliente (draft) e servidor (alvo) derivam o mesmo g.
+    Logits NaN/inf sao recusados com ValueError (fail-closed).
     """
     if not logits:
         raise ValueError("logits vazios")
     rng = random.Random((int(seed) * 1000003) ^ (position + 0x9E3779B9))
-    logp = _log_softmax([float(x) for x in logits])
+    logp = _log_softmax(logits)
     g = _gumbel_vector(rng, len(logp))
     return max(range(len(logp)), key=lambda i: logp[i] + g[i])
 
@@ -181,8 +195,8 @@ def acceptance_alpha(p_logits, q_logits) -> float:
     """alpha = sum(min(p, q)) = 1 - TV(p, q)."""
     if len(p_logits) != len(q_logits) or not p_logits:
         raise ValueError("distribuicoes incompativeis")
-    lp = _log_softmax([float(x) for x in p_logits])
-    lq = _log_softmax([float(x) for x in q_logits])
+    lp = _log_softmax(p_logits)
+    lq = _log_softmax(q_logits)
     return sum(min(math.exp(a), math.exp(b)) for a, b in zip(lp, lq))
 
 
@@ -325,8 +339,15 @@ class RemoteForwardServer:
         self._sock = None
         self._thread = None
         self._stop = threading.Event()
+        # Active client connections + handler threads, tracked so
+        # stop() can close them instead of leaving handlers blocked
+        # in recv on sockets nobody owns.
+        self._conns = set()
+        self._handler_threads = set()
+        self._conns_lock = threading.Lock()
 
     def start(self):
+        self._stop.clear()
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind((self.host, self.port))
@@ -338,11 +359,36 @@ class RemoteForwardServer:
         return self
 
     def stop(self):
+        """Para o listener e fecha as conexoes ativas rastreadas.
+
+        Idempotente. shutdown+close em cada socket de cliente
+        acorda handlers bloqueados em recv (close sozinho pode nao
+        acordar); threads sao aguardadas com teto total de ~2s,
+        nunca para sempre. Apos stop(), nenhuma conexao rastreada
+        continua aberta nem handler continua vivo (salvo handler
+        preso dentro do forward injetado, que nao e interrompivel).
+        """
         self._stop.set()
-        if self._sock is not None:
-            self._sock.close()
-        if self._thread is not None:
-            self._thread.join(timeout=2)
+        sock, self._sock = self._sock, None
+        if sock is not None:
+            try: sock.close()
+            except OSError: pass
+        with self._conns_lock:
+            conns = list(self._conns)
+        for conn in conns:
+            try: conn.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+            try: conn.close()
+            except OSError: pass
+        deadline = time.monotonic() + 2.0
+        threads = [self._thread] if self._thread is not None else []
+        with self._conns_lock:
+            threads += list(self._handler_threads)
+        for th in threads:
+            if (th is not threading.current_thread()
+                    and th.ident is not None):
+                th.join(timeout=max(0.0, deadline - time.monotonic()))
+        self._thread = None
 
     def _serve(self):
         while not self._stop.is_set():
@@ -350,13 +396,27 @@ class RemoteForwardServer:
                 conn, _ = self._sock.accept()
             except (socket.timeout, OSError):
                 continue
-            threading.Thread(target=self._handle, args=(conn,),
-                             daemon=True).start()
+            th = threading.Thread(target=self._handle, args=(conn,),
+                                  daemon=True)
+            with self._conns_lock:
+                # Register-or-refuse atomically w.r.t. stop(): a
+                # connection accepted while stop() runs is either
+                # in stop()'s snapshot or refused here, never leaked.
+                if self._stop.is_set():
+                    conn.close()
+                    break
+                self._conns.add(conn)
+                self._handler_threads.add(th)
+                th.start()
 
     def _handle(self, conn):
+        raw = conn
         try:
             if self._tls_context is not None:
                 conn = self._tls_context.wrap_socket(conn, server_side=True)
+                with self._conns_lock:
+                    self._conns.discard(raw)
+                    self._conns.add(conn)
             authenticated = self._auth_token is None
             with conn:
                 while not self._stop.is_set():
@@ -365,6 +425,14 @@ class RemoteForwardServer:
                     _send(conn, resp)
         except (DnmRemoteError, OSError, ValueError):
             return
+        finally:
+            with self._conns_lock:
+                self._conns.discard(raw)
+                self._conns.discard(conn)
+                self._handler_threads.discard(threading.current_thread())
+            for s in (conn, raw):
+                try: s.close()
+                except OSError: pass
 
     def _dispatch(self, req: dict, authenticated: bool = True):
         try:
@@ -399,11 +467,16 @@ class RemoteForwardServer:
                          "correction": r.correction}, authenticated)
             if op == "forward":
                 tokens = [int(t) for t in req["tokens"]]
-                logits = self.forward(tokens)
+                rows = [[float(x) for x in row]
+                        for row in self.forward(tokens)]
+                # Fail-closed: NaN/inf nunca atravessa o fio como
+                # se fosse distribuicao valida (JSON nem os admite).
+                if any(not math.isfinite(x) for row in rows for x in row):
+                    return ({"ok": False,
+                             "error": "logits nao-finitos recusados"},
+                            authenticated)
                 self.forwards += 1
-                return ({"ok": True,
-                         "logits": [[float(x) for x in row]
-                                    for row in logits]}, authenticated)
+                return ({"ok": True, "logits": rows}, authenticated)
             return {"ok": False, "error": f"op desconhecida: {op!r}"}, authenticated
         except Exception as exc:  # fail-closed: erro nunca vira token
             return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}, authenticated
