@@ -291,12 +291,16 @@ class B1ChunkedProxyTest(unittest.TestCase):
         import threading
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         self.received = []
+        self.received_headers = []
         received = self.received
+        received_headers = self.received_headers
 
         class Upstream(BaseHTTPRequestHandler):
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", 0))
                 received.append(self.rfile.read(length))
+                received_headers.append(
+                    {k.lower(): v for k, v in self.headers.items()})
                 data = b'{"ok": true}'
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -370,6 +374,37 @@ class B1ChunkedProxyTest(unittest.TestCase):
             b"5\r\nhello\r\n0\r\n\r\n")
         self.assertIn(b"400", resp.splitlines()[0])
         self.assertEqual(self.received, [])
+
+    def test_auth_headers_forwarded_only_allowlist(self):
+        resp = self.raw_post(
+            b"POST /v1/chat HTTP/1.1\r\nHost: localhost\r\n"
+            b"Authorization: Bearer top-secret-token\r\n"
+            b"X-Api-Key: api-key-secret\r\n"
+            b"Cookie: session=cookie-secret\r\n"
+            b"X-Custom: keep-out\r\n"
+            b"Content-Length: 2\r\n\r\n", b"{}")
+        self.assertIn(b"200", resp.splitlines()[0])
+        headers = self.received_headers[-1]
+        self.assertEqual(headers.get("authorization"),
+                         "Bearer top-secret-token")
+        self.assertEqual(headers.get("x-api-key"), "api-key-secret")
+        self.assertNotIn("cookie", headers)
+        self.assertNotIn("x-custom", headers)
+        # Response must not echo either forwarded credential.
+        self.assertNotIn(b"top-secret-token", resp)
+        self.assertNotIn(b"api-key-secret", resp)
+
+    def test_auth_header_helper_rejects_controls_and_other_headers(self):
+        cli = load_cli()
+        kept = cli._forward_auth_headers({
+            "Authorization": "Bearer abc", "X-Api-Key": "key123",
+            "Cookie": "c", "X-Custom": "x"})
+        self.assertEqual(kept, {"Authorization": "Bearer abc",
+                                "X-Api-Key": "key123"})
+        self.assertEqual(cli._forward_auth_headers({
+            "Authorization": "Bearer a\r\nX-Evil: 1"}), {})
+        self.assertEqual(cli._forward_auth_headers({
+            "X-Api-Key": "k" * 9000}), {})
 
     def test_read_chunked_bounds(self):
         import io

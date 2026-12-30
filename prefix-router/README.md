@@ -93,12 +93,18 @@ em casos de fronteira; motivos expostos permitem auditar cada decisão.
 
 ## Como rodar
 
+A partir da raiz do repositório:
+
 ```sh
-cd ~/workspace/hpsi-sem-gpu-3012/prefix-router
+cd prefix-router
 python3 -m unittest discover -s tests -v
 python3 benchmark.py            # imprime tabela + veredito do gate
 python3 benchmark.py --json     # idem, em JSON
 ```
+
+O benchmark usa os documentos empacotados em `benchmark_docs/` por padrão;
+`--docs-dir` permite apontar para outra cópia com o mesmo layout de
+arquivos. Nenhum caminho externo fixo é necessário.
 
 ## Resultados (primeira execução, 2026-12-30)
 
@@ -168,3 +174,25 @@ reuso da primeira execução — **17.664 / 21.123 tok aprox reutilizados
 - CPU do benchmark: ~0,005 s.
 - **GATE: PASS** (83,6% ≥ 50% e zero hit obsoleto), com os dois
   defeitos da primeira execução corrigidos.
+
+## v1.1 — benchmark autocontido e template serverless (2026-12-30)
+
+As execuções originais acima usaram arquivos externos ao repositório
+(citados sem backticks no pré-registro), o que impedia rodar `benchmark.py`
+sem edição. Nesta versão:
+
+- Os caminhos fixos foram removidos: o benchmark lê por padrão os
+  documentos empacotados em `benchmark_docs/` (mesmo layout de 3 arquivos
+  base + 1 arquivo anexado no turno 6) e aceita `--docs-dir` opcional.
+- O benchmark roda sem alteração a partir da raiz ou de `prefix-router/`
+  e mantém o mesmo gate, a mesma sequência de 10 turnos e a mesma fase de
+  edição em cópia temporária.
+- Números atuais com o corpus empacotado (tokens aprox. `chars/4`):
+  **10.112 / 12.295 = 82,2%** reutilizados no total (turnos 1–10, incl.
+  frio); turnos quentes 2–10: **89,1%**; edição no bloco 1 de 2 com
+  **1 bloco** de prefixo intacto em hit (prompt antigo e reconstruído) e
+  **0 hit obsoleto**; roteador **10/10 `small_local`**; **GATE: PASS**.
+- O template serverless (`serverless/`, scale-to-zero, apenas stdlib,
+  redação antes do encaminhamento, sem recursos pagos) foi integrado a
+  este branch; testes locais: **6/6 OK** (`python3 -m unittest discover
+  -s serverless/tests -v`).

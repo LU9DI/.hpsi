@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """CPU benchmark: exact prefix reuse over a pre-registered multi-turn
-sequence built from real workspace files (read-only), plus a file-edit
+sequence built from bundled repo docs (read-only), plus a file-edit
 invalidation phase on a temp copy. See README 'Pré-registro' (written
 before first run). Tokens are a labelled approximation: chars/4.
 
@@ -16,6 +16,10 @@ requirement at once: the intact prefix before the edited block must
 still hit (old and rebuilt prompt), and zero blocks at/after the first
 changed block may be served (that is what "stale" means; an intact
 prefix hit is not stale).
+
+V1.1: the original benchmark read hardcoded paths under ~/workspace.
+It now defaults to the bundled docs in ./benchmark_docs (repo-relative)
+and accepts --docs-dir to point at another copy with the same layout.
 """
 import argparse
 import json
@@ -28,7 +32,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from prefix_router import PrefixCache, Segment, file_segment, route
 
-WORKSPACE = os.path.expanduser("~/workspace")
+DEFAULT_DOCS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "benchmark_docs")
 BASE_FILES = ["filtraai-seo-fix/README.md",
               "filtraai-seo-fix/STRUCTURE.md",
               "filtraai-seo-fix/DEPLOY.md"]
@@ -63,20 +68,28 @@ TURNS = [
 ]
 
 
-def context_segments(rels):
+def context_segments(rels, docs_dir):
     """Same prompt text as the original context block, but each file is
     a sourced segment so cache blocks depend only on their own slices."""
     segs = []
     for r in rels:
         segs.append(Segment(f"\n--- arquivo: {r} ---\n"))
-        segs.append(file_segment(os.path.join(WORKSPACE, r)))
+        segs.append(file_segment(os.path.join(docs_dir, r)))
     return segs
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--docs-dir", default=DEFAULT_DOCS_DIR,
+                    help="directory with the bundled benchmark docs layout")
     args = ap.parse_args()
+    docs_dir = os.path.abspath(args.docs_dir)
+    missing = [r for r in BASE_FILES + [EXTRA_FILE]
+               if not os.path.isfile(os.path.join(docs_dir, r))]
+    if missing:
+        ap.error("missing benchmark docs under %s: %s"
+                 % (docs_dir, ", ".join(missing)))
 
     t0 = time.perf_counter()
     cache = PrefixCache(namespace="benchmark")
@@ -85,7 +98,7 @@ def main():
     routes = []
     for i, (question, answer) in enumerate(TURNS, start=1):
         rels = BASE_FILES + ([EXTRA_FILE] if i >= 6 else [])
-        segments = ([Segment(SYSTEM)] + context_segments(rels)
+        segments = ([Segment(SYSTEM)] + context_segments(rels, docs_dir)
                     + [Segment("\n--- conversa ---\n" + history
                                + f"\nUsuário: {question}\nAssistente:")])
         prompt = "".join(s.text for s in segments)
@@ -114,7 +127,7 @@ def main():
     # must keep hitting; the edited block (and beyond) must never hit.
     with tempfile.TemporaryDirectory() as d:
         copy = os.path.join(d, "README.md")
-        shutil.copyfile(os.path.join(WORKSPACE, BASE_FILES[0]), copy)
+        shutil.copyfile(os.path.join(docs_dir, BASE_FILES[0]), copy)
         c2 = PrefixCache(namespace="benchmark-edit")
         segments = [Segment(SYSTEM), file_segment(copy)]
         old_content = segments[1].text
@@ -143,6 +156,7 @@ def main():
     elapsed = time.perf_counter() - t0
     gate_pass = hit_rate >= 0.50 and stale_hits == 0
     report = {
+        "docs_dir": os.path.relpath(docs_dir, os.path.dirname(os.path.abspath(__file__))),
         "tokens": "aprox chars/4 (rotulado, nao e tokenizer real)",
         "turns": rows,
         "total_prompt_tokens_approx": round(total, 1),

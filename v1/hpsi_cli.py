@@ -76,6 +76,15 @@ def query(repo,q,top=5):
   if s: scored.append((s,path,line,text))
  scored.sort(reverse=True)
  print(json.dumps([{'path':p,'linha_inicio':l,'score':s,'trecho':redact(t[:800])} for s,p,l,t in scored[:top]],ensure_ascii=False))
+def _forward_auth_headers(headers):
+ # Only Authorization and X-Api-Key go to the configured upstream.
+ # Values are never logged, echoed or persisted; reject control chars.
+ out={}
+ for name in ('Authorization','X-Api-Key'):
+  val=headers.get(name)
+  if val and len(val)<=8192 and not any(ord(c)<32 or ord(c)==127 for c in val):
+   out[name]=val
+ return out
 def proxy(port,upstream,serve=True):
  class H(BaseHTTPRequestHandler):
   def _send_json(self,status,data):
@@ -108,7 +117,8 @@ def proxy(port,upstream,serve=True):
      self._reject(413,b'{"error":"body too large"}'); return
     raw=self.rfile.read(length)
    body=redact(raw.decode(errors='ignore')).encode()
-   req=urllib.request.Request(upstream+self.path,data=body,headers={'Content-Type':'application/json'})
+   fwd={'Content-Type':'application/json'}; fwd.update(_forward_auth_headers(self.headers))
+   req=urllib.request.Request(upstream+self.path,data=body,headers=fwd)
    try:
     with urllib.request.urlopen(req,timeout=PROXY_TIMEOUT) as r:
      data=r.read(MAX_RESPONSE+1)
