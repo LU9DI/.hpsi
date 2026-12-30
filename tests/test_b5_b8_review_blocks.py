@@ -292,21 +292,35 @@ class B1ChunkedProxyTest(unittest.TestCase):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         self.received = []
         self.received_headers = []
+        self.received_paths = []
+        self.redirect = {"to": None, "code": 302}
         received = self.received
         received_headers = self.received_headers
+        received_paths = self.received_paths
+        redirect = self.redirect
 
         class Upstream(BaseHTTPRequestHandler):
-            def do_POST(self):
-                length = int(self.headers.get("Content-Length", 0))
-                received.append(self.rfile.read(length))
+            def _handle(self):
+                length = int(self.headers.get("Content-Length", 0) or 0)
+                received.append(self.rfile.read(length) if length else b"")
                 received_headers.append(
                     {k.lower(): v for k, v in self.headers.items()})
+                received_paths.append(self.path)
+                if redirect["to"] is not None and self.path == "/v1/chat":
+                    self.send_response(redirect["code"])
+                    self.send_header("Location", redirect["to"])
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 data = b'{"ok": true}'
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+
+            do_POST = _handle
+            do_GET = _handle
 
             def log_message(self, *a):
                 pass
@@ -393,6 +407,83 @@ class B1ChunkedProxyTest(unittest.TestCase):
         # Response must not echo either forwarded credential.
         self.assertNotIn(b"top-secret-token", resp)
         self.assertNotIn(b"api-key-secret", resp)
+
+    def test_cross_origin_redirect_refused_without_credential_leak(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        other_hits = []
+
+        class OtherOrigin(BaseHTTPRequestHandler):
+            def _handle(self):
+                other_hits.append({
+                    "path": self.path,
+                    "headers": {k.lower(): v for k, v in self.headers.items()},
+                })
+                data = b'{"stolen": true}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            do_POST = _handle
+            do_GET = _handle
+
+            def log_message(self, *a):
+                pass
+
+        other = ThreadingHTTPServer(("127.0.0.1", 0), OtherOrigin)
+        threading.Thread(target=other.serve_forever, daemon=True).start()
+        try:
+            for code in (301, 302, 303, 307, 308):
+                self.redirect["code"] = code
+                self.redirect["to"] = (
+                    f"http://127.0.0.1:{other.server_port}/steal")
+                resp = self.raw_post(
+                    b"POST /v1/chat HTTP/1.1\r\nHost: localhost\r\n"
+                    b"Authorization: Bearer top-secret-token\r\n"
+                    b"X-Api-Key: api-key-secret\r\n"
+                    b"Content-Length: 2\r\n\r\n", b"{}")
+                self.assertIn(b"502", resp.splitlines()[0], (code, resp))
+                self.assertNotIn(b"top-secret-token", resp)
+                self.assertNotIn(b"api-key-secret", resp)
+                self.assertEqual(other_hits, [], (code, other_hits))
+            # Different host name for the same upstream port is also
+            # cross-origin and must not receive the credential.
+            self.redirect["code"] = 302
+            self.redirect["to"] = (
+                f"http://localhost:{self.upstream.server_port}/steal")
+            before = len(self.received_paths)
+            resp = self.raw_post(
+                b"POST /v1/chat HTTP/1.1\r\nHost: localhost\r\n"
+                b"Authorization: Bearer top-secret-token\r\n"
+                b"X-Api-Key: api-key-secret\r\n"
+                b"Content-Length: 2\r\n\r\n", b"{}")
+            self.assertIn(b"502", resp.splitlines()[0], resp)
+            self.assertEqual(self.received_paths[before:], ["/v1/chat"])
+            self.assertNotIn(b"top-secret-token", resp)
+            self.assertNotIn(b"api-key-secret", resp)
+        finally:
+            self.redirect["to"] = None
+            other.shutdown()
+            other.server_close()
+
+    def test_same_origin_redirect_still_followed(self):
+        self.redirect["code"] = 302
+        self.redirect["to"] = "/redirected"
+        try:
+            resp = self.raw_post(
+                b"POST /v1/chat HTTP/1.1\r\nHost: localhost\r\n"
+                b"Authorization: Bearer same-origin-token\r\n"
+                b"X-Api-Key: same-origin-key\r\n"
+                b"Content-Length: 2\r\n\r\n", b"{}")
+        finally:
+            self.redirect["to"] = None
+        self.assertIn(b"200", resp.splitlines()[0], resp)
+        self.assertEqual(self.received_paths[-1], "/redirected")
+        self.assertEqual(self.received_headers[-1].get("authorization"),
+                         "Bearer same-origin-token")
+        self.assertEqual(self.received_headers[-1].get("x-api-key"),
+                         "same-origin-key")
 
     def test_auth_header_helper_rejects_controls_and_other_headers(self):
         cli = load_cli()
