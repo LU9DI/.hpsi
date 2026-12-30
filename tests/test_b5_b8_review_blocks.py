@@ -237,6 +237,8 @@ class B1ResidualRedactionTest(unittest.TestCase):
         payload = dict(self.SECRETS)
         payload["author"] = "Lucas"
         payload["monkey"] = "banana"
+        payload["tokens"] = [1, 2, 3]  # tokens != token credential
+        payload["access_token"] = "access-token-value"
         payload["nested"] = {"session": "nested-session-value"}
         out = cli.redact(json.dumps(payload))
         for secret in list(self.SECRETS.values()) + [
@@ -244,6 +246,8 @@ class B1ResidualRedactionTest(unittest.TestCase):
             self.assertNotIn(secret, out)
         self.assertIn("Lucas", out)     # author nao e auth
         self.assertIn("banana", out)    # monkey nao e *_key
+        self.assertIn("[1, 2, 3]", out)
+        self.assertNotIn("access-token-value", out)
 
     def test_cli_text_keys_and_cookie_header(self):
         cli = load_cli()
@@ -268,6 +272,8 @@ class B1ResidualRedactionTest(unittest.TestCase):
         payload = dict(self.SECRETS)
         payload["auth_token"] = "handshake-token"
         payload["author"] = "Lucas"
+        payload["tokens"] = [1, 2]  # forward payload: nao e credencial
+        payload["refresh_token"] = "refresh-token-value"
         out, n = redact_payload(payload)
         for key, secret in self.SECRETS.items():
             self.assertEqual(out[key], "[REDACTED]", key)
@@ -276,6 +282,8 @@ class B1ResidualRedactionTest(unittest.TestCase):
         # Handshake credential itself crosses only on TLS/auth channel.
         self.assertEqual(out["auth_token"], "handshake-token")
         self.assertEqual(out["author"], "Lucas")
+        self.assertEqual(out["tokens"], [1, 2])
+        self.assertEqual(out["refresh_token"], "[REDACTED]")
 
 
 class B1ChunkedProxyTest(unittest.TestCase):

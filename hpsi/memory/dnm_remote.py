@@ -92,10 +92,10 @@ _SECRET_PATTERNS = (
 # exact `auth_token` key is exempted in redact_payload: it is the
 # handshake credential itself, sent only over the TLS/auth channel.
 _SECRET_KEY = re.compile(
-    r"(?i)^(?:.*(?:api[_-]?key|access[_-]?token|token|secret|password|"
+    r"(?i)^(?:.*(?:api[_-]?key|access[_-]?token|secret|password|"
     r"passwd|credential|authorization|cookie|jwt|session|bearer|"
     r"dsn|connection[_-]?string).*|(?:.*[_-])?auth(?:[_-].*)?|"
-    r".*_key)$|(?-i:^.*[a-z]Key$)")
+    r".*_key|(?:.*[_-])?token)$|(?-i:^.*[a-z](?:Key|Token)$)")
 
 
 def redact_text(text: str) -> tuple[str, int]:

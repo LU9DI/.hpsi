@@ -7,12 +7,12 @@ MAX_BODY=1<<20; MAX_RESPONSE=4<<20; PROXY_TIMEOUT=30
 # name segment (auth, auth_token, x-auth; not `author`), and any key
 # ending in the `_key` suffix (signing_key, custom_key; not `monkey`)
 # or camelCase `Key` suffix (signingKey).
-_SENSITIVE=re.compile(r'(?i)(api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|token|secret|password|passwd|authorization|credential|cookie|jwt|session|bearer|dsn|connection[_-]?string|(?:^|[_-])auth(?:$|[_-]))')
-_KEYWORD=r'(?:api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|token|secret|password|passwd|authorization|credential|cookie|jwt|session|bearer|dsn|connection[_-]?string|(?<![A-Za-z])auth(?![A-Za-z]))'
+_SENSITIVE=re.compile(r'(?i)(api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|(?:^|[_-])token(?:$|[_-])|secret|password|passwd|authorization|credential|cookie|jwt|session|bearer|dsn|connection[_-]?string|(?:^|[_-])auth(?:$|[_-]))')
+_KEYWORD=r'(?:api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|(?<![A-Za-z])token(?![A-Za-z])|(?<=[a-z])Token(?![A-Za-z])|secret|password|passwd|authorization|credential|cookie|jwt|session|bearer|dsn|connection[_-]?string|(?<![A-Za-z])auth(?![A-Za-z]))'
 SECRET=re.compile(r'(?i)("(?:[^"]*(?:'+_KEYWORD+r')[^"]*|[^"]*_key)"\s*:\s*)"(?:[^"\\]|\\.)*"|\b([A-Za-z0-9_.-]*(?:'+_KEYWORD+r')[A-Za-z0-9_.-]*|[A-Za-z0-9_.-]*_key)\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"|\S+)|\bBearer\s+\S+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}')
 def _sensitive_key(k):
  s=str(k)
- return bool(_SENSITIVE.search(s) or s.lower().endswith('_key') or re.search(r'[a-z]Key$',s))
+ return bool(_SENSITIVE.search(s) or s.lower().endswith('_key') or re.search(r'[a-z](?:Key|Token)$',s))
 def _redact_text(t):
  # Cookie/Set-Cookie header values run to end of line (a=b; c=d).
  t=re.sub(r'(?im)^(\s*(?:set-)?cookie\s*:\s*).+$',r'\1[REDACTED]',t)
