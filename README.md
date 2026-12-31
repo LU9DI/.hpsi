@@ -181,18 +181,30 @@ cloud models.
 - A benchmark result is not a release PASS, and a scoped PASS is not a
   general guarantee.
 
-## Security and licensing
+## Historical research status
+
+The earlier compression research is alpha / research preview — not a release.
+Gate G0 is approved within its stated scope only; that is not a general GO,
+and no partial GO is final. Synthetic fixtures are code tests only and are
+never G0 evidence. Per the decision record in
+`docs/decisions/2026-12-16-pr121-decisions.md`: R-2 is closed, OD-01 is
+ratified, and G9 is reopened; G9 is not approved or executed, there is no
+final GO, and that record states CI not green because the Workflows
+permission was missing at the time.
+
+## 12. Security, authorship, and licensing
 
 See [`SECURITY.md`](SECURITY.md) for the scoped status, known restrictions,
 and vulnerability reporting, and [`docs/threat-model.md`](docs/threat-model.md)
 for the security model. No external security audit has been performed.
 
-This project's own code is dual-licensed under the restrictive public terms
-in [`LICENSE`](LICENSE) plus a separate paid commercial license; the final
-public license text is pending legal validation. Third-party models,
-datasets, and dependencies remain under their own licenses. External code
-contributions are closed; bug reports and ideas are welcome under
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+HPSI is developed anonymously. No author, owner, legal name, or company
+registration is stated publicly here. This project's own code is
+dual-licensed under the restrictive public terms in [`LICENSE`](LICENSE)
+plus a separate paid commercial license; the final public license text is
+pending legal validation. Third-party models, datasets, and dependencies
+remain under their own licenses. External code contributions are closed; bug
+reports and ideas are welcome under [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
