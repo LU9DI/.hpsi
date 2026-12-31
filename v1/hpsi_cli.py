@@ -45,6 +45,7 @@ _KEYWORD = (
     r"(?:api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|"
     r"(?<![A-Za-z])token(?![A-Za-z])|(?<=[a-z])Token(?![A-Za-z])|secret|"
     r"password|passwd|authorization|credential|cookie|jwt|session|bearer|"
+    r"[A-Za-z][A-Za-z0-9_-]*_key|[a-z]+Key|"
     r"dsn|connection[_-]?string|(?<![A-Za-z])auth(?![A-Za-z]))"
 )
 _SECRET = re.compile(
@@ -66,6 +67,9 @@ def _sensitive_key(key):
 def _redact_text(text):
     text = re.sub(r"(?im)^(\s*(?:set-)?cookie\s*:\s*).+$", r"\1[REDACTED]", text)
     text = re.sub(r"(?i)\bBearer\s+\S+", "Bearer [REDACTED]", text)
+    text = re.sub(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
+                  "[REDACTED]", text)
+    text = re.sub(r"(?i)(\btoken\s+)\S+", r"\1[REDACTED]", text)
 
     def replace(match):
         if match.group(1):
