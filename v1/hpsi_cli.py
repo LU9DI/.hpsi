@@ -23,7 +23,7 @@ import re
 import sqlite3
 import sys
 import urllib.request
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 
 MAX_BODY = 1 << 20
@@ -505,7 +505,8 @@ def query(repo, q, top=5):
 
 
 # --------------------------------------------------------------------------
-# Proxy (streaming/concurrency is P1; behavior unchanged here)
+# Proxy (P1: threaded server, streamed upstream response so the
+# first token reaches the client without waiting for the full body)
 # --------------------------------------------------------------------------
 
 def _forward_auth_headers(headers):
@@ -519,8 +520,20 @@ def _forward_auth_headers(headers):
     return out
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse 3xx: never forward Authorization/X-Api-Key to a redirect
+    target chosen by the upstream response."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def proxy(port, upstream, serve=True):
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
         def _send_json(self, status, data):
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -567,20 +580,64 @@ def proxy(port, upstream, serve=True):
                 upstream + self.path, data=body, headers=headers
             )
             try:
-                with urllib.request.urlopen(request, timeout=PROXY_TIMEOUT) as response:
-                    data = response.read(MAX_RESPONSE + 1)
-                    if len(data) > MAX_RESPONSE:
-                        raise ValueError("upstream response too large")
-                    status = response.status
+                response = _OPENER.open(request, timeout=PROXY_TIMEOUT)
             except Exception as exc:
-                data = json.dumps({"error": str(exc)}).encode()
-                status = 502
-            self._send_json(status, data)
+                # Includes refused 3xx redirects (HTTPError): auth
+                # headers are never replayed to a redirect target.
+                self._send_json(
+                    502, json.dumps({"error": str(exc)}).encode())
+                self.close_connection = True
+                return
+            with response:
+                declared = response.headers.get("Content-Length")
+                try:
+                    declared = int(declared) if declared else None
+                except ValueError:
+                    declared = None
+                if declared is not None and declared > MAX_RESPONSE:
+                    self._send_json(
+                        502, b'{"error":"upstream response too large"}')
+                    self.close_connection = True
+                    return
+                # Stream chunked, flushing every chunk: TTFT is the
+                # upstream's first chunk, not its full body.
+                self.send_response(response.status)
+                ctype = response.headers.get("Content-Type")
+                if ctype and not any(ord(c) < 32 or ord(c) == 127
+                                     for c in ctype):
+                    self.send_header("Content-Type", ctype)
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                sent = 0
+                try:
+                    while True:
+                        chunk = response.read1(65536) \
+                            if hasattr(response, "read1") \
+                            else response.read(65536)
+                        if not chunk:
+                            break
+                        sent += len(chunk)
+                        if sent > MAX_RESPONSE:
+                            # Cap busted mid-stream: status already
+                            # sent, so abort instead of truncating
+                            # silently into a valid-looking body.
+                            self.close_connection = True
+                            return
+                        self.wfile.write(
+                            f"{len(chunk):x}\r\n".encode()
+                            + chunk + b"\r\n")
+                        self.wfile.flush()
+                    self.wfile.write(b"0\r\n\r\n")
+                    self.wfile.flush()
+                except (OSError, ValueError):
+                    self.close_connection = True
+            self.close_connection = True
 
         def log_message(self, *args):
             pass
 
-    server = HTTPServer(("127.0.0.1", port), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True  # a slow upstream never blocks others
     print(f"HPSI proxy localhost:{server.server_port} -> {upstream} (redaction on)")
     if serve:
         server.serve_forever()
