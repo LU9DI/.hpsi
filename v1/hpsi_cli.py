@@ -1,145 +1,618 @@
 #!/usr/bin/env python3
-"""HPSI v1 local CLI: index/query/redact/proxy. Stdlib only, nothing leaves machine except proxy upstream user configures."""
-import argparse, hashlib, json, os, re, sqlite3, sys, urllib.request
-from http.server import BaseHTTPRequestHandler, HTTPServer
-MAX_BODY=1<<20; MAX_RESPONSE=4<<20; PROXY_TIMEOUT=30
-# Sensitive key names: credential words anywhere in the key, `auth` as a
-# name segment (auth, auth_token, x-auth; not `author`), and any key
-# ending in the `_key` suffix (signing_key, custom_key; not `monkey`)
-# or camelCase `Key` suffix (signingKey).
-_SENSITIVE=re.compile(r'(?i)(api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|(?:^|[_-])token(?:$|[_-])|secret|password|passwd|authorization|credential|cookie|jwt|session|bearer|dsn|connection[_-]?string|(?:^|[_-])auth(?:$|[_-]))')
-_KEYWORD=r'(?:api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|(?<![A-Za-z])token(?![A-Za-z])|(?<=[a-z])Token(?![A-Za-z])|secret|password|passwd|authorization|credential|cookie|jwt|session|bearer|dsn|connection[_-]?string|(?<![A-Za-z])auth(?![A-Za-z]))'
-SECRET=re.compile(r'(?i)("(?:[^"]*(?:'+_KEYWORD+r')[^"]*|[^"]*_key)"\s*:\s*)"(?:[^"\\]|\\.)*"|\b([A-Za-z0-9_.-]*(?:'+_KEYWORD+r')[A-Za-z0-9_.-]*|[A-Za-z0-9_.-]*_key)\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"|\S+)|\bBearer\s+\S+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}')
-def _sensitive_key(k):
- s=str(k)
- return bool(_SENSITIVE.search(s) or s.lower().endswith('_key') or re.search(r'[a-z](?:Key|Token)$',s))
-def _redact_text(t):
- # Cookie/Set-Cookie header values run to end of line (a=b; c=d).
- t=re.sub(r'(?im)^(\s*(?:set-)?cookie\s*:\s*).+$',r'\1[REDACTED]',t)
- t=re.sub(r'(?i)\bBearer\s+\S+','Bearer [REDACTED]',t)
- return SECRET.sub(lambda m:(m.group(1)+'"[REDACTED]"') if m.group(1) else (m.group(2)+'=[REDACTED]') if m.group(2) else '[REDACTED]',t)
-def _redact_obj(o):
- if isinstance(o,dict): return {k:('[REDACTED]' if _sensitive_key(k) else _redact_obj(v)) for k,v in o.items()}
- if isinstance(o,list): return [_redact_obj(v) for v in o]
- if isinstance(o,str): return _redact_text(o)
- return o
-def redact(t):
- try: return json.dumps(_redact_obj(json.loads(t)),ensure_ascii=False)
- except Exception: return _redact_text(t)
-def _read_chunked(rfile,limit=MAX_BODY):
- """Decode a chunked request body, bounded by limit.
+"""HPSI v1 local CLI: index/query/redact/proxy.
 
- Raises OverflowError past the limit and ValueError on malformed
- framing; callers must fail closed instead of forwarding an empty
- or partial body upstream.
- """
- body=bytearray()
- while True:
-  line=rfile.readline(8192)
-  if not line or (len(line)>=8192 and not line.endswith(b'\n')): raise ValueError('bad chunk size line')
-  try: size=int(line.strip().split(b';',1)[0],16)
-  except ValueError: raise ValueError('bad chunk size')
-  if size<0: raise ValueError('bad chunk size')
-  if size==0:
-   for _ in range(100):
-    trailer=rfile.readline(8192)
-    if trailer in (b'\r\n',b'\n',b''): break
-   else: raise ValueError('too many trailers')
-   return bytes(body)
-  if len(body)+size>limit: raise OverflowError('body too large')
-  chunk=rfile.read(size)
-  if len(chunk)!=size: raise ValueError('short chunk')
-  body+=chunk
-  if rfile.read(2)!=b'\r\n': raise ValueError('bad chunk terminator')
-def db(repo):
- p=os.path.join(repo,'.hpsi-v1'); os.makedirs(p,exist_ok=True)
- c=sqlite3.connect(os.path.join(p,'index.db')); c.execute('CREATE TABLE IF NOT EXISTS chunks(path TEXT,line INT,text TEXT,hash TEXT)'); return c
-def index(repo):
- c=db(repo); c.execute('DELETE FROM chunks'); n=0
- for root,dirs,files in os.walk(repo):
-  dirs[:]=[d for d in dirs if d not in {'.git','.hpsi-v1','__pycache__','node_modules'}]
-  for f in files:
-   if not f.endswith(('.py','.md','.txt','.js','.ts','.json','.toml')): continue
-   p=os.path.join(root,f)
-   try: lines=open(p,errors='ignore').read().splitlines()
-   except: continue
-   rel=os.path.relpath(p,repo)
-   for i in range(0,len(lines),40):
-    txt='\n'.join(lines[i:i+40]); c.execute('INSERT INTO chunks VALUES(?,?,?,?)',(rel,i+1,txt,hashlib.sha256(txt.encode()).hexdigest())); n+=1
- c.commit(); print(json.dumps({'indexed_chunks':n,'repo':repo}))
-def query(repo,q,top=5):
- c=db(repo); terms=[t.lower() for t in re.findall(r'\w+',q) if len(t)>2]
- rows=c.execute('SELECT path,line,text FROM chunks').fetchall()
- scored=[]
- for path,line,text in rows:
-  s=sum(text.lower().count(t)+ (3 if t in path.lower() else 0) for t in terms)
-  if s: scored.append((s,path,line,text))
- scored.sort(reverse=True)
- print(json.dumps([{'path':p,'line_start':l,'score':s,'snippet':redact(t[:800])} for s,p,l,t in scored[:top]],ensure_ascii=False))
-def _forward_auth_headers(headers):
- # Only Authorization and X-Api-Key go to the configured upstream.
- # Values are never logged, echoed or persisted; reject control chars.
- out={}
- for name in ('Authorization','X-Api-Key'):
-  val=headers.get(name)
-  if val and len(val)<=8192 and not any(ord(c)<32 or ord(c)==127 for c in val):
-   out[name]=val
- return out
-def proxy(port,upstream,serve=True):
- class H(BaseHTTPRequestHandler):
-  def _send_json(self,status,data):
-   self.send_response(status); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(data))); self.end_headers(); self.wfile.write(data)
-  def _reject(self,status,data):
-   # Refuse without forwarding; drain unread body briefly so the
-   # error response is not lost to a RST on close.
-   self._send_json(status,data)
-   try:
-    self.connection.shutdown(1)
-    self.connection.settimeout(0.3)
-    while self.connection.recv(4096): pass
-   except OSError: pass
-  def do_POST(self):
-   if 'chunked' in self.headers.get('Transfer-Encoding','').lower():
-    # Chunked bodies have no Content-Length: decode them (bounded)
-    # or refuse. Never silently forward an empty body upstream, and
-    # refuse Content-Length+chunked together (ambiguous framing).
-    if self.headers.get('Content-Length') is not None:
-     self._reject(400,b'{"error":"ambiguous body framing"}'); return
-    try: raw=_read_chunked(self.rfile)
-    except OverflowError:
-     self._reject(413,b'{"error":"body too large"}'); return
+Standard library only. Indexing and querying are local; the only network
+traffic is the proxy upstream explicitly configured by the user.
+
+P0 indexing properties:
+- incremental: unchanged files (mtime_ns + size, confirmed by SHA-256 when
+  stat data changes) are reused instead of rebuilding the whole index;
+- SQLite FTS5 candidate retrieval with a bounded candidate set;
+- .gitignore rules are respected;
+- symlinks that resolve outside the repository are never indexed;
+- files above a configurable size limit are skipped;
+- query candidates are freshness-checked, so edited/deleted source is not
+  served as current.
+"""
+import argparse
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import sys
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path, PurePosixPath
+
+MAX_BODY = 1 << 20
+MAX_RESPONSE = 4 << 20
+PROXY_TIMEOUT = 30
+MAX_FILE_BYTES = 1 << 20
+MAX_TOP_K = 50
+CHUNK_LINES = 40
+EXTENSIONS = {".py", ".md", ".txt", ".js", ".ts", ".json", ".toml"}
+SKIP_DIRS = {".git", ".hpsi-v1", "__pycache__", "node_modules", ".venv", "venv"}
+
+_SENSITIVE = re.compile(
+    r"(?i)(api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|"
+    r"(?:^|[_-])token(?:$|[_-])|secret|password|passwd|authorization|"
+    r"credential|cookie|jwt|session|bearer|dsn|connection[_-]?string|"
+    r"(?:^|[_-])auth(?:$|[_-]))"
+)
+_KEYWORD = (
+    r"(?:api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|"
+    r"(?<![A-Za-z])token(?![A-Za-z])|(?<=[a-z])Token(?![A-Za-z])|secret|"
+    r"password|passwd|authorization|credential|cookie|jwt|session|bearer|"
+    r"dsn|connection[_-]?string|(?<![A-Za-z])auth(?![A-Za-z]))"
+)
+_SECRET = re.compile(
+    r"(?i)([\"']?" + _KEYWORD + r"[\"']?\s*[:=]\s*)"
+    r"(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^\s,;}\]]+)"
+    r"|(\b" + _KEYWORD + r"\b\s*=\s*)[^\s,;}\]]+"
+)
+
+
+def _sensitive_key(key):
+    text = str(key)
+    return bool(
+        _SENSITIVE.search(text)
+        or text.lower().endswith("_key")
+        or re.search(r"[a-z](?:Key|Token)$", text)
+    )
+
+
+def _redact_text(text):
+    text = re.sub(r"(?im)^(\s*(?:set-)?cookie\s*:\s*).+$", r"\1[REDACTED]", text)
+    text = re.sub(r"(?i)\bBearer\s+\S+", "Bearer [REDACTED]", text)
+
+    def replace(match):
+        if match.group(1):
+            return match.group(1) + '"[REDACTED]"'
+        return match.group(2) + "[REDACTED]"
+
+    return _SECRET.sub(replace, text)
+
+
+def _redact_obj(obj):
+    if isinstance(obj, dict):
+        return {
+            key: ("[REDACTED]" if _sensitive_key(key) else _redact_obj(value))
+            for key, value in obj.items()
+        }
+    if isinstance(obj, list):
+        return [_redact_obj(value) for value in obj]
+    if isinstance(obj, str):
+        return _redact_text(obj)
+    return obj
+
+
+def redact(text):
+    try:
+        return json.dumps(_redact_obj(json.loads(text)), ensure_ascii=False)
     except Exception:
-     self._reject(400,b'{"error":"bad chunked body"}'); return
-   else:
-    try: length=int(self.headers.get('Content-Length',0))
-    except ValueError: length=-1
-    if length<0 or length>MAX_BODY:
-     self._reject(413,b'{"error":"body too large"}'); return
-    raw=self.rfile.read(length)
-   body=redact(raw.decode(errors='ignore')).encode()
-   fwd={'Content-Type':'application/json'}; fwd.update(_forward_auth_headers(self.headers))
-   req=urllib.request.Request(upstream+self.path,data=body,headers=fwd)
-   try:
-    with urllib.request.urlopen(req,timeout=PROXY_TIMEOUT) as r:
-     data=r.read(MAX_RESPONSE+1)
-     if len(data)>MAX_RESPONSE: raise ValueError('upstream response too large')
-     status=r.status
-   except Exception as e: data=json.dumps({'error':str(e)}).encode(); status=502
-   self._send_json(status,data)
-  def log_message(self,*a): pass
- server=HTTPServer(('127.0.0.1',port),H)
- print(f'HPSI proxy localhost:{server.server_port} -> {upstream} (redaction on)')
- if serve: server.serve_forever()
- return server
-if __name__=='__main__':
- a=argparse.ArgumentParser(prog='hpsi'); s=a.add_subparsers(dest='cmd',required=True)
- for name in ('index','query'):
-  p=s.add_parser(name); p.add_argument('repo'); 
-  if name=='query': p.add_argument('q'); p.add_argument('--top-k',type=int,default=5)
- p=s.add_parser('redact'); p.add_argument('text')
- p=s.add_parser('proxy'); p.add_argument('--port',type=int,default=8787); p.add_argument('--upstream',required=True)
- x=a.parse_args()
- if x.cmd=='index': index(x.repo)
- elif x.cmd=='query': query(x.repo,x.q,x.top_k)
- elif x.cmd=='redact': print(redact(x.text))
- else: proxy(x.port,x.upstream)
+        return _redact_text(text)
+
+
+def _read_chunked(rfile, limit=MAX_BODY):
+    """Decode a bounded chunked request body; fail closed on bad framing."""
+    body = bytearray()
+    while True:
+        line = rfile.readline(8192)
+        if not line or (len(line) >= 8192 and not line.endswith(b"\n")):
+            raise ValueError("bad chunk size line")
+        try:
+            size = int(line.strip().split(b";", 1)[0], 16)
+        except ValueError:
+            raise ValueError("bad chunk size") from None
+        if size < 0:
+            raise ValueError("bad chunk size")
+        if size == 0:
+            for _ in range(100):
+                trailer = rfile.readline(8192)
+                if trailer in (b"\r\n", b"\n", b""):
+                    break
+            else:
+                raise ValueError("too many trailers")
+            return bytes(body)
+        if len(body) + size > limit:
+            raise OverflowError("body too large")
+        chunk = rfile.read(size)
+        if len(chunk) != size:
+            raise ValueError("short chunk")
+        body += chunk
+        if rfile.read(2) != b"\r\n":
+            raise ValueError("bad chunk terminator")
+
+
+# --------------------------------------------------------------------------
+# .gitignore (practical subset: comments, negation, dir-only, anchored,
+# basename and ** patterns; later rules win)
+# --------------------------------------------------------------------------
+
+def _load_gitignore(directory, base_rel):
+    rules = []
+    try:
+        lines = (directory / ".gitignore").read_text(
+            encoding="utf-8", errors="ignore"
+        ).splitlines()
+    except OSError:
+        return rules
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        negated = line.startswith("!")
+        if negated:
+            line = line[1:].strip()
+        if not line:
+            continue
+        dir_only = line.endswith("/")
+        pattern = line.strip("/")
+        if not pattern:
+            continue
+        anchored = "/" in pattern or line.startswith("/")
+        rules.append((base_rel, pattern, negated, dir_only, anchored))
+    return rules
+
+
+def _rule_matches(rule, rel, is_dir):
+    base, pattern, _negated, dir_only, anchored = rule
+    if base:
+        if rel == base:
+            return False
+        if not rel.startswith(base + "/"):
+            return False
+        sub = rel[len(base) + 1:]
+    else:
+        sub = rel
+    parts = sub.split("/")
+    if dir_only and not is_dir and len(parts) < 2:
+        return False
+    if anchored:
+        if fnmatch.fnmatchcase(sub, pattern):
+            return True
+        # A matched directory ignores everything below it.
+        return any(
+            fnmatch.fnmatchcase("/".join(parts[:i]), pattern)
+            for i in range(1, len(parts))
+        )
+    # Basename pattern: matches any path segment (a matched directory
+    # segment ignores the subtree below it).
+    return any(fnmatch.fnmatchcase(part, pattern) for part in parts)
+
+
+def _ignored(rules, rel, is_dir):
+    ignored = False
+    for rule in rules:
+        if _rule_matches(rule, rel, is_dir):
+            ignored = not rule[2]
+    return ignored
+
+
+# --------------------------------------------------------------------------
+# Index storage
+# --------------------------------------------------------------------------
+
+def _connect(repo):
+    root = Path(repo).expanduser().resolve()
+    directory = root / ".hpsi-v1"
+    directory.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(directory / "index.db")
+    conn.execute("PRAGMA journal_mode=WAL")
+    columns = [row[1] for row in conn.execute("PRAGMA table_info(chunks)")]
+    if columns and columns != ["id", "path", "line_start", "line_end", "text", "hash"]:
+        # Pre-P0 schema: rebuild storage once; indexing is incremental after.
+        conn.executescript(
+            "DROP TABLE IF EXISTS chunks_fts;"
+            "DROP TABLE IF EXISTS chunks;"
+            "DROP TABLE IF EXISTS files;"
+        )
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS files(
+            path TEXT PRIMARY KEY,
+            mtime_ns INTEGER NOT NULL,
+            size INTEGER NOT NULL,
+            sha256 TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS chunks(
+            id INTEGER PRIMARY KEY,
+            path TEXT NOT NULL,
+            line_start INTEGER NOT NULL,
+            line_end INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            hash TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS chunks_path ON chunks(path);
+        CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(text, path);
+        """
+    )
+    return root, conn
+
+
+def db(repo):
+    """Backward-compatible helper returning the SQLite connection."""
+    return _connect(repo)[1]
+
+
+def _inside(root, path):
+    try:
+        path.resolve().relative_to(root)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _remove_file(conn, rel):
+    ids = [row[0] for row in conn.execute(
+        "SELECT id FROM chunks WHERE path=?", (rel,)
+    )]
+    conn.executemany("DELETE FROM chunks_fts WHERE rowid=?", [(i,) for i in ids])
+    conn.execute("DELETE FROM chunks WHERE path=?", (rel,))
+    conn.execute("DELETE FROM files WHERE path=?", (rel,))
+    return bool(ids)
+
+
+def _index_one(conn, root, rel, path, stat, max_file_bytes):
+    """Index one file. Returns 'reused', 'updated', 'skipped_large' or
+    'skipped_binary'."""
+    if stat.st_size > max_file_bytes:
+        _remove_file(conn, rel)
+        return "skipped_large"
+    existing = conn.execute(
+        "SELECT mtime_ns,size,sha256 FROM files WHERE path=?", (rel,)
+    ).fetchone()
+    if existing and existing[0] == stat.st_mtime_ns and existing[1] == stat.st_size:
+        return "reused"
+    try:
+        with path.open("rb") as handle:
+            raw = handle.read(max_file_bytes + 1)
+    except OSError:
+        _remove_file(conn, rel)
+        return "skipped_binary"
+    if len(raw) > max_file_bytes:
+        _remove_file(conn, rel)
+        return "skipped_large"
+    if b"\x00" in raw[:8192]:
+        _remove_file(conn, rel)
+        return "skipped_binary"
+    digest = hashlib.sha256(raw).hexdigest()
+    if existing and existing[2] == digest:
+        conn.execute(
+            "UPDATE files SET mtime_ns=?,size=? WHERE path=?",
+            (stat.st_mtime_ns, stat.st_size, rel),
+        )
+        return "reused"
+    _remove_file(conn, rel)
+    lines = raw.decode("utf-8", errors="replace").splitlines()
+    for start in range(0, len(lines), CHUNK_LINES):
+        end = min(start + CHUNK_LINES, len(lines))
+        text = "\n".join(lines[start:end])
+        cursor = conn.execute(
+            "INSERT INTO chunks(path,line_start,line_end,text,hash) VALUES(?,?,?,?,?)",
+            (rel, start + 1, end, text, hashlib.sha256(text.encode()).hexdigest()),
+        )
+        conn.execute(
+            "INSERT INTO chunks_fts(rowid,text,path) VALUES(?,?,?)",
+            (cursor.lastrowid, text, rel),
+        )
+    conn.execute(
+        "INSERT OR REPLACE INTO files(path,mtime_ns,size,sha256) VALUES(?,?,?,?)",
+        (rel, stat.st_mtime_ns, stat.st_size, digest),
+    )
+    return "updated"
+
+
+def index(repo, max_file_bytes=MAX_FILE_BYTES):
+    root, conn = _connect(repo)
+    if not root.is_dir():
+        raise ValueError(f"repo does not exist: {root}")
+    max_file_bytes = max(1, int(max_file_bytes))
+    seen = set()
+    stats = {
+        "reused_files": 0,
+        "updated_files": 0,
+        "removed_files": 0,
+        "skipped_large": 0,
+        "skipped_binary": 0,
+        "skipped_symlink": 0,
+        "ignored": 0,
+    }
+    # Stack of (directory, rel, inherited gitignore rules).
+    stack = [(root, "", _load_gitignore(root, ""))]
+    with conn:
+        while stack:
+            directory, rel_dir, rules = stack.pop()
+            try:
+                entries = sorted(os.scandir(directory), key=lambda e: e.name)
+            except OSError:
+                continue
+            subdirs = []
+            for entry in entries:
+                rel = f"{rel_dir}/{entry.name}" if rel_dir else entry.name
+                try:
+                    is_symlink = entry.is_symlink()
+                    is_dir = entry.is_dir(follow_symlinks=False)
+                except OSError:
+                    continue
+                if is_dir or (is_symlink and entry.is_dir(follow_symlinks=True)):
+                    if entry.name in SKIP_DIRS:
+                        continue
+                    if is_symlink and not _inside(root, Path(entry.path)):
+                        stats["skipped_symlink"] += 1
+                        continue
+                    if _ignored(rules, rel, True):
+                        stats["ignored"] += 1
+                        continue
+                    # Never follow directory symlinks: avoids cycles and
+                    # keeps the indexed tree inside the repository.
+                    if is_symlink:
+                        stats["skipped_symlink"] += 1
+                        continue
+                    subdirs.append((Path(entry.path), rel, rules))
+                    continue
+                if Path(entry.name).suffix.lower() not in EXTENSIONS:
+                    continue
+                if _ignored(rules, rel, False):
+                    stats["ignored"] += 1
+                    continue
+                path = Path(entry.path)
+                if is_symlink and not _inside(root, path):
+                    stats["skipped_symlink"] += 1
+                    continue
+                try:
+                    stat = path.stat()
+                except OSError:
+                    continue
+                seen.add(rel)
+                result = _index_one(conn, root, rel, path, stat, max_file_bytes)
+                if result == "reused":
+                    stats["reused_files"] += 1
+                elif result == "updated":
+                    stats["updated_files"] += 1
+                else:
+                    stats[result] += 1
+            for subdir, rel, inherited in reversed(subdirs):
+                stack.append((subdir, rel, inherited + _load_gitignore(subdir, rel)))
+        known = {row[0] for row in conn.execute("SELECT path FROM files")}
+        for rel in sorted(known - seen):
+            _remove_file(conn, rel)
+            stats["removed_files"] += 1
+    total = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    files = conn.execute("SELECT COUNT(*) FROM files").fetchone()[0]
+    conn.close()
+    out = {"indexed_chunks": total, "indexed_files": files, "repo": str(root)}
+    out.update(stats)
+    print(json.dumps(out, ensure_ascii=False))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Query
+# --------------------------------------------------------------------------
+
+def _snippet(text, terms, limit=800):
+    lower = text.lower()
+    positions = [lower.find(term) for term in terms if lower.find(term) >= 0]
+    if not positions:
+        return redact(text[:limit])
+    center = min(positions)
+    start = max(0, center - limit // 3)
+    end = min(len(text), start + limit)
+    start = max(0, end - limit)
+    # Align to line boundaries when possible so the excerpt stays readable.
+    newline = text.rfind("\n", 0, start)
+    if newline >= 0 and center - newline <= limit:
+        start = newline + 1
+    snippet = text[start:end]
+    if start > 0:
+        snippet = "…" + snippet
+    if end < len(text):
+        snippet += "…"
+    return redact(snippet)
+
+
+def _candidate_fresh(conn, root, rel, max_file_bytes=MAX_FILE_BYTES):
+    """Return True when the indexed copy still matches the file on disk.
+
+    Edited/deleted/ignored-now files are refreshed or removed and reported
+    stale, so the caller re-queries instead of serving old text.
+    """
+    row = conn.execute(
+        "SELECT mtime_ns,size,sha256 FROM files WHERE path=?", (rel,)
+    ).fetchone()
+    if row is None:
+        return False
+    path = root / PurePosixPath(rel)
+    if not _inside(root, path) or not path.is_file():
+        with conn:
+            _remove_file(conn, rel)
+        return False
+    try:
+        stat = path.stat()
+    except OSError:
+        with conn:
+            _remove_file(conn, rel)
+        return False
+    if stat.st_mtime_ns == row[0] and stat.st_size == row[1]:
+        return True
+    with conn:
+        result = _index_one(conn, root, rel, path, stat, max_file_bytes)
+    # 'reused' means only stat metadata changed and SHA-256 confirmed the
+    # content; anything else means the candidate text may be stale.
+    return result == "reused"
+
+
+def query(repo, q, top=5):
+    root, conn = _connect(repo)
+    top = max(1, min(int(top), MAX_TOP_K))
+    terms = [t.lower() for t in re.findall(r"\w+", q, flags=re.UNICODE) if len(t) > 2]
+    terms = list(dict.fromkeys(terms))[:16]
+    if not terms:
+        print("[]")
+        conn.close()
+        return []
+    match = " OR ".join('"' + term.replace('"', '""') + '"' for term in terms)
+    candidate_limit = min(max(top * 20, 100), 500)
+    results = []
+    for _attempt in range(2):
+        rows = conn.execute(
+            """
+            SELECT c.path,c.line_start,c.text,bm25(chunks_fts)
+            FROM chunks_fts JOIN chunks c ON c.id=chunks_fts.rowid
+            WHERE chunks_fts MATCH ?
+            ORDER BY bm25(chunks_fts) ASC, c.path ASC, c.line_start ASC
+            LIMIT ?
+            """,
+            (match, candidate_limit),
+        ).fetchall()
+        fresh_rows = []
+        stale_paths = set()
+        checked = {}
+        for path, line, text, rank in rows:
+            if path not in checked:
+                checked[path] = _candidate_fresh(conn, root, path)
+            if checked[path]:
+                fresh_rows.append((path, line, text, rank))
+            else:
+                stale_paths.add(path)
+        if stale_paths and _attempt == 0:
+            continue  # refreshed/removed above; re-query once
+        scored = []
+        for path, line, text, rank in fresh_rows:
+            bonus = sum(3 for term in terms if term in path.lower())
+            scored.append((float(-rank) + bonus, path, line, text))
+        scored.sort(key=lambda item: (-item[0], item[1], item[2]))
+        results = [
+            {
+                "path": path,
+                "line_start": line,
+                "score": round(score, 6),
+                "snippet": _snippet(text, terms),
+            }
+            for score, path, line, text in scored[:top]
+        ]
+        break
+    conn.close()
+    print(json.dumps(results, ensure_ascii=False))
+    return results
+
+
+# --------------------------------------------------------------------------
+# Proxy (streaming/concurrency is P1; behavior unchanged here)
+# --------------------------------------------------------------------------
+
+def _forward_auth_headers(headers):
+    out = {}
+    for name in ("Authorization", "X-Api-Key"):
+        value = headers.get(name)
+        if value and len(value) <= 8192 and not any(
+            ord(char) < 32 or ord(char) == 127 for char in value
+        ):
+            out[name] = value
+    return out
+
+
+def proxy(port, upstream, serve=True):
+    class Handler(BaseHTTPRequestHandler):
+        def _send_json(self, status, data):
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _reject(self, status, data):
+            self._send_json(status, data)
+            try:
+                self.connection.shutdown(1)
+                self.connection.settimeout(0.3)
+                while self.connection.recv(4096):
+                    pass
+            except OSError:
+                pass
+
+        def do_POST(self):
+            if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+                if self.headers.get("Content-Length") is not None:
+                    self._reject(400, b'{"error":"ambiguous body framing"}')
+                    return
+                try:
+                    raw = _read_chunked(self.rfile)
+                except OverflowError:
+                    self._reject(413, b'{"error":"body too large"}')
+                    return
+                except Exception:
+                    self._reject(400, b'{"error":"bad chunked body"}')
+                    return
+            else:
+                try:
+                    length = int(self.headers.get("Content-Length", 0))
+                except ValueError:
+                    length = -1
+                if length < 0 or length > MAX_BODY:
+                    self._reject(413, b'{"error":"body too large"}')
+                    return
+                raw = self.rfile.read(length)
+            body = redact(raw.decode(errors="ignore")).encode()
+            headers = {"Content-Type": "application/json"}
+            headers.update(_forward_auth_headers(self.headers))
+            request = urllib.request.Request(
+                upstream + self.path, data=body, headers=headers
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=PROXY_TIMEOUT) as response:
+                    data = response.read(MAX_RESPONSE + 1)
+                    if len(data) > MAX_RESPONSE:
+                        raise ValueError("upstream response too large")
+                    status = response.status
+            except Exception as exc:
+                data = json.dumps({"error": str(exc)}).encode()
+                status = 502
+            self._send_json(status, data)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", port), Handler)
+    print(f"HPSI proxy localhost:{server.server_port} -> {upstream} (redaction on)")
+    if serve:
+        server.serve_forever()
+    return server
+
+
+def main(argv=None):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError, OSError):
+        pass
+    parser = argparse.ArgumentParser(prog="hpsi")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("index")
+    p.add_argument("repo")
+    p.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES)
+    p = sub.add_parser("query")
+    p.add_argument("repo")
+    p.add_argument("q")
+    p.add_argument("--top-k", type=int, default=5)
+    p = sub.add_parser("redact")
+    p.add_argument("text")
+    p = sub.add_parser("proxy")
+    p.add_argument("--port", type=int, default=8787)
+    p.add_argument("--upstream", required=True)
+    args = parser.parse_args(argv)
+    if args.cmd == "index":
+        index(args.repo, args.max_file_bytes)
+    elif args.cmd == "query":
+        query(args.repo, args.q, args.top_k)
+    elif args.cmd == "redact":
+        print(redact(args.text))
+    else:
+        proxy(args.port, args.upstream)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
