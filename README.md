@@ -1,11 +1,14 @@
 # HPSI — local context, existing cloud inference
 
-HPSI is an alpha/research project for using AI with less repeated context,
-less local memory pressure, lower token cost, and stronger privacy. The
-current architecture is **local + existing cloud**: a lightweight local layer
-indexes and selects the minimum relevant context on the user's computer, and
-an already-available cloud model or endpoint performs the heavy inference.
-HPSI does **not** build, operate, or promise its own cloud.
+HPSI is an alpha/research **software layer designed to run inside AI agents
+and model workflows** — not a platform, not a hosted service, and not another
+chat product. Its job is to help an AI use less repeated context, less local
+memory, fewer tokens, and less private material. The current architecture is
+**local + existing cloud**: the HPSI layer indexes and selects the minimum
+relevant context on the user's computer, inside the agent's workflow, and an
+already-available cloud model or endpoint performs the heavy inference.
+HPSI does **not** build, operate, or promise its own cloud. This integration
+is the direction being built and measured; it is not claimed as finished.
 
 > **Status:** alpha / research preview, `PASS_WITH_RESTRICTIONS` for the
 > scoped public v1 line. This is not a final release PASS:
