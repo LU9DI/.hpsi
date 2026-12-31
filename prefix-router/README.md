@@ -26,7 +26,14 @@ external dependency (only the Python 3 standard library).
      blocks) remains available and invalidates everything on any edit.
      `invalidate_changed_files()` does the sweep proactively (with
      slices, it evicts only the blocks whose slice changed).
-   - Bounded capacity with deterministic LRU eviction.
+   - `lookup()` returns the stored opaque values for the hit blocks
+     (`LookupResult.values`, in block order), not just the hit count.
+   - Slice re-verification reads only up to the slice end (bounded
+     incremental decode), never the whole file for a slice near the
+     start of a large file.
+   - Bounded capacity with deterministic LRU eviction by both entry
+     count (`max_blocks`) and estimated resident bytes (`max_bytes`,
+     default 64 MiB; block text + shallow value size + deps).
 
 2. **Deterministic difficulty router** (`prefix_router/router.py`)
    - Same input ⇒ same route, always (no randomness, no model).
