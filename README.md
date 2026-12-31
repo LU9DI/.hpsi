@@ -98,7 +98,7 @@ reduces exposure, it does not make an untrusted endpoint trustworthy.
 
 | Path | What it is |
 |---|---|
-| [`v1/hpsi_cli.py`](v1/hpsi_cli.py) | Public local CLI: index a repository, query focused context, redact text, and proxy a redacted payload to a configured upstream. Standard library only. |
+| [`v1/hpsi_cli.py`](v1/hpsi_cli.py) | Public local CLI: incremental FTS5 index (`.gitignore`-aware, external symlinks blocked, bounded file size, freshness-checked candidates), focused query, redaction, and proxy to a configured upstream. Standard library only. |
 | [`prefix-router/`](prefix-router/) | Public exact-prefix cache and deterministic difficulty router, with tests and a pre-registered benchmark. |
 | [`serverless/`](serverless/) | Example adapter template for an existing serverless endpoint owned by the user. It creates no paid resource and is not a hosted HPSI service. |
 | [`hpsi/`](hpsi/) | Earlier public container/runtime research code, kept for reproducibility. |
@@ -144,11 +144,16 @@ python3 benchmark.py
 
 Only scoped, recorded numbers belong here:
 
-- **Exact-prefix reuse:** in the public pre-registered 10-turn benchmark in
-  [`prefix-router/`](prefix-router/), 83.6% of approximate prompt tokens
-  (`chars/4`, including the cold first turn) were exact-prefix reuse; warm
-  turns reached 89.8%, with zero stale hits after the edit phase. This is
-  prefix reuse, **not** a claim of 83.6% total cost savings or model KV-cache
+- **Exact-prefix reuse:** the current reproducible packaged-corpus run of
+  the public pre-registered 10-turn benchmark in
+  [`prefix-router/`](prefix-router/) reused **82.2%** of approximate prompt
+  tokens (`chars/4`, 10,112 / 12,295 including the cold first turn); warm
+  turns reached 89.1%, with zero stale hits after the edit phase. Earlier
+  runs on an external corpus recorded 83.6% cold / 89.8% warm
+  (17,664 / 21,123); that corpus is not the packaged one, so 82.2% is the
+  current headline and 83.6% is kept only as the historical record in
+  [`prefix-router/README.md`](prefix-router/README.md). This is prefix
+  reuse, **not** a claim of 82.2% total cost savings or model KV-cache
   savings.
 - **Public v1 A/B restriction:** a recorded comparison reduced input tokens
   and estimated cost sharply, but first-step recall fell and expansions were
