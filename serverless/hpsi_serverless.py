@@ -8,6 +8,13 @@ this adapter streams/forwards JSON, it never materializes dense weights.
 """
 from __future__ import annotations
 import json, os, re, time, urllib.request, urllib.error
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
+
+def _urlopen_no_redirect(req, timeout=None):
+    return urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout)
 from dataclasses import dataclass, field
 
 OPEN_WEIGHT = ("ollama", "llama.cpp", "llamacpp", "vllm", "sglang",
@@ -19,7 +26,7 @@ _SECRET = re.compile(
     r"(?i)(bearer\s+)[A-Za-z0-9._\-]+|"
     r"\b(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|AKIA[0-9A-Z]{12,})\b|"
     r"-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----|"
-    r"((?:password|api[_-]?key|secret|token)\s*[:=]\s*)\S+",
+    r"((?<![A-Za-z0-9_])(?:password|api[_-]?key|secret|token)\s*[:=]\s*)\S+",
     re.DOTALL)
 
 def redact(text: str) -> str:
@@ -84,7 +91,7 @@ def _http_post(url, payload, api_key, timeout):
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json",
                  **({"Authorization": "Bearer " + api_key} if api_key else {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _urlopen_no_redirect(req, timeout=timeout) as r:
         return json.loads(r.read().decode())
 
 def chat(cfg: Config, messages, transport=None, sleep=time.sleep):
