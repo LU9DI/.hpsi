@@ -588,7 +588,7 @@ def query(repo, q, top=5):
     for _attempt in range(2):
         rows = conn.execute(
             """
-            SELECT c.path,c.line_start,c.text,bm25(chunks_fts)
+            SELECT c.path,c.line_start,c.line_end,c.text,bm25(chunks_fts)
             FROM chunks_fts JOIN chunks c ON c.id=chunks_fts.rowid
             WHERE chunks_fts MATCH ?
             ORDER BY bm25(chunks_fts) ASC, c.path ASC, c.line_start ASC
@@ -599,28 +599,40 @@ def query(repo, q, top=5):
         fresh_rows = []
         stale_paths = set()
         checked = {}
-        for path, line, text, rank in rows:
+        for path, line, line_end, text, rank in rows:
+            # Never emit a hit without real 1-indexed line numbers:
+            # consumers cite path:line, and line=None blinds the model.
+            try:
+                line = int(line)
+                line_end = int(line_end)
+            except (TypeError, ValueError):
+                continue
+            if line < 1 or line_end < line:
+                continue
             if path not in checked:
                 checked[path] = _candidate_fresh(conn, root, path)
             if checked[path]:
-                fresh_rows.append((path, line, text, rank))
+                fresh_rows.append((path, line, line_end, text, rank))
             else:
                 stale_paths.add(path)
         if stale_paths and _attempt == 0:
             continue  # refreshed/removed above; re-query once
         scored = []
-        for path, line, text, rank in fresh_rows:
+        for path, line, line_end, text, rank in fresh_rows:
             bonus = sum(3 for term in terms if term in path.lower())
-            scored.append((float(-rank) + bonus, path, line, text))
+            scored.append((float(-rank) + bonus, path, line, line_end, text))
         scored.sort(key=lambda item: (-item[0], item[1], item[2]))
         results = [
             {
                 "path": path,
+                "line": line,
                 "line_start": line,
+                "line_end": line_end,
+                "citation": f"{path}:{line}",
                 "score": round(score, 6),
                 "snippet": _snippet(text, terms),
             }
-            for score, path, line, text in scored[:top]
+            for score, path, line, line_end, text in scored[:top]
         ]
         break
     conn.close()
