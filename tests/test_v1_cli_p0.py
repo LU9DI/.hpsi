@@ -154,5 +154,94 @@ class V1CliP0Tests(unittest.TestCase):
         self.assertNotIn("CANARY", cli.redact("AKIACANARYFAKE000500"))
 
 
+    def test_canary_absent_from_sqlite_fts_and_wal(self):
+        canary = "CANARY_SECRET_9f8e7d6c5b4a"
+        self.write("secrets.py", f"api_key = '{canary}'\nper_token = 4\n")
+        quiet(cli.index, self.root)
+        db_dir = self.root / ".hpsi-v1"
+        db_path = db_dir / "index.db"
+        conn = sqlite3.connect(db_path)
+        try:
+            chunks_text = " ".join(
+                row[0] for row in conn.execute("SELECT text FROM chunks")
+            )
+            fts_text = " ".join(
+                row[0] for row in conn.execute("SELECT text FROM chunks_fts")
+            )
+        finally:
+            conn.close()
+        self.assertNotIn(canary, chunks_text)
+        self.assertNotIn(canary, fts_text)
+        self.assertIn("per_token = 4", chunks_text)
+        for name in ("index.db", "index.db-wal", "index.db-shm"):
+            fp = db_dir / name
+            if fp.exists():
+                self.assertNotIn(canary.encode("utf-8"), fp.read_bytes(), name)
+
+    def test_per_token_intact_and_token_redacted(self):
+        text = (
+            "per_token = 4\n"
+            "bytes_per_token = 2\n"
+            "token=SUPERSECRET123\n"
+            "access_token=ACCESSTOKEN456\n"
+            "signingKey=SIGNING789\n"
+            "monkey = banana\n"
+        )
+        out = cli.redact(text)
+        self.assertIn("per_token = 4", out)
+        self.assertIn("bytes_per_token = 2", out)
+        self.assertIn("monkey = banana", out)
+        self.assertNotIn("SUPERSECRET123", out)
+        self.assertNotIn("ACCESSTOKEN456", out)
+        self.assertNotIn("SIGNING789", out)
+
+    def test_non_json_skips_json_loads(self):
+        from unittest import mock
+
+        with mock.patch.object(cli.json, "loads", side_effect=AssertionError("should not call json.loads")):
+            out = cli.redact("plain config line with token=abc123")
+            self.assertNotIn("abc123", out)
+            self.assertEqual(cli.redact("plain text with no markers"), "plain text with no markers")
+            self.assertEqual(cli.redact("{unclosed"), "{unclosed")
+
+    def test_redact_regex_linear_on_pathological_strings(self):
+        import time
+
+        cases = [
+            "a" * 100_000,
+            "token=" + "a" * 100_000,
+            'token="' + "a" * 50_000,
+            ("a_key" * 10_000),
+            "key" + "a" * 100_000 + "=",
+        ]
+        start = time.monotonic()
+        for sample in cases:
+            cli.redact(sample)
+        elapsed = time.monotonic() - start
+        self.assertLess(elapsed, 2.0, f"redaction too slow: {elapsed:.2f}s")
+
+    def test_open_nofollow_rejects_external_symlink(self):
+        outside = Path(self.tmp.name) / "outside_direct.py"
+        outside.write_text("secret direct\n", encoding="utf-8")
+        link = self.root / "direct_link.py"
+        try:
+            os.symlink(outside, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        with self.assertRaises(OSError):
+            cli._open_nofollow(self.root.resolve(), link)
+
+    def test_sqlite_pragmas_calibrated(self):
+        root, conn = cli._connect(self.root)
+        try:
+            self.assertEqual(conn.execute("PRAGMA busy_timeout").fetchone()[0], 5000)
+            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "wal")
+            self.assertEqual(conn.execute("PRAGMA synchronous").fetchone()[0], 1)  # NORMAL
+            self.assertEqual(conn.execute("PRAGMA temp_store").fetchone()[0], 2)  # MEMORY
+            self.assertEqual(conn.execute("PRAGMA cache_size").fetchone()[0], -8192)
+            self.assertEqual(conn.execute("PRAGMA mmap_size").fetchone()[0], 0)
+        finally:
+            conn.close()
+
 if __name__ == "__main__":
     unittest.main()
