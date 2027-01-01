@@ -5,7 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hpsi"
 version = "0.1.0"
-description = "HPSI container format (stdlib-only core) plus NumPy codec reference (Features 001-010)"
+description = "HPSI local context layer for AI agents: local index, focused redacted excerpts with path:line, MCP server (stdlib-only core)"
+readme = "README.md"
 requires-python = ">=3.10"
 # Core container (hpsi.format/reader/writer/cli) is stdlib-only by spec
 # (Feature 001 plan: no third-party dependencies; Feature 002 plan:
@@ -14,7 +15,14 @@ requires-python = ">=3.10"
 # benchmarks, declared in the extras below (audit B-09). The <3 bound
 # keeps installs off an untested NumPy major; recorded artifacts were
 # measured on NumPy 1.26.4.
+# The local context CLI (v1/) and MCP server (mcp/) are stdlib-only too,
+# so `pipx install git+https://github.com/LU9DI/.hpsi.git` and the uvx
+# equivalent need no third-party packages. Not published on PyPI yet.
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/LU9DI/.hpsi"
+Repository = "https://github.com/LU9DI/.hpsi"
 
 [project.entry-points."hpsi.codecs"]
 identity = "hpsi.memory.codec_plugin:IdentityCodec"
@@ -22,6 +30,8 @@ zlib = "hpsi.memory.codec_plugin:ZlibCodec"
 
 [project.scripts]
 hpsi = "hpsi.cli:main"
+hpsi-context = "hpsi_local.v1.hpsi_cli:main"
+hpsi-mcp = "hpsi_local.mcp.hpsi_mcp:main"
 
 [project.optional-dependencies]
 bench = ["numpy>=1.26,<3"]
@@ -38,4 +48,11 @@ provenance = ["cryptography>=51,<52"]
 gpu = ["torch>=2.0"]
 
 [tool.setuptools]
-packages = ["hpsi", "hpsi.memory"]
+# v1/ and mcp/ keep their repository layout (docs and tests reference
+# those paths); they are installed as subpackages of hpsi_local so the
+# generic top-level names `v1`/`mcp` never shadow other packages.
+packages = ["hpsi", "hpsi.memory", "hpsi_local", "hpsi_local.v1", "hpsi_local.mcp"]
+
+[tool.setuptools.package-dir]
+"hpsi_local.v1" = "v1"
+"hpsi_local.mcp" = "mcp"
