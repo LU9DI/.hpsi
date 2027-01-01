@@ -6,3 +6,17 @@ dist/
 build/
 *.egg-info/
 .pytest_cache/
+
+# Segredos locais - nunca commitar
+.env
+.env.*
+!.env.example
+# Indice/estado local do HPSI
+.hpsi-v1/
+.hpsi-contexto/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+.DS_Store
+Thumbs.db
