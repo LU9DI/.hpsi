@@ -18,13 +18,14 @@ P0 indexing properties:
   served as current.
 """
 import argparse
+import errno
 import fnmatch
 import hashlib
 import json
 import os
 import re
 import sqlite3
-import stat as stat_module
+import stat as stat_mod
 import sys
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -45,18 +46,59 @@ _SENSITIVE = re.compile(
     r"credential|cookie|jwt|session|bearer|dsn|connection[_-]?string|"
     r"(?:^|[_-])auth(?:$|[_-]))"
 )
+_CAMEL_SENSITIVE = re.compile(r"[a-z](?:Key|Token)$")
+
+# Cheap lowercase substring pre-filter: every secret pattern contains at least
+# one of these markers, avoiding regex scans on clean text.
+_SECRET_MARKERS = (
+    "key",
+    "secret",
+    "token",
+    "password",
+    "passwd",
+    "auth",
+    "credential",
+    "cookie",
+    "jwt",
+    "session",
+    "bearer",
+    "dsn",
+    "connection",
+    "eyj",
+    "sk-",
+    "akia",
+    "ghp_",
+    "gho_",
+    "ghu_",
+    "ghs_",
+    "ghr_",
+    "xox",
+    "private key",
+)
+
+_COOKIE_RE = re.compile(r"(?im)^(\s*(?:set-)?cookie\s*:\s*).+$")
+_BEARER_RE = re.compile(r"(?i)(?<![A-Za-z0-9_])Bearer\s+\S+")
+_JWT_RE = re.compile(
+    r"\beyJ[A-Za-z0-9_-]{1,512}\.[A-Za-z0-9_-]{1,512}\.[A-Za-z0-9_-]{1,512}\b"
+)
+_TOKEN_SPACE_RE = re.compile(r"(?i)(?<![A-Za-z0-9_])(token\s+)\S+")
+
+# Bounded, non-duplicated keyword pattern with identifier lookbehinds so
+# technical names like per_token or monkey stay intact while secret assignments
+# are redacted fail-closed in linear time.
 _KEYWORD = (
     r"(?:api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|"
-    r"(?<![A-Za-z0-9_])token(?![A-Za-z0-9_])|(?<=[a-z])Token(?![A-Za-z])|"
-    r"(?:api|access|auth|session|refresh|id|client|bearer|csrf|oauth)[_-]token(?![A-Za-z0-9_])|secret|"
-    r"password|passwd|authorization|credential|cookie|jwt|session|bearer|"
-    r"[A-Za-z][A-Za-z0-9_-]*_key|[a-z]+Key|"
-    r"dsn|connection[_-]?string|(?<![A-Za-z])auth(?![A-Za-z]))"
+    r"(?<![A-Za-z0-9_])(?:(?:access|refresh|auth|api|id|session|bearer|client|csrf|oauth)[_-])?token(?![A-Za-z0-9_])|"
+    r"(?-i:(?<=[a-z])Token(?![A-Za-z0-9_]))|"
+    r"secret|password|passwd|authorization|credential|cookie|jwt|session|bearer|"
+    r"(?<![A-Za-z0-9_])[A-Za-z0-9_-]{1,64}_key(?![A-Za-z0-9_])|"
+    r"(?-i:(?<![A-Za-z0-9_])[A-Za-z0-9]{1,64}Key(?![A-Za-z0-9_]))|"
+    r"dsn|connection[_-]?string|"
+    r"(?<![A-Za-z0-9_])auth(?![A-Za-z0-9_]))"
 )
 _SECRET = re.compile(
-    r"(?i)([\"']?" + _KEYWORD + r"[\"']?\s*[:=]\s*)"
-    r"(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^\s,;}\]]+)"
-    r"|(\b" + _KEYWORD + r"\b\s*=\s*)[^\s,;}\]]+"
+    r"(?i)([\"']?" + _KEYWORD + r"[\"']?[ \t]*[:=][ \t]*)"
+    r"(?:\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|[^\s,;}\]]+)"
 )
 
 
@@ -65,11 +107,16 @@ def _sensitive_key(key):
     return bool(
         _SENSITIVE.search(text)
         or text.lower().endswith("_key")
-        or re.search(r"[a-z](?:Key|Token)$", text)
+        or _CAMEL_SENSITIVE.search(text)
     )
 
 
 def _redact_text(text):
+    if not text:
+        return text
+    low = text.lower()
+    if not any(marker in low for marker in _SECRET_MARKERS):
+        return text
     text = re.sub(
         r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
         "[REDACTED]", text, flags=re.DOTALL)
@@ -77,18 +124,11 @@ def _redact_text(text):
         r"\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{8,}|AKIA[0-9A-Z]{16}|"
         r"gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b",
         "[REDACTED]", text)
-    text = re.sub(r"(?im)^(\s*(?:set-)?cookie\s*:\s*).+$", r"\1[REDACTED]", text)
-    text = re.sub(r"(?i)\bBearer\s+\S+", "Bearer [REDACTED]", text)
-    text = re.sub(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
-                  "[REDACTED]", text)
-    text = re.sub(r"(?i)(\btoken\s+)\S+", r"\1[REDACTED]", text)
-
-    def replace(match):
-        if match.group(1):
-            return match.group(1) + '"[REDACTED]"'
-        return match.group(2) + "[REDACTED]"
-
-    return _SECRET.sub(replace, text)
+    text = _COOKIE_RE.sub(r"\1[REDACTED]", text)
+    text = _BEARER_RE.sub("Bearer [REDACTED]", text)
+    text = _JWT_RE.sub("[REDACTED]", text)
+    text = _TOKEN_SPACE_RE.sub(r"\1[REDACTED]", text)
+    return _SECRET.sub(lambda match: match.group(1) + '"[REDACTED]"', text)
 
 
 def _redact_obj(obj):
@@ -104,11 +144,21 @@ def _redact_obj(obj):
     return obj
 
 
+def _looks_like_json(text):
+    stripped = text.strip()
+    return len(stripped) >= 2 and (
+        (stripped[0] == "{" and stripped[-1] == "}")
+        or (stripped[0] == "[" and stripped[-1] == "]")
+    )
+
+
 def redact(text):
-    try:
-        return json.dumps(_redact_obj(json.loads(text)), ensure_ascii=False)
-    except Exception:
-        return _redact_text(text)
+    if _looks_like_json(text):
+        try:
+            return json.dumps(_redact_obj(json.loads(text)), ensure_ascii=False)
+        except (ValueError, TypeError):
+            pass
+    return _redact_text(text)
 
 
 def _read_chunked(rfile, limit=MAX_BODY):
@@ -215,9 +265,15 @@ def _connect(repo):
     root = Path(repo).expanduser().resolve()
     directory = root / ".hpsi-v1"
     directory.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(directory / "index.db")
+    conn = sqlite3.connect(directory / "index.db", timeout=30.0)
+    # Conservative PRAGMAs tuned for 4 GB RAM + HDD hosts.
+    conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA secure_delete=ON")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA cache_size=-8192")
+    conn.execute("PRAGMA mmap_size=0")
     columns = [row[1] for row in conn.execute("PRAGMA table_info(chunks)")]
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     schema_ok = columns == ["id", "path", "line_start", "line_end", "text", "hash"]
@@ -276,6 +332,36 @@ def _inside(root, path):
         return False
 
 
+def _open_nofollow(root, path):
+    """Open a regular file inside root without following symlinks."""
+    if not _inside(root, path):
+        raise OSError(errno.ELOOP, "path escapes repository root", str(path))
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    if nofollow:
+        fd = os.open(path, flags | nofollow)
+        try:
+            st = os.fstat(fd)
+            if not stat_mod.S_ISREG(st.st_mode):
+                raise OSError(errno.EINVAL, "not a regular file", str(path))
+            return os.fdopen(fd, "rb")
+        except BaseException:
+            os.close(fd)
+            raise
+    # Safe fallback when O_NOFOLLOW is unavailable (e.g. Windows).
+    if path.is_symlink():
+        raise OSError(errno.ELOOP, "symlink rejected", str(path))
+    resolved = path.resolve(strict=True)
+    try:
+        resolved.relative_to(root)
+    except ValueError:
+        raise OSError(errno.ELOOP, "path escapes repository root", str(path)) from None
+    st = os.lstat(path)
+    if not stat_mod.S_ISREG(st.st_mode):
+        raise OSError(errno.EINVAL, "not a regular file", str(path))
+    return open(resolved, "rb")
+
+
 def _remove_file(conn, rel):
     ids = [row[0] for row in conn.execute(
         "SELECT id FROM chunks WHERE path=?", (rel,)
@@ -285,25 +371,6 @@ def _remove_file(conn, rel):
     conn.execute("DELETE FROM files WHERE path=?", (rel,))
     return bool(ids)
 
-
-def _read_no_follow(path, limit):
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-    flags |= getattr(os, "O_BINARY", 0)
-    fd = os.open(path, flags)
-    try:
-        if not stat_module.S_ISREG(os.fstat(fd).st_mode):
-            raise OSError("not a regular file")
-        chunks = []
-        remaining = limit
-        while remaining > 0:
-            chunk = os.read(fd, min(65536, remaining))
-            if not chunk:
-                break
-            chunks.append(chunk)
-            remaining -= len(chunk)
-        return b"".join(chunks)
-    finally:
-        os.close(fd)
 
 
 def _index_one(conn, root, rel, path, stat, max_file_bytes):
@@ -318,9 +385,12 @@ def _index_one(conn, root, rel, path, stat, max_file_bytes):
     if existing and existing[0] == stat.st_mtime_ns and existing[1] == stat.st_size:
         return "reused"
     try:
-        raw = _read_no_follow(path, max_file_bytes + 1)
-    except OSError:
+        with _open_nofollow(root, path) as handle:
+            raw = handle.read(max_file_bytes + 1)
+    except OSError as exc:
         _remove_file(conn, rel)
+        if exc.errno == errno.ELOOP:
+            return "skipped_symlink"
         return "skipped_binary"
     if len(raw) > max_file_bytes:
         _remove_file(conn, rel)
@@ -347,7 +417,7 @@ def _index_one(conn, root, rel, path, stat, max_file_bytes):
     lines = redacted
     for start in range(0, len(lines), CHUNK_LINES):
         end = min(start + CHUNK_LINES, len(lines))
-        text = "\n".join(lines[start:end])
+        text = redact("\n".join(lines[start:end]))
         cursor = conn.execute(
             "INSERT INTO chunks(path,line_start,line_end,text,hash) VALUES(?,?,?,?,?)",
             (rel, start + 1, end, text, hashlib.sha256(text.encode()).hexdigest()),
