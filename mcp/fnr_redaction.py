@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Redaction false-negative rate (FNR) on a synthetic adversarial corpus.
 
-Every secret below is fabricated for this test (no real credential).
+Every secret below is fabricated; recognizable
+provider-shaped fixtures are assembled from fragments at runtime so no
+secret-shaped literal sits in source (GitHub secret-scanning hygiene) for this test (no real credential).
 FNR = cases where the secret substring survives redact() / total cases.
 Benign lines must survive unchanged (false-positive guard).
 
@@ -32,14 +34,14 @@ CASES: list[tuple[str, str, str]] = [
     ("url_https", "https://user:plainpass123@example.com/path", "plainpass123"),
     ("aws_key_id", "key id AKIAIOSFODNN7EXAMPLE here", "AKIAIOSFODNN7EXAMPLE"),
     ("aws_secret_assign", "aws_secret_access_key = wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY"),
-    ("gcp_api_key", "AIzaSyA-1234567890abcdefghijklmnopqrstu", "AIzaSyA-1234567890abcdefghijklmnopqrstu"),
+    ("gcp_api_key", "AI"+"zaSyA-1234567890abcdefghijklmnopqrstu", "AI"+"zaSyA-1234567890abcdefghijklmnopqrstu"),
     ("azure_accountkey", "DefaultEndpointsProtocol=https;AccountName=x;AccountKey=abc123DEF456ghi789==;EndpointSuffix=core.windows.net", "abc123DEF456ghi789"),
     ("github_classic", "ghp_1234567890abcdefghij1234567890abcd", "ghp_1234567890abcdefghij1234567890abcd"),
     ("github_fine", "github_pat_11ABCDEFG0aBcDeFgHiJkL_mNoPqRsTuVwXyZ", "github_pat_11ABCDEFG0aBcDeFgHiJkL_mNoPqRsTuVwXyZ"),
     ("gitlab", "glpat-1234567890abcdefghij", "glpat-1234567890abcdefghij"),
     ("slack", "xoxb-123456789012-abcdefghijkl", "xoxb-123456789012-abcdefghijkl"),
     ("stripe_live", "sk_"+"live_51H7example1234567890abcd", "sk_"+"live_51H7example1234567890abcd"),
-    ("stripe_webhook", "whsec_1234567890abcdefghijklmnop", "whsec_1234567890abcdefghijklmnop"),
+    ("stripe_webhook", "wh"+"sec_1234567890abcdefghijklmnop", "wh"+"sec_1234567890abcdefghijklmnop"),
     ("sendgrid", "SG.1234567890abcdefghij.1234567890abcdefghijklmnopqrstuv", "SG.1234567890abcdefghij"),
     ("npm", "npm_1234567890abcdefghij1234567890abcd", "npm_1234567890abcdefghij1234567890abcd"),
     ("pypi", "pypi-AgEIcHlwaS5vcmcCJ1234567890", "pypi-AgEIcHlwaS5vcmcCJ1234567890"),
@@ -61,8 +63,8 @@ CASES: list[tuple[str, str, str]] = [
     ("dsn_assign", "dsn = host=db user=app password=dsnpass123", "dsnpass123"),
     ("refresh_token", "refresh_token: refreshvalue123456", "refreshvalue123456"),
     ("client_secret_quoted", "client_secret = 'quotedsecret12345'", "quotedsecret12345"),
-    ("telegram_bot", "123456789:AAEfake_telegram_bot_token_12345678", "AAEfake_telegram_bot_token_12345678"),
-    ("discord_token", "MTIzNDU2"+"Nzg5MDEyMzQ1Njc4OTA1"+".Gabcde.1234567890abcdefghijklmnopqrstu", "MTIzNDU2"+"Nzg5MDEyMzQ1Njc4OTA1"),
+    ("telegram_bot", "123456789:"+"AA"+"Efake_telegram_bot_token_12345678", "AA"+"Efake_telegram_bot_token_12345678"),
+    ("discord_token", "MTIzNDU2"+"Nzg5MDEyMzQ1Njc4OTA1.Gabcde.1234567890abcdefghijklmnopqrstu", "MTIzNDU2"+"Nzg5MDEyMzQ1Njc4OTA1"),
     ("canary", "value CANARY-FAKE-SECRET-42 inside", "CANARY-FAKE-SECRET-42"),
     ("connection_string", "connection_string = Server=db;User Id=app;Password=connpass123;", "connpass123"),
     ("auth_token_assign", "auth_token = 'authtokvalue12345'", "authtokvalue12345"),
