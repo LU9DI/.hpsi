@@ -9,7 +9,10 @@ P0 indexing properties:
   stat data changes) are reused instead of rebuilding the whole index;
 - SQLite FTS5 candidate retrieval with a bounded candidate set;
 - .gitignore rules are respected;
-- symlinks that resolve outside the repository are never indexed;
+- symlinks are never indexed and files are opened with O_NOFOLLOW
+  where available;
+- secrets are redacted before text is persisted in SQLite/FTS5/WAL;
+  pre-v2 indexes are purged once (secure_delete + checkpoint + VACUUM);
 - files above a configurable size limit are skipped;
 - query candidates are freshness-checked, so edited/deleted source is not
   served as current.
@@ -21,6 +24,7 @@ import json
 import os
 import re
 import sqlite3
+import stat as stat_module
 import sys
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,7 +47,8 @@ _SENSITIVE = re.compile(
 )
 _KEYWORD = (
     r"(?:api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|"
-    r"(?<![A-Za-z])token(?![A-Za-z])|(?<=[a-z])Token(?![A-Za-z])|secret|"
+    r"(?<![A-Za-z0-9_])token(?![A-Za-z0-9_])|(?<=[a-z])Token(?![A-Za-z])|"
+    r"(?:api|access|auth|session|refresh|id|client|bearer|csrf|oauth)[_-]token(?![A-Za-z0-9_])|secret|"
     r"password|passwd|authorization|credential|cookie|jwt|session|bearer|"
     r"[A-Za-z][A-Za-z0-9_-]*_key|[a-z]+Key|"
     r"dsn|connection[_-]?string|(?<![A-Za-z])auth(?![A-Za-z]))"
@@ -65,6 +70,13 @@ def _sensitive_key(key):
 
 
 def _redact_text(text):
+    text = re.sub(
+        r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
+        "[REDACTED]", text, flags=re.DOTALL)
+    text = re.sub(
+        r"\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{8,}|AKIA[0-9A-Z]{16}|"
+        r"gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b",
+        "[REDACTED]", text)
     text = re.sub(r"(?im)^(\s*(?:set-)?cookie\s*:\s*).+$", r"\1[REDACTED]", text)
     text = re.sub(r"(?i)\bBearer\s+\S+", "Bearer [REDACTED]", text)
     text = re.sub(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
@@ -205,14 +217,19 @@ def _connect(repo):
     directory.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(directory / "index.db")
     conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA secure_delete=ON")
     columns = [row[1] for row in conn.execute("PRAGMA table_info(chunks)")]
-    if columns and columns != ["id", "path", "line_start", "line_end", "text", "hash"]:
-        # Pre-P0 schema: rebuild storage once; indexing is incremental after.
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    schema_ok = columns == ["id", "path", "line_start", "line_end", "text", "hash"]
+    if columns and (not schema_ok or version < 2):
+        # Pre-v2 indexes may persist unredacted secrets in chunks/FTS/WAL.
+        # Purge once, fail-closed; the next index() rebuilds redacted text.
         conn.executescript(
             "DROP TABLE IF EXISTS chunks_fts;"
             "DROP TABLE IF EXISTS chunks;"
             "DROP TABLE IF EXISTS files;"
         )
+        columns = []
     conn.executescript(
         """
         CREATE TABLE IF NOT EXISTS files(
@@ -233,6 +250,16 @@ def _connect(repo):
         CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(text, path);
         """
     )
+    if version < 2:
+        conn.execute("PRAGMA user_version=2")
+        conn.commit()
+        # Reclaim pages that held pre-v2 text; best-effort on WAL files.
+        try:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            conn.execute("VACUUM")
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except sqlite3.Error:
+            pass
     return root, conn
 
 
@@ -259,6 +286,26 @@ def _remove_file(conn, rel):
     return bool(ids)
 
 
+def _read_no_follow(path, limit):
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    flags |= getattr(os, "O_BINARY", 0)
+    fd = os.open(path, flags)
+    try:
+        if not stat_module.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError("not a regular file")
+        chunks = []
+        remaining = limit
+        while remaining > 0:
+            chunk = os.read(fd, min(65536, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
 def _index_one(conn, root, rel, path, stat, max_file_bytes):
     """Index one file. Returns 'reused', 'updated', 'skipped_large' or
     'skipped_binary'."""
@@ -271,8 +318,7 @@ def _index_one(conn, root, rel, path, stat, max_file_bytes):
     if existing and existing[0] == stat.st_mtime_ns and existing[1] == stat.st_size:
         return "reused"
     try:
-        with path.open("rb") as handle:
-            raw = handle.read(max_file_bytes + 1)
+        raw = _read_no_follow(path, max_file_bytes + 1)
     except OSError:
         _remove_file(conn, rel)
         return "skipped_binary"
@@ -290,7 +336,15 @@ def _index_one(conn, root, rel, path, stat, max_file_bytes):
         )
         return "reused"
     _remove_file(conn, rel)
-    lines = raw.decode("utf-8", errors="replace").splitlines()
+    decoded = raw.decode("utf-8", errors="replace")
+    lines = decoded.splitlines()
+    # Redact before persistence: chunks, FTS5 and WAL only ever see the
+    # redacted copy. Keep line alignment; fall back to per-line redaction
+    # if a multi-line pattern would change the line count.
+    redacted = _redact_text(decoded).splitlines()
+    if len(redacted) != len(lines):
+        redacted = [_redact_text(line) for line in lines]
+    lines = redacted
     for start in range(0, len(lines), CHUNK_LINES):
         end = min(start + CHUNK_LINES, len(lines))
         text = "\n".join(lines[start:end])
@@ -363,7 +417,7 @@ def index(repo, max_file_bytes=MAX_FILE_BYTES):
                     stats["ignored"] += 1
                     continue
                 path = Path(entry.path)
-                if is_symlink and not _inside(root, path):
+                if is_symlink:
                     stats["skipped_symlink"] += 1
                     continue
                 try:
@@ -430,7 +484,7 @@ def _candidate_fresh(conn, root, rel, max_file_bytes=MAX_FILE_BYTES):
     if row is None:
         return False
     path = root / PurePosixPath(rel)
-    if not _inside(root, path) or not path.is_file():
+    if path.is_symlink() or not _inside(root, path) or not path.is_file():
         with conn:
             _remove_file(conn, rel)
         return False

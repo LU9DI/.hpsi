@@ -108,6 +108,51 @@ class V1CliP0Tests(unittest.TestCase):
         results = quiet(cli.query, self.root, "needle")
         self.assertEqual([r["path"] for r in results], ["new.py"])
 
+    def test_secret_redacted_before_sqlite_fts_wal(self):
+        canary = "CANARY-FAKE-SECRET-0001"
+        self.write("a.py", f'api_key="{canary}"\nneedle\n')
+        quiet(cli.index, self.root)
+        directory = self.root / ".hpsi-v1"
+        for name in ("index.db", "index.db-wal", "index.db-shm"):
+            path = directory / name
+            if path.exists():
+                self.assertNotIn(canary.encode(), path.read_bytes(), name)
+        results = quiet(cli.query, self.root, "needle")
+        self.assertIn("[REDACTED]", results[0]["snippet"])
+        self.assertNotIn(canary, results[0]["snippet"])
+
+    def test_pre_v2_index_purged_on_connect(self):
+        canary = "CANARY-FAKE-SECRET-0002"
+        self.write("a.py", f'api_key="{canary}"\nneedle\n')
+        quiet(cli.index, self.root)
+        directory = self.root / ".hpsi-v1"
+        conn = sqlite3.connect(directory / "index.db")
+        conn.execute("PRAGMA user_version=0")
+        conn.execute("UPDATE chunks SET text=?", (f'api_key="{canary}" needle',))
+        conn.commit(); conn.close()
+        quiet(cli.index, self.root)
+        for path in directory.iterdir():
+            self.assertNotIn(canary.encode(), path.read_bytes(), path.name)
+        conn = sqlite3.connect(directory / "index.db")
+        self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 2)
+        self.assertEqual(conn.execute("PRAGMA secure_delete").fetchone()[0], 1)
+        conn.close()
+
+    def test_internal_symlink_also_blocked(self):
+        self.write("real.py", "needle real\n")
+        try:
+            os.symlink(self.root / "real.py", self.root / "linked.py")
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        stats = quiet(cli.index, self.root)
+        self.assertEqual(stats["skipped_symlink"], 1)
+
+    def test_redact_regex_boundaries_and_bare_prefixes(self):
+        self.assertEqual(cli.redact("per_token = 5"), "per_token = 5")
+        self.assertNotIn("CANARY", cli.redact('api_token="CANARY-FAKE-0003"'))
+        self.assertNotIn("CANARY", cli.redact("sk-CANARYFAKE0004"))
+        self.assertNotIn("CANARY", cli.redact("AKIACANARYFAKE000500"))
+
 
 if __name__ == "__main__":
     unittest.main()
