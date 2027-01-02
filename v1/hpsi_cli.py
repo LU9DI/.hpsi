@@ -619,11 +619,13 @@ def _best_match_line(text, chunk_start, weights):
 
 
 def _snippet(text, terms, limit=320):
-    """Match line + up to 2 context lines: many candidates fit a small
-    max_chars budget instead of one 40-line block eating it."""
+    """Match line +- 1 context line: many candidates fit a small
+    max_chars budget instead of one 40-line block eating it. Context on
+    both sides, so a redacted secret just above the match stays visible
+    as [REDACTED] instead of silently vanishing from the snippet."""
     weights = terms if isinstance(terms, dict) else {t: 1.0 for t in terms}
     _line, index, lines = _best_match_line(text, 1, weights)
-    snippet = "\n".join(lines[index:index + 3])
+    snippet = "\n".join(lines[max(0, index - 1):index + 2])
     return redact(snippet[:limit])
 
 
@@ -766,9 +768,10 @@ def query(repo, q, top=5):
         results = []
         for file_score, path, (_chunk_score, line, line_end, text) in selected:
             match_line, index, lines = _best_match_line(text, line, weights)
-            snippet_end = min(line_end, match_line + 2)
+            snippet_start = max(line, match_line - 1)
+            snippet_end = min(line_end, match_line + 1)
             snippet = redact(
-                "\n".join(lines[index:index + 3])[:320])
+                "\n".join(lines[max(0, index - 1):index + 2])[:320])
             results.append({
                 "path": path,
                 "line": match_line,
@@ -777,7 +780,7 @@ def query(repo, q, top=5):
                 "chunk_line_start": line,
                 "chunk_line_end": line_end,
                 "citation": f"{path}:{match_line}",
-                "citation_range": f"{path}:{match_line}-{snippet_end}",
+                "citation_range": f"{path}:{snippet_start}-{snippet_end}",
                 "score": round(file_score, 6),
                 "snippet": snippet,
             })

@@ -69,6 +69,22 @@ class RankingTests(unittest.TestCase):
                              r"^pkg/sliced_wcs\.py:\d+-\d+$")
             self.assertLessEqual(len(hits[0]["snippet"]), 320)
 
+    def test_snippet_keeps_context_on_both_sides(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir(parents=True)
+            (root / "a.py").write_text(
+                "before_context = 1\nneedle_match = 2\nafter_context = 3\n",
+                encoding="utf-8")
+            quiet(cli.index, root)
+            hits = quiet(cli.query, root, "needle_match", top=5)
+            self.assertTrue(hits)
+            self.assertIn("before_context", hits[0]["snippet"])
+            self.assertIn("needle_match", hits[0]["snippet"])
+            self.assertIn("after_context", hits[0]["snippet"])
+            self.assertEqual(hits[0]["line"], 2)
+            self.assertEqual(hits[0]["citation_range"], "a.py:1-3")
+
     def test_per_file_cap_diversifies_topk(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._repo(tmp)
