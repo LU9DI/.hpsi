@@ -521,25 +521,110 @@ def index(repo, max_file_bytes=MAX_FILE_BYTES):
 # Query
 # --------------------------------------------------------------------------
 
-def _snippet(text, terms, limit=800):
-    lower = text.lower()
-    positions = [lower.find(term) for term in terms if lower.find(term) >= 0]
-    if not positions:
-        return redact(text[:limit])
-    center = min(positions)
-    start = max(0, center - limit // 3)
-    end = min(len(text), start + limit)
-    start = max(0, end - limit)
-    # Align to line boundaries when possible so the excerpt stays readable.
-    newline = text.rfind("\n", 0, start)
-    if newline >= 0 and center - newline <= limit:
-        start = newline + 1
-    snippet = text[start:end]
-    if start > 0:
-        snippet = "…" + snippet
-    if end < len(text):
-        snippet += "…"
-    return redact(snippet)
+_QUERY_STOP = {
+    "the", "and", "for", "with", "this", "that", "from", "when", "then",
+    "into", "are", "was", "were", "has", "have", "not", "but", "all",
+    "any", "can", "should", "would", "could", "error", "issue", "using",
+    "use", "used", "via", "per", "get", "set", "new", "add", "fix",
+    "bug", "code", "file", "files", "line", "lines", "value", "values",
+    "return", "returns", "function", "class", "method", "object",
+    "objects", "tmp", "test", "tests",
+}
+_DEF_RE = re.compile(
+    r"^\s*(?:async\s+def|def|class|function|func|fn|interface|enum|"
+    r"trait|struct|type|module|const|let|var)\s+([A-Za-z_$][\w$]*)")
+
+
+def _split_identifier(token):
+    """camelCase / snake_case / dot.notation / kebab-case -> subterms."""
+    parts = []
+    for piece in re.split(r"[._\-/]+", token):
+        if not piece:
+            continue
+        parts.extend(
+            p for p in re.findall(
+                r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+", piece)
+            if p)
+    return parts
+
+
+def _is_noise(token):
+    """Traceback noise: separators, hash/tmp fragments, version tags."""
+    low = token.lower()
+    if set(token) <= {"_", "-", "."}:
+        return True
+    if re.fullmatch(r"(?:tmp|temp)[._\-].*", low):
+        return True
+    # Mixed-case + digit fragment that is not a plain identifier shape
+    # (e.g. Fm6yiwvARV from a temp dir) almost never names source code.
+    if (len(token) >= 6 and "_" not in token
+            and re.search(r"\d[a-z]+[A-Z]{2,}", token)):
+        return True
+    return False
+
+
+def _query_terms(q):
+    """Weighted query terms: exact identifier > subterm > plain word.
+
+    Returns {term_lower: weight}. FTS matching stays OR (never a rigid
+    AND that zeroes the search when one word is absent from the file);
+    the weights only steer re-ranking, exact hits weighing most.
+    """
+    weights = {}
+
+    def add(term, weight):
+        term = term.lower()
+        if len(term) < 3 or term in _QUERY_STOP:
+            return
+        if weights.get(term, 0) < weight:
+            weights[term] = weight
+
+    for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*(?:[.\-][A-Za-z_][A-Za-z0-9_]*)*", q):
+        if _is_noise(token):
+            continue
+        exact = token.lower()
+        is_ident = ("_" in token or "." in token or "-" in token
+                    or any(c.isupper() for c in token[1:]))
+        add(exact, 4.0 if is_ident else 1.5)
+        for part in _split_identifier(token):
+            if part.lower() != exact:
+                add(part, 1.0)
+    # Keep the strongest terms; subterms of rare identifiers survive
+    # because their exact form already claimed a high weight slot.
+    ranked = sorted(weights.items(), key=lambda kv: (-kv[1], kv[0]))
+    return dict(ranked[:32])
+
+
+def _path_terms(path):
+    terms = set()
+    for segment in path.lower().split("/"):
+        stem = segment.rsplit(".", 1)[0]
+        terms.add(stem)
+        terms.update(p.lower() for p in _split_identifier(stem))
+    return terms
+
+
+def _best_match_line(text, chunk_start, weights):
+    """Exact line with the strongest weighted term coverage in a chunk."""
+    best_index, best_score = 0, -1.0
+    lines = text.splitlines() or [""]
+    for i, line in enumerate(lines):
+        low = line.lower()
+        score = sum(w for term, w in weights.items() if term in low)
+        if _DEF_RE.match(line):
+            score *= 1.5
+        if score > best_score:
+            best_index, best_score = i, score
+    return chunk_start + best_index, best_index, lines
+
+
+def _snippet(text, terms, limit=320):
+    """Match line + up to 2 context lines: many candidates fit a small
+    max_chars budget instead of one 40-line block eating it."""
+    weights = terms if isinstance(terms, dict) else {t: 1.0 for t in terms}
+    _line, index, lines = _best_match_line(text, 1, weights)
+    snippet = "\n".join(lines[index:index + 3])
+    return redact(snippet[:limit])
 
 
 def _candidate_fresh(conn, root, rel, max_file_bytes=MAX_FILE_BYTES):
@@ -576,14 +661,17 @@ def _candidate_fresh(conn, root, rel, max_file_bytes=MAX_FILE_BYTES):
 def query(repo, q, top=5):
     root, conn = _connect(repo)
     top = max(1, min(int(top), MAX_TOP_K))
-    terms = [t.lower() for t in re.findall(r"\w+", q, flags=re.UNICODE) if len(t) > 2]
-    terms = list(dict.fromkeys(terms))[:16]
-    if not terms:
+    weights = _query_terms(q)
+    if not weights:
         print("[]")
         conn.close()
         return []
+    terms = list(weights)
+    # OR, never AND: one absent word must not zero the whole search.
     match = " OR ".join('"' + term.replace('"', '""') + '"' for term in terms)
-    candidate_limit = min(max(top * 20, 100), 500)
+    candidate_limit = min(max(top * 40, 200), 1000)
+    wants_test = bool(re.search(r"\btests?\b", q.lower()))
+    wants_docs = bool(re.search(r"\b(docs?|documentation|readme)\b", q.lower()))
     results = []
     for _attempt in range(2):
         rows = conn.execute(
@@ -617,23 +705,82 @@ def query(repo, q, top=5):
                 stale_paths.add(path)
         if stale_paths and _attempt == 0:
             continue  # refreshed/removed above; re-query once
-        scored = []
+        # Re-rank per file, not per loose chunk: BM25 over 40-line
+        # chunks dilutes the right file, so aggregate chunk scores,
+        # distinct-term coverage, path/filename and symbol-definition
+        # hits at file level (stdlib only, no embeddings).
+        per_file = {}
         for path, line, line_end, text, rank in fresh_rows:
-            bonus = sum(3 for term in terms if term in path.lower())
-            scored.append((float(-rank) + bonus, path, line, line_end, text))
-        scored.sort(key=lambda item: (-item[0], item[1], item[2]))
-        results = [
-            {
+            low = text.lower()
+            covered = {t for t in terms if t in low}
+            coverage = sum(weights[t] for t in covered)
+            path_terms = _path_terms(path)
+            basename = path.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
+            path_bonus = sum(
+                (6.0 if t == basename else 3.0)
+                for t in terms if t in path_terms)
+            symbol_bonus = 0.0
+            for chunk_line in text.splitlines():
+                m = _DEF_RE.match(chunk_line)
+                if m and m.group(1).lower() in weights:
+                    symbol_bonus = max(
+                        symbol_bonus, 8.0 * weights[m.group(1).lower()] / 4.0)
+            penalty = 0.0
+            suffix = path.rsplit(".", 1)[-1].lower() if "." in path else ""
+            if suffix in ("md", "txt") and not wants_docs:
+                penalty += 4.0
+            segments = path.lower().split("/")
+            if not wants_test and any(
+                    s in ("test", "tests", "testing", "conftest.py")
+                    or s.startswith("test_") for s in segments):
+                penalty += 4.0
+            chunk_score = (float(-rank) + 2.0 * coverage + path_bonus
+                           + symbol_bonus - penalty)
+            entry = per_file.setdefault(
+                path, {"chunks": [], "covered": set(), "path_bonus": path_bonus,
+                       "symbol_bonus": symbol_bonus, "penalty": penalty})
+            entry["chunks"].append((chunk_score, line, line_end, text))
+            entry["covered"] |= covered
+        files = []
+        for path, entry in per_file.items():
+            chunks = sorted(entry["chunks"], key=lambda c: (-c[0], c[1]))
+            file_coverage = sum(weights[t] for t in entry["covered"])
+            file_score = (chunks[0][0]
+                          + 0.3 * sum(c[0] for c in chunks[1:3])
+                          + 2.0 * file_coverage)
+            files.append((file_score, path, chunks))
+        files.sort(key=lambda item: (-item[0], item[1]))
+        # Per-file cap: best chunk of every candidate file first, then
+        # second chunks, etc. One big file cannot swallow the top-k.
+        selected = []
+        depth = 0
+        while len(selected) < top:
+            progressed = False
+            for file_score, path, chunks in files:
+                if depth < len(chunks) and len(selected) < top:
+                    selected.append((file_score, path, chunks[depth]))
+                    progressed = True
+            if not progressed:
+                break
+            depth += 1
+        results = []
+        for file_score, path, (_chunk_score, line, line_end, text) in selected:
+            match_line, index, lines = _best_match_line(text, line, weights)
+            snippet_end = min(line_end, match_line + 2)
+            snippet = redact(
+                "\n".join(lines[index:index + 3])[:320])
+            results.append({
                 "path": path,
-                "line": line,
-                "line_start": line,
-                "line_end": line_end,
-                "citation": f"{path}:{line}",
-                "score": round(score, 6),
-                "snippet": _snippet(text, terms),
-            }
-            for score, path, line, line_end, text in scored[:top]
-        ]
+                "line": match_line,
+                "line_start": match_line,
+                "line_end": snippet_end,
+                "chunk_line_start": line,
+                "chunk_line_end": line_end,
+                "citation": f"{path}:{match_line}",
+                "citation_range": f"{path}:{match_line}-{snippet_end}",
+                "score": round(file_score, 6),
+                "snippet": snippet,
+            })
         break
     conn.close()
     print(json.dumps(results, ensure_ascii=False))

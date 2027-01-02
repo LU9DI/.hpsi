@@ -566,6 +566,7 @@ class HpsiMcp:
         else:
             hits = self._grep(query, top_k)
             engine = "grep-fallback (v1/hpsi_cli.py not found)"
+        hits = self._symbol_boost(query, hits, top_k)
         terms = [t.lower() for t in re.findall(r"\w+", query)]
         top_text = json.dumps(hits[0]).lower() if hits else ""
         suggested = ("answer_now" if hits and all(t in top_text for t in terms)
@@ -580,6 +581,69 @@ class HpsiMcp:
                 out["truncated"] = True
                 text = redact(json.dumps(out, ensure_ascii=False))
         return json.loads(text)
+
+    def _symbol_boost(self, query: str, hits: list[dict],
+                      top_k: int) -> list[dict]:
+        """Exact symbol-definition hits weigh most; per-file cap keeps
+        one big file from swallowing the top-k. Uses the symbols table
+        only when already built (tool_index), never a surprise walk."""
+        if self.symbols.fingerprint is None or not self.symbols.count:
+            return self._cap_per_file(hits, top_k)
+        idents = [t for t in re.findall(
+            r"[A-Za-z_][A-Za-z0-9_]*", query)
+            if "_" in t or any(c.isupper() for c in t[1:])]
+        symbol_paths = {}
+        for ident in dict.fromkeys(idents):
+            for hit in self.symbols.lookup(ident, limit=5):
+                if hit["name"] == ident:
+                    symbol_paths.setdefault(hit["path"], hit)
+        if symbol_paths:
+            top_score = max((float(h.get("score", 0)) for h in hits),
+                            default=0.0)
+            seen = {(h.get("path"), h.get("line")) for h in hits}
+            for h in hits:
+                if h.get("path") in symbol_paths:
+                    h["score"] = float(h.get("score", 0)) + 8.0
+                    h["symbol_hit"] = True
+            for path, sym in symbol_paths.items():
+                if (path, sym["line"]) not in seen and not any(
+                        h.get("path") == path for h in hits):
+                    hits.append({
+                        "path": path, "line": sym["line"],
+                        "line_start": sym["line"], "line_end": sym["line"],
+                        "citation": sym["citation"],
+                        "citation_range": f"{path}:{sym['line']}-{sym['line']}",
+                        "score": top_score, "snippet": sym["signature"],
+                        "symbol_hit": True})
+            hits.sort(key=lambda h: (-float(h.get("score", 0)),
+                                     str(h.get("path", "")),
+                                     int(h.get("line") or 0)))
+        return self._cap_per_file(hits, top_k)
+
+    @staticmethod
+    def _cap_per_file(hits: list[dict], top_k: int) -> list[dict]:
+        """Round-robin by file: every candidate file shows its best hit
+        before any file shows a second one."""
+        by_file: dict[str, list[dict]] = {}
+        order: list[str] = []
+        for h in hits:
+            path = str(h.get("path", ""))
+            if path not in by_file:
+                by_file[path] = []
+                order.append(path)
+            by_file[path].append(h)
+        out: list[dict] = []
+        depth = 0
+        while len(out) < top_k:
+            progressed = False
+            for path in order:
+                if depth < len(by_file[path]) and len(out) < top_k:
+                    out.append(by_file[path][depth])
+                    progressed = True
+            if not progressed:
+                break
+            depth += 1
+        return out
 
     @staticmethod
     def _normalize_hit(hit: dict) -> dict:
@@ -607,9 +671,12 @@ class HpsiMcp:
                 if score:
                     scored.append((-score, rel, i, line.strip()[:200]))
         scored.sort()
-        return [{"path": rel, "line": i, "line_start": i, "line_end": i,
-                 "citation": f"{rel}:{i}", "score": -s, "snippet": sn}
-                for s, rel, i, sn in scored[:top_k]]
+        hits = [{"path": rel, "line": i, "line_start": i, "line_end": i,
+                 "citation": f"{rel}:{i}",
+                 "citation_range": f"{rel}:{i}-{i}",
+                 "score": -s, "snippet": sn}
+                for s, rel, i, sn in scored]
+        return self._cap_per_file(hits, top_k)
 
     def tool_read(self, args: dict) -> dict:
         self._set_repo(args.get("repo"))
